@@ -144,4 +144,5 @@ Zones need *atmosphere*, not locomotion — cheap procedural + CC0 props:
 | AnimStudio/Retarget/keyframe-coach | AGPL/GPL/MIT | tool-use only | don't ship code |
 | Mesh2Motion | check repo | verify | web tool |
 | AvatarSDK Move | commercial | paid | escape hatch |
+| AvatarSDK persona GLB (user export) | AvatarSDK terms | ✅ confirmed | user-supplied model.glb; commercial use confirmed by project owner 2026-11-28; shipped as feex-character-avatarsdk-animated.glb |
 | Mixamo (Xbot etc.) | Adobe free-use | ⚠️ verify | current source; terms restrict redistribution-ish — GLB clips derived are generally OK for projects but review before public ship |
