@@ -58,9 +58,11 @@ export async function enrichNavigatorResult(
 ): Promise<NavigatorResult> {
   const label = options.source || "Navigator";
 
-  // Layer 1: Gemini Interactions API reasoning
+  // Layer 1: Gemini Interactions API reasoning. Bounded so a stalled
+  // provider can never hang the request — layer 2 still answers below.
   try {
-    const interactive = await geminiService.generateInteractiveResponse({
+    const interactive = await Promise.race([
+      geminiService.generateInteractiveResponse({
       prompt: result.query,
       history: options.history,
       groundedEntities: (result.projects || []).map((p) => ({
@@ -71,7 +73,11 @@ export async function enrichNavigatorResult(
       })),
       technologies: result.technologies,
       artifacts: result.artifacts,
-    });
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Gemini interactions layer timed out")), 25_000)
+      ),
+    ]);
 
     if (interactive.explanation) {
       result.explanation = interactive.explanation;
