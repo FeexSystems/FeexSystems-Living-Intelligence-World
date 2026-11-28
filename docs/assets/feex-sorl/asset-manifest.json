@@ -353,6 +353,29 @@
     "face_limit": 30000,
     "auto_size": true
    }
+  },
+  {
+   "id": "sorl-persona-avatar",
+   "zone": "humanoid-bay",
+   "category": "character",
+   "name": "AvatarSDK photoreal persona avatar (HoloKai body candidate)",
+   "job": "local-import",
+   "priority": 2,
+   "status": "imported-pending-retarget",
+   "source": "AvatarSDK export (user-supplied model.glb)",
+   "path": "public/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+   "inspection": {
+    "sizeMb": 18.2,
+    "meshes": 11,
+    "materials": 11,
+    "textures": 25,
+    "skinJoints": 73,
+    "skeletonConvention": "UE4-mannequin-style (Hips/Spine1/LeftForeArm2/LeftHandThumb1...)",
+    "morphTargets": "84 ARKit-named (verified via Blender 5.3 import): AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4; deltas vs PIPELINE_ARKIT_ORDER documented in avatarsdk-persona-map.ts",
+    "animations": 0,
+    "notes": "No animations; needs Mixamo retarget or procedural clips. 18MB uncompressed — KTX2/Draco required before production use. Bone map: client/lib/lab/avatarsdk-persona-map.ts"
+   },
+   "gate2": null
   }
  ],
  "deferred": {
