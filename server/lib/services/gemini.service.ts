@@ -59,7 +59,7 @@ export interface InteractiveAgentResponse {
   model: string;
 }
 
-const PRIMARY_MODEL = "gemini-3.7-flash";
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 const SYSTEM_INSTRUCTION = `You are Bushfeexer, the Living Engineering Intelligence Director of FEEXSYSTEMS (feexsystems.codes).
 You are an exceptionally versatile, deep-reasoning AI engineer, system architect, and technical guide.

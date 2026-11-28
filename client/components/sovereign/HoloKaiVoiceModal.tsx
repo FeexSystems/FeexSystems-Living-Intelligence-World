@@ -381,7 +381,7 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00ff41]" />
             </span>
             <div className="text-xs uppercase tracking-[0.25em] font-semibold text-white">
-              HOLOKAI REASONING CORE // <span className="text-[#00ff41]">GEMINI INTERACTIONS API</span>
+              HOLOKAI REASONING CORE // <span className="text-[#00ff41]">WORLD MODEL NAVIGATOR</span>
             </div>
           </div>
 
