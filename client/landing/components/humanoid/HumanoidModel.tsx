@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import * as THREE from "three";
 import {
   GAZE_LIMITS,
@@ -46,6 +47,11 @@ function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => 
   useEffect(() => {
     let cancelled = false;
     const loader = new GLTFLoader();
+    // The shipped character GLB is Draco-compressed; decoder wasm is served
+    // from /public/draco (copied from three/examples/jsm/libs/draco/gltf).
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath("/draco/");
+    loader.setDRACOLoader(dracoLoader);
     loader.load(
       HUMANOID_MODEL.src,
       (result) => {
