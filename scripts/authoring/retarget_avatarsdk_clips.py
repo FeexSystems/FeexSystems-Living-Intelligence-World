@@ -99,16 +99,19 @@ for src_key, track_name in CLIP_SPECS:
             src_rest = spb.bone.matrix_local
             src_pose = spb.matrix
             if our_name == "hips":
-                dt = (src_pose.translation - src_rest.translation) * ratio
+                # Rotation delta only — hips translation is dropped because
+                # armature-space unit conventions differ between sources and
+                # produced whole-body drift. Rotation-only keeps the avatar
+                # planted at its rest position.
                 drot = (src_pose.to_3x3() @ src_rest.to_3x3().inverted()).to_4x4()
-                target = (drot @ Matrix.Translation(dt)) @ opb.bone.matrix_local
+                target = drot @ opb.bone.matrix_local
             else:
                 drot = (src_pose.to_3x3() @ src_rest.to_3x3().inverted()).to_4x4()
                 target = drot @ opb.bone.matrix_local
             opb.matrix = target
-            opb.keyframe_insert("rotation_euler", frame=f)
-            if our_name == "hips":
-                opb.keyframe_insert("location", frame=f)
+            # glTF-imported bones use QUATERNION rotation mode — keying
+            # rotation_euler produces fcurves that never drive the pose.
+            opb.keyframe_insert("rotation_quaternion", frame=f)
 
     tr = our_arm.animation_data.nla_tracks.new()
     tr.name = track_name
