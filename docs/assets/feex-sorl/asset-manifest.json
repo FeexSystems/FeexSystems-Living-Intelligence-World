@@ -362,6 +362,7 @@
    "job": "local-import",
    "priority": 2,
    "status": "shipped-active",
+   "license": "AvatarSDK — terms confirmed by project owner 2026-11-28",
    "source": "AvatarSDK export (user-supplied model.glb) → Blender retarget → Quaternius UAL/Xbot mocap bake → Draco",
    "path": "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
    "inspection": {
