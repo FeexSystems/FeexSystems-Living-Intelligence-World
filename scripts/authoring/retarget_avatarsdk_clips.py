@@ -26,6 +26,21 @@ MAP = {
     "forearm_R": "mixamorig:RightForeArm", "hand_R": "mixamorig:RightHand",
 }
 
+# Quaternius Universal Animation Library — Rigify deform skeleton (DEF-*)
+RIGIFY_MAP = {
+    "hips": "DEF-hips",
+    "spine": "DEF-spine.001",
+    "chest": "DEF-spine.003",
+    "neck": "DEF-neck",
+    "head": "DEF-head",
+    "thigh_L": "DEF-thigh.L", "shin_L": "DEF-shin.L", "foot_L": "DEF-foot.L",
+    "thigh_R": "DEF-thigh.R", "shin_R": "DEF-shin.R", "foot_R": "DEF-foot.R",
+    "clavicle_L": "DEF-shoulder.L", "upperarm_L": "DEF-upper_arm.L",
+    "forearm_L": "DEF-forearm.L", "hand_L": "DEF-hand.L",
+    "clavicle_R": "DEF-shoulder.R", "upperarm_R": "DEF-upper_arm.R",
+    "forearm_R": "DEF-forearm.R", "hand_R": "DEF-hand.R",
+}
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # ---- import avatar (our rig + meshes) ----
@@ -59,10 +74,12 @@ H_src = height_of(src_mesh) if src_mesh else H_ours
 ratio = H_ours / H_src if H_src else 1.0
 print("heights ours/src:", round(H_ours, 3), round(H_src, 3), "ratio", round(ratio, 3))
 
-# ---- resolve bone map once ----
+# ---- resolve bone map once (auto-detect Rigify vs Mixamo source) ----
 src_names = {b.name for b in src_arm.pose.bones}
+active_map = RIGIFY_MAP if "DEF-hips" in src_names else MAP
+print("using map:", "rigify" if active_map is RIGIFY_MAP else "mixamo")
 resolved = {}
-for our_name, want in MAP.items():
+for our_name, want in active_map.items():
     if want in src_names:
         resolved[our_name] = want
     else:
@@ -76,7 +93,10 @@ bpy.context.view_layer.objects.active = our_arm
 bpy.ops.object.mode_set(mode="POSE")
 
 for src_key, track_name in CLIP_SPECS:
-    match = next((a for a in src_actions if src_key.lower() in a.name.lower()), None)
+    # prefer exact name match, then substring (avoids 'idle_loop' hitting
+    # 'Crouch_Idle_Loop' before 'Idle_Loop')
+    match = next((a for a in src_actions if a.name.lower() == src_key.lower()), None) \
+        or next((a for a in src_actions if src_key.lower() in a.name.lower()), None)
     if not match:
         print("CLIP NOT FOUND:", src_key, "— skipping")
         continue
