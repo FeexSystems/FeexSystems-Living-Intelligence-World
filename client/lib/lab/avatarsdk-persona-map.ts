@@ -82,7 +82,7 @@ export const FINGER_JOINT_PATTERN = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
  * AvatarHead carries 51 ARKit-named shape keys; AvatarEyelashes 29;
  * AvatarTeethLower 4 (jawForward/jawLeft/jawOpen/jawRight drive teeth).
  *
- * Delta vs PIPELINE_ARKIT_ORDER (arkitMorphMapper.js):
+ * Delta vs PIPELINE_ARKIT_ORDER (arkitMorphMapper.ts):
  *   - extra: eyeWideLeft, eyeWideRight, noseSneerRight
  *   - missing: tongueOut, noseSquintRight
  * Exact-name resolution covers the overlap; unmapped shapes simply

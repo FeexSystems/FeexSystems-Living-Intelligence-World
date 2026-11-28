@@ -358,22 +358,23 @@
    "id": "sorl-persona-avatar",
    "zone": "humanoid-bay",
    "category": "character",
-   "name": "AvatarSDK photoreal persona avatar (HoloKai body candidate)",
+   "name": "AvatarSDK photoreal persona avatar (HoloKai body)",
    "job": "local-import",
    "priority": 2,
-   "status": "imported-pending-retarget",
-   "source": "AvatarSDK export (user-supplied model.glb)",
-   "path": "public/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+   "status": "shipped-active",
+   "source": "AvatarSDK export (user-supplied model.glb) → Blender retarget → Quaternius UAL/Xbot mocap bake → Draco",
+   "path": "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
    "inspection": {
-    "sizeMb": 18.2,
+    "sizeMb": 13.5,
+    "compression": "KHR_draco_mesh_compression (gltf-transform); decoder at /public/draco",
     "meshes": 11,
     "materials": 11,
     "textures": 25,
-    "skinJoints": 73,
-    "skeletonConvention": "UE4-mannequin-style (Hips/Spine1/LeftForeArm2/LeftHandThumb1...)",
-    "morphTargets": "84 ARKit-named (verified via Blender 5.3 import): AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4; deltas vs PIPELINE_ARKIT_ORDER documented in avatarsdk-persona-map.ts",
-    "animations": 0,
-    "notes": "No animations; needs Mixamo retarget or procedural clips. 18MB uncompressed — KTX2/Draco required before production use. Bone map: client/lib/lab/avatarsdk-persona-map.ts"
+    "skinJoints": "73 total; 19/19 contract joints present (contract names), 54 auxiliary bones retained",
+    "morphTargets": "84 ARKit-named on AvatarHead/Eyelashes/Teeth; driven at runtime by HumanoidModel facial layer (blink + speechLevel-gated jaw visemes)",
+    "animations": "16 clips: 11 contract states + Run/Sneak/Dance/Sit/Death + Xbot Acknowledge/Unavailable/HeadShake",
+    "scale": "1.84 x 1.90 x 0.35 m — matches 1.9 m contract reference",
+    "notes": "Active character in LAB_CHARACTER_ASSETS. Bone/morph map: client/lib/lab/avatarsdk-persona-map.ts; retarget scripts: scripts/authoring/retarget_avatarsdk_persona.py + retarget_avatarsdk_clips.py"
    },
    "gate2": null
   }

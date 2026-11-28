@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import * as THREE from "three";
+import { resolveMorphIndices, type ArkitShapeName } from "@/components/arkitMorphMapper";
+import { getSpeechLevel } from "@/lib/lab/speechLevel";
 import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
@@ -39,6 +41,12 @@ interface HumanoidModelProps {
 interface LoadedGltf {
   scene: THREE.Group;
   animations: THREE.AnimationClip[];
+}
+
+/** A mesh carrying ARKit morph targets plus its resolved shape→index map. */
+interface FaceMesh {
+  mesh: THREE.Mesh;
+  indices: Partial<Record<ArkitShapeName, number>>;
 }
 
 function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => void) {
@@ -80,6 +88,9 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
   const headBonesRef = useRef<THREE.Object3D[]>([]);
   const glyphMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
+  const faceMeshesRef = useRef<FaceMesh[]>([]);
+  const speechLevelRef = useRef(0);
+  const blinkRef = useRef({ nextAt: 1.6, startedAt: -1 });
   const gazeOffset = useRef({ yaw: 0, pitch: 0 });
   const currentClip = useRef<string | null>(null);
   const warnedClips = useRef<Set<string>>(new Set());
@@ -111,6 +122,7 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
 
     const bones: THREE.Object3D[] = [];
     const glyphMats: THREE.MeshStandardMaterial[] = [];
+    const faceMeshes: FaceMesh[] = [];
     scene.traverse((object) => {
       // Contract rigs name the head bone "head"; legacy rigs used "Head".
       if ((object as THREE.Bone).isBone && object.name.toLowerCase() === "head") {
@@ -124,10 +136,18 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
             glyphMats.push(mat as THREE.MeshStandardMaterial);
           }
         }
+        // ARKit morph targets (AvatarHead et al.) — resolve once, drive per-frame.
+        if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+          const indices = resolveMorphIndices(mesh.morphTargetDictionary);
+          if (indices.jawOpen !== undefined || indices.eyeBlinkLeft !== undefined) {
+            faceMeshes.push({ mesh, indices });
+          }
+        }
       }
     });
     headBonesRef.current = bones;
     glyphMatsRef.current = glyphMats;
+    faceMeshesRef.current = faceMeshes;
     currentClip.current = null;
 
     return () => {
@@ -136,6 +156,7 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
       mixerRef.current = null;
       actionsRef.current = new Map();
       glyphMatsRef.current = [];
+      faceMeshesRef.current = [];
     };
   }, [gltf, scene]);
 
@@ -205,6 +226,61 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
         5,
         delta
       );
+    }
+
+    // --- Facial layer: blinks + speech-driven jaw (synthetic visemes) ---
+    // Blink: randomized ~2.4–5.5s interval, 140ms close. Jaw: gated by the
+    // speechLevel bus (set by HoloKaiVoiceModal utterance lifecycle) and
+    // articulated with a two-sine syllabic envelope (~4–6 Hz). Everything
+    // decays to neutral when `clip` is null (reduced-motion disabled state),
+    // matching the gaze/glyph freeze contract.
+    const now = frame.clock.elapsedTime;
+    const faceEnabled = clip !== null;
+    const blink = blinkRef.current;
+    if (faceEnabled && now >= blink.nextAt) {
+      blink.startedAt = now;
+      blink.nextAt = now + 2.4 + Math.random() * 3.1;
+    }
+    const blinkPhase = blink.startedAt >= 0 ? (now - blink.startedAt) / 0.14 : 1;
+    const blinkTarget = faceEnabled && blinkPhase < 1
+      ? Math.sin(Math.PI * blinkPhase) * 0.9
+      : 0;
+
+    const speechTarget = faceEnabled ? getSpeechLevel() : 0;
+    speechLevelRef.current = THREE.MathUtils.damp(
+      speechLevelRef.current,
+      speechTarget,
+      10,
+      delta
+    );
+    const lvl = speechLevelRef.current;
+    const t = now;
+    const syllable = Math.max(
+      0,
+      Math.sin(t * 24) * 0.68 + Math.sin(t * 41 + 1.7) * 0.32
+    );
+    const jawTarget = lvl * (0.12 + 0.88 * syllable);
+    const smileTarget = lvl * 0.12;
+
+    const drive = (fm: FaceMesh, shape: ArkitShapeName, target: number) => {
+      const idx = fm.indices[shape];
+      if (idx === undefined) return;
+      const influences = fm.mesh.morphTargetInfluences;
+      if (!influences) return;
+      influences[idx] = THREE.MathUtils.damp(
+        influences[idx] ?? 0,
+        target,
+        18,
+        delta
+      );
+    };
+
+    for (const fm of faceMeshesRef.current) {
+      drive(fm, "eyeBlinkLeft", blinkTarget);
+      drive(fm, "eyeBlinkRight", blinkTarget);
+      drive(fm, "jawOpen", jawTarget);
+      drive(fm, "mouthSmileLeft", smileTarget);
+      drive(fm, "mouthSmileRight", smileTarget);
     }
   });
 
