@@ -36,17 +36,28 @@ export const LAB_SHELL_MODEL = {
 
 /**
  * Lab character candidates, ordered. Only the first (`active: true`) entry may
- * be used by the landing loader — the rollback synthetic GLB. The Tripo
- * candidate is tracked but untextured and unsigned-off, so it stays
- * `active: false` until visual, rig, clip and facial review plus licensing
- * clear.
+ * be used by the landing loader — currently the AvatarSDK MetaPerson persona
+ * (contract rig, 17 clips, 84 ARKit morphs, visual-review passed). The Tripo
+ * and synthetic entries stay `active: false` as fallbacks until their own
+ * review gates clear.
  */
 export const LAB_CHARACTER_ASSETS = [
+  {
+    id: "feex-character-avatarsdk",
+    // AvatarSDK MetaPerson persona retargeted to the 19-joint contract rig.
+    // 17 clips: all 11 contract states from Quaternius UAL mocap + Xbot
+    // (Acknowledge/Unavailable/HeadShake) + Dance/Sit/Death bonuses;
+    // 84 ARKit morphs; ~18MB (compression still pending).
+    // Static contract variant: feex-sorl-humanoid-bay-avatar-contract.glb.
+    src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
+    kind: "avatarsdk-candidate",
+    active: true,
+  },
   {
     id: "feex-sovereign-synthetic",
     src: "/models/feex-sovereign-synthetic.glb",
     kind: "rollback-synthetic",
-    active: true,
+    active: false,
   },
   {
     id: "feex-character-tripo",
@@ -54,16 +65,6 @@ export const LAB_CHARACTER_ASSETS = [
     // Raw unrigged source remains at feex-character-tripo.glb.
     src: "/models/feex-sorl/character/feex-character-contract.glb",
     kind: "tripo-candidate",
-    active: false,
-  },
-  {
-    id: "feex-character-avatarsdk",
-    // AvatarSDK persona retargeted to contract bones + Idle/Walk clips
-    // baked from Xbot via retarget_avatarsdk_clips.py (84 morphs, 16MB).
-    // Static contract variant: feex-sorl-humanoid-bay-avatar-contract.glb.
-    // Pending remaining-clip set + compression + visual review.
-    src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
-    kind: "avatarsdk-candidate",
     active: false,
   },
 ] as const;

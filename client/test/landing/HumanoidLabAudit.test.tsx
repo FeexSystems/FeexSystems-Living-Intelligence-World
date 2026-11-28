@@ -177,7 +177,7 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.filter((asset) => asset.active);
     expect(active).toHaveLength(1);
-    expect(active[0].kind).toBe("rollback-synthetic");
+    expect(active[0].kind).toBe("avatarsdk-candidate");
     for (const asset of LAB_CHARACTER_ASSETS) {
       expect(existsSync(resolve(repoRoot, "public", asset.src.replace(/^\//, "")))).toBe(true);
     }
@@ -188,7 +188,7 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.find((asset) => asset.active);
     expect(HUMANOID_MODEL.src).toBe(active!.src);
-    expect(HUMANOID_MODEL.src).toBe("/models/feex-sovereign-synthetic.glb");
+    expect(HUMANOID_MODEL.src).toBe("/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
   });
 });
 
