@@ -109,6 +109,10 @@ for src_key, track_name in CLIP_SPECS:
                 drot = (src_pose.to_3x3() @ src_rest.to_3x3().inverted()).to_4x4()
                 target = drot @ opb.bone.matrix_local
             opb.matrix = target
+            # Force evaluation so child bones read fresh parent poses and
+            # keyframe_insert captures the decomposed quaternion, not a
+            # stale value from the previous frame.
+            bpy.context.view_layer.update()
             # glTF-imported bones use QUATERNION rotation mode — keying
             # rotation_euler produces fcurves that never drive the pose.
             opb.keyframe_insert("rotation_quaternion", frame=f)
