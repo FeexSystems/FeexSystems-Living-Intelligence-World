@@ -58,9 +58,11 @@ export const LAB_CHARACTER_ASSETS = [
   },
   {
     id: "feex-character-avatarsdk",
-    // AvatarSDK persona retargeted to contract bones (19/19 joints, 84 named
-    // morphs) — no clips yet, 19MB uncompressed. Pending visual review.
-    src: "/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",
+    // AvatarSDK persona retargeted to contract bones + Idle/Walk clips
+    // baked from Xbot via retarget_avatarsdk_clips.py (84 morphs, 16MB).
+    // Static contract variant: feex-sorl-humanoid-bay-avatar-contract.glb.
+    // Pending remaining-clip set + compression + visual review.
+    src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
     active: false,
   },
