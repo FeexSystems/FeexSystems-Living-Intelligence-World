@@ -56,6 +56,14 @@ export const LAB_CHARACTER_ASSETS = [
     kind: "tripo-candidate",
     active: false,
   },
+  {
+    id: "feex-character-avatarsdk",
+    // AvatarSDK persona retargeted to contract bones (19/19 joints, 84 named
+    // morphs) — no clips yet, 19MB uncompressed. Pending visual review.
+    src: "/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",
+    kind: "avatarsdk-candidate",
+    active: false,
+  },
 ] as const;
 
 export const LAB_ASSETS: Record<string, LabAssetEntry> = {

@@ -5,9 +5,14 @@
  * Inspected 2026-11-28: 73-joint UE4-mannequin-style skeleton, 84 ARKit-named
  * morph targets (verified via Blender import), zero animations, 18MB.
  *
- * STATUS: mapping table only — retarget NOT yet applied. The avatar does not
- * satisfy the contract until bones are renamed/merged and morphs identified.
- * Contract rig reference: feex-character-contract.glb (19 joints).
+ * STATUS: retarget APPLIED 2026-11-28 via scripts/authoring/
+ * retarget_avatarsdk_persona.py (Blender 5.3 headless). Output:
+ * feex-sorl-humanoid-bay-avatar-contract.glb — 19/19 contract joints,
+ * 84 named morphs preserved, height normalized to 1.9m, junk meshes
+ * stripped. Finger/intermediate bones retained as extras (73 total).
+ * Remaining: animation clips (retarget_feex_character.py variant) and
+ * KTX2/Draco compression. Registered as inactive candidate in
+ * lab-manifest.ts pending visual review.
  */
 
 /** AvatarSDK joint name → contract joint name. null = auxiliary, no contract joint. */
