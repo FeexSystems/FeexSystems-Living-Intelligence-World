@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Mic, MicOff, Send, X, Volume2, VolumeX } from "lucide-react";
 import { sonikAudio } from "../../lib/sonikAudio";
+import { setSpeechLevel } from "../../lib/lab/speechLevel";
 import { useSpeechNavigation } from "../../hooks/useSpeechNavigation";
 import { normalizeNavigatorResponse } from "../../lib/normalizeNavigatorResponse";
 import type { EILAgentRuntime } from "../../lib/eil/useEILAgentRuntime";
@@ -190,6 +191,7 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
     if (speechMuted || typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
     window.speechSynthesis.cancel();
+    setSpeechLevel(0);
     const cleanText = text.replace(/[*_#`]/g, "").slice(0, 320); // Keep vocalization crisp
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.rate = 1.05;
@@ -200,9 +202,18 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
     const voice = voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Google") || v.name.includes("Natural")));
     if (voice) utterance.voice = voice;
 
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.onstart = () => {
+      setIsSpeaking(true);
+      setSpeechLevel(1);
+    };
+    utterance.onend = () => {
+      setIsSpeaking(false);
+      setSpeechLevel(0);
+    };
+    utterance.onerror = () => {
+      setIsSpeaking(false);
+      setSpeechLevel(0);
+    };
 
     window.speechSynthesis.speak(utterance);
   };
