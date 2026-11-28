@@ -106,7 +106,8 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
     const bones: THREE.Object3D[] = [];
     const glyphMats: THREE.MeshStandardMaterial[] = [];
     scene.traverse((object) => {
-      if ((object as THREE.Bone).isBone && object.name === "Head") {
+      // Contract rigs name the head bone "head"; legacy rigs used "Head".
+      if ((object as THREE.Bone).isBone && object.name.toLowerCase() === "head") {
         bones.push(object);
       }
       const mesh = object as THREE.Mesh;
