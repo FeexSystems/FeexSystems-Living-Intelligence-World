@@ -108,13 +108,13 @@ export class AIGatewayService {
       [openaiFn, "openai"],
       [localFn, "local"],
     ];
-    const orders: Record<string, [ProviderFn, LlmProviderId][]> = {
+    const orders = {
       local: localOrder,
       openai: openaiOrder,
       gemini: geminiOrder,
     };
 
-    const tryOrder = orders[preferred] ?? geminiOrder;
+    const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
       try {
@@ -162,13 +162,13 @@ export class AIGatewayService {
       [openaiFn, "openai"],
       [localFn, "local"],
     ];
-    const orders: Record<string, [ProviderFn, LlmProviderId][]> = {
+    const orders = {
       local: localOrder,
       openai: openaiOrder,
       gemini: geminiOrder,
     };
 
-    const tryOrder = orders[preferred] ?? geminiOrder;
+    const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
       try {
@@ -182,6 +182,33 @@ export class AIGatewayService {
     }
 
     return null;
+  }
+
+  /**
+   * Applies the LOCAL_LLM_DISABLED kill-switch and falls back to the gemini
+   * order when the preferred provider was filtered down to nothing (e.g.
+   * DEFAULT_AI_PROVIDER=local while the local runtime is disabled).
+   */
+  private resolveProviderOrder<R>(
+    orders: {
+      local: [() => Promise<R | null>, LlmProviderId][];
+      openai: [() => Promise<R | null>, LlmProviderId][];
+      gemini: [() => Promise<R | null>, LlmProviderId][];
+    },
+    preferred: string
+  ): [() => Promise<R | null>, LlmProviderId][] {
+    const localDisabled = ["1", "true"].includes(
+      (process.env.LOCAL_LLM_DISABLED || "").toLowerCase()
+    );
+    const pick = (order: [() => Promise<R | null>, LlmProviderId][]) =>
+      localDisabled ? order.filter(([, id]) => id !== "local") : order;
+    const filtered = {
+      local: pick(orders.local),
+      openai: pick(orders.openai),
+      gemini: pick(orders.gemini),
+    };
+    const chosen = filtered[preferred as keyof typeof filtered] ?? filtered.gemini;
+    return chosen.length > 0 ? chosen : filtered.gemini;
   }
 
   private async callGeminiText(

@@ -16,6 +16,12 @@ describe('AIGatewayService', () => {
     process.env = { ...ORIGINAL_ENV };
     delete process.env.OPENAI_API_KEY;
     delete process.env.GEMINI_API_KEY;
+    delete process.env.LOCAL_LLM_BASE_URL;
+    delete process.env.LOCAL_LLM_MODEL;
+    // The local runtime is credential-free by design; disable it here so
+    // "no credential" assertions stay deterministic on machines where a
+    // llamafile happens to be running on the default port.
+    process.env.LOCAL_LLM_DISABLED = '1';
     process.env.DEFAULT_AI_PROVIDER = 'gemini';
   });
 
@@ -36,6 +42,46 @@ describe('AIGatewayService', () => {
 
     await aiGateway.generateText('system', 'user');
 
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses the local OpenAI-compatible provider when enabled and preferred', async () => {
+    delete process.env.LOCAL_LLM_DISABLED;
+    process.env.DEFAULT_AI_PROVIDER = 'local';
+    process.env.LOCAL_LLM_BASE_URL = 'http://127.0.0.1:9999/v1';
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith('/models')) {
+        return Promise.resolve(
+          jsonResponse({ data: [{ id: 'test-local-model' }] })
+        );
+      }
+      return Promise.resolve(
+        jsonResponse({
+          choices: [{ message: { content: 'local answer' } }],
+          usage: { total_tokens: 12, prompt_tokens: 5, completion_tokens: 7 },
+        })
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await aiGateway.generateText('system', 'user');
+
+    expect(result?.text).toBe('local answer');
+    expect(result?.provider).toBe('local');
+    expect(result?.model).toBe('test-local-model');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips the local provider entirely when LOCAL_LLM_DISABLED is set', async () => {
+    process.env.LOCAL_LLM_DISABLED = '1';
+    process.env.DEFAULT_AI_PROVIDER = 'local';
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const result = await aiGateway.generateText('system', 'user');
+
+    expect(result).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
