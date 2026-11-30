@@ -26,10 +26,17 @@ export interface LabNavigation {
   progress: number;
   navigate: (to: LabNodeId) => void;
   reset: () => void;
+  /**
+   * Actor-driven mode: `navigate` only records intent (phase=traveling);
+   * the actor rig reports physical arrival via `arrive()`. In legacy
+   * camera mode the hook self-completes on its own timer.
+   */
+  arrive: () => void;
+  actorDriven: boolean;
 }
 
-export function useLabNavigation(options: { reducedMotion?: boolean } = {}): LabNavigation {
-  const { reducedMotion = false } = options;
+export function useLabNavigation(options: { reducedMotion?: boolean; actorDriven?: boolean } = {}): LabNavigation {
+  const { reducedMotion = false, actorDriven = false } = options;
   const [state, setState] = useState<LabNavigationState>({
     phase: reducedMotion ? "disabled" : "idle",
     targetZone: null,
@@ -70,6 +77,13 @@ export function useLabNavigation(options: { reducedMotion?: boolean } = {}): Lab
       }
 
       setState({ phase: "traveling", targetZone: to, transitionId: state.transitionId + 1 });
+
+      if (actorDriven) {
+        // Actor rig owns travel time; arrive() completes the transition.
+        setProgress(1);
+        return;
+      }
+
       startRef.current = performance.now();
 
       const tick = (now: number) => {
@@ -91,8 +105,21 @@ export function useLabNavigation(options: { reducedMotion?: boolean } = {}): Lab
       };
       rafRef.current = requestAnimationFrame(tick);
     },
-    [clearRaf, reducedMotion, state.transitionId],
+    [clearRaf, reducedMotion, actorDriven, state.transitionId],
   );
+
+  const arrive = useCallback(() => {
+    if (!actorDriven) return;
+    clearRaf();
+    setState((s) => {
+      if (s.targetZone) fromRef.current = s.targetZone as LabNodeId;
+      return { ...s, phase: "arrived" };
+    });
+    setProgress(1);
+    window.setTimeout(() => {
+      setState((s) => (s.phase === "arrived" ? { ...s, phase: "idle" } : s));
+    }, SETTLE_MS);
+  }, [actorDriven, clearRaf]);
 
   const reset = useCallback(() => {
     clearRaf();
@@ -102,5 +129,5 @@ export function useLabNavigation(options: { reducedMotion?: boolean } = {}): Lab
     fromRef.current = LAB_INITIAL_NODE;
   }, [clearRaf, reducedMotion]);
 
-  return { state, path, progress, navigate, reset };
+  return { state, path, progress, navigate, reset, arrive, actorDriven };
 }

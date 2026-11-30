@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -9,12 +9,26 @@ import {
   type HumanoidState,
 } from "../config/humanoid.config";
 import { HumanoidStage } from "../components/humanoid/HumanoidStage";
+import {
+  HumanoidAnimationDebug,
+  isSorlDebugEnabled,
+} from "../components/humanoid/HumanoidAnimationDebug";
+import { SorlConversationDock } from "@/components/sovereign/lab/SorlConversationDock";
 import { getWorlds } from "../world/WorldModel";
 import { useLabState } from "@/hooks/lab/useLabState";
 import { useLabNavigation } from "@/hooks/lab/useLabNavigation";
 import { useLabSelection } from "@/hooks/lab/useLabSelection";
-import { getLabZone, type LabZoneId } from "@/lib/lab/lab-zones";
+import { getLabZone, LAB_HUMANOID_STAGING, zoneCenterToScene, type LabZoneId } from "@/lib/lab/lab-zones";
 import { LAB_ZONE_IDS, type LabNodeId } from "@/lib/lab/lab-zone-graph";
+import {
+  INTERACT_ITEMS,
+  LAB_MODES,
+  LAB_MODE_TO_NODE,
+} from "@/lib/lab/feex-lab-state";
+import { useFeexLab } from "../feex-lab/FeexLabContext";
+import { useFeexKeyboardNav } from "@/hooks/lab/useFeexKeyboardNav";
+import { zoneInspectionAnchor, yawToward } from "@/lib/lab/lab-navigation";
+import { labActor, requestActorNavigate } from "@/lib/lab/actor-runtime";
 import {
   getLabZoneEvidence,
   getLabCharacterEvidence,
@@ -36,6 +50,10 @@ import {
 
 type ModelStatus = "loading" | "ready" | "error";
 
+/** Dark-glass scrim backing for HUD clusters (spec §3 — contrast). */
+const SCRIM =
+  "border border-white/10 bg-[rgba(10,12,16,0.65)] backdrop-blur-[8px]";
+
 const STATE_LABELS: Record<HumanoidState, string> = {
   idle: "IDLE",
   attention: "ATTENTION",
@@ -50,10 +68,30 @@ export function HumanoidHeroScene() {
   const { ref: sectionRef, visible } = useSceneVisibility<HTMLElement>();
   const humanoid = useHumanoidState({ reducedMotion });
   const labState = useLabState();
-  const labNav = useLabNavigation({ reducedMotion });
+  const labNav = useLabNavigation({ reducedMotion, actorDriven: true });
   const labSelection = useLabSelection();
   const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
   const [modelError, setModelError] = useState<string | null>(null);
+  // ?sorlDebug=1 — clip override for the §6.4 diagnostic viewer.
+  const sorlDebug = isSorlDebugEnabled();
+  const [debugClip, setDebugClip] = useState<string | null>(null);
+  const [poseHeld, setPoseHeld] = useState(false);
+  // Canonical lab HUD state — shared with the scene rail scrubber/counter.
+  const feex = useFeexLab();
+  // Transient micro-feedback cue for LAB / INTERACT switches (spec §3).
+  const [cue, setCue] = useState<string | null>(null);
+  const cueTimer = useRef<number | null>(null);
+  const flashCue = useCallback((text: string) => {
+    setCue(text);
+    if (cueTimer.current) window.clearTimeout(cueTimer.current);
+    cueTimer.current = window.setTimeout(() => setCue(null), 2400);
+  }, []);
+  useEffect(
+    () => () => {
+      if (cueTimer.current) window.clearTimeout(cueTimer.current);
+    },
+    [],
+  );
 
   const handleModelLoaded = useCallback(() => setModelStatus("ready"), []);
   const handleModelError = useCallback((reason: string) => {
@@ -62,6 +100,86 @@ export function HumanoidHeroScene() {
   }, []);
 
   const worldCount = getWorlds().length;
+
+  // Embodied navigation: the ACTOR walks to the zone approach anchor via
+  // the navmesh; the camera follows (SorlCameraRig). Arrival — not the
+  // click — marks the zone visited.
+  const navigateToZone = useCallback(
+    (zoneId: LabZoneId) => {
+      flashCue(`TRAVEL → ${getLabZone(zoneId).name.toUpperCase()}`);
+      if (reducedMotion) {
+        labNav.navigate(zoneId);
+        labState.markVisited(zoneId);
+        return;
+      }
+      labNav.navigate(zoneId);
+      // Inspection anchor: deepest obstacle-clear point inside the zone's
+      // walkable pad — the actor steps INTO the zone, not just to its edge.
+      const anchor = zoneInspectionAnchor(zoneId);
+      const zone = getLabZone(zoneId);
+      const [zx, zz] = zoneCenterToScene(zone.center);
+      // Face the zone centre (equipment side) on arrival.
+      const faceYaw = yawToward(anchor, [zx, 0, zz]);
+      requestActorNavigate(anchor, () => {
+        labNav.arrive();
+        labState.markVisited(zoneId);
+        labActor.targetZone = zoneId;
+        labActor.targetAsset = null;
+        labActor.mode = "idle";
+      }, faceYaw);
+    },
+    [labNav, labState, reducedMotion, flashCue],
+  );
+
+  const navigateNode = useCallback(
+    (nodeId: LabNodeId) => {
+      if (!(LAB_ZONE_IDS as readonly string[]).includes(nodeId)) {
+        flashCue(
+          nodeId === "overview"
+            ? "CAMERA → OVERVIEW"
+            : "TRAVEL → HUMANOID STAGING",
+        );
+      }
+      if ((LAB_ZONE_IDS as readonly string[]).includes(nodeId)) {
+        navigateToZone(nodeId as LabZoneId);
+        return;
+      }
+      labNav.navigate(nodeId);
+      if (reducedMotion) return;
+      if (nodeId === "humanoid") {
+        // Walk back to the staging anchor inside humanoid-bay.
+        const anchor: [number, number, number] = [
+          LAB_HUMANOID_STAGING[0],
+          LAB_HUMANOID_STAGING[1],
+          LAB_HUMANOID_STAGING[2] + 0.9, // step off the platform toward atrium
+        ];
+        requestActorNavigate(anchor, () => {
+          labNav.arrive();
+          labActor.targetZone = null;
+          labActor.mode = "idle";
+        }, 0.15);
+      } else {
+        // "overview" is a camera move only — the actor stays where it is.
+        labActor.targetZone = null;
+      }
+    },
+    [labNav, navigateToZone, reducedMotion, flashCue],
+  );
+
+  // Keyboard shortcuts (spec): digits 1–9 select LAB modes in registry
+  // order — same path as a pill click, so the actor walks too. Escape
+  // clears the INTERACT cue. Active only while this scene is on screen;
+  // arrow-key step navigation stays global in SceneController.
+  useFeexKeyboardNav({
+    enabled: visible,
+    labModes: LAB_MODES,
+    onLabModeChange: (mode, index) => {
+      feex?.selectLabMode(mode);
+      navigateNode(LAB_MODE_TO_NODE[mode]);
+      flashCue(`KEY ${index + 1} → ${mode}`);
+    },
+    onClearInteract: () => feex?.triggerInteract(null),
+  });
 
   // Phase 7 — World Model read projection for the inspector.
   const activeZoneId =
@@ -76,6 +194,15 @@ export function HumanoidHeroScene() {
   const registryRevision = getLabRegistryRevision();
   const projectionStale = isLabProjectionStale();
 
+  // Persistent INTERACT cue (spec): MODE // VERB // effect while a verb is
+  // toggled on; otherwise the transient LAB flash cue takes over.
+  const activeInteractMeta = INTERACT_ITEMS.find(
+    (i) => i.verb === feex?.state.activeInteraction,
+  );
+  const cueText = activeInteractMeta
+    ? `${feex?.state.activeLabMode ?? ""} // ${activeInteractMeta.label}: ${activeInteractMeta.cueText}`
+    : null;
+
   return (
     <section
       ref={sectionRef}
@@ -89,7 +216,7 @@ export function HumanoidHeroScene() {
       {/* 3D stage — decorative to AT; all meaning lives in the DOM overlay. */}
       <HumanoidStage
         state={humanoid.state}
-        clip={humanoid.clip}
+        clip={poseHeld ? null : sorlDebug && debugClip ? debugClip : humanoid.clip}
         visible={visible}
         reducedMotion={reducedMotion}
         onModelLoaded={handleModelLoaded}
@@ -98,10 +225,7 @@ export function HumanoidHeroScene() {
           nav: labNav,
           onHotspotActivate: (hotspot) => {
             labSelection.activate(hotspot, {
-              onNavigate: (zoneId) => {
-                labNav.navigate(zoneId);
-                labState.markVisited(zoneId);
-              },
+              onNavigate: (zoneId) => navigateToZone(zoneId),
               onInspect: (zoneId) => labState.markInspected(zoneId),
             });
           },
@@ -117,29 +241,35 @@ export function HumanoidHeroScene() {
       {/* ── Left zone: identity, headline, actions ─────────────────────── */}
       <div className="absolute inset-x-0 top-0 z-10 flex h-full flex-col justify-center px-5 pb-24 pt-24 sm:px-8 lg:pr-[46%] xl:pr-[42%]">
         <div className="max-w-xl">
-          <p className="mb-5 font-mono text-[10px] font-semibold tracking-[0.35em] text-white/70">
-            FEEXSYSTEMS <span className="text-white/50">//</span> LIVING
-            INTELLIGENCE
-          </p>
-          <h1 className="text-[clamp(2.6rem,5.2vw,4.6rem)] font-semibold uppercase leading-[0.98] tracking-tight">
-            Build Intelligent
-            <br />
-            Worlds.
-          </h1>
-          <p className="mt-6 max-w-md font-mono text-sm leading-relaxed text-white/70">
-            A planetary intelligence interface connecting systems, knowledge,
-            agents and embodied experiences.
-          </p>
+          {/* Hero typography sits on a dark-glass scrim so the rigged
+              character's speculars can't wash out the headline (spec §3). */}
+          <div className={cn(SCRIM, "-mx-4 px-4 py-4")}>
+            <p className="mb-5 font-mono text-[10px] font-semibold tracking-[0.35em] text-white/70">
+              FEEXSYSTEMS <span className="text-white/50">//</span> LIVING
+              INTELLIGENCE
+            </p>
+            <h1 className="text-[clamp(2.6rem,5.2vw,4.6rem)] font-semibold uppercase leading-[0.98] tracking-tight">
+              Build Intelligent
+              <br />
+              Worlds.
+            </h1>
+            <p className="mt-6 max-w-md font-mono text-sm leading-relaxed text-white/70">
+              A planetary intelligence interface connecting systems, knowledge,
+              agents and embodied experiences.
+            </p>
+          </div>
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link
               to="/world"
+              title="Opens the full Spatial World — interactive 3D knowledge galaxy"
               className="border border-white/40 bg-white/10 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20 hover:border-white/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
               ENTER FEEX WORLD
             </Link>
             <a
               href="#systems"
+              title="Scrolls to the Systems architecture section on this page"
               className="border border-white/25 bg-black/40 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white/80 backdrop-blur-md transition-all duration-300 hover:bg-white/10 hover:border-white/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
               EXPLORE THE SYSTEMS
@@ -152,90 +282,128 @@ export function HumanoidHeroScene() {
               that opens the FEEX command launcher). */}
           <nav
             aria-label="Laboratory zones"
-            className="mt-8 flex flex-wrap items-center gap-1.5"
+            title="Keys 1–9 select LAB modes · Esc clears INTERACT"
+            className={cn(SCRIM, "mt-8 flex flex-wrap items-center gap-1.5 px-3 py-2")}
           >
             <span className="mr-1 font-mono text-[9px] tracking-[0.3em] text-white/50">
               LAB
             </span>
-            {(
-              [
-                ["overview", "OVERVIEW"],
-                ["humanoid", "HUMANOID"],
-                ...LAB_ZONE_IDS.map((id) => [
-                  id,
-                  getLabZone(id).short,
-                ]),
-              ] as [LabNodeId, string][]
-            ).map(([nodeId, label]) => {
-              const isZone = LAB_ZONE_IDS.includes(nodeId as LabZoneId);
+            {/* Canonical LAB_MODES registry — the same list the FeexLab
+                store, top counter, and scrubber read from. The • on COMMAND
+                is the live telemetry indicator (hasLiveIndicator). */}
+            {LAB_MODES.map((mode, modeIndex) => {
+              const active = feex?.state.activeLabMode === mode.id;
+              const nodeId = LAB_MODE_TO_NODE[mode.id];
+              const isZone = (LAB_ZONE_IDS as readonly string[]).includes(nodeId);
               const zoneState = isZone
                 ? labState.zones.find((z) => z.zoneId === nodeId)
                 : null;
-              const active = labNav.state.targetZone === nodeId;
+              const visited =
+                zoneState != null && zoneState.status !== "unvisited";
               const accessibleName = isZone
-                ? `LAB ${getLabZone(nodeId as LabZoneId).name}`
-                : `LAB ${label}`;
+                ? `LAB ${getLabZone(nodeId as LabZoneId).name}${visited ? " — visited" : ""}`
+                : `LAB ${mode.label}`;
               return (
                 <button
-                  key={nodeId}
+                  key={mode.id}
                   type="button"
                   aria-label={accessibleName}
+                  data-availability={mode.availability}
+                  title={`${mode.label} — ${mode.availability}`}
                   onClick={() => {
-                    labNav.navigate(nodeId);
-                    if (isZone) labState.markVisited(nodeId as LabZoneId);
+                    feex?.selectLabMode(mode.id);
+                    navigateNode(nodeId);
                   }}
                   aria-pressed={active}
                   className={cn(
                     "border px-2.5 py-1 font-mono text-[9px] tracking-[0.18em] transition-colors",
+                    mode.availability === "stub" && "border-dashed opacity-80",
                     active
                       ? "border-white/70 bg-white/15 text-white"
                       : "border-white/15 text-white/55 hover:border-white/40 hover:text-white/85",
                     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
                   )}
                 >
-                  {label}
-                  {zoneState && zoneState.status !== "unvisited" ? " •" : ""}
+                  <span
+                    aria-hidden="true"
+                    className="mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border border-white/20 text-[8px] leading-none text-white/45"
+                  >
+                    {modeIndex + 1}
+                  </span>
+                  {mode.label}
+                  {mode.hasLiveIndicator ? (
+                    <span
+                      className="text-white/60"
+                      title="Live telemetry indicator"
+                      aria-label="live telemetry"
+                    >
+                      {" "}
+                      •
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
           </nav>
 
-          {/* Interaction prompts — deterministic local intents only.
-              OBSERVE is an inspection intent: the loaded rollback GLB ships no
+          {/* Interaction prompts — canonical INTERACT_ITEMS registry.
+              OBSERVE is an inspection intent: the loaded GLB ships no
               dedicated Observe clip, so the character holds the Idle stance.
-              The label states that rather than implying a distinct animation. */}
-          <div className="mt-8 flex flex-wrap items-center gap-2">
+              Toggles activeInteraction in the FeexLab store; the cue line
+              below echoes mode // verb // effect. */}
+          <div className={cn(SCRIM, "mt-8 flex flex-wrap items-center gap-2 px-3 py-2")}>
             <span className="mr-1 font-mono text-[9px] tracking-[0.3em] text-white/50">
               INTERACT
             </span>
-            {(
-              [
-                ["welcome", "GREET", humanoid.greet],
-                ["observe", "OBSERVE · INSPECT", humanoid.observe],
-                ["explain", "EXPLAIN", humanoid.explain],
-              ] as const
-            ).map(([key, label, handler]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={handler}
-                disabled={reducedMotion || modelStatus !== "ready"}
-                title={
-                  key === "observe"
-                    ? "Inspection intent — no dedicated Observe clip; holds Idle"
-                    : undefined
-                }
-                className={cn(
-                  "border px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] transition-colors",
-                  "border-white/20 text-white/70 hover:border-white/50 hover:text-white",
-                  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white",
-                  "disabled:cursor-not-allowed disabled:opacity-35"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+            {INTERACT_ITEMS.map((item) => {
+              const isActive = feex?.state.activeInteraction === item.verb;
+              return (
+                <button
+                  key={item.verb}
+                  type="button"
+                  aria-pressed={isActive}
+                  disabled={reducedMotion || modelStatus !== "ready"}
+                  title={
+                    item.verb === "OBSERVE_INSPECT"
+                      ? "Inspection intent — no dedicated Observe clip; holds Idle"
+                      : undefined
+                  }
+                  onClick={() => {
+                    const turningOn =
+                      feex?.state.activeInteraction !== item.verb;
+                    feex?.triggerInteract(item.verb);
+                    if (!turningOn) return;
+                    if (item.verb === "GREET") humanoid.greet();
+                    else if (item.verb === "OBSERVE_INSPECT") humanoid.observe();
+                    else humanoid.explain();
+                  }}
+                  className={cn(
+                    "border px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] transition-colors",
+                    isActive
+                      ? "border-white/70 bg-white/15 text-white"
+                      : "border-white/20 text-white/70 hover:border-white/50 hover:text-white",
+                    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white",
+                    "disabled:cursor-not-allowed disabled:opacity-35"
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
+
+          {/* Micro-feedback cue — persistent spec cue while an interaction
+              is toggled on, otherwise the transient LAB/INTERACT flash. */}
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(
+              "mt-3 min-h-[1.1em] font-mono text-[9px] tracking-[0.25em] transition-opacity duration-300",
+              cueText || cue ? "text-white/75" : "text-transparent"
+            )}
+          >
+            {cueText ?? cue ?? " "}
+          </p>
         </div>
       </div>
 
@@ -345,12 +513,41 @@ export function HumanoidHeroScene() {
           {STATE_LABELS[humanoid.state]}
         </span>
         <span className="hidden sm:inline">
+          {feex?.state.simulationStatus === "ACTIVE_CUE" ? "CUE ACTIVE" : "IDLE"}{" "}
+          <span className="text-white/50">/</span>{" "}
           {HUMANOID_STATUS.simulation}{" "}
           <span className="text-white/50">/</span>{" "}
           {HUMANOID_STATUS.actuation}
         </span>
-        <span className="text-white/60">SCROLL TO EXPLORE ↓</span>
+        <span className="text-white/60">
+          SCROLL TO EXPLORE ↓ <span className="text-white/35">· KEYS 1–9 LAB</span>
+        </span>
       </div>
+
+      {/* Embodied conversation dock — World Model Navigator answers with
+          actor locomotion + text-estimated visemes (spec §6). */}
+      <SorlConversationDock
+        reducedMotion={reducedMotion}
+        disabled={modelStatus !== "ready"}
+        onZoneIntent={navigateToZone}
+      />
+
+      {sorlDebug && (
+        <HumanoidAnimationDebug
+          activeClip={debugClip}
+          onSelectClip={(clip) => {
+            setDebugClip(clip);
+            setPoseHeld(false);
+          }}
+          onResetPose={() => {
+            // "Neutral" = the verified non-raised Idle clip; the GLB's
+            // node-default rest pose is NOT the skin bind pose on this
+            // asset (arms deviate ~1.4 m), so it is not a safe reset.
+            setDebugClip("Idle");
+            setPoseHeld(false);
+          }}
+        />
+      )}
 
       {modelStatus === "error" && (
         <p className="absolute bottom-16 left-5 z-10 font-mono text-[9px] tracking-widest text-white/55 sm:left-8">

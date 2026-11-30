@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Terminal, ShieldCheck, Command, Globe2, Search } from 'lucide-react';
+import { ShieldCheck, Command, Globe2, Search } from 'lucide-react';
 import { SCENE_ASSETS } from '../registry/landingAssets';
 import { FeexHorizontalLockup } from '../../components/FeexLogo';
 import { Effect } from '../effects/EffectGate';
 
 const SURFACES = ['world', 'navigator', 'omni', 'evidence'] as const;
 
-export function NavigationOverlay({ onCommandClick, activeIndex = 0 }: { onCommandClick: () => void; activeIndex?: number }) {
+export function NavigationOverlay({ activeIndex = 0 }: { activeIndex?: number }) {
   const navigate = useNavigate();
   const [motionPaused, setMotionPaused] = useState(false);
   const toggleMotion = () => {
@@ -64,34 +64,6 @@ export function NavigationOverlay({ onCommandClick, activeIndex = 0 }: { onComma
         <button type="button" onClick={toggleMotion} aria-pressed={motionPaused} className="pointer-events-auto rounded-full border-white/15 bg-black/70 px-3 py-2 font-mono text-[9px] uppercase tracking-widest text-white/75 hover:text-white">
           {motionPaused ? 'Resume motion' : 'Pause motion'}
         </button>
-        <Effect
-          name="shiny-button"
-          label="Command"
-          fillColor="#0d0d0d"
-          labelColor="#a3a3a3"
-          accentColor="#fafafa"
-          accentSoftColor="#d4d4d4"
-          cornerRadius={999}
-          onClick={onCommandClick}
-          // shiny-button bakes `padding: 1.25rem 2.5rem` and `font-size: 1.125rem`
-          // into its own scoped class, which outranks plain Tailwind utilities and
-          // left the button 42px tall with 40px side padding. `!` makes the
-          // intended compact dock size actually win.
-          className="!px-3.5 !py-1.5 !text-[11px] font-mono uppercase tracking-widest rounded-full border border-white/25"
-          fallback={
-            <button
-              type="button"
-              aria-label="Open FEEX command launcher"
-              onClick={onCommandClick}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/2.5 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-white/55 transition hover:border-white/25 hover:text-white backdrop-blur-md"
-            >
-              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-              Command
-            </button>
-          }
-        >
-          <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-        </Effect>
       </div>
 
       <div className="sr-only">

@@ -1,0 +1,74 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import {
+  getLabNavQuery,
+  findLabPath,
+  zoneApproachAnchor,
+  zoneInspectionAnchor,
+  effectiveWalkRects,
+  labObstacleRects,
+} from "@/lib/lab/lab-navigation";
+import { LAB_ZONES, LAB_HUMANOID_STAGING } from "@/lib/lab/lab-zones";
+import { LAB_ZONE_IDS } from "@/lib/lab/lab-zone-graph";
+import type { NavMeshQuery } from "@recast-navigation/core";
+
+/**
+ * Navmesh contract tests — the actor must always have a real path.
+ * Guards the prop-aware carving (T2.4): footprints may shrink walkable
+ * space but must never disconnect a zone anchor.
+ */
+
+let query: NavMeshQuery | null = null;
+
+beforeAll(async () => {
+  query = await getLabNavQuery();
+}, 30000);
+
+function nearestDist(
+  q: NavMeshQuery,
+  p: readonly [number, number, number],
+): number {
+  const hit = q.findNearestPoly(
+    { x: p[0], y: p[1] + 0.5, z: p[2] },
+    { halfExtents: { x: 3, y: 4, z: 3 } },
+  );
+  if (!hit.success || hit.nearestRef === 0) return Infinity;
+  return Math.hypot(hit.nearestPoint.x - p[0], hit.nearestPoint.z - p[2]);
+}
+
+describe("lab navmesh", () => {
+  it("builds a navmesh", () => {
+    expect(query).not.toBeNull();
+  });
+
+  it("carves prop footprints without emptying the walkable set", () => {
+    expect(effectiveWalkRects().length).toBeGreaterThan(5);
+    expect(labObstacleRects().length).toBeGreaterThan(10);
+  });
+
+  it("keeps every zone approach anchor on the navmesh", () => {
+    expect(query).not.toBeNull();
+    for (const id of LAB_ZONE_IDS) {
+      const anchor = zoneApproachAnchor(id);
+      expect(nearestDist(query!, anchor), id).toBeLessThan(0.6);
+    }
+  });
+
+  it("keeps every zone inspection anchor on the navmesh", () => {
+    expect(query).not.toBeNull();
+    for (const id of LAB_ZONE_IDS) {
+      const anchor = zoneInspectionAnchor(id);
+      expect(nearestDist(query!, anchor), `${id} -> ${anchor}`).toBeLessThan(0.6);
+    }
+  });
+
+  it("paths from staging to every zone inspection anchor", async () => {
+    for (const z of LAB_ZONES) {
+      const to = zoneInspectionAnchor(z.id);
+      const path = await findLabPath(LAB_HUMANOID_STAGING, to);
+      expect(path.length, z.id).toBeGreaterThanOrEqual(2);
+      // Smoothed path must still terminate at the requested anchor.
+      const last = path[path.length - 1];
+      expect(Math.hypot(last[0] - to[0], last[2] - to[2])).toBeLessThan(0.01);
+    }
+  });
+});

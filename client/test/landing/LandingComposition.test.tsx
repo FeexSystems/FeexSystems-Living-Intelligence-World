@@ -8,7 +8,6 @@ import {
   getPreloadManifest,
 } from "@/landing/registry/landingAssets";
 import { SceneController } from "@/landing/cinematic/SceneController";
-import { CommandLauncher, COMMAND_SHORTCUTS } from "@/landing/components/CommandLauncher";
 import {
   MOTION_TOKENS,
   resolveMotion,
@@ -21,8 +20,8 @@ import {
  *
  * These tests pin the Phase D contract: scene sequencing is derived from the
  * asset registry (no second source of truth), the controller reflects the active
- * index, the command launcher is router-backed only, and motion honours
- * reduced-motion.
+ * index, and motion honours reduced-motion. (The floating command launcher was
+ * removed from the landing under the SORL spec §14 directive.)
  */
 
 describe("landingAsset registry", () => {
@@ -126,46 +125,6 @@ describe("SceneController", () => {
     });
 
     expect(onSelect).toHaveBeenCalledWith("convergence", 6);
-  });
-});
-
-describe("CommandLauncher", () => {
-  it("renders nothing while closed", () => {
-    render(
-      <MemoryRouter>
-        <CommandLauncher open={false} onClose={() => {}} />
-      </MemoryRouter>
-    );
-    expect(screen.queryByTestId("command-launcher")).not.toBeInTheDocument();
-  });
-
-  it("exposes router-backed shortcuts without simulated output", () => {
-    render(
-      <MemoryRouter>
-        <CommandLauncher open onClose={() => {}} />
-      </MemoryRouter>
-    );
-
-    for (const route of COMMAND_SHORTCUTS) {
-      expect(screen.getByRole("option", { name: route })).toBeInTheDocument();
-    }
-    expect(
-      screen.getByText(/Router-backed navigation only\. No simulated infrastructure output\./i)
-    ).toBeInTheDocument();
-  });
-
-  it("closes through the dismiss control", async () => {
-    const onClose = vi.fn();
-    render(
-      <MemoryRouter>
-        <CommandLauncher open onClose={onClose} />
-      </MemoryRouter>
-    );
-
-    await act(async () => {
-      screen.getByLabelText(/close command launcher/i).click();
-    });
-    expect(onClose).toHaveBeenCalled();
   });
 });
 

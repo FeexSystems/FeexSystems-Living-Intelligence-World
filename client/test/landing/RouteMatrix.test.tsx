@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 import Index from "@/pages/Index";
@@ -15,13 +15,13 @@ import Index from "@/pages/Index";
  * 1. `/` still renders the landing after `Index` became a thin entry.
  * 2. Each preserved path resolves to a routed element.
  *
- * Live click-to-navigate is asserted in `CommandLauncher.test.tsx`, which spies
- * on `useNavigate` because react-router-dom v7 does not flush a live route
- * transition under this project's jsdom setup (see the note in that file).
+ * Preserved-route click coverage lives in the surface-link components;
+ * the floating command launcher (and its dedicated suite) was removed
+ * from the landing under the SORL spec §14 chatbot-removal directive.
  */
 
-// `useNavigate` spy so the landing's command surface can be asserted without
-// relying on jsdom route transitions.
+// `useNavigate` spy kept for parity with other landing suites; no landing
+// control navigates imperatively anymore.
 const navigateSpy = vi.fn();
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();
@@ -46,16 +46,11 @@ vi.mock("@/landing/cinematic/AssetPreloader", () => ({
   AssetPreloader: () => null,
 }));
 
-// The real NavigationOverlay renders icon-only links plus a "Command" button.
-// Stub it here, and query it by its EXACT accessible name below: Scene 01's LAB
-// dock now exposes zone controls with scoped names (`LAB Sovereign Command
-// Centre`), so a loose `/command/i` matcher would still be ambiguous.
+// The real NavigationOverlay renders icon-only links. Stub it here — the
+// floating command launcher was removed from the landing (SORL spec §14),
+// so there is no command surface left to open.
 vi.mock("@/landing/components/NavigationOverlay", () => ({
-  NavigationOverlay: ({ onCommandClick }: { onCommandClick: () => void }) => (
-    <button type="button" onClick={onCommandClick}>
-      Command
-    </button>
-  ),
+  NavigationOverlay: () => <nav data-testid="navigation-overlay" />,
 }));
 
 vi.mock("@/landing/scenes/HeroScene", () => ({ HeroScene: () => <div /> }));
@@ -117,49 +112,14 @@ describe("Phase F — route matrix", () => {
     }
   );
 
-  // One render per case rather than a loop over all four: mounting the full
-  // landing four times inside a single test blew the default budget on
-  // slower machines, so the suite failed on timing instead of behaviour.
-  //
-  // The explicit 20s budget is deliberate. A single mount of the composition
-  // costs ~2-3s in jsdom, and under full-suite CPU contention that exceeds the
-  // 5s default — this is a routing assertion, not a performance test, so the
-  // budget is raised rather than letting the gate flake.
-  const LANDING_MOUNT_TIMEOUT = 20000;
-  it.each(["/world", "/navigator", "/omni", "/evidence"])(
-    "opens the command surface from the landing while staying on / (via %s)",
-    async (route) => {
-      navigateSpy.mockClear();
-      const view = renderRouteMatrix("/");
-
-      await act(async () => {
-        screen.getByRole("button", { name: "Command" }).click();
-      });
-
-      // The click opens the command surface; navigation to preserved routes
-      // is handled by the launcher and is covered by CommandLauncher.test.tsx.
-      // Here we only verify the command surface opens without error.
-      expect(navigateSpy).not.toHaveBeenCalled();
-      view.unmount();
-    },
-    LANDING_MOUNT_TIMEOUT
-  );
-
-  it("keeps the command surface router-backed (no dead anchors)", async () => {
+  // SORL spec §14: the floating command launcher is removed from the
+  // landing. Preserved routes remain reachable via the surface links in
+  // NavigationOverlay and the Scene 01 SORL conversation dock.
+  it("renders no command launcher or floating chatbot on the landing", () => {
     renderRouteMatrix("/");
 
-    await act(async () => {
-      screen.getByRole("button", { name: "Command" }).click();
-    });
-
-    // Every shortcut must be a router-backed control, never an href="#".
-    // The launcher renders these as listbox options (role="option"), which is
-    // why they are queried by that role rather than as buttons.
-    // The tagName check below verifies they are actual <button> elements.
-    for (const route of ["/world", "/navigator", "/omni", "/evidence"]) {
-      const control = screen.getByRole("option", { name: route });
-      expect(control.tagName).toBe("BUTTON");
-      expect(control).not.toHaveAttribute("href", "#");
-    }
-  }, LANDING_MOUNT_TIMEOUT);
+    expect(screen.getByTestId("navigation-overlay")).toBeInTheDocument();
+    expect(screen.queryByTestId("command-launcher")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Command" })).not.toBeInTheDocument();
+  });
 });

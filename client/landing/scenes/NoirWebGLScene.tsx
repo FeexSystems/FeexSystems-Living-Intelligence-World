@@ -181,6 +181,12 @@ export function NoirWebGLScene() {
         </details>
       </div>
 
+      {/* Scope line — this is a preview projection; the full interactive
+          Spatial World (pan, inspect, evidence) lives at /world. */}
+      <p className="mt-6 text-center font-mono text-[9px] uppercase tracking-[0.2em] text-white/45">
+        Preview projection — click a node to inspect. The full interactive
+        galaxy lives at /world.
+      </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
         <Effect
           name="liquid-glass-cursor"
