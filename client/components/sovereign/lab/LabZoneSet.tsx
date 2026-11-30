@@ -4,6 +4,7 @@ import { FEEX_NOIR } from "../../../landing/config/noir";
 import { LAB_ZONES, zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
 import { LAB_ZONE_PROPS } from "../../../lib/lab/lab-manifest";
 import { LabZonePropsBoundary } from "./LabZoneProps";
+import { LabZoneAmbienceLayer } from "./LabZoneAmbience";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
 
 /**
@@ -220,6 +221,9 @@ export function LabZoneSet({
             ) : (
               <SignatureEquipment zone={z} />
             )}
+            {/* Spec §6: procedural atmosphere — particles + holo displays.
+                Prop-level motion is applied inside LabZoneProps. */}
+            <LabZoneAmbienceLayer zone={z} />
           </group>
         );
       })}

@@ -2,7 +2,6 @@
 
 import { NavigationOverlay } from "./components/NavigationOverlay";
 import { SoundscapeController } from "./components/SoundscapeController";
-import { CommandLauncher } from "./components/CommandLauncher";
 import { ScrollytellingManager } from "./components/ScrollytellingManager";
 
 import { SceneController } from "./cinematic/SceneController";
@@ -26,6 +25,7 @@ import { NoirCapabilitiesScene } from "./scenes/NoirCapabilitiesScene";
 import { Effect } from "./effects/EffectGate";
 import { playHyperiuxTransition } from "../components/effects/_lib/transition-router";
 import { HoloKaiProvider } from "../../src/context/HoloKaiContext";
+import { FeexLabProvider } from "./feex-lab/FeexLabContext";
 
 /**
  * Landing
@@ -34,8 +34,7 @@ import { HoloKaiProvider } from "../../src/context/HoloKaiContext";
  *
  * Responsibilities:
  * - register the ambient surfaces (navigation overlay, soundscape)
- * - own the command launcher open/closed state
- * - sequence the seven scenes and drive the scene controller
+ * - sequence the scenes and drive the scene controller
  * - warm cinematic assets without blocking first paint
  *
  * Out of scope by contract: this component does not define or derive any world
@@ -44,7 +43,6 @@ import { HoloKaiProvider } from "../../src/context/HoloKaiContext";
  */
 
 export function Landing() {
-  const [launcherOpen, setLauncherOpen] = useState(false);
   const [introDone, setIntroDone] = useState(false);
 
   // Safety net: GSAP's lagSmoothing can stretch the intro on heavily-loaded
@@ -57,6 +55,11 @@ export function Landing() {
     return () => window.clearTimeout(timer);
   }, [introDone]);
   const [activeIndex, setActiveIndex] = useState(0);
+  // Programmatic-scroll lock: while a scrubber/keyboard/resync jump is in
+  // flight, the FeexLab store sees only the TARGET step — intermediate
+  // scroll positions must not fire SET_STEP and flicker the LAB mode.
+  const [scrollTarget, setScrollTarget] = useState<number | null>(null);
+  const scrollTargetTimer = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null);
 
@@ -76,6 +79,22 @@ export function Landing() {
     setActiveIndex(observedIndex);
   }, [observedIndex]);
 
+  // Release the scroll lock once the observer confirms arrival at the
+  // target step; the timeout covers interrupted/jittered scrolls.
+  useEffect(() => {
+    if (scrollTarget != null && observedIndex === scrollTarget) {
+      setScrollTarget(null);
+      if (scrollTargetTimer.current) window.clearTimeout(scrollTargetTimer.current);
+    }
+  }, [observedIndex, scrollTarget]);
+
+  useEffect(
+    () => () => {
+      if (scrollTargetTimer.current) window.clearTimeout(scrollTargetTimer.current);
+    },
+    [],
+  );
+
   const handleSelectScene = useCallback((_id: SceneId, index: number) => {
     const container = scrollContainerRef.current;
     const sceneId = SCENE_IDS[index];
@@ -87,6 +106,9 @@ export function Landing() {
       block: "start",
     });
     setActiveIndex(index);
+    setScrollTarget(index);
+    if (scrollTargetTimer.current) window.clearTimeout(scrollTargetTimer.current);
+    scrollTargetTimer.current = window.setTimeout(() => setScrollTarget(null), 1500);
     // Cinematic block wipe covers the scroll jump, then reveals the new scene.
     if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       playHyperiuxTransition();
@@ -94,10 +116,13 @@ export function Landing() {
   }, []);
 
   return (
+    <FeexLabProvider
+      activeStep={scrollTarget != null ? scrollTarget + 1 : activeIndex + 1}
+    >
     <>
       <AssetPreloader activeIndex={activeIndex} />
 
-      <NavigationOverlay activeIndex={activeIndex} onCommandClick={() => setLauncherOpen(true)} />
+      <NavigationOverlay activeIndex={activeIndex} />
       <SoundscapeController />
       <SceneController activeIndex={activeIndex} onSelectScene={handleSelectScene} />
 
@@ -206,9 +231,8 @@ export function Landing() {
           );
         })()}
       </div>
-
-      <CommandLauncher open={launcherOpen} onClose={() => setLauncherOpen(false)} />
     </>
+    </FeexLabProvider>
   );
 }
 

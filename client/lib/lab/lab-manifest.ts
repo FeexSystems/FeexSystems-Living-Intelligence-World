@@ -22,10 +22,33 @@ import type { LabAssetEntry } from "./lab-contracts";
 import type { LabZoneId } from "./lab-zones";
 
 /**
- * Verified SHA-256 digests for tracked GLBs. Empty until Gate 5 sign-off
- * writes digests; an empty map is the honest state, not a placeholder hash.
+ * Verified SHA-256 digests, computed over file bytes 2026-11-28
+ * (node:crypto sha256, cross-checked with certutil). Keys match
+ * LAB_ASSET_FILES asset ids plus the character entries. A digest here
+ * records that the bytes were hashed and inspected — it is not by
+ * itself a visual/quality approval.
  */
-export const LAB_ASSET_SHA256: Record<string, string> = {};
+export const LAB_ASSET_SHA256: Record<string, string> = {
+  "sorl-cmd-console": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
+  "sorl-evidence-wall": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
+  "sorl-workstation": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
+  "sorl-humanoid-platform": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
+  "sorl-calibration-rig": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
+  "sorl-robotic-arm": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
+  "sorl-sim-platform": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
+  "sorl-server-rack": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
+  "sorl-lab-bench": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
+  "sorl-lab-instrument": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
+  "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
+  "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
+  "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+  "feex-character-avatarsdk-animated": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+  "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
+  "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
+  "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
+  "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
+  "Xbot": "002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc78ec36c3ba5",
+};
 
 /** Runtime shell GLB. Procedural (`LabEnvironment`) is the shipped fallback. */
 export const LAB_SHELL_MODEL = {
@@ -78,10 +101,14 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
   },
   humanoid: {
     id: "humanoid",
-    // No validated MetaHuman/SORL web export has landed ⇒ null, so evidence
-    // stays honest (SIMULATED rollback in lab-world-model).
-    src: null,
-    sha256: LAB_ASSET_SHA256.humanoid,
+    // Active runtime character: AvatarSDK MetaPerson persona retargeted to
+    // the contract rig (17 clips, 73 joints incl. fingers, 84 morphs).
+    // Binary-inspected 2026-11-28 (skeleton/clips/morphs enumerated,
+    // sha256 recorded) — see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
+    // NOTE: three clips (Explain/Aware/Point) show raised-arm deviation
+    // in the pose audit — visual review still pending before "approved".
+    src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
+    sha256: LAB_ASSET_SHA256["feex-character-avatarsdk-animated"],
   },
 };
 

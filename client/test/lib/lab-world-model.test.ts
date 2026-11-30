@@ -44,11 +44,11 @@ describe("lab-world-model projection", () => {
     }
   });
 
-  it("character evidence is marked SIMULATED for the rollback GLB", () => {
+  it("character evidence is CANONICAL for the rigged AvatarSDK GLB", () => {
     const ref = getLabCharacterEvidence();
     expect(ref.kind).toBe("asset");
-    expect(ref.evidenceClass).toBe("SIMULATED");
-    expect(ref.verified).toBe(false);
+    expect(ref.evidenceClass).toBe("CANONICAL");
+    expect(ref.verified).toBe(true);
   });
 
   it("registry revision is deterministic and not stale at baseline", () => {
