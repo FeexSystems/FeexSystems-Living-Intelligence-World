@@ -61,8 +61,8 @@ describe("Agent skill import policy", () => {
       truncated: false,
       tree: [
         { path: "skills/demo", type: "tree", mode: "040000" },
-        { path: "skills/demo/SKILL.md", type: "blob", mode: "100644", sha: gitBlob(skill) },
-        { path: "skills/demo/LICENSE", type: "blob", mode: "100644", sha: gitBlob(license) },
+        { path: "skills/demo/SKILL.md", type: "blob", mode: "100644", sha: gitBlob(skill), size: skill.length },
+        { path: "skills/demo/LICENSE", type: "blob", mode: "100644", sha: gitBlob(license), size: license.length },
       ],
     };
     const fetchImpl = async (url: string) => {
@@ -107,9 +107,9 @@ describe("Agent skill import policy", () => {
       truncated: false,
       tree: [
         { path: "skills/demo", type: "tree", mode: "040000" },
-        { path: "skills/demo/SKILL.md", type: "blob", mode: "100644", sha: "1".repeat(40) },
-        { path: "skills/demo/LICENSE", type: "blob", mode: "100644", sha: "2".repeat(40) },
-        { path: "skills/demo/link", type: "blob", mode: "120000", sha: "3".repeat(40) },
+        { path: "skills/demo/SKILL.md", type: "blob", mode: "100644", sha: "1".repeat(40), size: 12 },
+        { path: "skills/demo/LICENSE", type: "blob", mode: "100644", sha: "2".repeat(40), size: 5 },
+        { path: "skills/demo/link", type: "blob", mode: "120000", sha: "3".repeat(40), size: 4 },
       ],
     };
     const fetchImpl = async () => response(tree);
