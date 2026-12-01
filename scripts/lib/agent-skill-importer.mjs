@@ -88,6 +88,7 @@ export async function collectSkillPackage(input, options = {}) {
 
   for (const entry of entries) {
     normalizePackagePath(entry.path);
+    if (entry.type === "tree") continue;
     if (entry.type === "commit" || entry.mode === "120000" || entry.mode === "160000") {
       throw new Error(`Package contains a symlink or submodule and requires manual review: ${entry.path}`);
     }
@@ -143,7 +144,8 @@ export async function stageSkillPackage(packageData, options = {}) {
   if (options.existsCheck && await options.existsCheck(destination)) {
     throw new Error(`Staging destination already exists: ${destination}`);
   }
-  await mkdir(destination, { recursive: true });
+  await mkdir(root, { recursive: true });
+  await mkdir(destination, { recursive: false });
   for (const file of packageData.files) {
     const target = safeDestination(destination, file.path);
     await mkdir(path.dirname(target), { recursive: true });
