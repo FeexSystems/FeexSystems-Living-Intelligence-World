@@ -82,6 +82,11 @@ export async function collectSkillPackage(input, options = {}) {
   const selected = entries.filter(entry => entry.type === "blob");
   if (selected.length === 0) throw new Error("Selected skill package contains no files");
   if (selected.length > limits.files) throw new Error(`Package exceeds file limit (${limits.files})`);
+  const declaredBytes = selected.reduce((sum, entry) => {
+    if (!Number.isSafeInteger(entry.size) || entry.size < 0) throw new Error(`Package entry has no valid declared size: ${entry.path}`);
+    return sum + entry.size;
+  }, 0);
+  if (declaredBytes > limits.bytes) throw new Error(`Package exceeds byte limit (${limits.bytes}) before blob retrieval`);
 
   const byPath = new Map(selected.map(entry => [entry.path, entry]));
   if (!byPath.has(request.skillPath)) throw new Error("SKILL.md was not found at the pinned commit");
@@ -109,6 +114,7 @@ export async function collectSkillPackage(input, options = {}) {
       throw new Error(`Unsupported Git blob encoding for ${entry.path}`);
     }
     const bytes = Buffer.from(blob.content.replace(/\s/g, ""), "base64");
+    if (bytes.length !== entry.size) throw new Error(`Blob size mismatch for ${entry.path}`);
     const sha256 = verifyGitBlob(bytes, entry.sha);
     totalBytes += bytes.length;
     if (totalBytes > limits.bytes) throw new Error(`Package exceeds byte limit (${limits.bytes})`);
