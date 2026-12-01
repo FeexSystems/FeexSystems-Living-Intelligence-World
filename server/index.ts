@@ -45,6 +45,7 @@ import farmRoutes from "./routes/farm";
 import knowledgeRoutes from "./routes/knowledge";
 import mcpRoutes from "./routes/mcp";
 import bqRemoteRoutes from "./routes/bq-remote";
+import executionRoutes from "./routes/execution";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
 import { monitoringService } from "./lib/monitoring/monitoring.service";
 import { setupSwagger } from "./lib/docs/swagger";
@@ -219,6 +220,9 @@ app.use("/api/robotics", roboticsRoutes);
   app.use("/api/knowledge", knowledgeRoutes);
 app.use("/api/mcp", mcpRoutes);
   app.use("/api/errors", errorReportingRoutes);
+  // Phase 1 E2B execution fabric: authenticated, allowlisted profiles only.
+  // Disabled unless E2B_EXECUTION_ENABLED=true and E2B_API_KEY are provisioned.
+  app.use("/api/execution", executionRoutes);
 
   // API documentation — available in dev always, in prod only if ENABLE_DOCS=true
   // Accessible at GET /api/docs  (Swagger UI)

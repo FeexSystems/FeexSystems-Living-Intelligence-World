@@ -1,6 +1,6 @@
 # E2B Execution Fabric — Architecture Audit and Integration Plan
 
-**Status:** Design/audit only; no runtime integration is enabled.  
+**Status:** Phase 1 implemented server-side and disabled by default; no live sandbox has been created.  
 **Target repository:** `FeexSystems/FeexSystems-Living-Intelligence-World`  
 **Branch:** `docs/e2b-execution-fabric-audit`
 
@@ -118,6 +118,18 @@ Responsibilities:
 - Evaluate `@e2b/code-interpreter` only for persistent analytical Python contexts.
 - Add templates, persistence and multi-agent concurrency only after measured usage justifies the added complexity and cost.
 
+### Phase 1 implementation status
+
+Phase 1 landed as a server-side slice only:
+
+- `server/lib/services/e2b-execution.service.ts` — adapter with an injectable client boundary (`E2BSandboxFactory`), one fixed read-only profile (`sandbox-inspect`), sandbox/command/output ceilings, in-process concurrency and hourly run limits, normalized `succeeded | failed | timeout | provider_error` results, credential redaction, and best-effort sandbox cleanup.
+- `server/routes/execution.ts` — `GET /api/execution/health` (non-secret readiness, never creates a sandbox) and `POST /api/execution/run` (authenticated, rate-limited, accepts a profile name and nothing else). Mounted at `/api/execution`.
+- Configuration: `E2B_EXECUTION_ENABLED` (default `false`), `E2B_API_KEY`, `E2B_EXECUTION_MAX_RUNS_PER_HOUR` (default 10), `E2B_EXECUTION_MAX_CONCURRENT` (default 1).
+- Unit tests exercise the adapter through a mocked factory; no test requires a live E2B account.
+- `scripts/e2b-live-smoke.ts` (`npm run smoke:e2b`) is the opt-in live smoke test. It refuses to run unless `E2B_API_KEY` is provisioned server-side **and** `E2B_LIVE_SMOKE=true` is set, creates exactly one sandbox, runs only the fixed `sandbox-inspect` profile, prints the normalized result and exits non-zero on any mismatch. It never prints, logs or forwards the key.
+
+Execution remains off until the workspace spending cap and the opt-in live smoke test are in place. No browser code, desktop automation, code interpreter, arbitrary command execution or repository write path was added.
+
 ## 7. Initial proof-of-concept acceptance criteria
 
 - Missing E2B configuration produces a clear, non-secret diagnostic and does not break server startup.
@@ -133,11 +145,12 @@ Responsibilities:
 
 ## 8. Current blockers / unknowns
 
-- The E2B API key is not available to this repository audit; no live sandbox has been created.
-- The promotional email states USD 100.00 expires at 2027-01-01 00:00 UTC. Actual eligible usage and current pricing must be confirmed in the console.
+- Phase 0 credit presence is confirmed: the owner's E2B email (2026-12-01) states the Personal Workspace holds USD 100.00 of credits expiring 2027-01-01 00:00 UTC. Eligible usage, current pricing and credit exclusions still need confirmation in the E2B Console.
+- No workspace-level spending cap or usage alert has been confirmed yet. Phase 0 is therefore still open on the budget-alert item.
+- The E2B API key has not reached the server environment used for the audit; no live sandbox has been created and the smoke test has not been run.
 - The current E2B documentation should be rechecked at implementation time for exact SDK signatures, sandbox lifecycle methods, templates, networking and pricing. The docs explicitly recommend their live documentation/MCP over remembered signatures.
-- No E2B package has been added and no application runtime behavior has been changed in this design-only branch.
+- The `e2b` SDK is declared as a server dependency, but no live smoke test has run and the feature flag remains `false` in the committed templates.
 
 ## 9. Recommended next gate
 
-Approve Phase 0 readiness, then implement Phase 1 on a dedicated feature branch. Do not deploy to production, change the canonical World Model, or enable sandbox command execution until security tests and the live smoke test pass.
+Confirm the remaining Phase 0 items in the E2B Console (plan limits, pricing, budget alert) and run the opt-in live smoke test (`E2B_LIVE_SMOKE=true npm run smoke:e2b`) against the provisioned key before enabling `E2B_EXECUTION_ENABLED`. Do not deploy to production, change the canonical World Model, or widen the command surface until that smoke test and the security tests pass.
