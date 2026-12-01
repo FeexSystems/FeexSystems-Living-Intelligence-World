@@ -27,7 +27,15 @@
       "integrationClass": "PORTABLE_SKILLS",
       "securityClass": "INSTRUCTION_AND_OPTIONAL_SCRIPT",
       "disposition": "CANDIDATE_AFTER_PATH_LEVEL_REVIEW",
-      "candidateAreas": ["docx", "pdf", "pptx", "xlsx", "mcp-builder", "skill-creator", "webapp-testing"]
+      "candidateAreas": [
+        "docx",
+        "pdf",
+        "pptx",
+        "xlsx",
+        "mcp-builder",
+        "skill-creator",
+        "webapp-testing"
+      ]
     },
     {
       "id": "anthropic-knowledge-work-plugins",
@@ -45,7 +53,15 @@
       "integrationClass": "ROLE_BASED_PLUGIN_BUNDLES",
       "securityClass": "SKILLS_CONNECTORS_COMMANDS_AND_SUBAGENTS",
       "disposition": "CATALOG_AND_REVIEW_BEFORE_ENABLEMENT",
-      "candidateAreas": ["engineering", "product-management", "sales", "marketing", "finance", "legal", "operations"]
+      "candidateAreas": [
+        "engineering",
+        "product-management",
+        "sales",
+        "marketing",
+        "finance",
+        "legal",
+        "operations"
+      ]
     },
     {
       "id": "vercel-agent-skills",
@@ -63,7 +79,13 @@
       "integrationClass": "PORTABLE_ENGINEERING_SKILLS",
       "securityClass": "INSTRUCTION_AND_OPTIONAL_SCRIPT",
       "disposition": "REFERENCE_ONLY_UNTIL_LICENSE_CONFIRMED",
-      "candidateAreas": ["react-best-practices", "web-design-guidelines", "composition-patterns", "vercel-optimize", "deploy-to-vercel"]
+      "candidateAreas": [
+        "react-best-practices",
+        "web-design-guidelines",
+        "composition-patterns",
+        "vercel-optimize",
+        "deploy-to-vercel"
+      ]
     },
     {
       "id": "huggingface-skills",
@@ -81,7 +103,13 @@
       "integrationClass": "PORTABLE_ML_SKILLS_AND_PLUGIN",
       "securityClass": "INSTRUCTION_CLI_AND_REMOTE_JOBS",
       "disposition": "CANDIDATE_AFTER_DEPENDENCY_AND_CREDENTIAL_REVIEW",
-      "candidateAreas": ["hf-cli", "huggingface-datasets", "huggingface-spaces", "train-sentence-transformers", "transformers-js"]
+      "candidateAreas": [
+        "hf-cli",
+        "huggingface-datasets",
+        "huggingface-spaces",
+        "train-sentence-transformers",
+        "transformers-js"
+      ]
     },
     {
       "id": "openai-codex-plugins",
@@ -99,7 +127,16 @@
       "integrationClass": "CODEX_PLUGIN_MARKETPLACE",
       "securityClass": "PLUGIN_MANIFESTS_SKILLS_MCP_AND_COMMANDS",
       "disposition": "CATALOG_ONLY_UNTIL_EACH_PLUGIN_REVIEWED",
-      "candidateAreas": ["figma", "github", "notion", "supabase", "vercel", "sentry", "stripe", "temporal"]
+      "candidateAreas": [
+        "figma",
+        "github",
+        "notion",
+        "supabase",
+        "vercel",
+        "sentry",
+        "stripe",
+        "temporal"
+      ]
     },
     {
       "id": "nvidia-skills",
@@ -108,7 +145,7 @@
       "ref": "main",
       "commit": "b3d4dff4fb18e563b35a736b7b8638917f6e1975",
       "skillMdCount": 649,
-      "pluginPackageCount": 4,
+      "pluginPackageCount": 6,
       "license": {
         "status": "DUAL_ROOT_AND_PER_PATH_NOTICES",
         "rootLicense": "Apache-2.0 AND CC-BY-4.0",
@@ -117,7 +154,14 @@
       "integrationClass": "PHYSICAL_AI_SKILLS_AND_PLUGINS",
       "securityClass": "INSTRUCTION_SCRIPTS_MODELS_AND_PLATFORM_TOOLS",
       "disposition": "CANDIDATE_AFTER_PER_PATH_NOTICE_AND_HARDWARE_REVIEW",
-      "candidateAreas": ["robotics", "Isaac", "Omniverse", "CUDA", "RAG", "Physical AI"]
+      "candidateAreas": [
+        "robotics",
+        "Isaac",
+        "Omniverse",
+        "CUDA",
+        "RAG",
+        "Physical AI"
+      ]
     },
     {
       "id": "cloudflare-skills",
@@ -135,7 +179,14 @@
       "integrationClass": "PORTABLE_EDGE_PLATFORM_SKILLS_AND_PLUGIN",
       "securityClass": "INSTRUCTION_CLI_MCP_AND_DEPLOYMENT",
       "disposition": "CANDIDATE_AFTER_PLATFORM_AND_CREDENTIAL_REVIEW",
-      "candidateAreas": ["agents-sdk", "workers-development", "workers-best-practices", "durable-objects", "ai-gateway", "vectorize"]
+      "candidateAreas": [
+        "agents-sdk",
+        "workers-development",
+        "workers-best-practices",
+        "durable-objects",
+        "ai-gateway",
+        "vectorize"
+      ]
     },
     {
       "id": "microsoft-skills",
@@ -153,7 +204,12 @@
       "integrationClass": "AZURE_AND_FOUNDRY_SKILLS_AND_PLUGINS",
       "securityClass": "INSTRUCTION_CLI_MCP_AND_CLOUD_OPERATIONS",
       "disposition": "CATALOG_AND_REVIEW_BEFORE_ENABLEMENT",
-      "candidateAreas": ["Azure SDKs", "Azure AI Foundry", "Azure operations", "MCP"]
+      "candidateAreas": [
+        "Azure SDKs",
+        "Azure AI Foundry",
+        "Azure operations",
+        "MCP"
+      ]
     },
     {
       "id": "aws-cli-agent-orchestrator",
@@ -162,7 +218,7 @@
       "ref": "main",
       "commit": "26b4ae615c202d9987ebf483a563d3aa0c69a977",
       "skillMdCount": 66,
-      "pluginPackageCount": 4,
+      "pluginPackageCount": 5,
       "license": {
         "status": "ROOT_LICENSE",
         "rootLicense": "Apache-2.0",
@@ -171,7 +227,12 @@
       "integrationClass": "LOCAL_CLI_AGENT_ORCHESTRATOR",
       "securityClass": "LOCAL_PROCESS_AND_TERMINAL_EXECUTION",
       "disposition": "OPTIONAL_DEVELOPER_ADAPTER_NOT_PRIMARY_ORCHESTRATOR",
-      "candidateAreas": ["supervisor-worker protocol", "session management", "agent routing", "provider adapters"]
+      "candidateAreas": [
+        "supervisor-worker protocol",
+        "session management",
+        "agent routing",
+        "provider adapters"
+      ]
     }
   ]
 }
