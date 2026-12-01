@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 
 const API = "https://api.github.com";
 const DEFAULT_LIMITS = { files: 250, bytes: 10 * 1024 * 1024 };
@@ -148,6 +148,13 @@ export async function stageSkillPackage(packageData, options = {}) {
     throw new Error(`Staging destination already exists: ${destination}`);
   }
   await mkdir(root, { recursive: true });
+  try {
+    await lstat(destination);
+    throw new Error(`Staging destination already exists: ${destination}`);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code !== "ENOENT") throw error;
+    if (error instanceof Error && error.message.startsWith("Staging destination already exists:")) throw error;
+  }
   const temporary = await mkdtemp(path.join(root, `.${packageData.request.slug}.tmp-`));
   try {
     for (const file of packageData.files) {
