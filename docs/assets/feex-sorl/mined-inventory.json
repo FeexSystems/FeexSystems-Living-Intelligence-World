@@ -1,0 +1,1545 @@
+{
+  "schema": "feex-sorl.mined-inventory/1",
+  "generatedAt": "2026-12-01T07:08:08.885Z",
+  "source": "scripts/mine-feex-sorl-assets.mjs",
+  "summary": {
+    "glbCount": 16,
+    "characterBytes": 14693172,
+    "characterMegabytes": 14.01,
+    "zonePropBytes": 6326688,
+    "zonePropMegabytes": 6.03,
+    "activeCharacter": [
+      "feex-character-avatarsdk"
+    ],
+    "digestMatches": 16,
+    "digestDeclaredKeys": 19,
+    "unresolvedDeclarations": 0,
+    "orphanDigests": [
+      "feex-sorl-humanoid-bay-avatar",
+      "feex-sorl-humanoid-bay-avatar-contract",
+      "Xbot"
+    ],
+    "unregisteredGlbCount": 2,
+    "unregisteredGlbMegabytes": 36.46,
+    "evidenceEntries": 2,
+    "evidenceResolvableToBytes": 1,
+    "placementCount": 15,
+    "registryParseProblems": 0
+  },
+  "registryParse": {
+    "source": "client/lib/lab/lab-manifest.ts",
+    "parsed": {
+      "digests": 19,
+      "characterAssets": 3,
+      "assetFiles": 13,
+      "zoneAssets": 7,
+      "evidenceEntries": 2,
+      "placements": 15
+    },
+    "problems": []
+  },
+  "characters": [
+    {
+      "id": "feex-character-avatarsdk",
+      "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
+      "kind": "avatarsdk-candidate",
+      "active": true,
+      "digestKey": "feex-character-avatarsdk-animated",
+      "exists": true,
+      "declaredSha256": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+      "digestMatch": true,
+      "bytes": 13533032,
+      "sha256": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "KHR_draco_mesh_compression"
+      ],
+      "meshes": 11,
+      "materials": 11,
+      "textures": 24,
+      "skins": 1,
+      "joints": 73,
+      "animations": [
+        "Death",
+        "Sit",
+        "Dance",
+        "Explain",
+        "Aware",
+        "Speak",
+        "Point",
+        "Inspect",
+        "Think",
+        "Listen",
+        "Sneak",
+        "Run",
+        "Walk",
+        "Idle",
+        "Acknowledge",
+        "Unavailable",
+        "HeadShake"
+      ],
+      "clipCount": 17,
+      "morphTargetCount": 84,
+      "morphNames": [
+        "browDownLeft",
+        "browDownRight",
+        "browInnerUp",
+        "browOuterUpLeft",
+        "browOuterUpRight",
+        "cheekSquintLeft",
+        "cheekSquintRight",
+        "eyeBlinkLeft",
+        "eyeBlinkRight",
+        "eyeLookDownLeft",
+        "eyeLookDownRight",
+        "eyeLookInLeft",
+        "eyeLookInRight",
+        "eyeLookOutLeft",
+        "eyeLookOutRight",
+        "eyeLookUpLeft",
+        "eyeLookUpRight",
+        "eyeSquintLeft",
+        "eyeSquintRight",
+        "eyeWideLeft",
+        "eyeWideRight",
+        "mouthDimpleLeft",
+        "mouthDimpleRight",
+        "mouthLeft",
+        "mouthRight",
+        "mouthSmileLeft",
+        "mouthSmileRight",
+        "noseSneerLeft",
+        "noseSneerRight",
+        "cheekPuff",
+        "jawForward",
+        "jawLeft",
+        "jawOpen",
+        "jawRight",
+        "mouthClose",
+        "mouthFrownLeft",
+        "mouthFrownRight",
+        "mouthFunnel",
+        "mouthLowerDownLeft",
+        "mouthLowerDownRight",
+        "mouthPressLeft",
+        "mouthPressRight",
+        "mouthPucker",
+        "mouthRollLower",
+        "mouthRollUpper",
+        "mouthShrugLower",
+        "mouthShrugUpper",
+        "mouthStretchLeft",
+        "mouthStretchRight",
+        "mouthUpperUpLeft",
+        "mouthUpperUpRight"
+      ],
+      "morphNameConvention": "camelCase",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 11,
+          "missing": []
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [],
+          "pass": true
+        }
+      }
+    },
+    {
+      "id": "feex-sovereign-synthetic",
+      "src": "/models/feex-sovereign-synthetic.glb",
+      "kind": "rollback-synthetic",
+      "active": false,
+      "digestKey": "feex-sovereign-synthetic",
+      "exists": true,
+      "declaredSha256": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
+      "digestMatch": true,
+      "bytes": 336276,
+      "sha256": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
+      "generator": "Khronos glTF Blender I/O v4.5.51",
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ],
+      "meshes": 43,
+      "materials": 5,
+      "textures": 1,
+      "skins": 1,
+      "joints": 17,
+      "animations": [
+        "Idle",
+        "Explain",
+        "Aware",
+        "Acknowledge",
+        "Listen",
+        "Think",
+        "Inspect",
+        "Point",
+        "Walk",
+        "Speak",
+        "Unavailable"
+      ],
+      "clipCount": 11,
+      "morphTargetCount": 12,
+      "morphNames": [
+        "BrowInnerUp",
+        "BrowDownLeft",
+        "BrowDownRight",
+        "JawOpen",
+        "MouthSmileLeft",
+        "MouthSmileRight",
+        "EyeBlinkLeft",
+        "EyeBlinkRight",
+        "EyeLookUpLeft",
+        "EyeLookDownLeft",
+        "EyeLookUpRight",
+        "EyeLookDownRight"
+      ],
+      "morphNameConvention": "PascalCase",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 11,
+          "missing": []
+        },
+        "morphsStrict": {
+          "missing": [],
+          "pass": true
+        },
+        "morphsCorrected": {
+          "missing": [],
+          "pass": true
+        }
+      }
+    },
+    {
+      "id": "feex-character-tripo",
+      "src": "/models/feex-sorl/character/feex-character-contract.glb",
+      "kind": "tripo-candidate",
+      "active": false,
+      "digestKey": "feex-character-contract",
+      "exists": true,
+      "declaredSha256": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
+      "digestMatch": true,
+      "bytes": 823864,
+      "sha256": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
+      "generator": "Khronos glTF Blender I/O v4.5.51",
+      "extensions": [],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 1,
+      "joints": 19,
+      "animations": [
+        "Idle",
+        "Aware",
+        "Acknowledge",
+        "Explain",
+        "Listen",
+        "Think",
+        "Inspect",
+        "Point",
+        "Walk",
+        "Speak",
+        "Unavailable"
+      ],
+      "clipCount": 11,
+      "morphTargetCount": 12,
+      "morphNames": [
+        "EyeBlinkLeft",
+        "EyeBlinkRight",
+        "EyeLookUpLeft",
+        "EyeLookDownLeft",
+        "EyeLookUpRight",
+        "EyeLookDownRight",
+        "JawOpen",
+        "MouthSmileLeft",
+        "MouthSmileRight",
+        "BrowInnerUp",
+        "BrowDownLeft",
+        "BrowDownRight"
+      ],
+      "morphNameConvention": "PascalCase",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 11,
+          "missing": []
+        },
+        "morphsStrict": {
+          "missing": [],
+          "pass": true
+        },
+        "morphsCorrected": {
+          "missing": [],
+          "pass": true
+        }
+      }
+    }
+  ],
+  "zoneProps": [
+    {
+      "id": "sorl-cmd-console",
+      "src": "/models/feex-sorl/command-centre/sorl-cmd-console.glb",
+      "targetSize": 2.2,
+      "signatureZones": [
+        "command-centre"
+      ],
+      "placements": [
+        "command-centre"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-cmd-console",
+      "exists": true,
+      "declaredSha256": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
+      "digestMatch": true,
+      "bytes": 189972,
+      "sha256": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-evidence-wall",
+      "src": "/models/feex-sorl/command-centre/sorl-evidence-wall.glb",
+      "targetSize": 4.5,
+      "signatureZones": [],
+      "placements": [
+        "command-centre"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-evidence-wall",
+      "exists": true,
+      "declaredSha256": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
+      "digestMatch": true,
+      "bytes": 657060,
+      "sha256": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-workstation",
+      "src": "/models/feex-sorl/command-centre/sorl-workstation.glb",
+      "targetSize": 1.6,
+      "signatureZones": [],
+      "placements": [
+        "command-centre"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-workstation",
+      "exists": true,
+      "declaredSha256": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
+      "digestMatch": true,
+      "bytes": 528000,
+      "sha256": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-humanoid-platform",
+      "src": "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb",
+      "targetSize": 2.6,
+      "signatureZones": [
+        "humanoid-bay"
+      ],
+      "placements": [
+        "humanoid-bay"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-humanoid-platform",
+      "exists": true,
+      "declaredSha256": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
+      "digestMatch": true,
+      "bytes": 536560,
+      "sha256": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-calibration-rig",
+      "src": "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb",
+      "targetSize": 2.4,
+      "signatureZones": [],
+      "placements": [
+        "humanoid-bay"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-calibration-rig",
+      "exists": true,
+      "declaredSha256": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
+      "digestMatch": true,
+      "bytes": 548072,
+      "sha256": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-robotic-arm",
+      "src": "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb",
+      "targetSize": 1.6,
+      "signatureZones": [],
+      "placements": [
+        "robotics-sim"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-robotic-arm",
+      "exists": true,
+      "declaredSha256": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
+      "digestMatch": true,
+      "bytes": 566480,
+      "sha256": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-sim-platform",
+      "src": "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb",
+      "targetSize": 3.2,
+      "signatureZones": [
+        "robotics-sim"
+      ],
+      "placements": [
+        "robotics-sim"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-sim-platform",
+      "exists": true,
+      "declaredSha256": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
+      "digestMatch": true,
+      "bytes": 565056,
+      "sha256": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-server-rack",
+      "src": "/models/feex-sorl/ai-research/sorl-server-rack.glb",
+      "targetSize": 2.2,
+      "signatureZones": [
+        "ai-research"
+      ],
+      "placements": [
+        "ai-research",
+        "ai-research",
+        "ai-research"
+      ],
+      "placementCount": 3,
+      "digestKey": "sorl-server-rack",
+      "exists": true,
+      "declaredSha256": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
+      "digestMatch": true,
+      "bytes": 537564,
+      "sha256": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-lab-bench",
+      "src": "/models/feex-sorl/bio-research/sorl-lab-bench.glb",
+      "targetSize": 2.4,
+      "signatureZones": [
+        "bio-research"
+      ],
+      "placements": [
+        "bio-research"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-lab-bench",
+      "exists": true,
+      "declaredSha256": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
+      "digestMatch": true,
+      "bytes": 500608,
+      "sha256": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-lab-instrument",
+      "src": "/models/feex-sorl/bio-research/sorl-lab-instrument.glb",
+      "targetSize": 0.8,
+      "signatureZones": [],
+      "placements": [
+        "bio-research"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-lab-instrument",
+      "exists": true,
+      "declaredSha256": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
+      "digestMatch": true,
+      "bytes": 549176,
+      "sha256": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-sample-storage",
+      "src": "/models/feex-sorl/bio-research/sorl-sample-storage.glb",
+      "targetSize": 2,
+      "signatureZones": [],
+      "placements": [
+        "bio-research"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-sample-storage",
+      "exists": true,
+      "declaredSha256": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
+      "digestMatch": true,
+      "bytes": 498084,
+      "sha256": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-fab-bench",
+      "src": "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb",
+      "targetSize": 2.4,
+      "signatureZones": [
+        "engineering-workshop"
+      ],
+      "placements": [
+        "engineering-workshop"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-fab-bench",
+      "exists": true,
+      "declaredSha256": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
+      "digestMatch": true,
+      "bytes": 525652,
+      "sha256": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
+      "generator": "glTF-Transform v4.5.1",
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "meshes": 1,
+      "materials": 1,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    },
+    {
+      "id": "sorl-observation-deck",
+      "src": "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb",
+      "targetSize": 24,
+      "signatureZones": [
+        "observation-gallery"
+      ],
+      "placements": [
+        "observation-gallery"
+      ],
+      "placementCount": 1,
+      "digestKey": "sorl-observation-deck",
+      "exists": true,
+      "declaredSha256": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+      "digestMatch": true,
+      "bytes": 124404,
+      "sha256": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+      "generator": "Khronos glTF Blender I/O v4.5.51",
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ],
+      "meshes": 65,
+      "materials": 7,
+      "textures": 0,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "clipCount": 0,
+      "morphTargetCount": 0,
+      "morphNames": [],
+      "morphNameConvention": "none",
+      "gate": {
+        "clips": {
+          "required": 11,
+          "present": 0,
+          "missing": [
+            "Idle",
+            "Aware",
+            "Listen",
+            "Think",
+            "Acknowledge",
+            "Explain",
+            "Inspect",
+            "Point",
+            "Walk",
+            "Speak",
+            "Unavailable"
+          ]
+        },
+        "morphsStrict": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        },
+        "morphsCorrected": {
+          "missing": [
+            "EyeBlinkLeft",
+            "EyeBlinkRight",
+            "JawOpen",
+            "MouthSmileLeft",
+            "MouthSmileRight",
+            "BrowInnerUp",
+            "BrowDownLeft",
+            "BrowDownRight",
+            "EyeLookUpLeft",
+            "EyeLookDownLeft",
+            "EyeLookUpRight",
+            "EyeLookDownRight"
+          ],
+          "pass": false
+        }
+      }
+    }
+  ],
+  "placements": [
+    {
+      "asset": "sorl-cmd-console",
+      "zone": "command-centre",
+      "index": 0
+    },
+    {
+      "asset": "sorl-evidence-wall",
+      "zone": "command-centre",
+      "index": 1
+    },
+    {
+      "asset": "sorl-workstation",
+      "zone": "command-centre",
+      "index": 2
+    },
+    {
+      "asset": "sorl-humanoid-platform",
+      "zone": "humanoid-bay",
+      "index": 0
+    },
+    {
+      "asset": "sorl-calibration-rig",
+      "zone": "humanoid-bay",
+      "index": 1
+    },
+    {
+      "asset": "sorl-robotic-arm",
+      "zone": "robotics-sim",
+      "index": 0
+    },
+    {
+      "asset": "sorl-sim-platform",
+      "zone": "robotics-sim",
+      "index": 1
+    },
+    {
+      "asset": "sorl-server-rack",
+      "zone": "ai-research",
+      "index": 0
+    },
+    {
+      "asset": "sorl-server-rack",
+      "zone": "ai-research",
+      "index": 1
+    },
+    {
+      "asset": "sorl-server-rack",
+      "zone": "ai-research",
+      "index": 2
+    },
+    {
+      "asset": "sorl-lab-bench",
+      "zone": "bio-research",
+      "index": 0
+    },
+    {
+      "asset": "sorl-lab-instrument",
+      "zone": "bio-research",
+      "index": 1
+    },
+    {
+      "asset": "sorl-sample-storage",
+      "zone": "bio-research",
+      "index": 2
+    },
+    {
+      "asset": "sorl-fab-bench",
+      "zone": "engineering-workshop",
+      "index": 0
+    },
+    {
+      "asset": "sorl-observation-deck",
+      "zone": "observation-gallery",
+      "index": 0
+    }
+  ],
+  "unregisteredGlbs": [
+    {
+      "path": "models/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",
+      "bytes": 20037536
+    },
+    {
+      "path": "models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+      "bytes": 18191040
+    }
+  ],
+  "zoneBindings": {
+    "command-centre": "sorl-cmd-console",
+    "humanoid-bay": "sorl-humanoid-platform",
+    "robotics-sim": "sorl-sim-platform",
+    "ai-research": "sorl-server-rack",
+    "bio-research": "sorl-lab-bench",
+    "engineering-workshop": "sorl-fab-bench",
+    "observation-gallery": "sorl-observation-deck"
+  },
+  "evidenceEntries": {
+    "declared": [
+      {
+        "key": "lab_shell",
+        "id": "lab_shell",
+        "src": "computed: LAB_SHELL_MODEL.tracked ? LAB_SHELL_MODEL.src : null"
+      },
+      {
+        "key": "humanoid",
+        "id": "humanoid",
+        "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb"
+      }
+    ],
+    "resolvableToBytes": [
+      {
+        "key": "humanoid",
+        "id": "humanoid",
+        "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb"
+      }
+    ]
+  },
+  "provenance": {
+    "digests": {
+      "sorl-cmd-console": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
+      "sorl-evidence-wall": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
+      "sorl-workstation": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
+      "sorl-humanoid-platform": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
+      "sorl-calibration-rig": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
+      "sorl-robotic-arm": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
+      "sorl-sim-platform": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
+      "sorl-server-rack": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
+      "sorl-lab-bench": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
+      "sorl-lab-instrument": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
+      "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
+      "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
+      "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+      "feex-character-avatarsdk-animated": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+      "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
+      "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
+      "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
+      "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
+      "Xbot": "002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc78ec36c3ba5"
+    },
+    "mismatches": []
+  }
+}
