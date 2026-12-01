@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 
 const API = "https://api.github.com";
 const DEFAULT_LIMITS = { files: 250, bytes: 10 * 1024 * 1024 };
@@ -16,6 +16,7 @@ export function validateImportRequest(input) {
   const skillPath = normalizePackagePath(input.skillPath);
   if (path.posix.basename(skillPath) !== "SKILL.md") throw new Error("skillPath must end in SKILL.md");
   const packageRoot = path.posix.dirname(skillPath);
+  if (packageRoot === ".") throw new Error("skillPath must be inside a named package directory");
   const licensePath = normalizePackagePath(input.licensePath);
   if (licensePath === skillPath || !(licensePath === packageRoot || licensePath.startsWith(packageRoot + "/"))) {
     throw new Error("licensePath must be inside the selected skill package");
@@ -93,6 +94,8 @@ export async function collectSkillPackage(input, options = {}) {
       throw new Error(`Package contains a symlink or submodule and requires manual review: ${entry.path}`);
     }
     if (entry.type !== "blob") throw new Error(`Package contains an unsupported tree entry: ${entry.path}`);
+    if (!/^[a-f0-9]{40}$/i.test(entry.sha || "")) throw new Error(`Package entry has an invalid Git blob SHA: ${entry.path}`);
+    if (entry.path === prefix + "feex-skill-provenance.json") throw new Error("Package uses the reserved Feex provenance filename");
     if (/(^|\/)(\.env($|\.)|id_rsa|id_ed25519|credentials\.json)$/i.test(entry.path) || /\.(pem|p12|pfx|key)$/i.test(entry.path)) {
       throw new Error(`Package contains a credential-like file and requires manual review: ${entry.path}`);
     }
@@ -145,12 +148,18 @@ export async function stageSkillPackage(packageData, options = {}) {
     throw new Error(`Staging destination already exists: ${destination}`);
   }
   await mkdir(root, { recursive: true });
-  await mkdir(destination, { recursive: false });
-  for (const file of packageData.files) {
-    const target = safeDestination(destination, file.path);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, file.bytes, { flag: "wx" });
+  const temporary = await mkdtemp(path.join(root, `.${packageData.request.slug}.tmp-`));
+  try {
+    for (const file of packageData.files) {
+      const target = safeDestination(temporary, file.path);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, file.bytes, { flag: "wx" });
+    }
+    await writeFile(path.join(temporary, "feex-skill-provenance.json"), JSON.stringify(packageData.provenance, null, 2) + "\n", { flag: "wx" });
+    await rename(temporary, destination);
+    return destination;
+  } catch (error) {
+    await rm(temporary, { recursive: true, force: true });
+    throw error;
   }
-  await writeFile(path.join(destination, "feex-skill-provenance.json"), JSON.stringify(packageData.provenance, null, 2) + "\n", { flag: "wx" });
-  return destination;
 }
