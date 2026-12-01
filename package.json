@@ -69,6 +69,7 @@
     "deploy:supabase": "bash scripts/deploy-supabase-functions.sh",
     "deploy:supabase:win": "powershell -ExecutionPolicy Bypass -File scripts/deploy-supabase-functions.ps1",
     "docs:verify": "node scripts/verify-docs.mjs",
+    "skills:validate": "node scripts/validate-agent-skill-sources.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:e2e:smoke": "playwright test e2e/living-world-smoke.spec.ts"
