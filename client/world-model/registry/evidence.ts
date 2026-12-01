@@ -1,5 +1,11 @@
 export type EvidenceClass =
   | "CANONICAL"
+  /**
+   * Bytes are pinned: a recorded SHA-256 matches the tracked file. This is a
+   * bytes-level claim only — it says nothing about art approval, visual
+   * review or production sign-off, and must never be read as CANONICAL.
+   */
+  | "ASSET_PINNED"
   | "OBSERVED_TELEMETRY"
   | "DESIGN_SPEC"
   | "ILLUSTRATIVE"

@@ -16,9 +16,15 @@
  *
  * Usage:
  *   node scripts/mine-feex-sorl-assets.mjs [out.json]
+ *   node scripts/mine-feex-sorl-assets.mjs --check [out.json]
  *
- * Exit 0 = inventory written. Exit 1 = a declared digest/file mismatch OR a
- * registry section could not be parsed completely.
+ * `--check` writes nothing: it recomputes the inventory and fails (exit 1) if
+ * the committed inventory is missing or stale, which makes the miner usable as
+ * a gate (`npm run verify:feex-sorl`) instead of a generator.
+ *
+ * Exit 0 = inventory written (or up to date, in --check mode). Exit 1 = a
+ * declared digest/file mismatch, an incomplete registry parse, or (in --check
+ * mode) a stale/missing inventory.
  *
  * Registry parsing is text-based, so it can under-match if a registry is
  * reformatted. Every parser therefore also counts declaration anchors in the
@@ -41,7 +47,11 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 
 const ROOT = resolve(process.cwd());
 const MANIFEST_TS = join(ROOT, "client/lib/lab/lab-manifest.ts");
-const OUT = resolve(process.argv[2] ?? join(ROOT, "docs/assets/feex-sorl/mined-inventory.json"));
+const ARGS = process.argv.slice(2);
+const CHECK = ARGS.includes("--check");
+const OUT = resolve(
+  ARGS.find((a) => !a.startsWith("--")) ?? join(ROOT, "docs/assets/feex-sorl/mined-inventory.json"),
+);
 
 /** Contract requirements — mirrors scripts/verify-feex-humanoid-clips.mjs. */
 const REQUIRED_CLIPS = [
@@ -434,6 +444,33 @@ const inventory = {
     mismatches: mismatch,
   },
 };
+
+if (CHECK) {
+  const rel = relative(ROOT, OUT);
+  const problems = mismatch.length + parseProblems.length;
+  if (!existsSync(OUT)) {
+    console.error(`CHECK FAIL: inventory missing at ${rel}`);
+    process.exit(1);
+  }
+  const strip = (inv) => JSON.stringify({ ...inv, generatedAt: undefined }, null, 2);
+  const committed = JSON.parse(readFileSync(OUT, "utf8"));
+  const staleKeys = Object.keys(inventory).filter(
+    (k) => k !== "generatedAt" && JSON.stringify(committed[k]) !== JSON.stringify(inventory[k]),
+  );
+  for (const m of mismatch) console.error(`MISMATCH: ${m.id}: ${m.problem} (${m.src})`);
+  for (const p of parseProblems) console.error(`PARSE FAIL: ${p.registry}: ${p.problem}`);
+  for (const k of staleKeys) console.error(`STALE: ${rel} section \`${k}\` differs from the files on disk`);
+  if (staleKeys.length) {
+    console.error(`CHECK FAIL: ${rel} is stale — re-run without --check to regenerate it`);
+  }
+  if (problems || staleKeys.length) process.exit(1);
+  console.log(`INVENTORY UP TO DATE: ${rel}`);
+  if (strip(committed) !== strip(inventory)) {
+    console.error("CHECK FAIL: inventory differs in an unexpected way");
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(inventory, null, 2)}\n`, "utf8");
