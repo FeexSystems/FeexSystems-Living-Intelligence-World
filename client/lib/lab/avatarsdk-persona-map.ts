@@ -100,7 +100,9 @@ export const AVATAR_SDK_MORPH_STATUS = {
 } as const;
 
 export const AVATAR_SDK_ASSET = {
-  path: "/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+  // Review source, deliberately NOT under `public/`: nothing serves or loads
+  // it at runtime. Bytes pinned by LAB_ASSET_SHA256["feex-sorl-humanoid-bay-avatar"].
+  path: "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar.glb",
   sizeMb: 18.2,
   skeleton: "UE4-mannequin-style, 73 joints",
   animations: 0,

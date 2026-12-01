@@ -1,6 +1,6 @@
 {
   "schema": "feex-sorl.mined-inventory/1",
-  "generatedAt": "2026-12-01T13:54:46.734Z",
+  "generatedAt": "2026-12-01T15:31:24.032Z",
   "source": "scripts/mine-feex-sorl-assets.mjs",
   "summary": {
     "glbCount": 16,
@@ -12,15 +12,14 @@
       "feex-character-avatarsdk"
     ],
     "digestMatches": 16,
-    "digestDeclaredKeys": 19,
+    "digestDeclaredKeys": 18,
     "unresolvedDeclarations": 0,
     "orphanDigests": [
       "feex-sorl-humanoid-bay-avatar",
-      "feex-sorl-humanoid-bay-avatar-contract",
-      "Xbot"
+      "feex-sorl-humanoid-bay-avatar-contract"
     ],
-    "unregisteredGlbCount": 2,
-    "unregisteredGlbMegabytes": 36.46,
+    "unregisteredGlbCount": 0,
+    "unregisteredGlbMegabytes": 0,
     "evidenceEntries": 2,
     "evidenceResolvableToBytes": 1,
     "placementCount": 15,
@@ -29,7 +28,7 @@
   "registryParse": {
     "source": "client/lib/lab/lab-manifest.ts",
     "parsed": {
-      "digests": 19,
+      "digests": 18,
       "characterAssets": 3,
       "assetFiles": 13,
       "zoneAssets": 7,
@@ -1478,16 +1477,7 @@
       "index": 0
     }
   ],
-  "unregisteredGlbs": [
-    {
-      "path": "models/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",
-      "bytes": 20037536
-    },
-    {
-      "path": "models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
-      "bytes": 18191040
-    }
-  ],
+  "unregisteredGlbs": [],
   "zoneBindings": {
     "command-centre": "sorl-cmd-console",
     "humanoid-bay": "sorl-humanoid-platform",
@@ -1537,8 +1527,7 @@
       "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
       "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
       "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
-      "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
-      "Xbot": "002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc78ec36c3ba5"
+      "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79"
     },
     "mismatches": []
   }

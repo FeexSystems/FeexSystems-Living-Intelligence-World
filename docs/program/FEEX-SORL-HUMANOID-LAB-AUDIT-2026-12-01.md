@@ -399,6 +399,18 @@ AvatarSDK activation:
   trap if the shell GLB is ever tracked.
 - Digest `Xbot` is retained for a GLB deleted in `2ba925f`.
 
+**Resolved 2026-12-01 (R6).** `lab-manifest.ts` no longer claims a raw Tripo GLB
+(it now states the unrigged export is not in the repository) and its header
+describes the AvatarSDK contract-rig export as the character's runtime asset;
+the `~18MB (compression still pending)` note is replaced by the measured
+14,081,748 bytes after Draco conversion. `asset-manifest.json` persona
+inspection now records 17 clips and 14.08 MB (14,081,748 B). The
+`humanoid.config.ts` docstrings name the active AvatarSDK rig and the four clips
+the state map actually uses. `LAB_ASSETS.lab_shell` no longer reads the
+non-existent `LAB_ASSET_SHA256.lab_shell` key — the property is absent, and
+`sha256` is optional in `LabAssetEntry`. The `Xbot` digest is removed; nothing
+else references it. The finding text above is kept as the record.
+
 ### F8 — P3 · 36.46 MB of unregistered payload and one broken viewer
 
 Two character GLBs sit inside the served public tree with no registry entry:
@@ -415,6 +427,14 @@ Separately, `public/models/feex-sorl/character/viewer.html` points
 `model-viewer` at `feex-character-animated.glb`, which does not exist — the
 dev viewer is broken (`viewer-avatarsdk.html` is correct).
 
+**Resolved 2026-12-01 (R6).** Both intermediates moved to
+`docs/assets/feex-sorl/source/` — outside the served tree, still tracked, bytes
+unchanged and still pinned by file name in `LAB_ASSET_SHA256`
+(`90f5c91d…84ea97`, `e717a5c9…18685a7`, re-hashed after the move).
+`viewer.html` now points at the tracked `feex-character-contract.glb`.
+`mine-feex-sorl-assets.mjs` reports `unregistered GLBs 0 (0.00 MB)` where it
+reported 2 (36.46 MiB) before the move, with no digest or registry regression.
+
 ---
 
 ## 5. Remediation queue
@@ -429,7 +449,7 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
 | R3 | Resolve zone evidence through `LAB_ASSET_FILES` + `LAB_ASSET_SHA256`; delete the `zone_*` branch if it stays unused. | F4 |
 | R4 | Introduce a bytes-pinned evidence class for the character; stop reporting `CANONICAL` before approval. | F5 |
 | R5 | Retarget `verify-feex-lab-manifest.mjs` onto `asset-manifest.json` (or delete it) and add a `verify:feex-sorl` npm script that runs all four gates. | F6 |
-| R6 | Correct the stale comments/counts; delete or repair `viewer.html`; move the two 18–19 MB intermediates out of `public/`. | F7, F8 |
+| R6 | **DONE 2026-12-01.** Stale comments/counts corrected in `lab-manifest.ts`, `humanoid.config.ts` and `asset-manifest.json`; `viewer.html` repaired to point at the tracked contract GLB; both 18–19 MB intermediates moved to `docs/assets/feex-sorl/source/` with their pinned digests re-verified. | F7, F8 (resolved) |
 | R7 | **DONE 2026-12-01.** Explain and Aware re-authored on the active rig by `scripts/authoring/author_explain_aware_clips.mjs` (Idle base + arm IK, 30 Hz bake), asset-level visual check repeated, digest and Phase 0 record updated. `Point` unchanged. In-product review remains open (see §6). | F3 (visual review 2026-12-01) |
 
 ---
