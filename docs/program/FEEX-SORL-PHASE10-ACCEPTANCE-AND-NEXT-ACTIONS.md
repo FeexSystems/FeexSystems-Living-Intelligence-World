@@ -48,6 +48,8 @@ The 2026-12-01 audit (`FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md`, F1/F2) found
 
 **Gating rule from 2026-12-01:** do not read the verifier as the activation signal in either direction. A green gate does not approve the art, and the pre-fix red gate never described clip coverage. Activation awaits recorded visual review of Explain/Aware/Point; the gate is a floor, not the decision. No `active` flag was flipped in the course of the audit or this restatement.
 
+**Outcome of that review (2026-12-01).** The review was performed on the GLB in a standalone three.js viewer (front and side, fixed clip times, bone heights sampled; screenshots in `docs/assets/feex-sorl/visual-review/`, detail in the audit's F3). **Explain** holds both hands at face height, palms out, behind a forward-pitched torso and a deep-knee lunge for the whole 2.708 s clip, and drops the figure ~0.19 m; **Aware** brings a hand to the mouth; **Point** is clean — a horizontal forward point at shoulder height. So two of the three clips fail review and the third does not: the registry's "three clips" note over-claims by one. Activation stays blocked on re-authoring Explain and Aware, or an explicit waiver naming them.
+
 ### 1.4 New SORL acceptance note — THIS DOCUMENT
 
 Phase 10 register is this file. Phase 9 is historical.

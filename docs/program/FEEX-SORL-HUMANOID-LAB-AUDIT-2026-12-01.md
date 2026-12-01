@@ -204,6 +204,46 @@ false signal in both directions.
 
 **Resolved 2026-12-01 (R2).** The blocker has been restated where it was recorded: Phase 10 §1.3 now names human visual review of Explain/Aware/Point as the outstanding gate and says the verifier is not the activation signal in either direction. The register's header, §2 historical snapshot, §5 criterion 3, §7 work item C, §8 agent brief and §9 evidence anchors were amended to match. The finding text above is kept as the record of the mis-stated blocker.
 
+**Visual review performed 2026-12-01 — the blocker is real, and narrower than recorded.**
+
+Method: the active GLB was loaded unchanged in a standalone three.js r176 harness
+(`GLTFLoader` + `DRACOLoader`, the three version the app pins), posed by setting each
+clip's time directly, and rendered from front and side cameras at 1280×960. Screenshots:
+`docs/assets/feex-sorl/visual-review/`. World-space bone heights were sampled every
+0.1 s as a cross-check on what the frames show. This is asset-level review, not the
+in-app `HumanoidStage` scene.
+
+| Clip (samples) | Hands, world Y (m) | Head, world Y (m) | What the frames show |
+|---|---|---|---|
+| Rest pose | 1.503 | 1.688 | T-pose; arms horizontal. Baseline for "raised". |
+| Idle (25) | L 1.013–1.021 / R 1.038–1.043 | 1.690–1.693 | Arms hang, hands ~0.65 m below the head; none near shoulder height. |
+| Explain (27) | L 1.429–1.466 / R 1.403–1.442 | 1.495–1.511 | Both hands in front of the face, palms to camera, fingers spread, wrists cocked back; torso pitched ~30–35° forward, knees deeply bent, rear heel lifted. 27/27 samples sit at shoulder height or above, within 8 cm of the head. |
+| Aware (9) | L 1.019–1.569 / R 1.043–1.498 | 1.657–1.691 | Right hand rises to the mouth, left to the cheek — "hand over mouth"; upright stance; raises over ~0.3–0.65 s and returns. |
+| Point (20) | L 1.027–1.481 / R 1.036–1.043 | 1.690–1.693 | Left arm extends horizontally forward at shoulder height, palm down; right arm relaxed; upright with a slight stride; arms back down by ~1.8 s. |
+
+What that means:
+
+- **Explain — deviation confirmed, and worse than "raised arms".** The clip is a
+  static brace: hands raised to face height with palms out, torso pitched forward,
+  knees bent, essentially unchanged at 0.5 s, 1.4 s and 2.2 s of its 2.708 s length.
+  Played on the active character it reads as "hands up / hold", not as explaining. It
+  also lowers the whole figure ~0.19 m (head 1.50 vs 1.69 in Idle), so the lab's
+  standing camera framing would see the character drop.
+- **Aware — deviation confirmed.** The hand-to-mouth gesture repeats Explain's
+  wrist-back, fingers-spread hand shape and reads as covering the mouth rather than
+  attending to the cursor; it is transient and the stance stays upright.
+- **Point — no deviation observed.** The left arm rises only to shoulder height and
+  extends forward with the palm down. That is a point/reach, not the raised-arm
+  artifact. The registry comment "three clips (Explain/Aware/Point) show raised-arm
+  deviation" over-claims by one clip.
+- Fingers are straight and stiff in every pose viewed, including Idle; no clip curls
+  the hand.
+
+**Activation remains blocked.** The §1.3 blocker is now an observed defect in two
+clips rather than a pending question: Explain and Aware need re-authoring (R7) or an
+explicit waiver naming them. The `active: true` flag this audit found is still not
+endorsed.
+
 ### F4 — P2 · Zone evidence can never resolve, so the lab under-claims
 
 `lab-world-model.ts assetRef()` looks up `LAB_ASSETS[\`zone_${id}\`]`
@@ -221,7 +261,7 @@ is not. Fix belongs in `assetRef()`: resolve through `LAB_ASSET_FILES` +
 `source: "world-model"`, `verified: true` on the strength of `src && sha256`
 alone. A content hash proves the bytes are the bytes; it does not prove art
 approval, and this asset has a pending visual review plus a documented
-three-clip pose deviation. The inspector therefore presents an unreviewed
+three-clip pose deviation (since reviewed — see F3: Explain and Aware fail, Point passes). The inspector therefore presents an unreviewed
 candidate as canonical evidence. It should be a pinned-asset class
 (`ASSET_PINNED` / `verified: "bytes-only"`), not `CANONICAL`.
 
@@ -287,6 +327,7 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
 | R4 | Introduce a bytes-pinned evidence class for the character; stop reporting `CANONICAL` before approval. | F5 |
 | R5 | Retarget `verify-feex-lab-manifest.mjs` onto `asset-manifest.json` (or delete it) and add a `verify:feex-sorl` npm script that runs all four gates. | F6 |
 | R6 | Correct the stale comments/counts; delete or repair `viewer.html`; move the two 18–19 MB intermediates out of `public/`. | F7, F8 |
+| R7 | Re-author **Explain** (hands held at face height behind a forward-pitched, deep-knee lunge for the whole clip) and **Aware** (hand to mouth) on the active rig, then repeat the asset-level visual check in F3. `Point` needs no change. | F3 (visual review 2026-12-01) |
 
 ---
 
@@ -297,9 +338,13 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
   character and nav origin — all of which this audit's byte-level checks agree
   with, but agreement is not execution.
 - **No typecheck.** Same reason.
-- **No visual review.** The avatar was measured, not seen. F3's raised-arm
-  deviation is quoted from the registry, not independently observed. Any
-  judgment about how the humanoid *looks* is outside this document.
+- **Visual review — asset-level only (performed 2026-12-01).** The active GLB was
+  loaded unchanged in a standalone three.js r176 viewer (front and side, 1280×960;
+  screenshots in `docs/assets/feex-sorl/visual-review/`) and Explain, Aware and Point
+  were inspected at fixed clip times with bone-height sampling (F3). Not reviewed:
+  Idle's full cycle, the other 14 clips, animation blending, the lab camera framing,
+  or the in-product `HumanoidStage` scene. No frame-rate or draw-call measurement was
+  made.
 - **No runtime/perf measurement.** Nothing here speaks to frame rate, draw
   calls, or whether the 12.91 MB Draco payload loads acceptably.
 - The `active: true` flag is reported as found. This audit does not endorse it.
