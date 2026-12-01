@@ -164,3 +164,20 @@ At the inspected HEAD, the four branch-protection contexts (unit-tests, integrat
 - CI validation step in the existing test workflow.
 
 This phase intentionally does not download or execute external code, add runtime dependencies, modify the canonical World Model, change production deployment behavior, or enable any external plugin.
+
+## 12. Initial acquisition implementation
+
+The first acquisition increment adds a dry-run-first, pinned-commit importer:
+
+- `scripts/import-agent-skill.mjs` exposes the CLI.
+- `scripts/lib/agent-skill-importer.mjs` validates source identity, enumerates a pinned Git tree, downloads only package blobs from the GitHub API, verifies Git blob SHA-1 and records SHA-256.
+- `npm run skills:import -- ...` performs a dry run by default. `--apply` is required to write inert files into `.agents/skills/_staging/<slug>`.
+- The package-local license notice is mandatory. The importer does not infer licensing; the supplied license identifier is recorded as a reviewer declaration.
+- It fails closed on truncated trees, missing skill/license files, symlinks, submodules, credential-like files, unsafe paths and package size limits.
+- Imported content is never executed. No hooks, dependencies, shell scripts, MCP servers, connectors, credentials, or agent permissions are enabled.
+- Each staged package receives `feex-skill-provenance.json` with immutable source commit, paths, license notice, Git blob SHAs and SHA-256 hashes.
+
+The importer policy tests live at `server/lib/services/__tests__/agent-skill-importer.test.ts` and are included in the existing unit-test project. See [the acquisition contract](./AGENT_SKILLS_IMPORTER.md) for the operator procedure and limitations.
+
+**Not implemented in this increment:** bulk import, promotion into canonical skill roots, compatibility projections, plugin manifest ingestion, persistent plugin runtime, or any World Model write.
+
