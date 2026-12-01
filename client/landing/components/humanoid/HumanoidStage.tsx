@@ -23,6 +23,7 @@ import { LabPhysicsProps } from "@/components/sovereign/lab/LabPhysicsProps";
 import { LabPatrolAgents } from "@/components/sovereign/lab/LabPatrolAgents";
 import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
+import type { LabZoneId } from "@/lib/lab/lab-zones";
 
 /**
  * HumanoidStage
@@ -46,6 +47,8 @@ interface HumanoidStageProps {
   lab?: {
     nav: LabNavigation;
     onHotspotActivate?: (hotspot: LabHotspot) => void;
+    /** Zone holding the actor's focus — drives the shared telemetry pulse. */
+    activeZoneId?: LabZoneId | null;
   };
 }
 
@@ -117,7 +120,10 @@ function StageContent({
       {lab ? (
         <>
           <LabEnvironment />
-          <LabZoneSet onHotspotClick={lab.onHotspotActivate} />
+          <LabZoneSet
+            onHotspotClick={lab.onHotspotActivate}
+            activeZoneId={lab.activeZoneId ?? null}
+          />
           <SovereignCharacter
             state={state}
             clip={reducedMotion ? null : clip}

@@ -139,15 +139,25 @@ const PARTICLE_VERT = /* glsl */ `
 
 const PARTICLE_FRAG = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uBoost;
   varying float vFade;
   void main() {
     vec2 d = gl_PointCoord - 0.5;
-    float a = smoothstep(0.5, 0.05, length(d)) * vFade * 0.5;
+    float a = smoothstep(0.5, 0.05, length(d)) * vFade * 0.5 * uBoost;
     gl_FragColor = vec4(uColor, a);
   }
 `;
 
-export function LabZoneParticles({ zone, count }: { zone: LabZone; count: number }) {
+export function LabZoneParticles({
+  zone,
+  count,
+  boost = 1,
+}: {
+  zone: LabZone;
+  count: number;
+  /** >1 amplifies the zone while it holds the actor's focus. */
+  boost?: number;
+}) {
   const { geometry, material } = useMemo(() => {
     const [cx, cz] = zoneCenterToScene(zone.center);
     const [w, d] = zone.size;
@@ -169,6 +179,7 @@ export function LabZoneParticles({ zone, count }: { zone: LabZone; count: number
         uTime: { value: 0 },
         uHeight: { value: 4.5 },
         uColor: { value: new THREE.Color(FEEX_NOIR.rim) },
+        uBoost: { value: boost },
       },
       transparent: true,
       depthWrite: false,
@@ -179,6 +190,7 @@ export function LabZoneParticles({ zone, count }: { zone: LabZone; count: number
 
   useFrame((state) => {
     material.uniforms.uTime.value = state.clock.elapsedTime;
+    material.uniforms.uBoost.value = boost;
   });
 
   useEffect(() => () => {
@@ -204,6 +216,7 @@ const HOLO_VERT = /* glsl */ `
 
 const HOLO_FRAG = /* glsl */ `
   uniform float uTime;
+  uniform float uBoost;
   uniform vec3 uColor;
   varying vec2 vUv;
   void main() {
@@ -214,12 +227,18 @@ const HOLO_FRAG = /* glsl */ `
                * smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
     // Faint glyph-ish columns for hologram texture.
     float glyph = step(0.82, fract(vUv.x * 14.0 + sin(vUv.y * 20.0) * 0.15)) * 0.15;
-    float a = (0.10 + sweep * 0.22 + glyph * scan) * edge;
+    float a = (0.10 + sweep * 0.22 + glyph * scan) * edge * uBoost;
     gl_FragColor = vec4(uColor, a);
   }
 `;
 
-export function LabHoloDisplay({ position }: { position: [number, number, number] }) {
+export function LabHoloDisplay({
+  position,
+  boost = 1,
+}: {
+  position: [number, number, number];
+  boost?: number;
+}) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -228,10 +247,76 @@ export function LabHoloDisplay({ position }: { position: [number, number, number
         uniforms: {
           uTime: { value: 0 },
           uColor: { value: new THREE.Color(FEEX_NOIR.rim) },
+          uBoost: { value: boost },
         },
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+      }),
+    []
+  );
+
+  useFrame((state) => {
+    material.uniforms.uTime.value = state.clock.elapsedTime;
+    material.uniforms.uBoost.value = boost;
+  });
+
+  useEffect(() => () => material.dispose(), [material]);
+
+  return (
+    <mesh position={position} rotation={[-0.28, 0, 0]} material={material}>
+      <planeGeometry args={[2.6, 1.5]} />
+    </mesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Focus light pool — soft radial glow on the floor under the zone holding
+// the actor's attention. This is the "dynamic light pool" that replaces
+// floor demarcation: zones read through light, not painted boundaries.
+// ---------------------------------------------------------------------------
+
+const POOL_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const POOL_FRAG = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+  void main() {
+    vec2 d = vUv - 0.5;
+    float r = length(d) * 2.0;
+    float falloff = smoothstep(1.0, 0.15, r);
+    float breathe = 0.75 + 0.25 * sin(uTime * 1.6);
+    float a = falloff * falloff * 0.16 * breathe;
+    gl_FragColor = vec4(uColor, a);
+  }
+`;
+
+export function LabFocusPool({
+  position,
+  size = 7,
+}: {
+  position: [number, number, number];
+  size?: number;
+}) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: POOL_VERT,
+        fragmentShader: POOL_FRAG,
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: new THREE.Color(FEEX_NOIR.rim) },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
     []
   );
@@ -243,8 +328,13 @@ export function LabHoloDisplay({ position }: { position: [number, number, number
   useEffect(() => () => material.dispose(), [material]);
 
   return (
-    <mesh position={position} rotation={[-0.28, 0, 0]} material={material}>
-      <planeGeometry args={[2.6, 1.5]} />
+    <mesh
+      position={position}
+      rotation={[-Math.PI / 2, 0, 0]}
+      material={material}
+      renderOrder={1}
+    >
+      <planeGeometry args={[size, size]} />
     </mesh>
   );
 }
@@ -287,16 +377,26 @@ export function AmbientMotionForProp({
   );
 }
 
-/** All ambience for one zone: particles + optional hologram display. */
-export function LabZoneAmbienceLayer({ zone }: { zone: LabZone }) {
+/** All ambience for one zone: particles + optional hologram display.
+ *  `focused` marks the zone currently holding the actor's attention —
+ *  its telemetry cadence amplifies while every other zone keeps humming. */
+export function LabZoneAmbienceLayer({
+  zone,
+  focused = false,
+}: {
+  zone: LabZone;
+  focused?: boolean;
+}) {
   const spec = LAB_ZONE_AMBIENCE[zone.id];
   const [cx, cz] = zoneCenterToScene(zone.center);
+  const boost = focused ? 1.9 : 1;
   return (
     <group name={`sorl-ambience-${zone.id}`}>
-      <LabZoneParticles zone={zone} count={spec.particles} />
+      <LabZoneParticles zone={zone} count={spec.particles} boost={boost} />
       {spec.hologram && (
-        <LabHoloDisplay position={[cx, 3.1, cz]} />
+        <LabHoloDisplay position={[cx, 3.1, cz]} boost={boost} />
       )}
+      {focused && <LabFocusPool position={[cx, 0.03, cz]} size={Math.min(zone.size[0], zone.size[1]) * 0.9} />}
     </group>
   );
 }
