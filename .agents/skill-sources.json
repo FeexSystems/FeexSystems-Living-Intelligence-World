@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "snapshotDate": "2026-12-01",
+  "policy": {
+    "defaultInstall": "CATALOG_ONLY",
+    "autoExecuteExternalCode": false,
+    "requirePinnedCommit": true,
+    "requirePathLevelLicenseReviewBeforeVendoring": true,
+    "requireSecurityReviewBeforeEnablingPlugins": true,
+    "requireExplicitCredentialAndPermissionGrant": true,
+    "worldModelRemainsCanonical": true
+  },
+  "sources": [
+    {
+      "id": "anthropic-skills",
+      "repository": "anthropics/skills",
+      "url": "https://github.com/anthropics/skills",
+      "ref": "main",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "skillMdCount": 20,
+      "pluginPackageCount": 0,
+      "license": {
+        "status": "PER_SKILL_REVIEW",
+        "rootLicense": "NOT_FOUND",
+        "evidence": "18 skill-local LICENSE.txt files observed; the upstream README states that many skills are Apache-2.0. Verify the exact selected skill path before copying."
+      },
+      "integrationClass": "PORTABLE_SKILLS",
+      "securityClass": "INSTRUCTION_AND_OPTIONAL_SCRIPT",
+      "disposition": "CANDIDATE_AFTER_PATH_LEVEL_REVIEW",
+      "candidateAreas": ["docx", "pdf", "pptx", "xlsx", "mcp-builder", "skill-creator", "webapp-testing"]
+    },
+    {
+      "id": "anthropic-knowledge-work-plugins",
+      "repository": "anthropics/knowledge-work-plugins",
+      "url": "https://github.com/anthropics/knowledge-work-plugins",
+      "ref": "main",
+      "commit": "0f9465302d18cc503f46846404d270678dc2e971",
+      "skillMdCount": 252,
+      "pluginPackageCount": 22,
+      "license": {
+        "status": "ROOT_AND_PLUGIN_LICENSES",
+        "rootLicense": "Apache-2.0",
+        "evidence": "Root LICENSE and plugin-level license files are present; check the selected plugin's own notice and connector terms."
+      },
+      "integrationClass": "ROLE_BASED_PLUGIN_BUNDLES",
+      "securityClass": "SKILLS_CONNECTORS_COMMANDS_AND_SUBAGENTS",
+      "disposition": "CATALOG_AND_REVIEW_BEFORE_ENABLEMENT",
+      "candidateAreas": ["engineering", "product-management", "sales", "marketing", "finance", "legal", "operations"]
+    },
+    {
+      "id": "vercel-agent-skills",
+      "repository": "vercel-labs/agent-skills",
+      "url": "https://github.com/vercel-labs/agent-skills",
+      "ref": "main",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "skillMdCount": 9,
+      "pluginPackageCount": 0,
+      "license": {
+        "status": "NO_ROOT_LICENSE_FOUND",
+        "rootLicense": "NOT_FOUND",
+        "evidence": "No LICENSE file was present in the inspected repository tree."
+      },
+      "integrationClass": "PORTABLE_ENGINEERING_SKILLS",
+      "securityClass": "INSTRUCTION_AND_OPTIONAL_SCRIPT",
+      "disposition": "REFERENCE_ONLY_UNTIL_LICENSE_CONFIRMED",
+      "candidateAreas": ["react-best-practices", "web-design-guidelines", "composition-patterns", "vercel-optimize", "deploy-to-vercel"]
+    },
+    {
+      "id": "huggingface-skills",
+      "repository": "huggingface/skills",
+      "url": "https://github.com/huggingface/skills",
+      "ref": "main",
+      "commit": "aafb3adfb80951cc90836cc6fd17bb345aa49eef",
+      "skillMdCount": 20,
+      "pluginPackageCount": 1,
+      "license": {
+        "status": "ROOT_LICENSE",
+        "rootLicense": "Apache-2.0",
+        "evidence": "Root LICENSE file is present."
+      },
+      "integrationClass": "PORTABLE_ML_SKILLS_AND_PLUGIN",
+      "securityClass": "INSTRUCTION_CLI_AND_REMOTE_JOBS",
+      "disposition": "CANDIDATE_AFTER_DEPENDENCY_AND_CREDENTIAL_REVIEW",
+      "candidateAreas": ["hf-cli", "huggingface-datasets", "huggingface-spaces", "train-sentence-transformers", "transformers-js"]
+    },
+    {
+      "id": "openai-codex-plugins",
+      "repository": "openai/plugins",
+      "url": "https://github.com/openai/plugins",
+      "ref": "main",
+      "commit": "981b02c0c44058b595f3b4180002c3ae3c806d40",
+      "skillMdCount": 541,
+      "pluginPackageCount": 64,
+      "license": {
+        "status": "PER_PLUGIN_REVIEW",
+        "rootLicense": "NOT_FOUND",
+        "evidence": "No root LICENSE file was present in the inspected repository tree; individual plugin and skill directories contain differing license files."
+      },
+      "integrationClass": "CODEX_PLUGIN_MARKETPLACE",
+      "securityClass": "PLUGIN_MANIFESTS_SKILLS_MCP_AND_COMMANDS",
+      "disposition": "CATALOG_ONLY_UNTIL_EACH_PLUGIN_REVIEWED",
+      "candidateAreas": ["figma", "github", "notion", "supabase", "vercel", "sentry", "stripe", "temporal"]
+    },
+    {
+      "id": "nvidia-skills",
+      "repository": "NVIDIA/skills",
+      "url": "https://github.com/NVIDIA/skills",
+      "ref": "main",
+      "commit": "b3d4dff4fb18e563b35a736b7b8638917f6e1975",
+      "skillMdCount": 649,
+      "pluginPackageCount": 4,
+      "license": {
+        "status": "DUAL_ROOT_AND_PER_PATH_NOTICES",
+        "rootLicense": "Apache-2.0 AND CC-BY-4.0",
+        "evidence": "Root LICENSE-APACHE and LICENSE-CC-BY-4.0 files are present; some skills/plugins include additional notices and licenses."
+      },
+      "integrationClass": "PHYSICAL_AI_SKILLS_AND_PLUGINS",
+      "securityClass": "INSTRUCTION_SCRIPTS_MODELS_AND_PLATFORM_TOOLS",
+      "disposition": "CANDIDATE_AFTER_PER_PATH_NOTICE_AND_HARDWARE_REVIEW",
+      "candidateAreas": ["robotics", "Isaac", "Omniverse", "CUDA", "RAG", "Physical AI"]
+    },
+    {
+      "id": "cloudflare-skills",
+      "repository": "cloudflare/skills",
+      "url": "https://github.com/cloudflare/skills",
+      "ref": "main",
+      "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
+      "skillMdCount": 24,
+      "pluginPackageCount": 1,
+      "license": {
+        "status": "ROOT_LICENSE",
+        "rootLicense": "Apache-2.0",
+        "evidence": "Root LICENSE file is present."
+      },
+      "integrationClass": "PORTABLE_EDGE_PLATFORM_SKILLS_AND_PLUGIN",
+      "securityClass": "INSTRUCTION_CLI_MCP_AND_DEPLOYMENT",
+      "disposition": "CANDIDATE_AFTER_PLATFORM_AND_CREDENTIAL_REVIEW",
+      "candidateAreas": ["agents-sdk", "workers-development", "workers-best-practices", "durable-objects", "ai-gateway", "vectorize"]
+    },
+    {
+      "id": "microsoft-skills",
+      "repository": "microsoft/skills",
+      "url": "https://github.com/microsoft/skills",
+      "ref": "main",
+      "commit": "47eb3888eb42aef074fcb617931bf6e5934e45d9",
+      "skillMdCount": 215,
+      "pluginPackageCount": 16,
+      "license": {
+        "status": "ROOT_AND_PLUGIN_LICENSES",
+        "rootLicense": "MIT",
+        "evidence": "Root LICENSE is MIT; several plugin bundles also include individual LICENSE files."
+      },
+      "integrationClass": "AZURE_AND_FOUNDRY_SKILLS_AND_PLUGINS",
+      "securityClass": "INSTRUCTION_CLI_MCP_AND_CLOUD_OPERATIONS",
+      "disposition": "CATALOG_AND_REVIEW_BEFORE_ENABLEMENT",
+      "candidateAreas": ["Azure SDKs", "Azure AI Foundry", "Azure operations", "MCP"]
+    },
+    {
+      "id": "aws-cli-agent-orchestrator",
+      "repository": "awslabs/cli-agent-orchestrator",
+      "url": "https://github.com/awslabs/cli-agent-orchestrator",
+      "ref": "main",
+      "commit": "26b4ae615c202d9987ebf483a563d3aa0c69a977",
+      "skillMdCount": 66,
+      "pluginPackageCount": 4,
+      "license": {
+        "status": "ROOT_LICENSE",
+        "rootLicense": "Apache-2.0",
+        "evidence": "Root LICENSE file is present."
+      },
+      "integrationClass": "LOCAL_CLI_AGENT_ORCHESTRATOR",
+      "securityClass": "LOCAL_PROCESS_AND_TERMINAL_EXECUTION",
+      "disposition": "OPTIONAL_DEVELOPER_ADAPTER_NOT_PRIMARY_ORCHESTRATOR",
+      "candidateAreas": ["supervisor-worker protocol", "session management", "agent routing", "provider adapters"]
+    }
+  ]
+}
