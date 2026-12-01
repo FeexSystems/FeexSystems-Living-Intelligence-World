@@ -72,7 +72,8 @@
     "skills:validate": "node scripts/validate-agent-skill-sources.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "test:e2e:smoke": "playwright test e2e/living-world-smoke.spec.ts"
+    "test:e2e:smoke": "playwright test e2e/living-world-smoke.spec.ts",
+    "skills:import": "node scripts/import-agent-skill.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
