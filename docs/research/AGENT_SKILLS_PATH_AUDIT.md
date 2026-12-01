@@ -112,7 +112,28 @@ The AWS project is a local CLI orchestration system. Its README describes a loca
 | Microsoft | Conditional candidate | Azure workload relevance and upstream WIP status |
 | AWS CAO | Optional local CLI adapter | Local terminal/process permissions and overlap with PRIME |
 
-## 11. Next implementation gate
+## 11. Existing skill-root reconciliation
+
+A blob-SHA comparison of every `SKILL.md` under the four current skill roots found:
+
+| Root | SKILL.md files |
+|---|---:|
+| `.agents/skills` | 73 |
+| `.claude/skills` | 3 |
+| `.kiro/skills` | 1 |
+| `agent/skills` | 3 |
+| **Total** | **80** |
+
+Three skill names are duplicated across roots: `globestudio`, `supabase`, and `supabase-postgres-best-practices`.
+
+- The `.agents/skills` and `.claude/skills` copies have identical Git blob SHAs for all three.
+- The `.kiro/skills/globestudio` copy also matches the `.agents/skills` blob.
+- All three `agent/skills` copies have different blob SHAs from the corresponding `.agents/skills` copies. They are divergent, not byte-identical duplicates.
+- The root `skills-lock.json` tracks the three `.agents/skills` packages, but not the legacy `agent/skills` copies or the other 77 skill files.
+
+**Proposed direction:** treat `.agents/skills` as the canonical source for portable skills; generate or symlink agent-specific projections only after confirming each consumer's expected path. Keep `agent/skills` intact until code/config/CI references have been searched and the three divergent versions have been reconciled. No file was moved or deleted in this audit.
+
+## 12. Next implementation gate
 
 1. Finish CI for PR #127 and keep it unmerged pending review.
 2. Reconcile the existing skill roots and lockfile without deleting or moving existing skills.
