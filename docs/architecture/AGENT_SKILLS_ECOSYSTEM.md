@@ -42,12 +42,12 @@ Counts below are a repository-tree snapshot, not a claim that every entry is uni
 | [Vercel Agent Skills](https://github.com/vercel-labs/agent-skills) | `5a37a63` | 9 | 0 | No root LICENSE found; reference-only pending rights confirmation |
 | [Hugging Face Skills](https://github.com/huggingface/skills) | `aafb3ad` | 20 | 1 | Apache-2.0 root |
 | [OpenAI Plugins](https://github.com/openai/plugins) | `981b02c` | 541 | 64 | No root LICENSE found; review each plugin/skill |
-| [NVIDIA Skills](https://github.com/NVIDIA/skills) | `b3d4dff` | 649 | 4 | Apache-2.0 source code and CC-BY-4.0 skills/docs, plus per-path notices |
+| [NVIDIA Skills](https://github.com/NVIDIA/skills) | `b3d4dff` | 649 | 6 | Apache-2.0 source code and CC-BY-4.0 skills/docs, plus per-path notices |
 | [Cloudflare Skills](https://github.com/cloudflare/skills) | `ff191de` | 24 | 1 | Apache-2.0 root |
 | [Microsoft Skills](https://github.com/microsoft/skills) | `47eb388` | 215 | 16 | MIT root plus plugin notices |
-| [AWS CLI Agent Orchestrator](https://github.com/awslabs/cli-agent-orchestrator) | `26b4ae6` | 66 | 4 | Apache-2.0 root |
+| [AWS CLI Agent Orchestrator](https://github.com/awslabs/cli-agent-orchestrator) | `26b4ae6` | 66 | 5 | Apache-2.0 root |
 
-The tree snapshot contains 1,796 `SKILL.md` files across the nine repositories. This is an inventory count; it is not a deduplicated count of unique skills. The plugin package count is 112 across the manifest-bearing sources above; manifest compatibility and per-plugin terms still need review.
+The tree snapshot contains 1,796 `SKILL.md` files across the nine repositories. This is an inventory count; it is not a deduplicated count of unique skills. The plugin package count is 115 across the manifest-bearing sources above; manifest compatibility and per-plugin terms still need review.
 
 The machine-readable source pins, full commit SHAs, candidate capability areas and license evidence are stored in `.agents/skill-sources.json`.
 
