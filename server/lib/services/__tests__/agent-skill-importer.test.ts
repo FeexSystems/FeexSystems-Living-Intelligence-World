@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   collectSkillPackage,
   normalizePackagePath,
+  stageSkillPackage,
   validateImportRequest,
   verifyGitBlob,
 } from "../../../../scripts/lib/agent-skill-importer.mjs";
@@ -37,6 +41,7 @@ describe("Agent skill import policy", () => {
   it("requires a full commit SHA and a package-local license notice", () => {
     expect(() => validateImportRequest({ ...request, commit: "main" })).toThrow(/40-character/);
     expect(() => validateImportRequest({ ...request, licensePath: "LICENSE" })).toThrow(/inside the selected/);
+    expect(() => validateImportRequest({ ...request, skillPath: "SKILL.md", licensePath: "LICENSE" })).toThrow(/named package directory/);
   });
 
   it("verifies Git blob SHA-1 and records a SHA-256 content digest", () => {
@@ -77,6 +82,24 @@ describe("Agent skill import policy", () => {
       pluginActivation: false,
       connectorPermissionsGranted: false,
     });
+  });
+
+
+  it("stages inert files atomically and refuses to overwrite an existing package", async () => {
+    const stagingRoot = await mkdtemp(path.join(tmpdir(), "feex-skill-stage-"));
+    const packageData = {
+      request: { slug: "demo-skill" },
+      files: [{ path: "SKILL.md", bytes: Buffer.from("---\\nname: demo\\n---\\n") }],
+      provenance: { schemaVersion: 1, executionPolicy: { scriptsAutoExecuted: false } },
+    };
+    try {
+      const destination = await stageSkillPackage(packageData, { stagingRoot });
+      expect(await readFile(path.join(destination, "SKILL.md"), "utf8")).toContain("name: demo");
+      expect(JSON.parse(await readFile(path.join(destination, "feex-skill-provenance.json"), "utf8")).schemaVersion).toBe(1);
+      await expect(stageSkillPackage(packageData, { stagingRoot })).rejects.toThrow(/already exists/);
+    } finally {
+      await rm(stagingRoot, { recursive: true, force: true });
+    }
   });
 
   it("rejects symlinks and submodules inside a package", async () => {
