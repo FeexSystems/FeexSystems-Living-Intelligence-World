@@ -42,7 +42,7 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
   "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
   "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
-  "feex-character-avatarsdk-animated": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+  "feex-character-avatarsdk-animated": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
   "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
   "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
@@ -105,8 +105,12 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
     // the contract rig (17 clips, 73 joints incl. fingers, 84 morphs).
     // Binary-inspected 2026-11-28 (skeleton/clips/morphs enumerated,
     // sha256 recorded) — see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
-    // NOTE: three clips (Explain/Aware/Point) show raised-arm deviation
-    // in the pose audit — visual review still pending before "approved".
+    // Explain and Aware were re-authored 2026-12-01 by
+    // scripts/authoring/author_explain_aware_clips.mjs: Explain is now a
+    // palms-up, open-hand two-handed gesture with the figure upright, and Aware
+    // is a gentle head/eye turn with the arms at Idle. Point was clean and is
+    // unchanged. Asset-level visual review complete; the in-product review
+    // (HumanoidStage framing/blending) is still outstanding.
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     sha256: LAB_ASSET_SHA256["feex-character-avatarsdk-animated"],
   },

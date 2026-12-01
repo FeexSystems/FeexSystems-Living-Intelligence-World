@@ -206,6 +206,51 @@ false signal in both directions.
 
 **Visual review performed 2026-12-01 — the blocker is real, and narrower than recorded.**
 
+**Clip binding — the reviewed clips are the ones the product plays (recorded 2026-12-01).**
+There is no rename or re-link layer between the contract and the GLB. The renderer
+keys every action by the GLB's own clip name, and the state maps name-to-name:
+
+- `client/lib/lab/lab-presentation.ts:33` — `AWARE: "Aware"`, `PERCEPTING: "Aware"`, `GESTURING: "Explain"`.
+- `client/lib/lab/animation-contract.ts:38` — `Point: "Point"`, `Explain: "Explain"`, `Greeting→"Acknowledge"`.
+- `client/landing/components/humanoid/HumanoidModel.tsx:151-153` — `actions.set(clipDef.name, mixer.clipAction(clipDef))`, so the clip string is the lookup key with no indirection.
+- `docs/program/FEEX-SORL-CHARACTER-CONTRACT.md:27-33` — `Aware` is "gentle head/eye orientation toward visitor", `Explain` is "open-hand explanatory gesture", `Point` is "point toward selected zone/display".
+
+So a mislabelled or badly retargeted clip in the GLB ships as-is under that state
+name; there is nowhere to correct it downstream. This also rules out the benign
+explanation for the defect ("the app plays a different clip than the one reviewed").
+
+**Pose signature of every clip in the active GLB (recorded 2026-12-01).**
+Sampled at 30 Hz directly from the GLB's animation data (no skinning): hand and head
+are joint origins in armature space, "hands vs head" is the highest hand minus the
+mean head height, positive values meaning above the head. Reach is forward (+Z) from
+the hips. All 17 clips carry distinct sampler payloads; none is a duplicate of another.
+
+| Clip | Dur (s) | Hands vs head, max / min (m) | Forward reach (m) | Head Y (m) |
+|---|---|---|---|---|
+| Idle | 2.54 | −0.65 / −0.65 | 0.14 | 1.69 |
+| Aware (pre-re-authoring) | 0.88 | −0.10 / −0.63 | 0.34 | 1.67 |
+| Acknowledge | 1.83 | −0.72 / −0.74 | 0.12 | 1.69 |
+| Listen | 2.96 | −0.29 / −0.38 | 0.28 | 1.69 |
+| Think | 1.29 | −0.17 / −0.24 | 0.48 | 1.69 |
+| Inspect | 0.88 | −0.33 / −0.64 | 0.54 | 1.68 |
+| Explain (pre-re-authoring) | 2.71 | −0.04 / −0.08 | 0.87 | 1.51 |
+| Speak | 2.13 | −0.13 / −0.14 | 0.67 | 1.69 |
+| Point | 2.04 | −0.21 / −0.65 | 0.53 | 1.69 |
+| Walk | 1.38 | −0.55 / −0.65 | 0.31 | 1.69 |
+| Run | 0.96 | −0.31 / −0.38 | 0.47 | 1.63 |
+| Sneak | 2.96 | −0.33 / −0.38 | 0.25 | 1.42 |
+| Dance | 1.04 | −0.34 / −0.45 | 0.32 | 1.68 |
+| Sit | 1.71 | −0.52 / −0.52 | 0.19 | 1.68 |
+| Death | 2.42 | +0.31 / −0.31 | 0.26 | 1.29 |
+| HeadShake | 2.54 | −0.73 / −0.74 | 0.08 | 1.69 |
+| Unavailable | 0.04 | −0.72 / −0.73 | 0.17 | 1.69 |
+
+Two things follow. **No existing clip can be re-pointed to fix `Aware`:** every clip
+tracks arm or chest joints, so the library contains no gaze/attention-only motion,
+and `Aware` must be authored rather than remapped. **`Explain` is the only clip in
+the file whose hands sit at head height while its head drops 0.18 m** — the static
+crouch is unique to it, not a systemic rig offset.
+
 Method: the active GLB was loaded unchanged in a standalone three.js r176 harness
 (`GLTFLoader` + `DRACOLoader`, the three version the app pins), posed by setting each
 clip's time directly, and rendered from front and side cameras at 1280×960. Screenshots:
@@ -239,10 +284,67 @@ What that means:
 - Fingers are straight and stiff in every pose viewed, including Idle; no clip curls
   the hand.
 
-**Activation remains blocked.** The §1.3 blocker is now an observed defect in two
-clips rather than a pending question: Explain and Aware need re-authoring (R7) or an
-explicit waiver naming them. The `active: true` flag this audit found is still not
-endorsed.
+**Re-authored 2026-12-01 (R7) — both failing clips replaced on the active rig.**
+
+Method: `scripts/authoring/author_explain_aware_clips.mjs` (Node, because no Blender
+runtime exists in this environment). It samples the GLB's own `Idle` clip for all 73
+joints as the base layer (phase-mapped so the authored clip's first and last frames
+land on Idle phase 0 — no loop seam and no one-shot pop), adds a chest/head layer as
+world-space rotations converted back to local, solves two-bone IK for the arms toward
+targets expressed in the chest frame, and bakes translation/rotation/scale channels at
+30 Hz, replacing only the two named animations. Replacing by name *does* leave the
+outgoing samplers' accessors unreferenced, so the tool garbage-collects them before
+writing: it drops every accessor no scene, mesh, skin or animation reaches, repacks the
+BIN chunk, and re-points images, Draco payloads and sparse morph payloads at their new
+bufferViews, then refuses to load back an already-authored file. In this swap that
+removed 383 accessors and 30,884 bytes of the old Explain and Aware data. The shipped
+asset was baked from the pre-authored GLB at `2beb3c7`.
+
+- **Explain (2.9 s):** both forearms rise to a palms-up, fingers-open presenting
+  position at chest height (right wrist ~1.40 m, left ~1.31 m, 0.25–0.34 m forward),
+  with two conversational beats of the hands and a small torso/head settle toward the
+  gesture, returning to Idle at the end. The figure stays upright.
+- **Aware (3.4 s):** arms remain exactly as in Idle; the head yaws ~9° toward the
+  visitor and returns (world forward yaw −2.3° → +6.6° → −2.3°) with a 1.6° pitch. No
+  hand gesture at all.
+
+Measured after re-authoring (same 10 Hz bone sampling as the table above):
+
+| Clip | Hands, world Y (m) | Head, world Y (m) | Forward reach (m) | What the frames show |
+|---|---|---|---|---|
+| Explain (2.9 s) | L 1.020–1.313 / R 1.043–1.403 | 1.690–1.693 | 0.11–0.36 | Upright stance, feet planted; both forearms raised with palms up and fingers spread at chest height, hands ~0.40 m apart at the peak; hands move forward/back between frames (t 0.9 vs 1.5 vs 2.1); head moves only 3 mm across the clip. |
+| Aware (3.4 s) | L 1.013–1.021 / R 1.038–1.043 | 1.690–1.693 | 0.10–0.13 | Arms hang as in Idle, no raise; head turns toward the viewer and settles, then returns. |
+| Idle (reference) | L 1.013–1.021 / R 1.038–1.043 | 1.690–1.693 | 0.11–0.14 | Unchanged; Explain t=0 matches it, so entering the clip does not jump. |
+
+Screenshots: `explain-v2-front-t0.00/0.90/1.50/2.10.png`, `explain-v2-side-t1.50.png`,
+`explain-v2-three-t1.50.png`, `aware-v2-front-t0.00/1.20/2.60.png`,
+`aware-v2-three-t1.20.png`, `aware-v2-side-t1.20.png`, `idle-v2-front-t0.50.png` — same
+folder as the first review.
+
+Checks after the swap: `verify-feex-humanoid-clips.mjs` → `clips=17 morphs=51 skins=1`,
+PASS; `verify-no-duplicate-humanoid-canvas.mjs` OK.
+
+Prune check: the pre-prune file (14,145,392 bytes) and the shipped file
+(14,081,748 bytes) were compared accessor by accessor — all 17 clips match value for
+value across their 219 channels (3,723 channels total), every Draco payload is
+byte-identical, and skin, image and morph-target data match. Every accessor in the
+shipped file resolves to an in-bounds, correctly aligned bufferView. Digest updated in
+`lab-manifest.ts` and §1 of the Phase 0 audit to
+`404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a`.
+
+Limits of this review, stated plainly: it is asset-level, at fixed clip times, in a
+standalone viewer — not the in-product `HumanoidStage` scene, so lab camera framing and
+cross-clip blending are still unseen. Fingers stay straight (no finger tracks were
+authored), so the open hand is a straight-finger pose. The hand targets are authored in
+the chest frame and do not adapt to a moving actor root.
+
+**Activation is still not endorsed by this audit, but the clip defect is closed.** The
+§1.3 blocker was an observed defect in two clips; both have been re-authored and
+re-reviewed, and `Point` was already clean. What remains is the in-product visual pass
+(HumanoidStage framing, blending, Idle's full cycle, the other 14 clips) and the
+remediation queue (R3–R6). The `active: true` flag this audit found is left as found —
+it is not endorsed by this audit, and it is no longer contradicted by a known clip
+defect.
 
 ### F4 — P2 · Zone evidence can never resolve, so the lab under-claims
 
@@ -261,7 +363,8 @@ is not. Fix belongs in `assetRef()`: resolve through `LAB_ASSET_FILES` +
 `source: "world-model"`, `verified: true` on the strength of `src && sha256`
 alone. A content hash proves the bytes are the bytes; it does not prove art
 approval, and this asset has a pending visual review plus a documented
-three-clip pose deviation (since reviewed — see F3: Explain and Aware fail, Point passes). The inspector therefore presents an unreviewed
+three-clip pose deviation (since reviewed and re-authored — see F3: Explain and Aware
+were re-authored 2026-12-01, Point passed). The inspector therefore presents an unreviewed
 candidate as canonical evidence. It should be a pinned-asset class
 (`ASSET_PINNED` / `verified: "bytes-only"`), not `CANONICAL`.
 
@@ -327,7 +430,7 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
 | R4 | Introduce a bytes-pinned evidence class for the character; stop reporting `CANONICAL` before approval. | F5 |
 | R5 | Retarget `verify-feex-lab-manifest.mjs` onto `asset-manifest.json` (or delete it) and add a `verify:feex-sorl` npm script that runs all four gates. | F6 |
 | R6 | Correct the stale comments/counts; delete or repair `viewer.html`; move the two 18–19 MB intermediates out of `public/`. | F7, F8 |
-| R7 | Re-author **Explain** (hands held at face height behind a forward-pitched, deep-knee lunge for the whole clip) and **Aware** (hand to mouth) on the active rig, then repeat the asset-level visual check in F3. `Point` needs no change. | F3 (visual review 2026-12-01) |
+| R7 | **DONE 2026-12-01.** Explain and Aware re-authored on the active rig by `scripts/authoring/author_explain_aware_clips.mjs` (Idle base + arm IK, 30 Hz bake), asset-level visual check repeated, digest and Phase 0 record updated. `Point` unchanged. In-product review remains open (see §6). | F3 (visual review 2026-12-01) |
 
 ---
 
@@ -338,13 +441,15 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
   character and nav origin — all of which this audit's byte-level checks agree
   with, but agreement is not execution.
 - **No typecheck.** Same reason.
-- **Visual review — asset-level only (performed 2026-12-01).** The active GLB was
-  loaded unchanged in a standalone three.js r176 viewer (front and side, 1280×960;
-  screenshots in `docs/assets/feex-sorl/visual-review/`) and Explain, Aware and Point
-  were inspected at fixed clip times with bone-height sampling (F3). Not reviewed:
-  Idle's full cycle, the other 14 clips, animation blending, the lab camera framing,
-  or the in-product `HumanoidStage` scene. No frame-rate or draw-call measurement was
-  made.
+- **Visual review — asset-level only (performed 2026-12-01, repeated after
+  re-authoring).** The active GLB was loaded unchanged in a standalone three.js r176
+  viewer (front/side/three-quarter, 1280×960; screenshots in
+  `docs/assets/feex-sorl/visual-review/`) and Explain, Aware and Point were inspected at
+  fixed clip times with bone-height sampling; Explain and Aware were then re-authored
+  (R7) and re-inspected the same way (F3). Not reviewed: Idle's full cycle, the other
+  14 clips, animation blending, the lab camera framing, or the in-product
+  `HumanoidStage` scene. No frame-rate or draw-call measurement was made, and the
+  authored clips were not played through in sequence.
 - **No runtime/perf measurement.** Nothing here speaks to frame rate, draw
   calls, or whether the 12.91 MB Draco payload loads acceptably.
 - The `active: true` flag is reported as found. This audit does not endorse it.

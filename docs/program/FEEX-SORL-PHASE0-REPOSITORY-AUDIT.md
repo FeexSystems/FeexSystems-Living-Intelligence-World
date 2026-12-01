@@ -16,8 +16,8 @@
 | Field | Value | Evidence |
 |---|---|---|
 | Runtime asset | `/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` | `client/lib/lab/lab-manifest.ts:52` (`LAB_CHARACTER_ASSETS[0].active = true`) → `humanoid.config.ts:73` (`HUMANOID_MODEL.src`) |
-| SHA-256 | `5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5` | computed over file bytes (certutil + node crypto agree) |
-| Size | 12.9 MB | binary header parse |
+| SHA-256 | `404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a` | computed over file bytes (node crypto); supersedes `d3b4534e…6dad5e` after the 2026-12-01 orphan-block prune |
+| Size | 13.4 MiB (14,081,748 bytes) | binary header parse |
 | Animations | **17 named clips**: Death, Sit, Dance, Explain, Aware, Speak, Point, Inspect, Think, Listen, Sneak, Run, Walk, Idle, Acknowledge, Unavailable, HeadShake | GLB `animations[]` |
 | Skeleton | 1 skin, **73 joints** — full finger chains present (`LeftHandThumb1-4`, `Index1-4`, `Middle1-4`, `Ring1-4`, `Pinky1-4`, both hands) | GLB `skins[0].joints`, node names |
 | Animated tracks | Every clip has 219 channels covering all 73 nodes, **including 40 finger tracks** | channel→node resolution |
@@ -37,7 +37,7 @@
 
 **Retarget provenance:** `scripts/authoring/retarget_avatarsdk_clips.py` — delta-rotation retarget from Xbot (Mixamo names) and Quaternius UAL (Rigify `DEF-*` names) onto the contract map `MAP`/`RIGIFY_MAP` covering **only the 19 contract joints**. Finger tracks in the output GLB are therefore carried/derived, not independently retargeted — their quality is unverified.
 
-**Raised-arm defect:** *Not reproduced in this audit* (no visual run). Suspect causes per script math: rest-pose delta mismatch between AvatarSDK UE4-mannequin bones and Mixamo/Rigify sources; intermediate bones (`Spine1`, `LeftForeArm1/2`, `Neck1/2`) excluded from the map may hold stale/rest rotations; fingers have no source mapping at all. Requires the diagnostic clip viewer (spec §6.4) before any new clips are authored.
+**Raised-arm defect (RESOLVED 2026-12-01).** Visual review of the shipped clips found the defect concentrated in two of the three named clips: `Explain` held both hands at face height behind a forward-pitched, deep-knee lunge and dropped the figure ~0.19 m, and `Aware` was a hand-to-mouth gesture; `Point` was clean. Both were re-authored on the active rig by `scripts/authoring/author_explain_aware_clips.mjs` (Idle base layer + two-bone arm IK + 30 Hz bake, replacing only those two animations) and re-reviewed at asset level. Detail and measurements: `FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md`, F3. The suspected causes above were not proven; the observed geometry is consistent with the delta-rotation retarget dropping hips translation (no root compensation for a crouch-like source clip).
 
 ## 3. Skeleton & morph targets — Confirmed (binary-level)
 

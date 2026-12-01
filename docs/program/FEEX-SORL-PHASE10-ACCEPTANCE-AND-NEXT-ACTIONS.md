@@ -5,7 +5,8 @@
 **Baseline audit:** FEEX-SORL Humanoid / Laboratory Audit (Live Repo, 2026-11-26)  
 **Repo HEAD at audit:** `4a07b76`  
 **Status:** Working baseline adopted. Physical actuation remains PROHIBITED. G6/G7 treated as frozen until explicit authorization.  
-**Amended:** 2026-12-01 — §1.3 character-gate blocker restated; see `docs/program/FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md` (F3, R2).
+**Amended:** 2026-12-01 — §1.3 character-gate blocker restated; see `docs/program/FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md` (F3, R2).  
+**Amended again 2026-12-01:** §1.3 Explain/Aware re-authored on the active rig and re-reviewed at asset level (F3, R7); in-product review still open.
 
 This document supersedes, for decision and sequencing purposes:
 - `docs/program/FEEX-SORL-PHASE9-ACCEPTANCE.md` (2026-11-24)
@@ -48,7 +49,9 @@ The 2026-12-01 audit (`FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md`, F1/F2) found
 
 **Gating rule from 2026-12-01:** do not read the verifier as the activation signal in either direction. A green gate does not approve the art, and the pre-fix red gate never described clip coverage. Activation awaits recorded visual review of Explain/Aware/Point; the gate is a floor, not the decision. No `active` flag was flipped in the course of the audit or this restatement.
 
-**Outcome of that review (2026-12-01).** The review was performed on the GLB in a standalone three.js viewer (front and side, fixed clip times, bone heights sampled; screenshots in `docs/assets/feex-sorl/visual-review/`, detail in the audit's F3). **Explain** holds both hands at face height, palms out, behind a forward-pitched torso and a deep-knee lunge for the whole 2.708 s clip, and drops the figure ~0.19 m; **Aware** brings a hand to the mouth; **Point** is clean — a horizontal forward point at shoulder height. So two of the three clips fail review and the third does not: the registry's "three clips" note over-claims by one. Activation stays blocked on re-authoring Explain and Aware, or an explicit waiver naming them.
+**Outcome of that review (2026-12-01).** The review was performed on the GLB in a standalone three.js viewer (front and side, fixed clip times, bone heights sampled; screenshots in `docs/assets/feex-sorl/visual-review/`, detail in the audit's F3). **Explain** holds both hands at face height, palms out, behind a forward-pitched torso and a deep-knee lunge for the whole 2.708 s clip, and drops the figure ~0.19 m; **Aware** brings a hand to the mouth; **Point** is clean — a horizontal forward point at shoulder height. So two of the three clips fail review and the third does not: the registry's "three clips" note over-claims by one. Activation stayed blocked on re-authoring Explain and Aware, or an explicit waiver naming them.
+
+**Re-authoring and re-review (2026-12-01, R7).** Explain and Aware were replaced on the active rig by `scripts/authoring/author_explain_aware_clips.mjs` (Idle base layer + two-bone arm IK, 30 Hz bake; PNGs are still marked SIMULATED and no physical actuation is implied). Explain now raises both forearms to a palms-up, open-hand presentation at chest height with the figure upright and returns to Idle; Aware leaves the arms at Idle and turns the head ~9° toward the visitor and back. Both were re-inspected in the same asset-level viewer, the clip/morph gate still passes (17 clips, 51 distinct morphs, 1 skin), and the asset digest was updated to `404c22e5…a5d2158a` in `lab-manifest.ts` and the Phase 0 audit after the orphaned blocks left by the swap were pruned (383 accessors / 30,884 bytes; all 17 clips verified byte-identical across the prune). The observed clip defect is therefore closed; this register does **not** promote or activate the character. The remaining gate is the in-product visual pass (HumanoidStage framing, blending, Idle's full cycle, the other 14 clips), which has not been performed.
 
 ### 1.4 New SORL acceptance note — THIS DOCUMENT
 
