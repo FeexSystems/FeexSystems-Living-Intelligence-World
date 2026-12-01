@@ -202,6 +202,8 @@ semantics. **Visual review, not clip/morph coverage, is the outstanding
 blocker.** Anything that gates activation on the verifier output is gating on a
 false signal in both directions.
 
+**Resolved 2026-12-01 (R2).** The blocker has been restated where it was recorded: Phase 10 §1.3 now names human visual review of Explain/Aware/Point as the outstanding gate and says the verifier is not the activation signal in either direction. The register's header, §2 historical snapshot, §5 criterion 3, §7 work item C, §8 agent brief and §9 evidence anchors were amended to match. The finding text above is kept as the record of the mis-stated blocker.
+
 ### F4 — P2 · Zone evidence can never resolve, so the lab under-claims
 
 `lab-world-model.ts assetRef()` looks up `LAB_ASSETS[\`zone_${id}\`]`
@@ -280,7 +282,7 @@ this audit; R1 was implemented afterwards as a script-only fix (see §4).
 | # | Action | Resolves |
 |---|--------|----------|
 | R1 | **DONE 2026-12-01.** Read morph names from `mesh.extras.targetNames` **and** `prim.extras.targetNames`; compare case-insensitively. No `active` flag was flipped — activation stays with visual review. | F1, F2 (resolved) |
-| R2 | Restate the Phase 10 gate: blocker is visual review of Explain/Aware/Point, not clip coverage. | F3 |
+| R2 | **DONE 2026-12-01.** Phase 10 §1.3 restated: blocker is human visual review of Explain/Aware/Point, not clip coverage; header, §2 snapshot note, §5 criterion 3, §7 C, §8 agent brief and §9 anchors updated to match. | F3 (resolved) |
 | R3 | Resolve zone evidence through `LAB_ASSET_FILES` + `LAB_ASSET_SHA256`; delete the `zone_*` branch if it stays unused. | F4 |
 | R4 | Introduce a bytes-pinned evidence class for the character; stop reporting `CANONICAL` before approval. | F5 |
 | R5 | Retarget `verify-feex-lab-manifest.mjs` onto `asset-manifest.json` (or delete it) and add a `verify:feex-sorl` npm script that runs all four gates. | F6 |
