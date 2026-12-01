@@ -36,6 +36,9 @@ interface SorlConversationDockProps {
   onZoneIntent?: (zoneId: LabZoneId) => void;
   /** Disables input until the character model reports ready. */
   disabled?: boolean;
+  /** Scene-01 context forwarded to the Navigator so answers stay grounded
+      in the clear-span warehouse + active station/interact state. */
+  context?: Record<string, unknown>;
 }
 
 /** Zone keyword → LabZoneId. First match wins; order = most specific first. */
@@ -60,6 +63,7 @@ export function SorlConversationDock({
   reducedMotion = false,
   onZoneIntent,
   disabled = false,
+  context,
 }: SorlConversationDockProps) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<DockMessage[]>([]);
@@ -165,6 +169,7 @@ export function SorlConversationDock({
           body: JSON.stringify({
             query: text,
             hybrid: true,
+            ...(context ? { context } : {}),
             history: messages.slice(-6).map((m) => ({
               role: m.role === "sorl" ? "assistant" : "user",
               text: m.text,
@@ -221,7 +226,7 @@ export function SorlConversationDock({
         speak(answer.text);
       }
     },
-    [loading, disabled, messages, muted, onZoneIntent, reducedMotion, speak, speech],
+    [loading, disabled, messages, muted, onZoneIntent, reducedMotion, speak, speech, context],
   );
 
   useEffect(() => {

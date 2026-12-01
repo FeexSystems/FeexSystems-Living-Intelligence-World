@@ -36,7 +36,11 @@ import {
   getLlmProviderStatus,
   LlmProviderId,
 } from "../lib/services/llm-grounded.service";
-import { enrichNavigatorResult, NavigatorQueryOptions } from "../lib/services/navigator-enrichment.service";
+import {
+  enrichNavigatorResult,
+  NavigatorQueryOptions,
+  sanitizeSceneContext,
+} from "../lib/services/navigator-enrichment.service";
 import { asyncHandler } from "../lib/utils/async-handler";
 
 const router = Router();
@@ -178,9 +182,13 @@ router.post("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) =>
     return res.status(400).json({ success: false, error: "Body field 'query' is required" });
   }
   const history = Array.isArray(req.body?.history) ? req.body.history : undefined;
+  // Scene-01 HUD context (clear-span lab, active station/zone, interact
+  // mode). Untrusted — bounded to flat primitives before it reaches the LLM.
+  const context = sanitizeSceneContext(req.body?.context);
   const result = await handleNavigatorQuery(q, {
     hybrid: req.body?.hybrid !== false,
     history,
+    ...(context ? { context } : {}),
   });
   res.json({ success: true, data: result });
 }, { fallbackMessage: "Navigator retrieval failed" }));

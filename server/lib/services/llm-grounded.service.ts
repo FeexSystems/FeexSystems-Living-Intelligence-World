@@ -29,6 +29,8 @@ export interface GroundedContext {
   contentAssets?: Array<{ title: string; type: string }>;
   campaigns?: Array<{ name: string; status?: string }>;
   ranking?: { mode?: string; vectorHits?: number };
+  /** Caller-supplied scene context (e.g. the SORL lab HUD state). */
+  sceneContext?: Record<string, unknown>;
 }
 
 export interface GroundedAnswer {
@@ -83,6 +85,13 @@ function buildUserPrompt(ctx: GroundedContext): string {
     ...(ctx.contentAssets || []).slice(0, 8).map(
       (a) => `- ${a.title} (${a.type})`
     ),
+    `Scene Context:`,
+    ...(ctx.sceneContext
+      ? Object.entries(ctx.sceneContext)
+          .filter(([k, v]) => !k.startsWith("$") && v !== null && v !== undefined && v !== "")
+          .slice(0, 12)
+          .map(([k, v]) => `- ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+      : ["(none)"]),
     ``,
     `Write a grounded answer for the user.`,
   ].join("\n");

@@ -223,6 +223,7 @@ export function HumanoidHeroScene() {
         onModelError={handleModelError}
         lab={{
           nav: labNav,
+          activeZoneId,
           onHotspotActivate: (hotspot) => {
             labSelection.activate(hotspot, {
               onNavigate: (zoneId) => navigateToZone(zoneId),
@@ -530,6 +531,14 @@ export function HumanoidHeroScene() {
         reducedMotion={reducedMotion}
         disabled={modelStatus !== "ready"}
         onZoneIntent={navigateToZone}
+        context={{
+          scene: "01 / 12 HUMANOID",
+          environment: "OPEN CLEAR-SPAN WAREHOUSE — NO PILLARS OR DEMARCATION",
+          simulationBoundary: "LOCAL VISUAL SIMULATION / NO PHYSICAL ACTUATION",
+          activeStation: feex?.state.activeLabMode ?? null,
+          activeZone: activeZoneId,
+          interactMode: feex?.state.activeInteraction ?? null,
+        }}
       />
 
       {sorlDebug && (
