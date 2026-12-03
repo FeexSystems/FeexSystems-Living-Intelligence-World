@@ -124,7 +124,10 @@ export class E2BExecutionService {
     };
   }
 
-  async runProfile(profileId: string): Promise<E2BRunResult> {
+  async runProfile(
+    profileId: string,
+    hooks?: { onSandboxCreated?: (sandbox: E2BSandboxLike) => void }
+  ): Promise<E2BRunResult> {
     const taskId = randomUUID();
     const profile = E2B_COMMAND_PROFILES[profileId];
     if (!profile) {
@@ -151,6 +154,7 @@ export class E2BExecutionService {
         timeoutMs: profile.timeoutMs + SANDBOX_TIMEOUT_BUFFER_MS,
         metadata: { app: "feex-foundry", profile: profile.id, task: taskId },
       });
+      hooks?.onSandboxCreated?.(sandbox);
 
       const result = await sandbox.commands.run(profile.command, {
         timeoutMs: profile.timeoutMs,

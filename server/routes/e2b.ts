@@ -19,6 +19,7 @@ import {
   E2BNotConfiguredError,
   E2B_COMMAND_PROFILES,
 } from "../lib/services/e2b-execution.service";
+import { e2bJobService, E2BJobError } from "../lib/services/e2b-job.service";
 
 const router = Router();
 
@@ -39,6 +40,13 @@ const e2bRateLimiter = rateLimit({
 const runSchema = z
   .object({
     profile: z.string().min(1).max(64),
+  })
+  .strict();
+
+const submitJobSchema = z
+  .object({
+    profile: z.string().min(1).max(64),
+    idempotencyKey: z.string().min(1).max(128).optional(),
   })
   .strict();
 
@@ -87,6 +95,71 @@ router.post("/run", e2bRateLimiter, async (req: Request, res: Response) => {
     });
   } finally {
     inFlight.delete(userId);
+  }
+});
+
+// ── Phase 2: persisted jobs ──────────────────────────────────────────────
+
+function jobErrorStatus(err: E2BJobError): number {
+  switch (err.code) {
+    case "UNKNOWN_PROFILE":
+      return 400;
+    case "CONCURRENCY_LIMIT":
+      return 409;
+    case "NOT_FOUND":
+      return 404;
+    case "ALREADY_TERMINAL":
+      return 409;
+  }
+}
+
+router.post("/jobs", e2bRateLimiter, async (req: Request, res: Response) => {
+  const parsed = submitJobSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: "body must be { profile, idempotencyKey? }" });
+    return;
+  }
+  try {
+    const job = await e2bJobService.submitJob({
+      userId: req.user!.id,
+      profile: parsed.data.profile,
+      idempotencyKey: parsed.data.idempotencyKey,
+    });
+    res.status(202).json({ success: true, job });
+  } catch (err) {
+    if (err instanceof E2BJobError) {
+      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ success: false, error: "job submission failed" });
+  }
+});
+
+router.get("/jobs", async (req: Request, res: Response) => {
+  const limit = Math.min(parseInt(String(req.query.limit ?? "20"), 10) || 20, 50);
+  const jobs = await e2bJobService.listJobs(req.user!.id, limit);
+  res.json({ success: true, jobs });
+});
+
+router.get("/jobs/:id", async (req: Request, res: Response) => {
+  const job = await e2bJobService.getJob(req.params.id, req.user!.id);
+  if (!job) {
+    res.status(404).json({ success: false, error: "job not found" });
+    return;
+  }
+  res.json({ success: true, job });
+});
+
+router.post("/jobs/:id/cancel", async (req: Request, res: Response) => {
+  try {
+    const job = await e2bJobService.cancelJob(req.params.id, req.user!.id);
+    res.json({ success: true, job });
+  } catch (err) {
+    if (err instanceof E2BJobError) {
+      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ success: false, error: "cancel failed" });
   }
 });
 
