@@ -136,3 +136,11 @@ blob-report/
 # Python authoring caches
 __pycache__/
 *.pyc
+# Git worktrees used for PR review — never tracked (was accidentally committed
+# as a gitlink with no .gitmodules entry, leaving fresh clones with a phantom
+# submodule).
+.worktrees/
+
+# Generated audit artifacts (HTML dashboards). Regenerated per audit; stale
+# copies in source control are misleading. Keep the directory for local runs.
+artifacts/audit/
