@@ -141,3 +141,25 @@ Responsibilities:
 ## 9. Recommended next gate
 
 Approve Phase 0 readiness, then implement Phase 1 on a dedicated feature branch. Do not deploy to production, change the canonical World Model, or enable sandbox command execution until security tests and the live smoke test pass.
+
+## 10. Phase 1 implementation notes (2026-12-03)
+
+Phase 1 landed on `feat/feex-sorl-character-gate`:
+
+- `e2b@2.66.0` (npm; `npm ci` is the CI path). `E2B_API_KEY` is optional —
+  missing key yields a clear diagnostic and `/api/e2b/*` stays disabled.
+- Surface: `GET /api/e2b/health` (no-sandbox config probe) and
+  `POST /api/e2b/run` with a single allowlisted `sandbox-smoke` profile.
+  Adapter: `server/lib/services/e2b-execution.service.ts`; route:
+  `server/routes/e2b.ts`. Live smoke: `npm run smoke:e2b` (verified against
+  a real workspace — sandbox create → fixed command → kill, ~3 s).
+
+### Known dependency note
+
+`npm audit` flags `tar@7.5.24` (transitive via `e2b`, range `tar@^7.5.23`,
+high-severity 2026 advisories). **Exposure is nil in Phase 1**: `tar` is only
+reached through a dynamic import inside the SDK's template-build context
+uploader (`spoolTarArchive`), which Phase 1 never invokes — we use the
+default template plus `commands.run`/`kill` only. Re-audit when e2b widens
+its tar range or when template builds are approved (Phase 3+). Do not force
+`tar@8.x` via npm overrides — e2b does not declare compatibility with it.
