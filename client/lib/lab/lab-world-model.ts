@@ -11,7 +11,12 @@
 
 import { getWorldEvidence, type WorldEvidenceView } from "../../landing/world/WorldModel";
 import type { LabZoneId } from "./lab-zones";
-import { LAB_ASSETS } from "./lab-manifest";
+import {
+  LAB_ASSET_FILES,
+  LAB_ASSET_SHA256,
+  LAB_ASSETS,
+  LAB_ZONE_ASSETS,
+} from "./lab-manifest";
 import type { EvidenceClass } from "../../world-model/registry/evidence";
 
 export type LabEvidenceKind = "world" | "asset";
@@ -25,6 +30,11 @@ export interface LabEvidenceRef {
   evidenceClass: EvidenceClass | "SIMULATED" | "UNAVAILABLE";
   source: string;
   verified: boolean;
+  /**
+   * What `verified` actually covers. `bytes-only` means a recorded SHA-256
+   * matches the file; it is NOT art or visual approval.
+   */
+  verificationScope?: "bytes-only" | "visual-and-bytes";
   reference?: string;
   url?: string;
 }
@@ -83,29 +93,35 @@ function worldRef(view: WorldEvidenceView, role: LabZoneWorldRole): LabEvidenceR
 }
 
 function assetRef(zoneId: LabZoneId): LabEvidenceRef {
-  // Zone GLB chunks do not exist yet — honest UNAVAILABLE until the
-  // Phase 4 manifest lands with sha256 provenance.
-  const assetId = `zone_${zoneId.replace(/-/g, "_")}`;
-  const entry = LAB_ASSETS[assetId];
-  if (entry?.src && entry.sha256) {
+  // Resolve the zone's signature prop through the Gate 7 registries: the
+  // zone → asset binding (LAB_ZONE_ASSETS), the tracked file (LAB_ASSET_FILES)
+  // and its pinned digest (LAB_ASSET_SHA256). A prop that resolves is
+  // ASSET_PINNED — the bytes are pinned, nothing about art approval is
+  // claimed.
+  const assetId = LAB_ZONE_ASSETS[zoneId] ?? null;
+  const file = assetId ? LAB_ASSET_FILES[assetId] : undefined;
+  const digest = assetId ? LAB_ASSET_SHA256[assetId] : undefined;
+  if (assetId && file && digest) {
     return {
       kind: "asset",
       id: assetId,
       label: `ZONE ASSET ${assetId}`,
-      evidenceClass: "CANONICAL",
-      source: "world-model",
+      evidenceClass: "ASSET_PINNED",
+      source: "static-registry",
       verified: true,
-      reference: entry.sha256,
+      verificationScope: "bytes-only",
+      reference: digest,
+      url: file.src,
     };
   }
   return {
     kind: "asset",
-    id: assetId,
-    label: `ZONE ASSET ${assetId}`,
+    id: assetId ?? `zone_${zoneId.replace(/-/g, "_")}`,
+    label: `ZONE ASSET ${assetId ?? `zone_${zoneId.replace(/-/g, "_")}`}`,
     evidenceClass: "UNAVAILABLE",
     source: "static-registry",
     verified: false,
-    reference: "PENDING_PHASE4_MANIFEST",
+    reference: "NO_PINNED_ZONE_ASSET",
   };
 }
 
@@ -121,7 +137,13 @@ export function getLabZoneEvidence(zoneId: LabZoneId): LabEvidenceRef[] {
   return refs;
 }
 
-/** Evidence refs for the humanoid character asset itself. */
+/**
+ * Evidence refs for the humanoid character asset itself.
+ *
+ * The digest proves the bytes are the bytes. It does NOT prove art approval:
+ * the asset carries a pending in-product visual review, so it is reported as
+ * ASSET_PINNED (bytes-only) rather than CANONICAL.
+ */
 export function getLabCharacterEvidence(): LabEvidenceRef {
   const entry = LAB_ASSETS.humanoid;
   if (entry?.src && entry.sha256) {
@@ -129,10 +151,12 @@ export function getLabCharacterEvidence(): LabEvidenceRef {
       kind: "asset",
       id: "humanoid",
       label: "SOVEREIGN HUMANOID GLB",
-      evidenceClass: "CANONICAL",
-      source: "world-model",
+      evidenceClass: "ASSET_PINNED",
+      source: "static-registry",
       verified: true,
+      verificationScope: "bytes-only",
       reference: entry.sha256,
+      url: entry.src,
     };
   }
   return {

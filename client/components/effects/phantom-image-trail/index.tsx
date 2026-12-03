@@ -798,6 +798,7 @@ export function PhantomImageTrail({
   return (
     <div
       ref={containerRef}
+      aria-hidden="true"
       className={`relative h-screen w-full overflow-hidden ${className}`}
       onClick={onTap}
       onTouchStart={onTap}

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import * as THREE from "three";
+import { resolveMorphIndices, type ArkitShapeName } from "@/components/arkitMorphMapper";
+import { getSpeechLevel } from "@/lib/lab/speechLevel";
+import { labActor } from "@/lib/lab/actor-runtime";
+import { sampleViseme, type VisemeClass } from "@/lib/lab/viseme";
 import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
@@ -31,6 +36,12 @@ interface HumanoidModelProps {
   clip: string | null;
   /** Normalised pointer position, -1..1 on both axes. */
   pointer: { x: number; y: number };
+  /**
+   * Lab mode: while labActor.isMoving, override the requested clip with
+   * "Walk" so the actor visibly walks (in-place clip; the rig owns
+   * world-space translation).
+   */
+  actorDriven?: boolean;
   onLoaded?: () => void;
   onError?: (reason: string) => void;
 }
@@ -40,12 +51,42 @@ interface LoadedGltf {
   animations: THREE.AnimationClip[];
 }
 
+/** A mesh carrying ARKit morph targets plus its resolved shape→index map. */
+interface FaceMesh {
+  mesh: THREE.Mesh;
+  indices: Partial<Record<ArkitShapeName, number>>;
+}
+
+/**
+ * Spec §7.3 viseme set → ARKit morph weights. Each class drives a small
+ * blend of mouth shapes; `jawOpen` carries the vowel openness. Values are
+ * multiplied by the sequencer's per-segment weight before damping.
+ */
+const VISEME_MORPHS: Record<VisemeClass, Partial<Record<ArkitShapeName, number>>> = {
+  AA: { jawOpen: 0.85 },
+  E: { mouthStretchLeft: 0.7, mouthStretchRight: 0.7, jawOpen: 0.2 },
+  I: { mouthStretchLeft: 0.55, mouthStretchRight: 0.55, jawOpen: 0.12 },
+  O: { mouthPucker: 0.85, jawOpen: 0.3 },
+  U: { mouthPucker: 0.9, mouthFunnel: 0.55, jawOpen: 0.12 },
+  PP: { mouthPressLeft: 0.8, mouthPressRight: 0.8, jawOpen: 0.04 },
+  FF: { mouthPucker: 0.35, mouthPressLeft: 0.3, mouthPressRight: 0.3, jawOpen: 0.1 },
+  SS: { mouthStretchLeft: 0.6, mouthStretchRight: 0.6, mouthFunnel: 0.25, jawOpen: 0.06 },
+  CH: { mouthPucker: 0.4, jawOpen: 0.3 },
+  NN: { jawOpen: 0.12, mouthPressLeft: 0.3, mouthPressRight: 0.3 },
+  REST: {},
+};
+
 function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => void) {
   const [gltf, setGltf] = useState<LoadedGltf | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const loader = new GLTFLoader();
+    // The shipped character GLB is Draco-compressed; decoder wasm is served
+    // from /public/draco (copied from three/examples/jsm/libs/draco/gltf).
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath("/draco/");
+    loader.setDRACOLoader(dracoLoader);
     loader.load(
       HUMANOID_MODEL.src,
       (result) => {
@@ -68,15 +109,24 @@ function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => 
   return gltf;
 }
 
-function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelProps) {
+function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onError }: HumanoidModelProps) {
   const gltf = useGltfImperative(onLoaded, onError);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
   const headBonesRef = useRef<THREE.Object3D[]>([]);
   const glyphMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
+  const faceMeshesRef = useRef<FaceMesh[]>([]);
+  const speechLevelRef = useRef(0);
+  const blinkRef = useRef({ nextAt: 1.6, startedAt: -1 });
   const gazeOffset = useRef({ yaw: 0, pitch: 0 });
   const currentClip = useRef<string | null>(null);
   const warnedClips = useRef<Set<string>>(new Set());
+  // Anti-flicker locomotion state (ported from the crashcat/spark demo's
+  // character-visuals): low-passed horizontal speed + release-hold so the
+  // Walk clip never flickers during path resolution or waypoint stops.
+  const moveSpeedRef = useRef(0);
+  const moveHoldRef = useRef(0);
+  const prevActorPos = useRef<{ x: number; z: number } | null>(null);
 
   const scene = gltf?.scene ?? null;
 
@@ -105,8 +155,10 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
 
     const bones: THREE.Object3D[] = [];
     const glyphMats: THREE.MeshStandardMaterial[] = [];
+    const faceMeshes: FaceMesh[] = [];
     scene.traverse((object) => {
-      if ((object as THREE.Bone).isBone && object.name === "Head") {
+      // Contract rigs name the head bone "head"; legacy rigs used "Head".
+      if ((object as THREE.Bone).isBone && object.name.toLowerCase() === "head") {
         bones.push(object);
       }
       const mesh = object as THREE.Mesh;
@@ -117,10 +169,18 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
             glyphMats.push(mat as THREE.MeshStandardMaterial);
           }
         }
+        // ARKit morph targets (AvatarHead et al.) — resolve once, drive per-frame.
+        if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+          const indices = resolveMorphIndices(mesh.morphTargetDictionary);
+          if (indices.jawOpen !== undefined || indices.eyeBlinkLeft !== undefined) {
+            faceMeshes.push({ mesh, indices });
+          }
+        }
       }
     });
     headBonesRef.current = bones;
     glyphMatsRef.current = glyphMats;
+    faceMeshesRef.current = faceMeshes;
     currentClip.current = null;
 
     return () => {
@@ -129,6 +189,7 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
       mixerRef.current = null;
       actionsRef.current = new Map();
       glyphMatsRef.current = [];
+      faceMeshesRef.current = [];
     };
   }, [gltf, scene]);
 
@@ -137,16 +198,58 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
     const mixer = mixerRef.current;
     if (!mixer || !scene) return;
 
-    const resolved = clip && actionsRef.current.has(clip) ? clip : clip ? "Idle" : null;
+    // Actor-driven locomotion/conversation: walking overrides the requested
+    // clip with Walk; speaking uses Speak; a listening dock uses Listen.
+    // The state machine resumes control when none of these hold.
+    //
+    // Anti-flicker: the rig sets isMoving before the navmesh path resolves,
+    // so gate Walk on measured speed — low-pass the actor's horizontal
+    // velocity, require sustained motion to start, and hold ~0.28 s after
+    // it stops (release-hold) so the clip doesn't stutter at waypoint
+    // transitions. Walk playback speed tracks real velocity.
+    let moving = false;
+    let walkTimeScale = 1;
+    if (actorDriven) {
+      const p = labActor.position;
+      const prev = prevActorPos.current;
+      const hSpeed =
+        prev && delta > 0
+          ? Math.hypot(p.x - prev.x, p.z - prev.z) / delta
+          : 0;
+      prevActorPos.current = { x: p.x, z: p.z };
+      const k = 1 - Math.exp(-10 * delta);
+      moveSpeedRef.current += (hSpeed - moveSpeedRef.current) * k;
+      const WALK_REF = 1.35; // labActor.speed default
+      if (moveSpeedRef.current > WALK_REF * 0.25) moveHoldRef.current = 0.28;
+      else moveHoldRef.current = Math.max(0, moveHoldRef.current - delta);
+      moving =
+        moveSpeedRef.current > WALK_REF * 0.2 || moveHoldRef.current > 0;
+      walkTimeScale = THREE.MathUtils.clamp(
+        moveSpeedRef.current / WALK_REF,
+        0.75,
+        1.3
+      );
+    }
+    const actorClip = actorDriven
+      ? labActor.isMoving && moving
+        ? "Walk"
+        : labActor.isSpeaking
+          ? "Speak"
+          : labActor.mode === "listening"
+            ? "Listen"
+            : null
+      : null;
+    const requested = actorClip ?? clip;
+    const resolved = requested && actionsRef.current.has(requested) ? requested : requested ? "Idle" : null;
     if (
       import.meta.env?.DEV &&
-      clip &&
-      clip !== "Idle" &&
-      !actionsRef.current.has(clip) &&
-      !warnedClips.current.has(clip)
+      requested &&
+      requested !== "Idle" &&
+      !actionsRef.current.has(requested) &&
+      !warnedClips.current.has(requested)
     ) {
-      warnedClips.current.add(clip);
-      console.warn(`[humanoid] clip "${clip}" missing from GLB — falling back to Idle`);
+      warnedClips.current.add(requested);
+      console.warn(`[humanoid] clip "${requested}" missing from GLB — falling back to Idle`);
     }
     if (resolved !== currentClip.current) {
       const prev = currentClip.current ? actionsRef.current.get(currentClip.current) : null;
@@ -158,6 +261,9 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
         actionsRef.current.forEach((action) => action.fadeOut(0.25));
       }
       currentClip.current = resolved;
+    }
+    if (resolved === "Walk") {
+      actionsRef.current.get("Walk")?.setEffectiveTimeScale(walkTimeScale);
     }
     mixer.update(delta);
 
@@ -198,6 +304,92 @@ function ModelInner({ state, clip, pointer, onLoaded, onError }: HumanoidModelPr
         5,
         delta
       );
+    }
+
+    // --- Facial layer: blinks + speech-driven jaw (synthetic visemes) ---
+    // Blink: randomized ~2.4–5.5s interval, 140ms close. Jaw: gated by the
+    // speechLevel bus (set by HoloKaiVoiceModal utterance lifecycle) and
+    // articulated with a two-sine syllabic envelope (~4–6 Hz). Everything
+    // decays to neutral when `clip` is null (reduced-motion disabled state),
+    // matching the gaze/glyph freeze contract.
+    const now = frame.clock.elapsedTime;
+    const faceEnabled = clip !== null;
+    const blink = blinkRef.current;
+    if (faceEnabled && now >= blink.nextAt) {
+      blink.startedAt = now;
+      blink.nextAt = now + 2.4 + Math.random() * 3.1;
+    }
+    const blinkPhase = blink.startedAt >= 0 ? (now - blink.startedAt) / 0.14 : 1;
+    const blinkTarget = faceEnabled && blinkPhase < 1
+      ? Math.sin(Math.PI * blinkPhase) * 0.9
+      : 0;
+
+    const speechTarget = faceEnabled ? getSpeechLevel() : 0;
+    speechLevelRef.current = THREE.MathUtils.damp(
+      speechLevelRef.current,
+      speechTarget,
+      10,
+      delta
+    );
+    const lvl = speechLevelRef.current;
+    const t = now;
+    const syllable = Math.max(
+      0,
+      Math.sin(t * 24) * 0.68 + Math.sin(t * 41 + 1.7) * 0.32
+    );
+    let jawTarget = lvl * (0.12 + 0.88 * syllable);
+    let smileTarget = lvl * 0.12;
+
+    // Text-estimated viseme sequence (spec §7.3). When the dock's TTS
+    // utterance is live, the sequencer owns the mouth shapes; otherwise
+    // the synthetic syllable envelope above remains the fallback.
+    const vis = sampleViseme(performance.now());
+    const visemeTargets: Partial<Record<ArkitShapeName, number>> = {};
+    if (vis && vis.weight > 0.01) {
+      const map = VISEME_MORPHS[vis.cls];
+      for (const shape of Object.keys(map) as ArkitShapeName[]) {
+        visemeTargets[shape] = (map[shape] ?? 0) * vis.weight;
+      }
+      jawTarget = visemeTargets.jawOpen ?? 0;
+      smileTarget = Math.min(smileTarget, 0.15);
+    }
+
+    const drive = (fm: FaceMesh, shape: ArkitShapeName, target: number) => {
+      const idx = fm.indices[shape];
+      if (idx === undefined) return;
+      const influences = fm.mesh.morphTargetInfluences;
+      if (!influences) return;
+      influences[idx] = THREE.MathUtils.damp(
+        influences[idx] ?? 0,
+        target,
+        18,
+        delta
+      );
+    };
+
+    for (const fm of faceMeshesRef.current) {
+      drive(fm, "eyeBlinkLeft", blinkTarget);
+      drive(fm, "eyeBlinkRight", blinkTarget);
+      drive(fm, "jawOpen", jawTarget);
+      drive(fm, "mouthSmileLeft", smileTarget);
+      drive(fm, "mouthSmileRight", smileTarget);
+      for (const shape of Object.keys(visemeTargets) as ArkitShapeName[]) {
+        if (shape === "jawOpen") continue;
+        drive(fm, shape, visemeTargets[shape] ?? 0);
+      }
+      // Decay viseme-only shapes back to neutral once the sequence ends.
+      if (!vis || vis.weight <= 0.01) {
+        for (const shape of [
+          "mouthPucker",
+          "mouthFunnel",
+          "mouthPressLeft",
+          "mouthPressRight",
+          "mouthStretchLeft",
+          "mouthStretchRight",
+        ] as ArkitShapeName[]) {
+          drive(fm, shape, 0);
+        }
+      }
     }
   });
 

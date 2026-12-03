@@ -7,6 +7,7 @@ import {
   LAB_ZONE_WORLD_LINKS,
 } from "@/lib/lab/lab-world-model";
 import { LAB_ZONE_IDS } from "@/lib/lab/lab-zone-graph";
+import { LAB_ASSET_FILES, LAB_ASSET_SHA256, LAB_ZONE_ASSETS } from "@/lib/lab/lab-manifest";
 import { getWorlds } from "@/landing/world/WorldModel";
 
 describe("lab-world-model projection", () => {
@@ -35,20 +36,32 @@ describe("lab-world-model projection", () => {
     }
   });
 
-  it("zone asset refs are honest UNAVAILABLE until manifests land", () => {
+  it("zone asset refs resolve through the pinned prop registries", () => {
     for (const zoneId of LAB_ZONE_IDS) {
       const asset = getLabZoneEvidence(zoneId).find((r) => r.kind === "asset");
       expect(asset).toBeDefined();
-      // No GLB manifests exist yet — must not claim CANONICAL/verified.
-      expect(asset!.verified).toBe(false);
+      const assetId = LAB_ZONE_ASSETS[zoneId]!;
+      expect(assetId, `${zoneId} has no prop binding`).toBeTruthy();
+      // The prop is tracked and its digest recorded, so the ref must resolve
+      // to ASSET_PINNED — never CANONICAL, never UNAVAILABLE.
+      expect(asset!.id).toBe(assetId);
+      expect(asset!.evidenceClass).toBe("ASSET_PINNED");
+      expect(asset!.verified).toBe(true);
+      expect(asset!.verificationScope).toBe("bytes-only");
+      expect(asset!.reference).toBe(LAB_ASSET_SHA256[assetId]);
+      expect(asset!.reference).toMatch(/^[0-9a-f]{64}$/);
+      expect(asset!.url).toBe(LAB_ASSET_FILES[assetId].src);
     }
   });
 
-  it("character evidence is marked SIMULATED for the rollback GLB", () => {
+  it("character evidence is bytes-pinned, not CANONICAL, before visual sign-off", () => {
     const ref = getLabCharacterEvidence();
     expect(ref.kind).toBe("asset");
-    expect(ref.evidenceClass).toBe("SIMULATED");
-    expect(ref.verified).toBe(false);
+    // A content hash proves the bytes only; art approval is still pending.
+    expect(ref.evidenceClass).toBe("ASSET_PINNED");
+    expect(ref.verified).toBe(true);
+    expect(ref.verificationScope).toBe("bytes-only");
+    expect(ref.reference).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("registry revision is deterministic and not stale at baseline", () => {

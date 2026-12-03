@@ -11,7 +11,7 @@
  * - Honest UI: always returns usedFallback flag for client badge display.
  */
 
-export type LlmProviderId = "gemini" | "openai" | "none";
+export type LlmProviderId = "gemini" | "openai" | "local" | "none";
 
 export interface GroundedContext {
   query: string;
@@ -29,6 +29,8 @@ export interface GroundedContext {
   contentAssets?: Array<{ title: string; type: string }>;
   campaigns?: Array<{ name: string; status?: string }>;
   ranking?: { mode?: string; vectorHits?: number };
+  /** Caller-supplied scene context (e.g. the SORL lab HUD state). */
+  sceneContext?: Record<string, unknown>;
 }
 
 export interface GroundedAnswer {
@@ -83,6 +85,13 @@ function buildUserPrompt(ctx: GroundedContext): string {
     ...(ctx.contentAssets || []).slice(0, 8).map(
       (a) => `- ${a.title} (${a.type})`
     ),
+    `Scene Context:`,
+    ...(ctx.sceneContext
+      ? Object.entries(ctx.sceneContext)
+          .filter(([k, v]) => !k.startsWith("$") && v !== null && v !== undefined && v !== "")
+          .slice(0, 12)
+          .map(([k, v]) => `- ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+      : ["(none)"]),
     ``,
     `Write a grounded answer for the user.`,
   ].join("\n");
@@ -160,19 +169,47 @@ export async function generateGroundedAnswer(
   return templateAnswer(ctx);
 }
 
+let localStatusCache: { reachable: boolean; model?: string; at: number } | null = null;
+
+/** Probe the local OpenAI-compatible runtime (llamafile) with a short timeout. */
+async function probeLocalLlm(): Promise<{ reachable: boolean; model?: string }> {
+  if (localStatusCache && Date.now() - localStatusCache.at < 15_000) {
+    return { reachable: localStatusCache.reachable, model: localStatusCache.model };
+  }
+  const base = (process.env.LOCAL_LLM_BASE_URL || "http://127.0.0.1:8081/v1").replace(/\/+$/, "");
+  try {
+    const res = await fetch(`${base}/models`, { signal: AbortSignal.timeout(1_500) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { data?: Array<{ id?: string }> };
+    const model = data?.data?.find((m) => typeof m.id === "string" && m.id)?.id;
+    localStatusCache = { reachable: true, model, at: Date.now() };
+    return { reachable: true, model };
+  } catch {
+    localStatusCache = { reachable: false, at: Date.now() };
+    return { reachable: false };
+  }
+}
+
 /** Returns a status object describing which LLM providers are configured. */
 export async function getLlmProviderStatus(): Promise<{
   gemini: boolean;
   openai: boolean;
   anthropic: boolean;
+  local: boolean;
+  localModel?: string;
+  localBaseUrl: string;
   default: string;
   geminiModel: string;
 }> {
+  const local = await probeLocalLlm();
   return {
     gemini: Boolean(process.env.GEMINI_API_KEY),
     openai: Boolean(process.env.OPENAI_API_KEY),
     anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+    local: local.reachable,
+    localModel: local.model,
+    localBaseUrl: process.env.LOCAL_LLM_BASE_URL || "http://127.0.0.1:8081/v1",
     default: process.env.DEFAULT_AI_PROVIDER || "gemini",
-    geminiModel: process.env.GEMINI_MODEL || "gemini-2.0-flash",
+    geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
   };
 }
