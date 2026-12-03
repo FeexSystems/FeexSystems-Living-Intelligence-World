@@ -3,13 +3,15 @@
  *
  * Source: feex-sorl-humanoid-bay-avatar.glb (AvatarSDK export, user-supplied).
  * Inspected 2026-11-28: 73-joint UE4-mannequin-style skeleton, 84 ARKit-named
- * morph targets (verified via Blender import), zero animations, 18MB.
+ * morph target entries (51 unique channels across 3 meshes — see
+ * AVATAR_SDK_MORPH_STATUS), zero animations, 18MB.
  *
  * STATUS: retarget APPLIED 2026-11-28 via scripts/authoring/
  * retarget_avatarsdk_persona.py (Blender 5.3 headless). Output:
  * feex-sorl-humanoid-bay-avatar-contract.glb — 19/19 contract joints,
- * 84 named morphs preserved, height normalized to 1.9m, junk meshes
- * stripped. Finger/intermediate bones retained as extras (73 total).
+ * 84 morph target entries (51 unique channels) preserved, height normalized
+ * to 1.9m, junk meshes stripped. Finger/intermediate bones retained as
+ * extras (73 total).
  * Remaining: animation clips (retarget_feex_character.py variant) and
  * KTX2/Draco compression. Registered as inactive candidate in
  * lab-manifest.ts pending visual review.
@@ -79,6 +81,7 @@ export const FINGER_JOINT_PATTERN = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
 /**
  * Morph targets: VERIFIED via Blender 5.3 headless import — glTF stores
  * targetNames that the raw JSON chunk doesn't expose under extras.
+ * 84 total target entries; 51 unique ARKit channels.
  * AvatarHead carries 51 ARKit-named shape keys; AvatarEyelashes 29;
  * AvatarTeethLower 4 (jawForward/jawLeft/jawOpen/jawRight drive teeth).
  *
@@ -89,7 +92,10 @@ export const FINGER_JOINT_PATTERN = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
  * won't resolve — safe to use resolveMorphIndices as-is.
  */
 export const AVATAR_SDK_MORPH_STATUS = {
+  /** Total target entries across all meshes (what the GLB stores). */
   total: 84,
+  /** Distinct ARKit channels — what the facial layer can actually drive. */
+  uniqueChannels: 51,
   byMesh: { AvatarHead: 51, AvatarEyelashes: 29, AvatarTeethLower: 4 },
   named: true,
   naming: "ARKit camelCase (verified in Blender)",

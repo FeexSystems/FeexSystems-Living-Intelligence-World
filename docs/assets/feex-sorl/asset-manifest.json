@@ -372,8 +372,8 @@
     "materials": 11,
     "textures": 25,
     "skinJoints": "73 total; 19/19 contract joints present (contract names), 54 auxiliary bones retained",
-    "morphTargets": "84 ARKit-named on AvatarHead/Eyelashes/Teeth; driven at runtime by HumanoidModel facial layer (blink + speechLevel-gated jaw visemes)",
-    "animations": "16 clips: 11 contract states + Run/Sneak/Dance/Sit/Death + Xbot Acknowledge/Unavailable/HeadShake",
+    "morphTargets": "84 target entries across 3 meshes = 51 unique ARKit channels (AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4); driven at runtime by HumanoidModel facial layer (blink + speechLevel-gated jaw visemes)",
+    "animations": "17 clips: 11 contract states + Run/Sneak/Dance/Sit/Death + Xbot Acknowledge/Unavailable/HeadShake",
     "scale": "1.84 x 1.90 x 0.35 m — matches 1.9 m contract reference",
     "notes": "Active character in LAB_CHARACTER_ASSETS. Bone/morph map: client/lib/lab/avatarsdk-persona-map.ts; retarget scripts: scripts/authoring/retarget_avatarsdk_persona.py + retarget_avatarsdk_clips.py"
    },

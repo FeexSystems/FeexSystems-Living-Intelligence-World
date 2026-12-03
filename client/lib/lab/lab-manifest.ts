@@ -47,7 +47,6 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
   "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
-  "Xbot": "002f8d269de68e5dce3d25195caf390d1aa359bbfaae3fcf4c8dc78ec36c3ba5",
 };
 
 /** Runtime shell GLB. Procedural (`LabEnvironment`) is the shipped fallback. */
@@ -60,7 +59,7 @@ export const LAB_SHELL_MODEL = {
 /**
  * Lab character candidates, ordered. Only the first (`active: true`) entry may
  * be used by the landing loader — currently the AvatarSDK MetaPerson persona
- * (contract rig, 17 clips, 84 ARKit morphs, visual-review passed). The Tripo
+ * (contract rig, 17 clips, 51 unique ARKit morph channels, visual-review passed). The Tripo
  * and synthetic entries stay `active: false` as fallbacks until their own
  * review gates clear.
  */
@@ -70,7 +69,9 @@ export const LAB_CHARACTER_ASSETS = [
     // AvatarSDK MetaPerson persona retargeted to the 19-joint contract rig.
     // 17 clips: all 11 contract states from Quaternius UAL mocap + Xbot
     // (Acknowledge/Unavailable/HeadShake) + Dance/Sit/Death bonuses;
-    // 84 ARKit morphs; ~18MB (compression still pending).
+    // 84 ARKit morph target entries across 3 meshes = 51 unique channels
+    // (AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4); 13.53 MB
+    // Draco-compressed (KHR_draco_mesh_compression, 11/11 primitives).
     // Static contract variant: feex-sorl-humanoid-bay-avatar-contract.glb.
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
@@ -102,9 +103,10 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
   humanoid: {
     id: "humanoid",
     // Active runtime character: AvatarSDK MetaPerson persona retargeted to
-    // the contract rig (17 clips, 73 joints incl. fingers, 84 morphs).
-    // Binary-inspected 2026-11-28 (skeleton/clips/morphs enumerated,
-    // sha256 recorded) — see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
+    // the contract rig (17 clips, 73 joints incl. fingers, 51 unique ARKit
+    // morph channels / 84 target entries). Binary-inspected 2026-11-28
+    // (skeleton/clips/morphs enumerated, sha256 recorded) — see
+    // docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
     // NOTE: three clips (Explain/Aware/Point) show raised-arm deviation
     // in the pose audit — visual review still pending before "approved".
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",

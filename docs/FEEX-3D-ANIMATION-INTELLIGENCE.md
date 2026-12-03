@@ -57,8 +57,13 @@ The current pose-authoring approach (world-axis deltas + minimal-arc limb aiming
 - `crateyard.com/animations` — MIT-0, mannequin GLB clips (idle/walk/run/jump/attack) with Rigify bone names.
 - `3dvalley.com/3d-animations` — 79 CC0 Quaternius clips as standalone GLBs (convenient single-file downloads).
 
-### 2.5 Xbot.glb (current source) — exhausted
-Only 7 clips; we've consumed all cleanly-mappable ones. Keep as fallback.
+### 2.5 Xbot.glb (removed 2026-12-01) — exhausted
+Only 7 clips; all cleanly-mappable ones (Acknowledge / Unavailable / HeadShake)
+were baked onto the AvatarSDK persona rig (`c467350a`) and verified present in
+the active GLB. The 2.9 MB Mixamo source was then deleted in `2ba925fb` because
+it was unreferenced at runtime. The derived clips survive in
+`feex-character-avatarsdk-animated.glb`, so nothing was lost — but re-baking
+would require re-acquiring the source under Mixamo's terms.
 
 ---
 
