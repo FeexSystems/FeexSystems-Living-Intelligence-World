@@ -220,7 +220,7 @@ function parseZoneAssets(source) {
 function parseEvidenceEntries(source) {
   const section = block(source, "export const LAB_ASSETS", "\nexport const LAB_ZONE_ASSETS");
   const out = [];
-  const re = /\n  ([a-z_]+): \{[\s\S]*?\n    id: "([^"]+)",[\s\S]*?\n    src: ([^\n]+),/g;
+  const re = /\n {2}([a-z_]+): \{[\s\S]*?\n {4}id: "([^"]+)",[\s\S]*?\n {4}src: ([^\n]+),/g;
   for (const m of section.matchAll(re)) {
     const raw = m[3].trim();
     const literal = /^"(.*)"$/.exec(raw);
@@ -239,7 +239,7 @@ function parsePlacements(source) {
   const section = block(source, "export const LAB_ZONE_PROPS", "\n};");
   const out = [];
   // Iterate zone-by-zone so each placement keeps its zone id.
-  const zoneHeads = [...section.matchAll(/\n  "([a-z-]+)": \[/g)];
+  const zoneHeads = [...section.matchAll(/\n {2}"([a-z-]+)": \[/g)];
   for (let i = 0; i < zoneHeads.length; i++) {
     const zoneId = zoneHeads[i][1];
     const from = zoneHeads[i].index + zoneHeads[i][0].length;
