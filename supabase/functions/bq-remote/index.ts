@@ -14,11 +14,18 @@
  * Auth: shared secret must equal BQ_REMOTE_FUNCTION_KEY (Supabase secret).
  * Fails closed (503) when unset. Per-row errors are returned as {error}
  * replies rather than failing the batch.
+ *
+ * OPERATIONAL NOTE: a path-segment key is visible to any layer that logs
+ * URLs (edge access logs, proxies, BQ job history). Treat
+ * BQ_REMOTE_FUNCTION_KEY as a rotatable secret — regenerate and update the
+ * BQ remote-function DDL if it is ever exposed.
  */
 
 import { serve } from "https://deno.land/std@0.223.0/http/server.ts";
 
 const MAX_CALLS_PER_BATCH = 500;
+const MAX_ERROR_LEN = 300;
+const EMBED_TIMEOUT_MS = 30_000;
 const DEFAULT_DIM = Number(Deno.env.get("WORLD_MODEL_EMBEDDING_DIM") || 1536);
 const OPENAI_EMBED_MODEL = Deno.env.get("OPENAI_EMBEDDING_MODEL") || "text-embedding-3-small";
 const GEMINI_EMBED_MODEL = Deno.env.get("GEMINI_EMBEDDING_MODEL") || "text-embedding-004";
@@ -44,12 +51,19 @@ async function embedText(text: string): Promise<{ vector: number[]; model: strin
       const res = await fetch("https://api.openai.com/v1/embeddings", {
         method: "POST",
         headers: { Authorization: `Bearer ${openaiKey}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
         body: JSON.stringify({ model: OPENAI_EMBED_MODEL, input }),
       });
       if (res.ok) {
         const data = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
-        const vector = data?.data?.[0]?.embedding;
-        if (vector?.length) return { vector, model: OPENAI_EMBED_MODEL };
+        const raw = data?.data?.[0]?.embedding;
+        if (raw?.length) {
+          // Normalize to DEFAULT_DIM like the Gemini path — BQ columns are
+          // fixed-width and provider models may return different dims.
+          const vector = raw.slice(0, DEFAULT_DIM);
+          while (vector.length < DEFAULT_DIM) vector.push(0);
+          return { vector, model: OPENAI_EMBED_MODEL };
+        }
       }
     } catch { /* fall through to Gemini */ }
   }
@@ -62,6 +76,7 @@ async function embedText(text: string): Promise<{ vector: number[]; model: strin
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
           body: JSON.stringify({
             model: `models/${GEMINI_EMBED_MODEL}`,
             content: { parts: [{ text: input }] },
@@ -260,7 +275,8 @@ serve(async (req) => {
     try {
       replies.push(await entry.fn(args));
     } catch (err) {
-      replies.push({ error: err instanceof Error ? err.message : String(err) });
+      const msg = err instanceof Error ? err.message : String(err);
+      replies.push({ error: msg.slice(0, MAX_ERROR_LEN) });
     }
   }
 

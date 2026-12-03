@@ -15,6 +15,9 @@
  * Remaining: animation clips (retarget_feex_character.py variant) and
  * KTX2/Draco compression. Registered as inactive candidate in
  * lab-manifest.ts pending visual review.
+ *
+ * Source GLBs live under assets/feex-sorl/character/ — OUTSIDE public/ so
+ * they are not deployed to hosting while the candidate is inactive.
  */
 
 /** AvatarSDK joint name → contract joint name. null = auxiliary, no contract joint. */
@@ -106,7 +109,10 @@ export const AVATAR_SDK_MORPH_STATUS = {
 } as const;
 
 export const AVATAR_SDK_ASSET = {
-  path: "/models/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+  /** Repo-relative source path (not served — candidate is inactive). */
+  path: "assets/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
+  contractVariantPath:
+    "assets/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",
   sizeMb: 18.2,
   skeleton: "UE4-mannequin-style, 73 joints",
   animations: 0,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { labActor } from "../../../lib/lab/actor-runtime";
@@ -22,31 +22,50 @@ const _dir = new THREE.Vector3();
 
 export function ActorNavigationRig() {
   const pathRequestId = useRef(0);
-
-  // Kick off path computation when a destination is pending.
-  useEffect(() => {
-    if (!labActor.destination || !labActor.pathPending) return;
-    if (labActor.path.length > 0) return; // already resolved
-    const id = ++pathRequestId.current;
-    const from: [number, number, number] = [
-      labActor.position.x,
-      labActor.position.y,
-      labActor.position.z,
-    ];
-    const to = labActor.destination;
-    void findLabPath(from, to).then((path) => {
-      if (id !== pathRequestId.current) return; // superseded
-      labActor.path = [...path];
-      labActor.pathIndex = 0;
-      labActor.pathPending = false;
-    });
-  });
+  const pathInFlight = useRef(false);
 
   useFrame((_, delta) => {
     const actor = labActor;
     const group = actor.group;
 
     if (!group) return;
+
+    // Kick off path computation when a destination is pending. This lives in
+    // useFrame — NOT an effect — because labActor is a mutable singleton:
+    // requestActorNavigate() writes it from DOM event handlers and no React
+    // state necessarily changes, so an effect could miss the request entirely.
+    if (
+      actor.destination &&
+      actor.pathPending &&
+      actor.path.length === 0 &&
+      !pathInFlight.current
+    ) {
+      pathInFlight.current = true;
+      const id = ++pathRequestId.current;
+      const from: [number, number, number] = [
+        actor.position.x,
+        actor.position.y,
+        actor.position.z,
+      ];
+      const to = actor.destination;
+      void findLabPath(from, to)
+        .then((path) => {
+          // Discard stale results: a newer requestActorNavigate() replaces the
+          // destination array, so a reference check catches superseded paths
+          // even when the request id has not advanced yet.
+          if (id !== pathRequestId.current || actor.destination !== to) return;
+          actor.path = [...path];
+          actor.pathIndex = 0;
+          actor.pathPending = false;
+        })
+        .catch(() => {
+          // findLabPath is contractually non-throwing, but never leave
+          // pathInFlight stuck — the next frame retries the request.
+        })
+        .finally(() => {
+          pathInFlight.current = false;
+        });
+    }
 
     // --- walking ---
     if (actor.isMoving && actor.path.length > 0 && !actor.pathPending) {

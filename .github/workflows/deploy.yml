@@ -142,7 +142,7 @@ jobs:
           deadline=$((SECONDS + 900))
           while :; do
             gh api "repos/${{ github.repository }}/commits/${RELEASE_SHA}/check-runs?per_page=100" \
-              --jq '.check_runs[] | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks.tsv || true
+              --jq '.check_runs | group_by(.name) | .[] | max_by(.started_at // .id) | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks.tsv || true
             missing=""
             failed=""
             for ctx in $REQUIRED; do
@@ -346,7 +346,7 @@ jobs:
           set -euo pipefail
           REQUIRED="unit-tests integration-tests type-check e2e-tests"
           gh api "repos/${{ github.repository }}/commits/${RELEASE_SHA}/check-runs?per_page=100" \
-            --jq '.check_runs[] | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks-final.tsv
+            --jq '.check_runs | group_by(.name) | .[] | max_by(.started_at // .id) | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks-final.tsv
           bad=""
           for ctx in $REQUIRED; do
             line=$(awk -F'\t' -v c="$ctx" '$1==c {print; exit}' /tmp/checks-final.tsv)
@@ -437,7 +437,7 @@ jobs:
           set -euo pipefail
           REQUIRED="unit-tests integration-tests type-check e2e-tests"
           gh api "repos/${{ github.repository }}/commits/${RELEASE_SHA}/check-runs?per_page=100" \
-            --jq '.check_runs[] | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks-final.tsv
+            --jq '.check_runs | group_by(.name) | .[] | max_by(.started_at // .id) | [.name, .status, (.conclusion // "pending")] | @tsv' > /tmp/checks-final.tsv
           bad=""
           for ctx in $REQUIRED; do
             line=$(awk -F'\t' -v c="$ctx" '$1==c {print; exit}' /tmp/checks-final.tsv)
@@ -453,7 +453,13 @@ jobs:
           echo "Required checks re-verified green on $RELEASE_SHA"
 
       - name: Deploy Edge Functions
-        run: supabase functions deploy api --remote="$PROJECT_ID" --yes
+        # Both functions ship together: `api` (platform API) and `bq-remote`
+        # (BigQuery Remote Functions endpoint, key-authenticated, verify_jwt
+        # off — see supabase/config.toml). Deploying only `api` would leave
+        # bq-remote absent while BQ DDL already points at it.
+        run: |
+          supabase functions deploy api --remote="$PROJECT_ID" --yes
+          supabase functions deploy bq-remote --remote="$PROJECT_ID" --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_ID: anzhoagofbebgojbidxu
@@ -463,11 +469,19 @@ jobs:
           echo "Checking https://$PROJECT_ID.functions.supabase.co/api/ping"
           curl -fsS --retry 5 --retry-delay 5 \
             "https://$PROJECT_ID.functions.supabase.co/api/ping"
+          # bq-remote is POST-only and key-gated: a GET must return 405 (deployed,
+          # method guard reached). A 404 would mean the function did not deploy.
+          BQ_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://$PROJECT_ID.functions.supabase.co/bq-remote/")
+          if [ "$BQ_STATUS" != "405" ]; then
+            echo "::error::bq-remote health probe returned HTTP $BQ_STATUS (expected 405)"
+            exit 1
+          fi
           {
             echo "### Supabase Edge Function deployment verified"
             echo "- Release SHA: \`${{ needs.verify-release.outputs.release_sha }}\`"
             echo "- Project: \`$PROJECT_ID\`"
-            echo "- Function: \`api\`"
+            echo "- Functions: \`api\`, \`bq-remote\`"
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           PROJECT_ID: anzhoagofbebgojbidxu

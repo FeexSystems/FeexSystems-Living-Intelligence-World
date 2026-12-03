@@ -72,7 +72,9 @@ export const LAB_CHARACTER_ASSETS = [
     // 84 ARKit morph target entries across 3 meshes = 51 unique channels
     // (AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4); 13.53 MB
     // Draco-compressed (KHR_draco_mesh_compression, 11/11 primitives).
-    // Static contract variant: feex-sorl-humanoid-bay-avatar-contract.glb.
+    // Static contract variant: assets/feex-sorl/character/
+    // feex-sorl-humanoid-bay-avatar-contract.glb (staged outside public/ —
+    // inactive candidate, not deployed).
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
     active: true,
@@ -86,7 +88,8 @@ export const LAB_CHARACTER_ASSETS = [
   {
     id: "feex-character-tripo",
     // Contract GLB: 19-joint rig + 11 clips + 12 ARKit morphs (gate-verified).
-    // Raw unrigged source remains at feex-character-tripo.glb.
+    // The raw unrigged Tripo source (feex-character-tripo.glb) was removed —
+    // regenerate from the Tripo task if the candidate is revisited.
     src: "/models/feex-sorl/character/feex-character-contract.glb",
     kind: "tripo-candidate",
     active: false,

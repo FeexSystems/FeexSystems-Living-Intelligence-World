@@ -23,7 +23,9 @@ export type HumanoidState =
   | "explain"
   | "disabled";
 
-/** Verified animation clips shipped inside public/models/feex-sovereign-synthetic.glb.
+/** Verified animation clips shipped inside the active character GLB
+ *  (currently the AvatarSDK persona at feex-character-avatarsdk-animated.glb;
+ *  the rollback synthetic GLB carries the same 11 contract clips).
  *  Gate-verified set (verify-feex-humanoid-clips.mjs): all 11 contract clips
  *  plus 12 ARKit morph targets are present in the GLB. State→clip mapping
  *  below still only exercises the original four; the rest are available for
@@ -66,9 +68,9 @@ export const HUMANOID_MODEL = {
   /**
    * Active character GLB. Resolved from the lab manifest so the character has
    * ONE source of truth: `LAB_CHARACTER_ASSETS` marks exactly one entry
-   * `active`. Today that is the rollback synthetic GLB — the Tripo candidate
-   * is tracked but not production-approved, and no validated MetaHuman web
-   * export exists yet.
+   * `active`. Today that is the AvatarSDK MetaPerson persona (contract rig,
+   * 17 clips, visual-review passed); the Tripo contract GLB and the synthetic
+   * rollback stay registered as `active: false` fallbacks.
    */
   src: LAB_ACTIVE_CHARACTER.src,
   /** Character root offset — staging placement is owned by the lab
