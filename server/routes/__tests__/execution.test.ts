@@ -62,9 +62,67 @@ const service = e2bExecutionService as unknown as {
 
 const AUTH = { Authorization: 'Bearer test-token' };
 
+const SUCCEEDED_RESULT = {
+  taskId: 'task-1',
+  profile: 'sandbox-inspect',
+  status: 'succeeded' as const,
+  sandboxId: 'sandbox-1',
+  exitCode: 0,
+  stdout: 'kernel: Linux 6.1.189 x86_64\nnode: v20.9.0\n',
+  stderr: '',
+  stdoutTruncated: false,
+  stderrTruncated: false,
+  durationMs: 988,
+  startedAt: '2026-12-01T00:00:00.000Z',
+  error: null,
+};
+
 describe('/api/execution', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('success path', () => {
+    it('reports readiness on GET /health without creating a sandbox', async () => {
+      service.getStatus.mockReturnValueOnce({
+        enabled: true,
+        configured: true,
+        ready: true,
+        reason: null,
+        profiles: [
+          { id: 'sandbox-inspect', description: 'Read-only toolchain inspection.' },
+        ],
+      });
+
+      const res = await request(app).get('/api/execution/health').set(AUTH);
+
+      expect(res.status).toBe(200);
+      expect(res.body?.success).toBe(true);
+      expect(res.body?.data?.ready).toBe(true);
+      expect(res.body?.data?.reason).toBeNull();
+      // Health is a diagnostic only: it must never reach the provider.
+      expect(service.run).not.toHaveBeenCalled();
+    });
+
+    it('returns the execution result for an authenticated run', async () => {
+      service.run.mockResolvedValueOnce(SUCCEEDED_RESULT);
+
+      const res = await request(app)
+        .post('/api/execution/run')
+        .set(AUTH)
+        .send({ profile: 'sandbox-inspect' });
+
+      expect(res.status).toBe(200);
+      expect(res.body?.success).toBe(true);
+      expect(res.body?.data?.profile).toBe('sandbox-inspect');
+      expect(res.body?.data?.status).toBe('succeeded');
+      expect(res.body?.data?.exitCode).toBe(0);
+      expect(res.body?.data?.stdoutTruncated).toBe(false);
+      expect(service.run).toHaveBeenCalledWith(
+        'sandbox-inspect',
+        expect.objectContaining({ userId: 'test-user-id' }),
+      );
+    });
   });
 
   describe('unauthenticated', () => {
