@@ -6,7 +6,7 @@
  * This satisfies the Provider-Neutral Intelligence invariant.
  */
 
-export type LlmProviderId = "gemini" | "openai" | "none";
+export type LlmProviderId = "gemini" | "openai" | "local" | "none";
 
 /**
  * Provider response shapes.
@@ -22,6 +22,11 @@ interface GeminiResponse {
 interface OpenAIResponse {
   choices?: Array<{ message?: { content?: string } }>;
   usage?: { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
+  model?: string;
+}
+
+interface OpenAIModelsResponse {
+  data?: Array<{ id?: string }>;
 }
 
 /** Narrow `Response.json()` to a declared shape at the boundary. */
@@ -80,18 +85,36 @@ export class AIGatewayService {
     const preferred = (process.env.DEFAULT_AI_PROVIDER || "gemini").toLowerCase();
 
     type ProviderFn = () => Promise<GatewayResponse | null>;
-    
-    const geminiFirst: [ProviderFn, LlmProviderId][] = [
-      [() => this.callGeminiText(system, user, options), "gemini"],
-      [() => this.callOpenAIText(system, user, options), "openai"],
+
+    const geminiFn: ProviderFn = () => this.callGeminiText(system, user, options);
+    const openaiFn: ProviderFn = () => this.callOpenAIText(system, user, options);
+    // No retries for the local runtime: a cold/small model can exceed the
+    // timeout once, and retrying would multiply the stall before fallback.
+    const localFn: ProviderFn = () =>
+      this.callLocalText(system, user, { ...options, retries: 0 });
+
+    const localOrder: [ProviderFn, LlmProviderId][] = [
+      [localFn, "local"],
+      [geminiFn, "gemini"],
+      [openaiFn, "openai"],
     ];
-    
-    const openaiFirst: [ProviderFn, LlmProviderId][] = [
-      [() => this.callOpenAIText(system, user, options), "openai"],
-      [() => this.callGeminiText(system, user, options), "gemini"],
+    const openaiOrder: [ProviderFn, LlmProviderId][] = [
+      [openaiFn, "openai"],
+      [geminiFn, "gemini"],
+      [localFn, "local"],
     ];
-    
-    const tryOrder = preferred === "openai" ? openaiFirst : geminiFirst;
+    const geminiOrder: [ProviderFn, LlmProviderId][] = [
+      [geminiFn, "gemini"],
+      [openaiFn, "openai"],
+      [localFn, "local"],
+    ];
+    const orders = {
+      local: localOrder,
+      openai: openaiOrder,
+      gemini: geminiOrder,
+    };
+
+    const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
       try {
@@ -118,18 +141,34 @@ export class AIGatewayService {
     const preferred = (process.env.DEFAULT_AI_PROVIDER || "gemini").toLowerCase();
 
     type ProviderFn = () => Promise<ObjectGatewayResponse<T> | null>;
-    
-    const geminiFirst: [ProviderFn, LlmProviderId][] = [
-      [() => this.callGeminiObject<T>(system, user, options), "gemini"],
-      [() => this.callOpenAIObject<T>(system, user, options), "openai"],
+
+    const geminiFn: ProviderFn = () => this.callGeminiObject<T>(system, user, options);
+    const openaiFn: ProviderFn = () => this.callOpenAIObject<T>(system, user, options);
+    const localFn: ProviderFn = () =>
+      this.callLocalObject<T>(system, user, { ...options, retries: 0 });
+
+    const localOrder: [ProviderFn, LlmProviderId][] = [
+      [localFn, "local"],
+      [geminiFn, "gemini"],
+      [openaiFn, "openai"],
     ];
-    
-    const openaiFirst: [ProviderFn, LlmProviderId][] = [
-      [() => this.callOpenAIObject<T>(system, user, options), "openai"],
-      [() => this.callGeminiObject<T>(system, user, options), "gemini"],
+    const openaiOrder: [ProviderFn, LlmProviderId][] = [
+      [openaiFn, "openai"],
+      [geminiFn, "gemini"],
+      [localFn, "local"],
     ];
-    
-    const tryOrder = preferred === "openai" ? openaiFirst : geminiFirst;
+    const geminiOrder: [ProviderFn, LlmProviderId][] = [
+      [geminiFn, "gemini"],
+      [openaiFn, "openai"],
+      [localFn, "local"],
+    ];
+    const orders = {
+      local: localOrder,
+      openai: openaiOrder,
+      gemini: geminiOrder,
+    };
+
+    const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
       try {
@@ -145,6 +184,33 @@ export class AIGatewayService {
     return null;
   }
 
+  /**
+   * Applies the LOCAL_LLM_DISABLED kill-switch and falls back to the gemini
+   * order when the preferred provider was filtered down to nothing (e.g.
+   * DEFAULT_AI_PROVIDER=local while the local runtime is disabled).
+   */
+  private resolveProviderOrder<R>(
+    orders: {
+      local: [() => Promise<R | null>, LlmProviderId][];
+      openai: [() => Promise<R | null>, LlmProviderId][];
+      gemini: [() => Promise<R | null>, LlmProviderId][];
+    },
+    preferred: string
+  ): [() => Promise<R | null>, LlmProviderId][] {
+    const localDisabled = ["1", "true"].includes(
+      (process.env.LOCAL_LLM_DISABLED || "").toLowerCase()
+    );
+    const pick = (order: [() => Promise<R | null>, LlmProviderId][]) =>
+      localDisabled ? order.filter(([, id]) => id !== "local") : order;
+    const filtered = {
+      local: pick(orders.local),
+      openai: pick(orders.openai),
+      gemini: pick(orders.gemini),
+    };
+    const chosen = filtered[preferred as keyof typeof filtered] ?? filtered.gemini;
+    return chosen.length > 0 ? chosen : filtered.gemini;
+  }
+
   private async callGeminiText(
     system: string, 
     user: string, 
@@ -153,7 +219,7 @@ export class AIGatewayService {
     const key = process.env.GEMINI_API_KEY;
     if (!key) return null;
     
-    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
     
     const res = await fetch(url, {
@@ -236,7 +302,7 @@ export class AIGatewayService {
     if (!key) return null;
     
     // For structured output, Gemini 2.0 Flash is preferred
-    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
     
     const res = await fetch(url, {
@@ -325,6 +391,118 @@ export class AIGatewayService {
     }
     
     return null;
+  }
+
+  /**
+   * Local OpenAI-compatible runtime (llamafile / llama.cpp server).
+   * Configured via LOCAL_LLM_BASE_URL (default http://127.0.0.1:8081/v1) and
+   * optional LOCAL_LLM_MODEL; when unset the model id is discovered from
+   * GET /v1/models and cached for 60s. Returns null when the runtime is
+   * absent so callers fall through to the next provider or template.
+   */
+  private localBaseUrl(): string {
+    return (process.env.LOCAL_LLM_BASE_URL || "http://127.0.0.1:8081/v1").replace(/\/+$/, "");
+  }
+
+  private localModelCache: { id: string; at: number } | null = null;
+
+  private async resolveLocalModel(): Promise<string | null> {
+    const envModel = process.env.LOCAL_LLM_MODEL;
+    if (envModel) return envModel;
+    if (this.localModelCache && Date.now() - this.localModelCache.at < 60_000) {
+      return this.localModelCache.id;
+    }
+    try {
+      const res = await fetch(`${this.localBaseUrl()}/models`, {
+        signal: AbortSignal.timeout(2_000),
+      });
+      if (!res.ok) return null;
+      const data = await readJson<OpenAIModelsResponse>(res);
+      const id = data?.data?.find((m) => typeof m.id === "string" && m.id)?.id;
+      if (!id) return null;
+      this.localModelCache = { id, at: Date.now() };
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
+  private async callLocalChat(
+    system: string,
+    user: string,
+    options: GatewayOptions
+  ): Promise<{ text: string; model: string; usage: GatewayUsage } | null> {
+    const model = await this.resolveLocalModel();
+    if (!model) return null;
+
+    const res = await fetch(`${this.localBaseUrl()}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // Small local models generate slowly (~6 tok/s on CPU); cap output so
+      // a typical grounded answer completes inside the timeout.
+      signal: AbortSignal.timeout(options.timeoutMs ?? 55_000),
+      body: JSON.stringify({
+        model,
+        temperature: options.temperature ?? 0.25,
+        max_tokens: options.maxTokens ?? 300,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+
+    if (!res.ok) throw new Error(`local HTTP ${res.status}`);
+    const data = await readJson<OpenAIResponse>(res);
+    const text = data?.choices?.[0]?.message?.content;
+
+    return text
+      ? { text, model: data.model || model, usage: this.openAiUsage(data) }
+      : null;
+  }
+
+  private async callLocalText(
+    system: string,
+    user: string,
+    options: GatewayOptions
+  ): Promise<GatewayResponse | null> {
+    const out = await this.callLocalChat(system, user, options);
+    return out
+      ? {
+          text: out.text,
+          provider: "local",
+          model: out.model,
+          correlationId: options.correlationId,
+          usage: out.usage,
+        }
+      : null;
+  }
+
+  private async callLocalObject<T>(
+    system: string,
+    user: string,
+    options: GatewayOptions
+  ): Promise<ObjectGatewayResponse<T> | null> {
+    const out = await this.callLocalChat(
+      `${system}\n\nReturn ONLY valid JSON without markdown formatting.`,
+      user,
+      options
+    );
+    if (!out?.text) return null;
+
+    try {
+      const cleanJson = out.text.replace(/```json|```/g, "").trim();
+      return {
+        object: JSON.parse(cleanJson) as T,
+        provider: "local",
+        model: out.model,
+        correlationId: options.correlationId,
+        usage: out.usage,
+      };
+    } catch (err) {
+      console.warn("[ai-gateway] Failed to parse JSON from local provider", err);
+      return null;
+    }
   }
 
   /** Bounded retries for transient provider failures. */

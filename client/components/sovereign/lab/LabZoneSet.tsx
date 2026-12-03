@@ -4,7 +4,9 @@ import { FEEX_NOIR } from "../../../landing/config/noir";
 import { LAB_ZONES, zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
 import { LAB_ZONE_PROPS } from "../../../lib/lab/lab-manifest";
 import { LabZonePropsBoundary } from "./LabZoneProps";
+import { LabZoneAmbienceLayer } from "./LabZoneAmbience";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
+import type { LabZoneId } from "../../../lib/lab/lab-zones";
 
 /**
  * LabZoneSet — per-zone furniture, signature equipment silhouettes, and
@@ -185,8 +187,11 @@ const H = 5.5;
 
 export function LabZoneSet({
   onHotspotClick,
+  activeZoneId = null,
 }: {
   onHotspotClick?: (hotspot: LabHotspot) => void;
+  /** Zone currently holding the actor's focus — its ambience amplifies. */
+  activeZoneId?: LabZoneId | null;
 }) {
   const hotspots = useMemo<LabHotspot[]>(() => {
     return LAB_ZONES.map((z) => {
@@ -220,6 +225,9 @@ export function LabZoneSet({
             ) : (
               <SignatureEquipment zone={z} />
             )}
+            {/* Spec §6: procedural atmosphere — particles + holo displays.
+                Prop-level motion is applied inside LabZoneProps. */}
+            <LabZoneAmbienceLayer zone={z} focused={z.id === activeZoneId} />
           </group>
         );
       })}

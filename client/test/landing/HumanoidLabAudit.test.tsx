@@ -67,13 +67,10 @@ vi.mock("@/landing/scenes/NoirCapabilitiesScene", () => ({
 vi.mock("@/landing/components/humanoid/HumanoidStage", () => ({
   HumanoidStage: () => <div data-testid="humanoid-stage-stub" />,
 }));
-// The global Command launcher entry point, as the real overlay renders it.
+// The global Command launcher entry point was removed from the landing
+// (SORL spec §14); the overlay renders surface links only.
 vi.mock("@/landing/components/NavigationOverlay", () => ({
-  NavigationOverlay: ({ onCommandClick }: { onCommandClick: () => void }) => (
-    <button type="button" onClick={onCommandClick}>
-      Command
-    </button>
-  ),
+  NavigationOverlay: () => <nav data-testid="navigation-overlay" />,
 }));
 
 describe("Scene 01 — lab dock accessible names", () => {
@@ -96,7 +93,7 @@ describe("Scene 01 — lab dock accessible names", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the launcher's /command/i query unique despite the LAB dock", async () => {
+  it("has no global command control — /command/i matches only the LAB zone", async () => {
     const { HumanoidHeroScene } = await import("@/landing/scenes/HumanoidHeroScene");
     render(
       <MemoryRouter>
@@ -104,7 +101,8 @@ describe("Scene 01 — lab dock accessible names", () => {
       </MemoryRouter>
     );
 
-    // The global launcher is the only control matching /command/i.
+    // The floating launcher is gone (spec §14); the only /command/i match
+    // is the lab dock's scoped zone control.
     const commandButtons = screen.getAllByRole("button", { name: /command/i });
     expect(commandButtons).toHaveLength(1);
 
@@ -153,14 +151,21 @@ describe("lab manifest — runtime contract", () => {
   });
 
   it("does not claim provenance for entries without a verified digest", async () => {
-    const { LAB_ASSETS } = await import("@/lib/lab/lab-manifest");
+    const { LAB_ASSETS, LAB_CHARACTER_ASSETS, LAB_ASSET_SHA256 } = await import("@/lib/lab/lab-manifest");
     for (const entry of Object.values(LAB_ASSETS)) {
       if (entry.src && !entry.sha256) {
         throw new Error(`${entry.id} has a src but no sha256 — provenance would be claimed`);
       }
     }
     expect(LAB_ASSETS.lab_shell.src).toBeNull();
-    expect(LAB_ASSETS.humanoid.src).toBeNull();
+    // The humanoid entry now points at the binary-inspected AvatarSDK
+    // animated GLB — its digest must match the recorded file hash.
+    const active = LAB_CHARACTER_ASSETS.find((a) => a.active)!;
+    expect(LAB_ASSETS.humanoid.src).toBe(active.src);
+    expect(LAB_ASSETS.humanoid.sha256).toBe(
+      LAB_ASSET_SHA256["feex-character-avatarsdk-animated"]
+    );
+    expect(LAB_ASSETS.humanoid.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("zone asset bindings all resolve to tracked prop GLBs", async () => {
@@ -177,7 +182,7 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.filter((asset) => asset.active);
     expect(active).toHaveLength(1);
-    expect(active[0].kind).toBe("rollback-synthetic");
+    expect(active[0].kind).toBe("avatarsdk-candidate");
     for (const asset of LAB_CHARACTER_ASSETS) {
       expect(existsSync(resolve(repoRoot, "public", asset.src.replace(/^\//, "")))).toBe(true);
     }
@@ -188,7 +193,7 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.find((asset) => asset.active);
     expect(HUMANOID_MODEL.src).toBe(active!.src);
-    expect(HUMANOID_MODEL.src).toBe("/models/feex-sovereign-synthetic.glb");
+    expect(HUMANOID_MODEL.src).toBe("/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
   });
 });
 

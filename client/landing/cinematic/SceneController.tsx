@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { SCENE_ASSETS, type SceneId } from "../registry/landingAssets";
 import { motionStyle } from "../motion/MotionSystem";
+import { useFeexLab } from "../feex-lab/FeexLabContext";
+import { STEP_TO_LAB_MODE } from "@/lib/lab/feex-lab-state";
 
 /**
  * SceneController
@@ -30,6 +32,7 @@ export function SceneController({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       event.preventDefault();
@@ -40,19 +43,54 @@ export function SceneController({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeIndex, onSelectScene]);
 
+  const feex = useFeexLab();
+  // Canonical step position: the FeexLab store when mounted inside the
+  // landing provider, otherwise the scroll-derived prop (isolated tests).
+  const stepIndex = feex?.state.stepIndex ?? activeIndex + 1;
+  const stepTitle =
+    feex?.currentStepMeta.title ?? SCENE_ASSETS[activeIndex]?.label ?? "";
+  const outOfSync =
+    feex !== null &&
+    feex.state.syncMode === "freeform" &&
+    STEP_TO_LAB_MODE[feex.state.stepIndex] !== feex.state.activeLabMode;
+
+  const handleResync = () => {
+    if (!feex) return;
+    const anchorStep = feex.currentLabConfig.anchorStep;
+    feex.rawDispatch({ type: "SET_SYNC_MODE", syncMode: "guided" });
+    feex.rawDispatch({ type: "SET_STEP", stepIndex: anchorStep });
+    const scene = SCENE_ASSETS[anchorStep - 1];
+    if (scene) onSelectScene(scene.id, anchorStep - 1);
+  };
+
   return (
     <nav
       data-testid="scene-controller"
       data-active-index={activeIndex}
       aria-label="Landing scenes"
       className={cn(
-        "pointer-events-auto fixed bottom-5 left-5 right-5 z-40 flex-col gap-2 border-white/15 bg-black/80 p-3 text-white backdrop-blur-md md:bottom-auto md:left-auto md:right-6 md:top-1/2 md:w-44 md:-translate-y-1/2 md:p-4",
+        "pointer-events-auto fixed bottom-5 left-5 right-5 z-40 flex-col gap-2 border-white/15 bg-black/80 p-3 text-white backdrop-blur-md max-md:pe-16 md:bottom-auto md:left-auto md:right-6 md:top-1/2 md:w-44 md:-translate-y-1/2 md:p-4",
         className
       )}
     >
-      <div className="flex justify-between font-mono text-[10px] tracking-widest text-white/70">
-        <span>{String(activeIndex + 1).padStart(2, '0')} / {String(SCENE_ASSETS.length).padStart(2, '0')}</span>
-        <span className="md:hidden">{SCENE_ASSETS[activeIndex]?.label}</span>
+      <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] tracking-widest text-white/70">
+        <span>
+          {String(stepIndex).padStart(2, "0")} /{" "}
+          {String(SCENE_ASSETS.length).padStart(2, "0")}{" "}
+          <span className="text-white/50">— {stepTitle}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          {outOfSync && (
+            <button
+              type="button"
+              onClick={handleResync}
+              className="border border-white/25 px-1.5 py-px text-[8px] tracking-[0.2em] text-white/70 transition-colors hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+            >
+              SYNC ({feex?.state.activeLabMode})
+            </button>
+          )}
+          <span className="md:hidden">{SCENE_ASSETS[activeIndex]?.label}</span>
+        </span>
       </div>
       <div className="h-px bg-white/20" aria-hidden="true"><div className="h-px bg-white transition-[width] motion-reduce:transition-none" style={{ width: `${(activeIndex + 1) / SCENE_ASSETS.length * 100}%` }} /></div>
       <div className="flex gap-1 overflow-x-auto md:flex-col md:gap-0">

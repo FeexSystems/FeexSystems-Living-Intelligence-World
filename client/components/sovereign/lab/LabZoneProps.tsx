@@ -7,6 +7,7 @@ import {
   type LabPropSpec,
 } from "../../../lib/lab/lab-manifest";
 import { zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
+import { AmbientMotionForProp } from "./LabZoneAmbience";
 
 /**
  * LabZoneProps — Gate 7 GLB props. Replaces procedural SignatureEquipment
@@ -55,7 +56,7 @@ function prepareProp(scene: THREE.Object3D, tint: string | undefined): PreparedP
   return { object: clone, minY: box.min.y };
 }
 
-function Prop({ spec, position }: { spec: LabPropSpec; position: [number, number, number] }) {
+function Prop({ spec, position, zone, propIndex }: { spec: LabPropSpec; position: [number, number, number]; zone: LabZone; propIndex: number }) {
   const file = LAB_ASSET_FILES[spec.asset];
   const { scene } = useGLTF(file.src);
   const { object, minY } = useMemo(
@@ -65,12 +66,14 @@ function Prop({ spec, position }: { spec: LabPropSpec; position: [number, number
   const scale = spec.scale ?? file.targetSize;
   return (
     <group position={position}>
-      <primitive
-        object={object}
-        rotation={[0, spec.rotY ?? 0, 0]}
-        scale={scale}
-        position={[0, -minY * scale, 0]}
-      />
+      <AmbientMotionForProp zone={zone} propIndex={propIndex}>
+        <primitive
+          object={object}
+          rotation={[0, spec.rotY ?? 0, 0]}
+          scale={scale}
+          position={[0, -minY * scale, 0]}
+        />
+      </AmbientMotionForProp>
     </group>
   );
 }
@@ -86,6 +89,8 @@ export function LabZoneProps({ zone }: { zone: LabZone }) {
           key={`${zone.id}-${spec.asset}-${i}`}
           spec={spec}
           position={[cx + spec.offset[0], spec.offset[1], cz + spec.offset[2]]}
+          zone={zone}
+          propIndex={i}
         />
       ))}
     </group>

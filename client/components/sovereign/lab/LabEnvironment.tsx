@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { FEEX_NOIR } from "../../../landing/config/noir";
 import { LAB_SHELL, LAB_ZONES, zoneCenterToScene } from "../../../lib/lab/lab-zones";
 
@@ -24,6 +23,7 @@ function LabBox({
   emissiveIntensity = 0,
   transparent,
   opacity,
+  rotation,
 }: {
   position: [number, number, number];
   size: [number, number, number];
@@ -34,9 +34,10 @@ function LabBox({
   emissiveIntensity?: number;
   transparent?: boolean;
   opacity?: number;
+  rotation?: [number, number, number];
 }) {
   return (
-    <mesh position={position} castShadow={false} receiveShadow={false}>
+    <mesh position={position} rotation={rotation} castShadow={false} receiveShadow={false}>
       <boxGeometry args={size} />
       <meshStandardMaterial
         color={color}
@@ -52,17 +53,8 @@ function LabBox({
 }
 
 export function LabEnvironment() {
-  const columns = useMemo(() => {
-    const out: [number, number][] = [];
-    for (const gx of [-12, -6, 6, 12]) {
-      for (const gz of [-12, -9, -3, 3, 9, 12]) {
-        // keep atrium (|x|<5.5, |z|<3) open — scene z = -blender y
-        if (Math.abs(gx) < 5.5 && Math.abs(gz) < 3.0) continue;
-        out.push([gx, gz]);
-      }
-    }
-    return out;
-  }, []);
+  // Clear-span shell: no interior columns, partitions, or floor demarcation.
+  // Zones are separated by equipment orientation + light pools only.
 
   const lightStrips: { pos: [number, number, number]; size: [number, number, number] }[] = [
     { pos: [0, H - 0.02, 0], size: [24, 0.04, 0.35] },
@@ -76,9 +68,8 @@ export function LabEnvironment() {
 
   return (
     <group name="sorl-lab-environment">
-      {/* Floor + atrium medallion */}
-      <LabBox position={[0, -0.15, 0]} size={[W, 0.3, D]} color={FEEX_NOIR.graphite} roughness={0.9} />
-      <LabBox position={[0, -0.005, 0]} size={[10, 0.02, 10]} color={FEEX_NOIR.panel} roughness={0.8} />
+      {/* Floor — single continuous slab, no demarcation lines or pads */}
+      <LabBox position={[0, -0.15, 0]} size={[W, 0.3, D]} color={FEEX_NOIR.graphite} roughness={0.62} metalness={0.18} />
 
       {/* Perimeter walls — north wall carries the gallery glazing band */}
       <group position={[0, 0, -D / 2 - 0.2]}>
@@ -115,68 +106,49 @@ export function LabEnvironment() {
         />
       ))}
 
-      {/* Structural columns */}
-      {columns.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          <LabBox position={[0, H / 2, 0]} size={[0.55, H, 0.55]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
-          <LabBox position={[0, 0.15, 0]} size={[0.9, 0.3, 0.9]} color={FEEX_NOIR.graphite} metalness={0.4} roughness={0.7} />
-        </group>
-      ))}
-
-      {/* Ceiling beams */}
+      {/* Clear-span overhead trusses — span wall-to-wall, no interior
+          columns. Each truss is a top/bottom chord pair with vertical
+          hangers, carrying the ceiling light bays below. */}
       {[-12, -6, 0, 6, 12].map((x) => (
         <LabBox key={`bx${x}`} position={[x, H - 0.25, 0]} size={[0.4, 0.5, D]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
       ))}
       {[-9, -4.5, 0, 4.5, 9, -13.5, 13.5].map((z) => (
+        <group key={`truss${z}`} position={[0, H - 0.55, z]}>
+          <LabBox position={[0, 0.28, 0]} size={[W, 0.32, 0.4]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
+          <LabBox position={[0, -0.28, 0]} size={[W, 0.22, 0.3]} color={FEEX_NOIR.graphite} metalness={0.6} roughness={0.55} />
+          {[-13, -9.75, -6.5, -3.25, 0, 3.25, 6.5, 9.75, 13].map((x) => (
+            <LabBox key={x} position={[x, 0, 0]} size={[0.14, 0.6, 0.14]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
+          ))}
+          {/* Diagonal bracing suggestion — alternating sloped members */}
+          {[-11.4, -8.2, -5, -1.8, 1.4, 4.6, 7.8, 11].map((x, i) => (
+            <LabBox
+              key={`d${x}`}
+              position={[x, 0, 0]}
+              size={[0.1, 0.85, 0.1]}
+              color={FEEX_NOIR.steel}
+              metalness={0.85}
+              roughness={0.38}
+              rotation={[0, 0, (i % 2 === 0 ? 1 : -1) * 0.6]}
+            />
+          ))}
+        </group>
+      ))}
+      {[-9, -4.5, 0, 4.5, 9, -13.5, 13.5].map((z) => (
         <LabBox key={`bz${z}`} position={[0, H - 0.35, z]} size={[W, 0.4, 0.35]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
       ))}
-
-      {/* Atrium glass partitions (N/S with door gaps at |x|<1) */}
-      {([
-        ["N_L", -3, -2.5, 8], ["N_R", 3, -2.5, 8],
-        ["S_L", -3, 2.5, 8], ["S_R", 3, 2.5, 8],
-      ] as const).map(([key, x, z, w]) => (
-        <group key={key} position={[x, H / 2 - 0.4, z]}>
-          <mesh>
-            <boxGeometry args={[w, H - 1.6, 0.12]} />
-            <meshStandardMaterial color="#8c99a3" transparent opacity={0.16} roughness={0.12} metalness={0.1} />
-          </mesh>
-          <LabBox position={[0, (H - 1.6) / 2 + 0.05, 0]} size={[w + 0.08, 0.1, 0.16]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
-          <LabBox position={[0, -(H - 1.6) / 2 - 0.05, 0]} size={[w + 0.08, 0.1, 0.16]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
-        </group>
-      ))}
-      {/* Atrium E/W glass */}
-      {([[-5, "E"], [5, "W"]] as const).map(([x, key]) => (
-        <group key={key} position={[x, H / 2 - 0.4, 0]}>
-          <mesh>
-            <boxGeometry args={[0.12, H - 1.6, 5]} />
-            <meshStandardMaterial color="#8c99a3" transparent opacity={0.16} roughness={0.12} metalness={0.1} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Circulation guide strips */}
-      <LabBox position={[0, 0.01, 0]} size={[1.6, 0.02, 16]} color={FEEX_NOIR.signal} emissive={FEEX_NOIR.signal} emissiveIntensity={0.5} />
-      <LabBox position={[-10, 0.01, 0]} size={[8, 0.02, 1.2]} color={FEEX_NOIR.signal} emissive={FEEX_NOIR.signal} emissiveIntensity={0.5} />
-      <LabBox position={[10, 0.01, 0]} size={[8, 0.02, 1.2]} color={FEEX_NOIR.signal} emissive={FEEX_NOIR.signal} emissiveIntensity={0.5} />
 
       {/* Entry frame (south, +z wall) */}
       <LabBox position={[0, 2.6, D / 2 + 0.1]} size={[4, 0.5, 0.5]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
       <LabBox position={[-1.9, 1.3, D / 2 + 0.1]} size={[0.3, 2.6, 0.5]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
       <LabBox position={[1.9, 1.3, D / 2 + 0.1]} size={[0.3, 2.6, 0.5]} color={FEEX_NOIR.steel} metalness={0.85} roughness={0.38} />
 
-      {/* Zone floor pads + totems */}
+      {/* Zone ID totems — vertical orientation markers only; no floor
+          pads or boundary lines (zones read through equipment + light). */}
       {LAB_ZONES.map((z) => {
         const [zx, zz] = zoneCenterToScene(z.center);
         const totemZ = zz < 0 ? zz + z.size[1] / 2 - 0.9 : zz - z.size[1] / 2 + 0.9;
         return (
           <group key={z.id}>
-            <LabBox
-              position={[zx, 0.015, zz]}
-              size={[z.size[0] - 0.6, 0.03, z.size[1] - 0.6]}
-              color={FEEX_NOIR.graphite}
-              roughness={0.8}
-            />
             {/* ID totem at atrium-facing edge */}
             <group position={[zx, 0, totemZ]}>
               <mesh position={[0, 1.1, 0]}>

@@ -36,6 +36,9 @@ export default tseslint.config(
       // Native / vendored demo bundles
       "client/components/ui/text-animations/**",
       "client/components/ui/halftone-patterns/**",
+      // Vendored Draco decoder (emscripten output shipped verbatim from the
+      // three.js distribution; not ours to lint or reformat).
+      "public/draco/**",
       // Generated / compiled artifacts
       "**/*.test.js",
       "**/*.spec.js",

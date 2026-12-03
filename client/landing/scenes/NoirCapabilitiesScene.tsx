@@ -149,6 +149,12 @@ export function NoirCapabilitiesScene() {
         />
       }
     >
+      {/* Scope line — these panels are in-page proof points; live platform
+          actions and telemetry live in the authenticated dashboard. */}
+      <p className="mt-6 font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/45">
+        In-page proof points — platform actions, live telemetry and account
+        surfaces live in the authenticated dashboard.
+      </p>
       {/* Canonical counters — animate on mount (div-scrolled surface). */}
       <Panel
         index="CAP/01"
