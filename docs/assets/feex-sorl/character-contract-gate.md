@@ -2,7 +2,17 @@
 
 **Date:** 2026-11-28
 **Branch:** `feat/feex-sorl-character-gate`
-**Gate:** `node scripts/verify-feex-humanoid-clips.mjs public/models/feex-sovereign-synthetic.glb`
+**Gate:** `node scripts/verify-feex-humanoid-clips.mjs <file.glb>`
+
+## Verifier shape (updated 2026-12-01)
+
+The verifier reads glTF 2.0 morph names from `mesh.extras.targetNames` (the
+spec location Blender writes) **and** the per-primitive copy three.js exposes,
+and only counts a name when `targets[i].POSITION` resolves to real accessor
+data (Draco / sparse / bufferView). Previously it read primitive extras only,
+which made every Blender/AvatarSDK export look morph-free.
+`glb_primitive_targetnames.mjs` is therefore no longer required for the gate —
+it is kept for tooling that still reads primitive extras.
 
 ## Result: PASS
 
@@ -28,8 +38,9 @@ VERIFICATION PASSED
    FEEXRig (17 joints), authors 12 shape keys as morph targets, re-exports
    with all animations on muted NLA tracks.
 2. `scripts/authoring/glb_primitive_targetnames.mjs` — copies
-   `mesh.extras.targetNames` → `primitive.extras.targetNames` (verifier reads
-   primitive-level extras; Blender writes mesh-level).
+   `mesh.extras.targetNames` → `primitive.extras.targetNames` for consumers that
+   read primitive-level extras. (The verifier itself now reads mesh-level names
+   directly — see “Verifier shape” above.)
 
 ## Tripo candidate contract GLB (2026-11-28)
 
@@ -49,6 +60,27 @@ world-space facial region masks + auto facing detection):
 Facing was auto-detected as +Y from head-band protrusion (nose vs skull).
 Facial morph bands are fractional-height guesses — **requires visual
 verification** before any activation decision.
+
+## Active character GLB (AvatarSDK)
+
+| Field | Value |
+|---|---|
+| File | `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` |
+| SHA-256 | `5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5` |
+| Clips | 17 (all 11 contract clips + Dance/Death/Run/Sit/Sneak/HeadShake) |
+| Morphs | 51 backed ARKit targets; `Mesh_2` (face) carries all 51. `Mesh_1` (29) and `Mesh_5` (4) inherit the mesh-level name list and are backed by real target data |
+| Gate | `verify-feex-humanoid-clips.mjs` → **VERIFICATION PASSED** (2026-12-01) |
+| Open | Pose/visual review of Explain/Aware/Point raised-arm deviation |
+
+## Open: per-mesh target-name alignment
+
+`Mesh_1`, `Mesh_2` and `Mesh_5` each carry a distinct target-name list, but
+the GLB stores a single `mesh.extras.targetNames` on the *mesh* while targets
+live on each *primitive*. The export therefore relies on the single-primitive
+case (`mesh.weights === undefined` ⇒ one weight array per primitive) for the
+runtime's `morphTargetDictionary` to line up. Confirm in the GLB inspector
+that `Mesh_1`/`Mesh_5` dictionaries are not shifted relative to the face mesh
+before treating non-face channels as visually verified.
 
 ## Honesty notes
 
