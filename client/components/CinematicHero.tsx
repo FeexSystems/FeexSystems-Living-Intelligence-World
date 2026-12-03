@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useVideoAutoplay } from "@/hooks/useVideoAutoplay";
@@ -32,7 +32,9 @@ export function CinematicHero({
   const userPausedRef = useRef(false);
   const [hasError, setHasError] = useState(false);
 
-  // Hook into video visibility autoplay and rejection
+  // Hook into video visibility autoplay and rejection. This hook cannot observe
+  // the element, so it does not enforce the 0.25 visibility ratio — the
+  // intersection hook below does.
   const { hasFailed } = useVideoAutoplay(videoRef, reduced || userPaused);
 
   // Synchronize pausedRef
@@ -48,14 +50,46 @@ export function CinematicHero({
     }
   }, [userPaused, reduced, hasError, hasFailed]);
 
-  // Observer with ratio check and user pause support.
-  // Memoised so the ref object identity is stable across renders.
+  // Guards for the intersection hook; memoised so the ref object identity is
+  // stable across renders and the observer is not torn down every frame.
   const playGuards = useMemo(() => ({ pausedRef: userPausedRef }), []);
 
-  // Fall back to the element the intersection hook actually observed: while the
-  // poster fallback is mounted `videoRef.current` is null, so without this the
-  // IntersectionObserver would never be attached.
-  const observedVideo = useIntersectionPlay(videoRef, 0.25, playGuards);
+  // Start playback only when every authority agrees the hero is being shown:
+  // visible motion is allowed, no media error, the user has not paused, and the
+  // element can actually play. Used both by the intersection hook and by the
+  // native `canplay` fallback below.
+  const startIfAllowed = useCallback(() => {
+    if (reduced || hasError || userPausedRef.current) return;
+    const el = videoRef.current;
+    if (!el) return;
+    try {
+      const p = el.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {
+      /* jsdom / older browsers without a promise-returning play() */
+    }
+  }, [reduced, hasError]);
+
+  // Fall back to the element the intersection hook actually observed while the
+  // poster fallback is mounted (`videoRef.current` is null then), so the
+  // observer is always attached to a real node.
+  const observedVideo = useIntersectionPlay(videoRef, 0.25, {
+    ...playGuards,
+    onVisible: startIfAllowed,
+  });
+
+  // `autoPlay` is deliberately NOT set on the element (see the JSX comment).
+  // Without it the element only starts once `play()` succeeds, and some browsers
+  // refuse `play()` until metadata is decodable — so also start on `canplay`.
+  // Every path funnels through `startIfAllowed`, which honours the user pause,
+  // so the control cannot be overridden by media readiness.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    const onCanPlay = () => startIfAllowed();
+    el.addEventListener("canplay", onCanPlay);
+    return () => el.removeEventListener("canplay", onCanPlay);
+  }, [src, startIfAllowed]);
 
   // Listen for late media errors on the mounted element (and on the observed
   // element while the poster fallback is still on screen).
@@ -101,12 +135,14 @@ export function CinematicHero({
       className={cn("hero-video absolute inset-0 overflow-hidden", maskClass(mask), className)}
       style={{ backgroundImage: `url(${poster})`, backgroundPosition: objectPosition }}
     >
+      {/* No `autoPlay`: the native attribute would restart the loop after a
+          user-initiated pause (WCAG 2.2.2) and race the IntersectionObserver.
+          Playback is owned by `startIfAllowed` instead. */}
       <video
         ref={videoRef}
         src={src}
         poster={poster}
         preload="metadata"
-        autoPlay
         muted
         loop
         playsInline
