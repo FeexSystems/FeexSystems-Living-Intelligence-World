@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Index from "@/pages/Index";
 
@@ -15,12 +15,11 @@ vi.mock("@/landing/components/ScrollytellingManager", () => ({
   ),
 }));
 
+// The floating command launcher was removed from the landing (SORL spec
+// §14): the overlay now renders only the surface links, which are covered
+// by the route matrix suite.
 vi.mock("@/landing/components/NavigationOverlay", () => ({
-  NavigationOverlay: ({ onCommandClick }: { onCommandClick: () => void }) => (
-    <button type="button" onClick={onCommandClick}>
-      Command
-    </button>
-  ),
+  NavigationOverlay: () => <nav data-testid="navigation-overlay" />,
 }));
 
 vi.mock("@/landing/components/SoundscapeController", () => ({
@@ -102,54 +101,17 @@ describe("Landing Page (Index.tsx) Verification", () => {
   it("mounts the ambient navigation and soundscape surfaces", () => {
     renderLanding();
 
-    // Exact name: Scene 01's LAB dock exposes its own command-centre control
-    // (`LAB Sovereign Command Centre`), so `/command/i` is no longer unique.
-    expect(screen.getByRole("button", { name: "Command" })).toBeInTheDocument();
+    expect(screen.getByTestId("navigation-overlay")).toBeInTheDocument();
     expect(screen.getByTestId("soundscape-controller")).toBeInTheDocument();
   });
 
-  it("opens the command launcher from the navigation overlay", async () => {
+  it("does not mount a floating command launcher on the landing", () => {
     renderLanding();
 
-    // Launcher is closed until the command surface is invoked.
+    // SORL spec §14: the floating chatbot/command surface is removed from
+    // this experience. Conversation now lives in the Scene 01 SORL dock.
+    expect(screen.queryByTestId("command-launcher")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/type \/world/i)).not.toBeInTheDocument();
-
-    await act(async () => {
-      screen.getByRole("button", { name: "Command" }).click();
-    });
-
-    expect(screen.getByPlaceholderText(/type \/world/i)).toBeInTheDocument();
-    expect(screen.getByText(/FEEX COMMAND LAUNCHER/i)).toBeInTheDocument();
-  });
-
-  it("exposes router-backed command shortcuts for preserved routes", async () => {
-    renderLanding();
-
-    await act(async () => {
-      screen.getByRole("button", { name: "Command" }).click();
-    });
-
-    // Router-backed navigation only: the launcher must not fabricate output.
-    expect(
-      screen.getByText(/Router-backed navigation only\. No simulated infrastructure output\./i)
-    ).toBeInTheDocument();
-
-    for (const route of ["/world", "/navigator", "/omni", "/evidence"]) {
-      expect(screen.getByRole("option", { name: route })).toBeInTheDocument();
-    }
-  });
-
-  it("closes the command launcher", async () => {
-    renderLanding();
-
-    await act(async () => {
-      screen.getByRole("button", { name: "Command" }).click();
-    });
-    expect(screen.getByPlaceholderText(/type \/world/i)).toBeInTheDocument();
-
-    await act(async () => {
-      screen.getByLabelText(/close command launcher/i).click();
-    });
-    expect(screen.queryByPlaceholderText(/type \/world/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Command" })).not.toBeInTheDocument();
   });
 });

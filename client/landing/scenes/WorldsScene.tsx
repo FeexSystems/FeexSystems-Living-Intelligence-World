@@ -88,6 +88,14 @@ export function WorldsScene() {
         }
       >
         <div className="mt-8 w-full space-y-6" data-testid="worlds-scene">
+          {/* Scope line — disambiguates the Canonical Nine (world-model
+              domains) from the 9 LAB modes in Scene 01 (embodied lab
+              viewpoints), and states where deeper interaction lives. */}
+          <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/45">
+            The Canonical Nine are world-model domains — distinct from the
+            nine LAB modes in Scene 01, which are embodied lab viewpoints.
+            Filter and inspect here; the full interactive graph lives at /world.
+          </p>
           {/* Filter surface */}
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2" data-testid="domain-filters">

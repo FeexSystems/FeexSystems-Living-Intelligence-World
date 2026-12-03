@@ -37,7 +37,7 @@ describe("HoloKaiVoiceModal", () => {
     render(<HoloKaiVoiceModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByText(/HOLOKAI REASONING CORE/i)).toBeInTheDocument();
-    expect(screen.getByText(/GEMINI INTERACTIONS API/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/WORLD MODEL NAVIGATOR/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/HoloKai Uplink established/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Speak command or enter directive/i)).toBeInTheDocument();
   });

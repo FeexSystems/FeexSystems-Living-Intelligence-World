@@ -63,14 +63,23 @@ function main() {
     errors.push(`missing clips: ${missingClips.join(", ")}`);
   }
 
+  // glTF exporters disagree on where morph target names live: glTF-Transform
+  // writes mesh.extras.targetNames, while other pipelines write
+  // prim.extras.targetNames. Read both. Names are also emitted in camelCase
+  // (ARKit runtime convention) by some exports, so compare case-insensitively.
   const morphNames = new Set();
   for (const mesh of gltf.meshes ?? []) {
+    for (const n of mesh.extras?.targetNames ?? []) morphNames.add(n);
     for (const prim of mesh.primitives ?? []) {
-      // glTF stores morph target names in extras.targetNames per primitive.
       for (const n of prim.extras?.targetNames ?? []) morphNames.add(n);
     }
   }
-  const missingMorphs = REQUIRED_MORPHS.filter((m) => !morphNames.has(m));
+  const foldedMorphNames = new Set(
+    [...morphNames].map((n) => n.toLowerCase()),
+  );
+  const missingMorphs = REQUIRED_MORPHS.filter(
+    (m) => !foldedMorphNames.has(m.toLowerCase()),
+  );
   if (missingMorphs.length) {
     errors.push(`missing morph targets: ${missingMorphs.join(", ")}`);
   }
