@@ -30,6 +30,10 @@ const envSchema = z.object({
   // AI/LLM Services
   AI_SERVICE_API_KEY: z.string().optional(),
   AI_SERVICE_URL: z.string().url().optional(),
+
+  // E2B Execution Fabric (Phase 1 PoC — optional; missing key disables the
+  // /api/e2b endpoints with a clear diagnostic, never breaks startup)
+  E2B_API_KEY: z.string().optional(),
   
   // Sentry
   SENTRY_DSN: z.string().url().optional().describe('Sentry DSN for error tracking'),

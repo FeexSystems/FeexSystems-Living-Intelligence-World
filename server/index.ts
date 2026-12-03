@@ -45,6 +45,7 @@ import farmRoutes from "./routes/farm";
 import knowledgeRoutes from "./routes/knowledge";
 import mcpRoutes from "./routes/mcp";
 import bqRemoteRoutes from "./routes/bq-remote";
+import e2bRoutes from "./routes/e2b";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
 import { monitoringService } from "./lib/monitoring/monitoring.service";
 import { setupSwagger } from "./lib/docs/swagger";
@@ -189,6 +190,7 @@ export function createServer(): express.Application {
   app.use("/api/subscriptions", subscriptionRoutes);
   app.use("/api/paystack", paystackRoutes);
   app.use("/api/bq-remote", bqRemoteRoutes);
+  app.use("/api/e2b", e2bRoutes);
 
   app.use("/api/ai", aiRoutes);
   app.use("/api/devops", devopsRoutes);
