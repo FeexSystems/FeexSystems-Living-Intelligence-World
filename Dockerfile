@@ -15,12 +15,13 @@ RUN apk add --no-cache \
     g++ \
     openssl
 
-# Copy package descriptors
+# Copy package descriptors and npm config (legacy-peer-deps is required)
 COPY package*.json ./
+COPY .npmrc ./
 COPY prisma ./prisma/
 
-# Install dependencies with npm install to handle package-lock sync
-RUN npm install
+# Reproducible install locked to package-lock.json
+RUN npm ci
 
 # Generate Prisma Client
 RUN npx prisma generate
