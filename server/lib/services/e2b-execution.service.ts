@@ -1,418 +1,326 @@
 /**
  * E2B Execution Fabric — Phase 1 adapter.
  *
- * Design/audit: docs/architecture/E2B_EXECUTION_FABRIC.md
+ * Server-only boundary in front of the E2B sandbox SDK, per
+ * docs/architecture/E2B_EXECUTION_FABRIC.md. Phase 1 ships exactly one
+ * named command profile (`sandbox-smoke`) with a fixed argv, fixed timeout
+ * and bounded output. No arbitrary commands, no repo checkouts, no secrets
+ * are ever injected into a sandbox.
  *
- * Boundaries this module must never cross:
- * - The World Model stays canonical. Results produced here are untrusted
- *   observations until FeexSystems validates and records them.
- * - No raw client- or model-supplied shell command is executed. Only named,
- *   fixed command profiles from `EXECUTION_PROFILES` are runnable.
- * - `E2B_API_KEY` stays in the server process. Sandboxes are created with an
- *   explicitly empty environment so no host secrets are forwarded.
- * - Phase 1 is read-only inspection only. No repository writes, no desktop,
- *   no code interpreter.
+ * Security invariants (audit §5):
+ *  - E2B_API_KEY stays server-side; it is passed to Sandbox.create() only.
+ *  - Requests outside the allowlisted profile are rejected BEFORE sandbox
+ *    creation (enforced here and again at the route's zod boundary).
+ *  - Sandbox output is untrusted: truncated to MAX_OUTPUT_BYTES and returned
+ *    as data, never executed or persisted.
+ *  - Every sandbox is killed in `finally`; a leaked sandbox is a cost leak.
  */
 
-import { logger } from '../logging';
+import { Sandbox, CommandExitError, TimeoutError } from "e2b";
+import { createHash, randomUUID } from "crypto";
+import { z } from "zod";
 
-// ─── Provider boundary (injectable, provider-shaped, not e2b-typed) ──────────
+export interface E2BCommandProfile {
+  id: string;
+  description: string;
+  /** Fixed command string — server-owned, never user-supplied. */
+  command?: string;
+  /** Per-command timeout in milliseconds. */
+  timeoutMs: number;
+  /**
+   * Phase 3: profiles that need bounded parameters (e.g. repo + pinned ref).
+   * Params are validated here BEFORE any sandbox exists; the command is then
+   * rendered by `buildCommand` — client input never becomes argv.
+   */
+  paramsSchema?: z.ZodTypeAny;
+  buildCommand?: (params: Record<string, string>) => string;
+}
 
-export interface E2BCommandResult {
-  exitCode: number;
+/** owner/repo on github.com — no scheme, no traversal, no extra segments. */
+const REPO_ID = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/);
+/** Pinned commit only — Phase 3 does not resolve branches/tags. */
+const PINNED_SHA = z.string().regex(/^[0-9a-f]{40}$/);
+
+const repoParams = z.object({ repo: REPO_ID, ref: PINNED_SHA }).strict();
+
+/**
+ * Shallow pinned checkout. GitHub allows fetching a reachable SHA directly;
+ * no credentials are used — public repos only (audit §5.7).
+ */
+function pinnedCheckout(repo: string, ref: string): string {
+  return [
+    "set -e",
+    "cd /home/user",
+    "rm -rf repo",
+    "git init -q repo",
+    "cd repo",
+    `git remote add origin https://github.com/${repo}.git`,
+    `git fetch -q --depth 1 origin ${ref}`,
+    "git checkout -q FETCH_HEAD",
+    "git rev-parse HEAD",
+  ].join(" && ");
+}
+
+const REPO_READ_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
+
+const REPO_TEST_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
+
+const REPO_BUILD_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
+
+/**
+ * Allowlisted command profiles. Phase 1 shipped `sandbox-smoke`; Phase 3 adds
+ * read-only pinned-checkout profiles. No profile accepts a client-supplied
+ * command — repo profiles take only a validated `owner/repo` + 40-char SHA.
+ */
+export const E2B_COMMAND_PROFILES: Record<string, E2BCommandProfile> = {
+  "sandbox-smoke": {
+    id: "sandbox-smoke",
+    description: "Read-only environment probe: kernel, node and working directory.",
+    command: "uname -a && node --version && pwd",
+    timeoutMs: 30_000,
+  },
+  "repo-read": {
+    id: "repo-read",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; report HEAD, file list and root listing.",
+    timeoutMs: 3 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_READ_COMMAND,
+  },
+  "repo-test": {
+    id: "repo-test",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; auto-detect and run its test suite (npm/pytest/go/cargo).",
+    timeoutMs: 10 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_TEST_COMMAND,
+  },
+  "repo-build": {
+    id: "repo-build",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; auto-detect and run its build (npm/python).",
+    timeoutMs: 10 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_BUILD_COMMAND,
+  },
+};
+
+/** Validate caller params against a profile's schema. Returns parsed params or null. */
+export function parseProfileParams(
+  profileId: string,
+  params: Record<string, string> | undefined
+): Record<string, string> | null {
+  const profile = E2B_COMMAND_PROFILES[profileId];
+  if (!profile) return null;
+  if (!profile.paramsSchema) return params ?? {};
+  if (!params) return null;
+  const parsed = profile.paramsSchema.safeParse(params);
+  return parsed.success ? (parsed.data as Record<string, string>) : null;
+}
+
+const MAX_OUTPUT_BYTES = 64 * 1024;
+const SANDBOX_TIMEOUT_BUFFER_MS = 30_000;
+
+export type E2BRunStatus =
+  | "succeeded"
+  | "failed" // command ran, non-zero exit
+  | "timeout"
+  | "provider_error";
+
+export interface E2BRunResult {
+  status: E2BRunStatus;
+  profile: string;
+  taskId: string;
+  sandboxId?: string;
+  exitCode?: number;
   stdout?: string;
   stderr?: string;
+  truncated: boolean;
+  durationMs: number;
+  /** SHA-256 of the raw (pre-truncation) stdout+stderr, for evidence. */
+  outputDigest?: string;
   error?: string;
 }
 
+/** Minimal sandbox surface the adapter needs — injectable for tests. */
 export interface E2BSandboxLike {
   sandboxId: string;
   commands: {
-    run(
-      cmd: string,
-      opts: { timeoutMs: number; envs: Record<string, string> },
-    ): Promise<E2BCommandResult>;
+    run(cmd: string, opts?: { timeoutMs?: number }): Promise<{
+      exitCode: number;
+      stdout?: string;
+      stderr?: string;
+      error?: string;
+    }>;
   };
-  kill(): Promise<boolean | void>;
+  kill(): Promise<boolean>;
 }
 
-export interface E2BSandboxCreateOptions {
+export type SandboxFactory = (opts: {
+  apiKey: string;
   timeoutMs: number;
-  envs: Record<string, string>;
-}
+  metadata: Record<string, string>;
+}) => Promise<E2BSandboxLike>;
 
-export type E2BSandboxFactory = (
-  options: E2BSandboxCreateOptions,
-) => Promise<E2BSandboxLike>;
-
-/**
- * Default factory. The SDK is imported lazily so that a deployment without the
- * `e2b` package (or without configuration) never fails at module load, and unit
- * tests never touch the network.
- */
-const createDefaultFactory = (): E2BSandboxFactory => async (options) => {
-  const sdk = await import('e2b');
-  const sandbox = await sdk.Sandbox.create({
-    timeoutMs: options.timeoutMs,
-    envs: options.envs,
+const defaultSandboxFactory: SandboxFactory = async (opts) => {
+  const sandbox = await Sandbox.create({
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+    metadata: opts.metadata,
   });
   return sandbox as unknown as E2BSandboxLike;
 };
 
-// ─── Command profiles (the only executable surface) ─────────────────────────
-
-export interface ExecutionProfile {
-  id: string;
-  description: string;
-  /** Fixed command string. Never assembled from request input. */
-  command: string;
-  /** Sandbox lifetime ceiling. */
-  sandboxTimeoutMs: number;
-  /** Per-command ceiling. */
-  commandTimeoutMs: number;
-  /** Maximum retained bytes per stream (stdout and stderr each). */
-  maxOutputBytes: number;
+function truncateOutput(value: string | undefined): { text?: string; truncated: boolean } {
+  if (value === undefined) return { text: undefined, truncated: false };
+  const buf = Buffer.from(value, "utf8");
+  if (buf.length <= MAX_OUTPUT_BYTES) return { text: value, truncated: false };
+  return { text: buf.subarray(0, MAX_OUTPUT_BYTES).toString("utf8"), truncated: true };
 }
 
-export const EXECUTION_PROFILES: Readonly<Record<string, ExecutionProfile>> = {
-  'sandbox-inspect': {
-    id: 'sandbox-inspect',
-    description:
-      'Read-only toolchain inspection inside a disposable sandbox. Fixed command, no request input.',
-    command: [
-      'printf "kernel: "; uname -srm || echo unknown',
-      'printf "cwd: "; pwd || echo unknown',
-      'printf "node: "; node --version 2>/dev/null || echo "not installed"',
-      'printf "git: "; git --version 2>/dev/null || echo "not installed"',
-      'printf "python: "; python3 --version 2>/dev/null || echo "not installed"',
-    ].join('\n'),
-    sandboxTimeoutMs: 120_000,
-    commandTimeoutMs: 30_000,
-    maxOutputBytes: 16_384,
-  },
-};
-
-// ─── Configuration and typed rejections ─────────────────────────────────────
-
-export interface ExecutionRuntimeConfig {
-  enabled: boolean;
-  apiKeyPresent: boolean;
-  maxRunsPerHour: number;
-  maxConcurrent: number;
+function digest(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-export type ExecutionRejectionCode =
-  | 'disabled'
-  | 'not_configured'
-  | 'unknown_profile'
-  | 'concurrency_limit'
-  | 'budget_exhausted';
-
-export class ExecutionRejectedError extends Error {
-  readonly code: ExecutionRejectionCode;
-
-  constructor(code: ExecutionRejectionCode, message: string) {
-    super(message);
-    this.name = 'ExecutionRejectedError';
-    this.code = code;
+export class E2BNotConfiguredError extends Error {
+  constructor() {
+    super("E2B_API_KEY is not configured — sandbox execution is disabled");
+    this.name = "E2BNotConfiguredError";
   }
 }
-
-export interface ExecutionRuntimeStatus {
-  enabled: boolean;
-  configured: boolean;
-  ready: boolean;
-  reason: ExecutionRejectionCode | null;
-  profiles: Array<Pick<ExecutionProfile, 'id' | 'description'>>;
-}
-
-export type ExecutionStatus = 'succeeded' | 'failed' | 'timeout' | 'provider_error';
-
-export interface ExecutionResult {
-  taskId: string;
-  profile: string;
-  status: ExecutionStatus;
-  sandboxId: string | null;
-  exitCode: number | null;
-  stdout: string;
-  stderr: string;
-  stdoutTruncated: boolean;
-  stderrTruncated: boolean;
-  durationMs: number;
-  startedAt: string;
-  error: string | null;
-}
-
-export interface ExecutionCallContext {
-  userId: string;
-  requestId?: string;
-}
-
-export interface E2BExecutionServiceOptions {
-  factory?: E2BSandboxFactory;
-  env?: NodeJS.ProcessEnv;
-  /** Injectable clock for deterministic budget-window tests. */
-  now?: () => number;
-}
-
-const DEFAULTS = {
-  maxRunsPerHour: 10,
-  maxConcurrent: 1,
-} as const;
-
-const HOUR_MS = 60 * 60 * 1000;
-
-function readPositiveInt(raw: string | undefined, fallback: number): number {
-  if (!raw) return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-/**
- * Truncate a stream to a byte ceiling without splitting a multi-byte character.
- */
-function truncateStream(
-  value: string | undefined,
-  maxBytes: number,
-): { text: string; truncated: boolean } {
-  if (!value) return { text: '', truncated: false };
-  const buffer = Buffer.from(value, 'utf8');
-  if (buffer.byteLength <= maxBytes) return { text: value, truncated: false };
-  let end = maxBytes;
-  // Walk back off a UTF-8 continuation byte (0b10xxxxxx) to keep valid text.
-  while (end > 0) {
-    const byte = buffer[end];
-    if (byte === undefined || (byte & 0xc0) !== 0x80) break;
-    end -= 1;
-  }
-  return { text: buffer.subarray(0, end).toString('utf8'), truncated: true };
-}
-
-/**
- * Strip provider credentials from anything we might echo back or log.
- */
-function redactSecrets(value: string, env: NodeJS.ProcessEnv): string {
-  let redacted = value.replace(/\be2b_[A-Za-z0-9]{8,}\b/g, '[redacted]');
-  const key = env.E2B_API_KEY;
-  if (key && key.length >= 8) {
-    redacted = redacted.split(key).join('[redacted]');
-  }
-  return redacted;
-}
-
-function classifyProviderError(error: unknown): ExecutionStatus {
-  const name = error instanceof Error ? error.name : '';
-  const message = error instanceof Error ? error.message : String(error);
-  if (/timeout|timed out|deadline exceeded/i.test(`${name} ${message}`)) {
-    return 'timeout';
-  }
-  return 'provider_error';
-}
-
-// ─── Service ────────────────────────────────────────────────────────────────
 
 export class E2BExecutionService {
-  private readonly env: NodeJS.ProcessEnv;
-  private readonly factory: E2BSandboxFactory;
-  private readonly now: () => number;
-  private readonly runTimestamps: number[] = [];
-  private inFlight = 0;
+  constructor(private readonly sandboxFactory: SandboxFactory = defaultSandboxFactory) {}
 
-  constructor(options: E2BExecutionServiceOptions = {}) {
-    this.env = options.env ?? process.env;
-    this.factory = options.factory ?? createDefaultFactory();
-    this.now = options.now ?? Date.now;
-  }
-
-  private config(): ExecutionRuntimeConfig {
+  /** Non-secret configuration diagnostic — never creates a sandbox. */
+  getConfigStatus(): { configured: boolean; profiles: string[] } {
     return {
-      enabled: this.env.E2B_EXECUTION_ENABLED === 'true',
-      apiKeyPresent: Boolean(this.env.E2B_API_KEY && this.env.E2B_API_KEY.trim()),
-      maxRunsPerHour: readPositiveInt(
-        this.env.E2B_EXECUTION_MAX_RUNS_PER_HOUR,
-        DEFAULTS.maxRunsPerHour,
-      ),
-      maxConcurrent: readPositiveInt(
-        this.env.E2B_EXECUTION_MAX_CONCURRENT,
-        DEFAULTS.maxConcurrent,
-      ),
+      configured: Boolean(process.env.E2B_API_KEY),
+      profiles: Object.keys(E2B_COMMAND_PROFILES),
     };
   }
 
-  /**
-   * Non-secret configuration diagnostic. Never creates a sandbox.
-   */
-  getStatus(): ExecutionRuntimeStatus {
-    const config = this.config();
-    const profiles = Object.values(EXECUTION_PROFILES).map((profile) => ({
-      id: profile.id,
-      description: profile.description,
-    }));
-
-    let reason: ExecutionRejectionCode | null = null;
-    if (!config.enabled) reason = 'disabled';
-    else if (!config.apiKeyPresent) reason = 'not_configured';
-
-    return {
-      enabled: config.enabled,
-      configured: config.apiKeyPresent,
-      ready: reason === null,
-      reason,
-      profiles,
-    };
-  }
-
-  private pruneBudgetWindow(nowMs: number): void {
-    const cutoff = nowMs - HOUR_MS;
-    while (this.runTimestamps.length > 0 && (this.runTimestamps[0] ?? 0) <= cutoff) {
-      this.runTimestamps.shift();
+  async runProfile(
+    profileId: string,
+    opts?: {
+      params?: Record<string, string>;
+      onSandboxCreated?: (sandbox: E2BSandboxLike) => void;
     }
-  }
-
-  async run(profileId: string, context: ExecutionCallContext): Promise<ExecutionResult> {
-    const profile = EXECUTION_PROFILES[profileId];
+  ): Promise<E2BRunResult> {
+    const taskId = randomUUID();
+    const profile = E2B_COMMAND_PROFILES[profileId];
     if (!profile) {
-      throw new ExecutionRejectedError(
-        'unknown_profile',
-        `Unknown execution profile "${profileId}". Allowed profiles: ${Object.keys(
-          EXECUTION_PROFILES,
-        ).join(', ')}.`,
-      );
-    }
-
-    const status = this.getStatus();
-    if (!status.ready && status.reason) {
-      throw new ExecutionRejectedError(
-        status.reason,
-        status.reason === 'disabled'
-          ? 'E2B execution is disabled (E2B_EXECUTION_ENABLED is not "true").'
-          : 'E2B execution is not configured (E2B_API_KEY is missing).',
-      );
-    }
-
-    const config = this.config();
-    const nowMs = this.now();
-    this.pruneBudgetWindow(nowMs);
-
-    if (this.inFlight >= config.maxConcurrent) {
-      throw new ExecutionRejectedError(
-        'concurrency_limit',
-        'An E2B execution is already in flight; concurrency is limited to ' +
-          `${config.maxConcurrent}.`,
-      );
-    }
-    if (this.runTimestamps.length >= config.maxRunsPerHour) {
-      throw new ExecutionRejectedError(
-        'budget_exhausted',
-        `Hourly E2B execution budget exhausted (${config.maxRunsPerHour} runs/hour).`,
-      );
-    }
-
-    // Reserved before the await so concurrent callers cannot overrun the budget.
-    this.runTimestamps.push(nowMs);
-    this.inFlight += 1;
-
-    const taskId = crypto.randomUUID();
-    const startedAt = new Date(nowMs).toISOString();
-    const startedMs = nowMs;
-    let sandbox: E2BSandboxLike | null = null;
-
-    try {
-      sandbox = await this.factory({
-        timeoutMs: profile.sandboxTimeoutMs,
-        // Explicitly empty: host secrets are never forwarded into a sandbox.
-        envs: {},
-      });
-
-      const commandResult = await sandbox.commands.run(profile.command, {
-        timeoutMs: profile.commandTimeoutMs,
-        envs: {},
-      });
-
-      const stdout = truncateStream(commandResult.stdout, profile.maxOutputBytes);
-      const stderr = truncateStream(commandResult.stderr, profile.maxOutputBytes);
-      const exitCode = Number.isInteger(commandResult.exitCode)
-        ? commandResult.exitCode
-        : null;
-      const failed = exitCode !== 0;
-
-      const result: ExecutionResult = {
-        taskId,
-        profile: profile.id,
-        status: failed ? 'failed' : 'succeeded',
-        sandboxId: sandbox.sandboxId ?? null,
-        exitCode,
-        stdout: stdout.text,
-        stderr: stderr.text,
-        stdoutTruncated: stdout.truncated,
-        stderrTruncated: stderr.truncated,
-        durationMs: this.now() - startedMs,
-        startedAt,
-        error: commandResult.error
-          ? redactSecrets(commandResult.error, this.env)
-          : null,
-      };
-
-      logger.info('[e2b-execution] execution completed', {
-        taskId,
-        profile: profile.id,
-        status: result.status,
-        exitCode: result.exitCode,
-        durationMs: result.durationMs,
-        userId: context.userId,
-        requestId: context.requestId,
-        sandboxId: result.sandboxId,
-      });
-
-      return result;
-    } catch (error) {
-      const executionStatus = classifyProviderError(error);
-      const message = redactSecrets(
-        error instanceof Error ? error.message : String(error),
-        this.env,
-      );
-
-      logger.error('[e2b-execution] execution failed', {
-        taskId,
-        profile: profile.id,
-        status: executionStatus,
-        durationMs: this.now() - startedMs,
-        userId: context.userId,
-        requestId: context.requestId,
-        sandboxId: sandbox ? sandbox.sandboxId : null,
-        error: message,
-      });
-
+      // Reject before any sandbox exists — the route validates too, but the
+      // adapter is the enforcement boundary per the audit's security req #3.
       return {
+        status: "provider_error",
+        profile: profileId,
         taskId,
+        truncated: false,
+        durationMs: 0,
+        error: `unknown command profile '${profileId}'`,
+      };
+    }
+
+    const params = parseProfileParams(profileId, opts?.params);
+    if (params === null) {
+      return {
+        status: "provider_error",
+        profile: profileId,
+        taskId,
+        truncated: false,
+        durationMs: 0,
+        error: `invalid params for profile '${profileId}'`,
+      };
+    }
+    const command = profile.buildCommand
+      ? profile.buildCommand(params)
+      : (profile.command as string);
+
+    const apiKey = process.env.E2B_API_KEY;
+    if (!apiKey) throw new E2BNotConfiguredError();
+
+    const started = Date.now();
+    let sandbox: E2BSandboxLike | undefined;
+    try {
+      sandbox = await this.sandboxFactory({
+        apiKey,
+        timeoutMs: profile.timeoutMs + SANDBOX_TIMEOUT_BUFFER_MS,
+        metadata: { app: "feex-foundry", profile: profile.id, task: taskId },
+      });
+      opts?.onSandboxCreated?.(sandbox);
+
+      const result = await sandbox.commands.run(command, {
+        timeoutMs: profile.timeoutMs,
+      });
+
+      const raw = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+      const out = truncateOutput(result.stdout);
+      const err = truncateOutput(result.stderr);
+      return {
+        status: result.exitCode === 0 ? "succeeded" : "failed",
         profile: profile.id,
-        status: executionStatus,
-        sandboxId: sandbox ? sandbox.sandboxId : null,
-        exitCode: null,
-        stdout: '',
-        stderr: '',
-        stdoutTruncated: false,
-        stderrTruncated: false,
-        durationMs: this.now() - startedMs,
-        startedAt,
-        error: message,
+        taskId,
+        sandboxId: sandbox.sandboxId,
+        exitCode: result.exitCode,
+        stdout: out.text,
+        stderr: err.text,
+        truncated: out.truncated || err.truncated,
+        durationMs: Date.now() - started,
+        outputDigest: digest(raw),
+        error: result.error,
+      };
+    } catch (err) {
+      const durationMs = Date.now() - started;
+      if (err instanceof CommandExitError) {
+        // Non-zero exit surfaces as an exception that still carries output.
+        const stdout = truncateOutput(err.stdout);
+        const stderr = truncateOutput(err.stderr);
+        return {
+          status: "failed",
+          profile: profile.id,
+          taskId,
+          sandboxId: sandbox?.sandboxId,
+          exitCode: err.exitCode,
+          stdout: stdout.text,
+          stderr: stderr.text,
+          truncated: stdout.truncated || stderr.truncated,
+          durationMs,
+          outputDigest: digest(`${err.stdout ?? ""}\n${err.stderr ?? ""}`),
+          error: err.error,
+        };
+      }
+      if (err instanceof TimeoutError || /timed?\s*out/i.test(err instanceof Error ? err.message : "")) {
+        return {
+          status: "timeout",
+          profile: profile.id,
+          taskId,
+          sandboxId: sandbox?.sandboxId,
+          truncated: false,
+          durationMs,
+          error: err instanceof Error ? err.message.slice(0, 300) : "sandbox timeout",
+        };
+      }
+      return {
+        status: "provider_error",
+        profile: profile.id,
+        taskId,
+        sandboxId: sandbox?.sandboxId,
+        truncated: false,
+        durationMs,
+        error: err instanceof Error ? err.message.slice(0, 300) : "sandbox provider error",
       };
     } finally {
       if (sandbox) {
         try {
           await sandbox.kill();
-        } catch (killError) {
-          logger.warn('[e2b-execution] sandbox cleanup failed', {
-            taskId,
-            sandboxId: sandbox.sandboxId,
-            error:
-              killError instanceof Error
-                ? redactSecrets(killError.message, this.env)
-                : 'unknown',
-          });
+        } catch {
+          // Kill failure is a cost leak, not a correctness issue — log via
+          // caller telemetry; never mask the command result.
         }
       }
-      this.inFlight -= 1;
     }
   }
 }

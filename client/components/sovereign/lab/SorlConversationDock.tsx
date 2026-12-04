@@ -325,6 +325,8 @@ export function SorlConversationDock({
         ref={scrollRef}
         className="max-h-56 min-h-24 flex-1 space-y-2 overflow-y-auto px-4 py-3 font-mono text-[11px] leading-relaxed"
         aria-live="polite"
+        role="log"
+        aria-label="Conversation with SORL"
       >
         {messages.length === 0 && (
           <p className="text-white/55">

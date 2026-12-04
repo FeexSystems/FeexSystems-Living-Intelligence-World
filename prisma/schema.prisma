@@ -37,6 +37,7 @@ model User {
   activityLogs           ActivityLog[]
   errorLogs              ErrorLog[]
   userEvents             UserEvent[]
+  executionJobs          ExecutionJob[]
 
   @@map("users")
 }
@@ -1734,4 +1735,35 @@ model MCPConnector {
   @@index([type])
   @@index([isActive])
   @@map("mcp_connectors")
+}
+
+// E2B Execution Fabric job record (Phase 2).
+// One row per submitted sandbox task; the control plane owns state
+// transitions — worker/sandbox output is untrusted until validated.
+// See docs/architecture/E2B_EXECUTION_FABRIC.md.
+model ExecutionJob {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  profile        String
+  params         Json?
+  status         String    @default("QUEUED")
+  idempotencyKey String?   @unique @map("idempotency_key")
+  attempt        Int       @default(1)
+  sandboxId      String?   @map("sandbox_id")
+  exitCode       Int?      @map("exit_code")
+  stdout         String?   @db.Text
+  stderr         String?   @db.Text
+  truncated      Boolean   @default(false)
+  outputDigest   String?   @map("output_digest")
+  error          String?   @db.Text
+  durationMs     Int?      @map("duration_ms")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  startedAt      DateTime? @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status])
+  @@map("execution_jobs")
 }
