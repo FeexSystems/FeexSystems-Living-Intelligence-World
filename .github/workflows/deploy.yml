@@ -201,8 +201,11 @@ jobs:
         run: |
           node -e "const ok = process.version.startsWith('v22.'); console.log('Node', process.version); if (!ok) { console.error('Expected Node v22.x (see .nvmrc / package.json engines)'); process.exit(1); }"
 
+      - name: Generate Prisma client
+        run: npx prisma generate
+
       - name: Typecheck
-        run: npm run typecheck
+        run: npm run typecheck:all
 
       # Unit gate only (jsdom). `npm test` also runs the Storybook browser project, which
       # needs Playwright browsers and is covered separately in test.yml — running it here
@@ -254,10 +257,10 @@ jobs:
               echo "::warning::hosting_only=true — deploying Firebase Hosting ONLY. Functions, Data Connect, and Supabase Edge Functions are all skipped."
             fi
           elif [ "$SKIP_FUNCTIONS" = "true" ]; then
-            ONLY="hosting,dataconnect"
-            echo "::warning::skip_functions=true — deploying hosting + dataconnect only (Cloud Functions gated on billing)"
+            ONLY="hosting,dataconnect,firestore,firestore:indexes"
+            echo "::warning::skip_functions=true — deploying hosting + dataconnect + firestore only (Cloud Functions gated on billing)"
           else
-            ONLY="hosting,functions,dataconnect"
+            ONLY="hosting,functions,dataconnect,firestore,firestore:indexes"
           fi
           echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"
           echo "project_id=$PROJECT" >> "$GITHUB_OUTPUT"
@@ -321,7 +324,7 @@ jobs:
             BILLING_EVIDENCE="$(printf '%s\n%s\n' "$ERROR_MESSAGE" "$ERROR_REASONS")"
             if printf '%s' "$BILLING_EVIDENCE" | grep -Eiq 'BILLING_DISABLED|billing.{0,100}(disabled|closed|suspended|inactive|not active)|(disabled|closed|suspended|inactive|not active).{0,100}billing'; then
               echo "::warning::Cloud Functions upload denied because the API response identifies a billing restriction. Falling back to hosting + Data Connect only; the api function will NOT be updated this run."
-              echo "only=hosting,dataconnect" >> "$GITHUB_OUTPUT"
+              echo "only=hosting,dataconnect,firestore,firestore:indexes" >> "$GITHUB_OUTPUT"
               {
                 echo "### ⚠️ Cloud Functions skipped (billing restriction)"
                 echo "The Cloud Functions upload probe explicitly identified a billing restriction for \`${{ steps.target.outputs.project_id }}\`. The api function was not deployed. Resolve billing, then re-run a full deploy."

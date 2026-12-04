@@ -2,6 +2,10 @@
 # DEPRECATED as a release path (PROC-01, 2026-11-26): contains a staging/project-id
 # defect and bypasses the GitHub environment approval gate. Use the
 # workflow_dispatch path in .github/workflows/deploy.yml for all releases.
+# This script now hard-fails to prevent accidental unguarded deploys.
+echo "ERROR: scripts/deploy-production.sh is deprecated and disabled." >&2
+echo "Use the workflow_dispatch path in .github/workflows/deploy.yml for all releases." >&2
+exit 1
 # ============================================================================
 # FeexSystems Production Deployment Script
 # ============================================================================

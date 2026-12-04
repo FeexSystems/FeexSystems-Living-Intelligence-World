@@ -521,7 +521,7 @@ export function HumanoidHeroScene() {
           {HUMANOID_STATUS.actuation}
         </span>
         <span className="text-white/60">
-          SCROLL TO EXPLORE ↓ <span className="text-white/35">· KEYS 1–9 LAB</span>
+          SCROLL TO EXPLORE ↓ <span className="text-white/50">· KEYS 1–9 LAB</span>
         </span>
       </div>
 
