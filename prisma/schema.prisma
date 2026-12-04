@@ -1745,6 +1745,7 @@ model ExecutionJob {
   id             String    @id @default(cuid())
   userId         String    @map("user_id")
   profile        String
+  params         Json?
   status         String    @default("QUEUED")
   idempotencyKey String?   @unique @map("idempotency_key")
   attempt        Int       @default(1)

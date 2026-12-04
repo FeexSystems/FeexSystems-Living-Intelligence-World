@@ -7,8 +7,12 @@ import type { E2BRunResult } from '../../lib/services/e2b-execution.service';
 const mocks = vi.hoisted(() => ({
   runProfile: vi.fn(),
   getConfigStatus: vi.fn(() => ({ configured: true, profiles: ['sandbox-smoke'] })),
+  submitJob: vi.fn(),
+  getJob: vi.fn(),
+  listJobs: vi.fn(),
+  cancelJob: vi.fn(),
 }));
-const { runProfile, getConfigStatus } = mocks;
+const { runProfile, getConfigStatus, submitJob, getJob, listJobs, cancelJob } = mocks;
 
 vi.mock('../../lib/middleware/auth.middleware', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/middleware/auth.middleware')>();
@@ -33,6 +37,19 @@ vi.mock('../../lib/services/e2b-execution.service', async (importOriginal) => {
     e2bExecutionService: {
       runProfile: mocks.runProfile,
       getConfigStatus: mocks.getConfigStatus,
+    },
+  };
+});
+
+vi.mock('../../lib/services/e2b-job.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/services/e2b-job.service')>();
+  return {
+    ...actual,
+    e2bJobService: {
+      submitJob: mocks.submitJob,
+      getJob: mocks.getJob,
+      listJobs: mocks.listJobs,
+      cancelJob: mocks.cancelJob,
     },
   };
 });
@@ -98,7 +115,7 @@ describe('/api/e2b', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.status).toBe('succeeded');
     expect(res.body.sandboxId).toBe('sbx-1');
-    expect(runProfile).toHaveBeenCalledWith('sandbox-smoke');
+    expect(runProfile).toHaveBeenCalledWith('sandbox-smoke', { params: {} });
   });
 
   it('returns 200 with status=failed for non-zero exits', async () => {
@@ -130,5 +147,134 @@ describe('/api/e2b', () => {
       .set(AUTH)
       .send({ profile: 'sandbox-smoke' })
       .expect(503);
+  });
+
+  // ── Phase 3: parameterized repo profiles ──────────────────────────────
+
+  const REPO_PARAMS = {
+    repo: 'FeexSystems/FeexSystems-Living-Intelligence-World',
+    ref: 'a'.repeat(40),
+  };
+
+  it('passes validated repo params through to the adapter', async () => {
+    runProfile.mockResolvedValue(okResult({ profile: 'repo-read' }));
+    const res = await request(app)
+      .post('/api/e2b/run')
+      .set(AUTH)
+      .send({ profile: 'repo-read', params: REPO_PARAMS })
+      .expect(200);
+    expect(res.body.status).toBe('succeeded');
+    expect(runProfile).toHaveBeenCalledWith('repo-read', { params: REPO_PARAMS });
+  });
+
+  it('rejects invalid repo params before execution', async () => {
+    for (const params of [
+      {},
+      { repo: 'bad', ref: REPO_PARAMS.ref },
+      { repo: REPO_PARAMS.repo, ref: 'main' },
+      { repo: REPO_PARAMS.repo, ref: REPO_PARAMS.ref, cmd: 'id' },
+    ]) {
+      await request(app)
+        .post('/api/e2b/run')
+        .set(AUTH)
+        .send({ profile: 'repo-read', params })
+        .expect(400);
+    }
+    expect(runProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('/api/e2b/jobs', () => {
+  const jobRow = {
+    id: 'job-1',
+    profile: 'sandbox-smoke',
+    status: 'QUEUED',
+    attempt: 1,
+    sandboxId: null,
+    exitCode: null,
+    stdout: null,
+    stderr: null,
+    truncated: false,
+    outputDigest: null,
+    error: null,
+    durationMs: null,
+    createdAt: new Date('2026-12-03T00:00:00Z'),
+    startedAt: null,
+    finishedAt: null,
+  };
+
+  beforeEach(() => {
+    submitJob.mockReset();
+    getJob.mockReset();
+    listJobs.mockReset();
+    cancelJob.mockReset();
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    await request(app).post('/api/e2b/jobs').send({ profile: 'sandbox-smoke' }).expect(401);
+    await request(app).get('/api/e2b/jobs').expect(401);
+  });
+
+  it('submits a job and returns 202', async () => {
+    submitJob.mockResolvedValue(jobRow);
+    const res = await request(app)
+      .post('/api/e2b/jobs')
+      .set(AUTH)
+      .send({ profile: 'sandbox-smoke', idempotencyKey: 'k-1' })
+      .expect(202);
+    expect(res.body.job.id).toBe('job-1');
+    expect(submitJob).toHaveBeenCalledWith({
+      userId: 'test-user-id',
+      profile: 'sandbox-smoke',
+      idempotencyKey: 'k-1',
+    });
+  });
+
+  it('rejects malformed bodies', async () => {
+    await request(app).post('/api/e2b/jobs').set(AUTH).send({}).expect(400);
+    await request(app)
+      .post('/api/e2b/jobs')
+      .set(AUTH)
+      .send({ profile: 'sandbox-smoke', extra: true })
+      .expect(400);
+    expect(submitJob).not.toHaveBeenCalled();
+  });
+
+  it('maps E2BJobError codes to HTTP statuses', async () => {
+    const { E2BJobError } = await import('../../lib/services/e2b-job.service');
+    submitJob.mockRejectedValueOnce(new E2BJobError('unknown profile', 'UNKNOWN_PROFILE'));
+    await request(app).post('/api/e2b/jobs').set(AUTH).send({ profile: 'x' }).expect(400);
+
+    submitJob.mockRejectedValueOnce(new E2BJobError('busy', 'CONCURRENCY_LIMIT'));
+    const res = await request(app).post('/api/e2b/jobs').set(AUTH).send({ profile: 'x' }).expect(409);
+    expect(res.body.code).toBe('CONCURRENCY_LIMIT');
+  });
+
+  it('lists jobs for the authenticated user', async () => {
+    listJobs.mockResolvedValue([jobRow]);
+    const res = await request(app).get('/api/e2b/jobs?limit=10').set(AUTH).expect(200);
+    expect(res.body.jobs).toHaveLength(1);
+    expect(listJobs).toHaveBeenCalledWith('test-user-id', 10);
+  });
+
+  it('returns a job by id, 404 when absent', async () => {
+    getJob.mockResolvedValueOnce(jobRow);
+    const res = await request(app).get('/api/e2b/jobs/job-1').set(AUTH).expect(200);
+    expect(res.body.job.id).toBe('job-1');
+    expect(getJob).toHaveBeenCalledWith('job-1', 'test-user-id');
+
+    getJob.mockResolvedValueOnce(null);
+    await request(app).get('/api/e2b/jobs/missing').set(AUTH).expect(404);
+  });
+
+  it('cancels a job and maps terminal-state conflicts', async () => {
+    cancelJob.mockResolvedValueOnce({ ...jobRow, status: 'CANCELLED' });
+    const res = await request(app).post('/api/e2b/jobs/job-1/cancel').set(AUTH).expect(200);
+    expect(res.body.job.status).toBe('CANCELLED');
+    expect(cancelJob).toHaveBeenCalledWith('job-1', 'test-user-id');
+
+    const { E2BJobError } = await import('../../lib/services/e2b-job.service');
+    cancelJob.mockRejectedValueOnce(new E2BJobError('job already succeeded', 'ALREADY_TERMINAL'));
+    await request(app).post('/api/e2b/jobs/job-1/cancel').set(AUTH).expect(409);
   });
 });

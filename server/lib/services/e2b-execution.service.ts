@@ -18,20 +18,64 @@
 
 import { Sandbox, CommandExitError, TimeoutError } from "e2b";
 import { createHash, randomUUID } from "crypto";
+import { z } from "zod";
 
 export interface E2BCommandProfile {
   id: string;
   description: string;
   /** Fixed command string — server-owned, never user-supplied. */
-  command: string;
+  command?: string;
   /** Per-command timeout in milliseconds. */
   timeoutMs: number;
+  /**
+   * Phase 3: profiles that need bounded parameters (e.g. repo + pinned ref).
+   * Params are validated here BEFORE any sandbox exists; the command is then
+   * rendered by `buildCommand` — client input never becomes argv.
+   */
+  paramsSchema?: z.ZodTypeAny;
+  buildCommand?: (params: Record<string, string>) => string;
 }
 
+/** owner/repo on github.com — no scheme, no traversal, no extra segments. */
+const REPO_ID = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/);
+/** Pinned commit only — Phase 3 does not resolve branches/tags. */
+const PINNED_SHA = z.string().regex(/^[0-9a-f]{40}$/);
+
+const repoParams = z.object({ repo: REPO_ID, ref: PINNED_SHA }).strict();
+
 /**
- * Allowlisted command profiles. Phase 1 intentionally ships only a read-only
- * environment probe; repository-read/test/build profiles arrive in Phase 3
- * once pinned checkouts exist (audit §6).
+ * Shallow pinned checkout. GitHub allows fetching a reachable SHA directly;
+ * no credentials are used — public repos only (audit §5.7).
+ */
+function pinnedCheckout(repo: string, ref: string): string {
+  return [
+    "set -e",
+    "cd /home/user",
+    "rm -rf repo",
+    "git init -q repo",
+    "cd repo",
+    `git remote add origin https://github.com/${repo}.git`,
+    `git fetch -q --depth 1 origin ${ref}`,
+    "git checkout -q FETCH_HEAD",
+    "git rev-parse HEAD",
+  ].join(" && ");
+}
+
+const REPO_READ_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
+
+const REPO_TEST_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
+
+const REPO_BUILD_COMMAND = (p: Record<string, string>) =>
+  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
+
+/**
+ * Allowlisted command profiles. Phase 1 shipped `sandbox-smoke`; Phase 3 adds
+ * read-only pinned-checkout profiles. No profile accepts a client-supplied
+ * command — repo profiles take only a validated `owner/repo` + 40-char SHA.
  */
 export const E2B_COMMAND_PROFILES: Record<string, E2BCommandProfile> = {
   "sandbox-smoke": {
@@ -40,7 +84,41 @@ export const E2B_COMMAND_PROFILES: Record<string, E2BCommandProfile> = {
     command: "uname -a && node --version && pwd",
     timeoutMs: 30_000,
   },
+  "repo-read": {
+    id: "repo-read",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; report HEAD, file list and root listing.",
+    timeoutMs: 3 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_READ_COMMAND,
+  },
+  "repo-test": {
+    id: "repo-test",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; auto-detect and run its test suite (npm/pytest/go/cargo).",
+    timeoutMs: 10 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_TEST_COMMAND,
+  },
+  "repo-build": {
+    id: "repo-build",
+    description: "Shallow-clone a public GitHub repo at a pinned SHA; auto-detect and run its build (npm/python).",
+    timeoutMs: 10 * 60_000,
+    paramsSchema: repoParams,
+    buildCommand: REPO_BUILD_COMMAND,
+  },
 };
+
+/** Validate caller params against a profile's schema. Returns parsed params or null. */
+export function parseProfileParams(
+  profileId: string,
+  params: Record<string, string> | undefined
+): Record<string, string> | null {
+  const profile = E2B_COMMAND_PROFILES[profileId];
+  if (!profile) return null;
+  if (!profile.paramsSchema) return params ?? {};
+  if (!params) return null;
+  const parsed = profile.paramsSchema.safeParse(params);
+  return parsed.success ? (parsed.data as Record<string, string>) : null;
+}
 
 const MAX_OUTPUT_BYTES = 64 * 1024;
 const SANDBOX_TIMEOUT_BUFFER_MS = 30_000;
@@ -126,7 +204,10 @@ export class E2BExecutionService {
 
   async runProfile(
     profileId: string,
-    hooks?: { onSandboxCreated?: (sandbox: E2BSandboxLike) => void }
+    opts?: {
+      params?: Record<string, string>;
+      onSandboxCreated?: (sandbox: E2BSandboxLike) => void;
+    }
   ): Promise<E2BRunResult> {
     const taskId = randomUUID();
     const profile = E2B_COMMAND_PROFILES[profileId];
@@ -143,6 +224,21 @@ export class E2BExecutionService {
       };
     }
 
+    const params = parseProfileParams(profileId, opts?.params);
+    if (params === null) {
+      return {
+        status: "provider_error",
+        profile: profileId,
+        taskId,
+        truncated: false,
+        durationMs: 0,
+        error: `invalid params for profile '${profileId}'`,
+      };
+    }
+    const command = profile.buildCommand
+      ? profile.buildCommand(params)
+      : (profile.command as string);
+
     const apiKey = process.env.E2B_API_KEY;
     if (!apiKey) throw new E2BNotConfiguredError();
 
@@ -154,9 +250,9 @@ export class E2BExecutionService {
         timeoutMs: profile.timeoutMs + SANDBOX_TIMEOUT_BUFFER_MS,
         metadata: { app: "feex-foundry", profile: profile.id, task: taskId },
       });
-      hooks?.onSandboxCreated?.(sandbox);
+      opts?.onSandboxCreated?.(sandbox);
 
-      const result = await sandbox.commands.run(profile.command, {
+      const result = await sandbox.commands.run(command, {
         timeoutMs: profile.timeoutMs,
       });
 

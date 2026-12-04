@@ -15,9 +15,9 @@ below is future work.
 |---|---|---|
 | E2B Phase 0 — account/cost readiness | Partial: key exists, live smoke passed; promo-credit terms unconfirmed in console | `npm run smoke:e2b` output |
 | E2B Phase 1 — minimal server PoC | **Done** | `server/lib/services/e2b-execution.service.ts`, `server/routes/e2b.ts`, 27 unit/route tests, live smoke ~3 s |
-| E2B Phase 2 — agent orchestration | Not started | — |
-| E2B Phase 3 — controlled repo engineering | Not started | — |
-| E2B Phase 4 — desktop/code-interpreter | Not started (evaluate only) | — |
+| E2B Phase 2 — agent orchestration | **Done** | `ExecutionJob` model + migration, `e2b-job.service.ts`, `/api/e2b/jobs*` routes, audit evidence, 24 unit/route tests |
+| E2B Phase 3 — controlled repo engineering | **Done — live verified** | Parameterized profiles (`repo-read`/`repo-test`/`repo-build`), pinned-SHA checkout, `params` column + migration, 41 E2B tests green, `repo-read` live smoke PASSED against `octocat/Hello-World@7fd1a60` |
+| E2B Phase 4 — desktop/code-interpreter | **Evaluated — deferred** | No concrete use case; packages not added (see §Phase 4) |
 | Foundry G0 — pin | **Done** | `supply-chain/upstream-pins.yaml`, ADR 0001, repo live |
 | Foundry G1 — dependency audit | Not started | — |
 | Foundry G2 — security boundary | Not started | threat-model backlog seeded |
@@ -65,6 +65,26 @@ Concrete steps:
 idempotent; cancel kills the sandbox; evidence rows contain no secrets;
 unit tests mock the adapter; one live run per new profile.
 
+**Status (2026-12-03): implemented** — `ExecutionJob` Prisma model +
+migration `20261203130000_execution_jobs`; `server/lib/services/e2b-job.service.ts`
+(submit→QUEUED→RUNNING→terminal, idempotency-key dedupe incl. P2002 race,
+per-user concurrency cap of 1 active job, cooperative cancel via live-sandbox
+kill, `reconcileOrphanedJobs()` for process-loss recovery); routes
+`POST /api/e2b/jobs`, `GET /api/e2b/jobs`, `GET /api/e2b/jobs/:id`,
+`POST /api/e2b/jobs/:id/cancel`. Deviations from the sketch above:
+
+- In-process async executor instead of Bull — the plan allows this at PoC
+  scale; orphans are reconciled to FAILED after 10 min. Move to Bull when
+  multi-instance deploys land.
+- Concurrency enforced via DB row count (survives restarts); the Phase-1
+  `/run` endpoint keeps its in-memory guard.
+- Evidence emitted via `writeAuditLog` (`e2b.job.*` actions) — the existing
+  audit-log convention. `agent-observability.service.ts` was intentionally
+  not used: it logs LLM prompt/response interactions, and sandbox jobs are
+  not LLM interactions; forcing them in would corrupt its metrics.
+- New command profiles (`repo-read`, `test-run`, `build-check`) are Phase 3
+  scope per §Phase 3 below, not shipped here.
+
 ### Phase 3 — Controlled repository engineering
 
 1. Pinned commit checkout inside sandbox (public repos first; GitHub token
@@ -76,12 +96,43 @@ unit tests mock the adapter; one live run per new profile.
    branch + normal review gates.
 4. Per audit §5.7: short-lived, least-privilege credentials only.
 
+**Status (2026-12-04): implemented** — profiles are parameterized, not
+fixed-string: `E2BCommandProfile` gained `paramsSchema` (zod) +
+`buildCommand(params)`. `parseProfileParams()` validates BEFORE sandbox
+creation at both the route (400) and adapter boundary; client input never
+becomes argv. Repo params are strictly `{ repo: "owner/name", ref: <40-hex
+SHA> }` — branches/tags rejected (pinned commits only), `owner/repo`
+charset excludes traversal/injection. Checkout is shallow
+(`git fetch --depth 1 origin <sha>`, which GitHub supports for reachable
+SHAs) with **no credentials — public repos only**.
+
+- `repo-read`: HEAD log + `git ls-files` inventory + root listing (3 min).
+- `repo-test`: auto-detect npm/pytest/go/cargo test runner (10 min).
+- `repo-build`: auto-detect npm/python build (10 min).
+- `ExecutionJob.params` (JSONB) persists validated params for evidence and
+  retry; migration `20261204000000_execution_job_params`.
+- `scripts/e2b-repo-smoke.ts` — opt-in live smoke through the real service.
+
+Deferred from the sketch: patch artifacts / private-storage persistence —
+no patch producer exists yet (that arrives with an agent that writes diffs);
+output remains bounded untrusted text with sha256 digest. Private-repo
+checkouts need a credential strategy (audit §5.7) — not implemented.
+
 ### Phase 4 — Desktop / code-interpreter (evaluate only)
 
 - `@e2b/desktop` only for tasks needing a virtual desktop; `@e2b/code-interpreter`
   only for persistent analytical Python. Both are separate packages — do not
   add until a concrete use case is approved. Revisit after measured Phase 2–3
   usage.
+
+**Status (2026-12-04): evaluated — deferred.** Neither package added.
+Rationale: Phase 1–3 cover command execution, persisted jobs and pinned
+repo inspection; no approved use case requires a virtual desktop or
+persistent Python state. Revisit triggers: (a) a product feature needing
+GUI/browser-in-sandbox, (b) analytical workloads needing cross-call
+notebook state, (c) measured Phase 3 usage showing command-profile
+coverage gaps. Each package is a separate dependency + template surface
+and would re-open the `tar`/supply-chain review.
 
 ### Cross-cutting E2B gates (every phase)
 

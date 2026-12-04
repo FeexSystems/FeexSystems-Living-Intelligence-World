@@ -46,7 +46,7 @@ describe('E2BExecutionService', () => {
     const svc = new E2BExecutionService(fn);
     const status = svc.getConfigStatus();
     expect(status.configured).toBe(true);
-    expect(status.profiles).toEqual(['sandbox-smoke']);
+    expect(status.profiles).toEqual(['sandbox-smoke', 'repo-read', 'repo-test', 'repo-build']);
   });
 
   it('reports unconfigured when E2B_API_KEY is absent', () => {
@@ -89,7 +89,7 @@ describe('E2BExecutionService', () => {
     expect(result.outputDigest).toMatch(/^[0-9a-f]{64}$/);
     // The command executed is the profile's fixed string — never user input.
     expect(sandbox.commands.run).toHaveBeenCalledWith(
-      E2B_COMMAND_PROFILES['sandbox-smoke'].command,
+      E2B_COMMAND_PROFILES['sandbox-smoke'].command!,
       expect.objectContaining({ timeoutMs: E2B_COMMAND_PROFILES['sandbox-smoke'].timeoutMs })
     );
     // Sandbox receives no env secrets — factory opts carry only apiKey/timeout/metadata.
@@ -155,5 +155,63 @@ describe('E2BExecutionService', () => {
     const result = await svc.runProfile('sandbox-smoke');
     expect(result.status).toBe('provider_error');
     expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
+
+  // ── Phase 3: parameterized repo profiles ──────────────────────────────
+
+  const VALID_PARAMS = {
+    repo: 'FeexSystems/FeexSystems-Living-Intelligence-World',
+    ref: 'a'.repeat(40),
+  };
+
+  it('repo-read renders a pinned-checkout command from validated params', async () => {
+    const sandbox = makeSandbox();
+    const { fn, calls } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('repo-read', { params: VALID_PARAMS });
+
+    expect(result.status).toBe('succeeded');
+    const cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(cmd).toContain(`git fetch -q --depth 1 origin ${VALID_PARAMS.ref}`);
+    expect(cmd).toContain(`https://github.com/${VALID_PARAMS.repo}.git`);
+    expect(cmd).toContain('git ls-files');
+    expect(calls).toHaveLength(1);
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
+
+  it('repo profiles reject missing or malformed params before sandbox creation', async () => {
+    const { fn, calls } = factoryReturning(makeSandbox());
+    const svc = new E2BExecutionService(fn);
+
+    for (const bad of [
+      undefined,
+      {},
+      { repo: VALID_PARAMS.repo }, // missing ref
+      { repo: 'not-a-repo', ref: VALID_PARAMS.ref },
+      { repo: '../../etc/passwd', ref: VALID_PARAMS.ref },
+      { repo: VALID_PARAMS.repo, ref: 'main' }, // branches not allowed — pinned SHA only
+      { repo: VALID_PARAMS.repo, ref: 'a'.repeat(40) + '; rm -rf /' },
+      { repo: VALID_PARAMS.repo, ref: VALID_PARAMS.ref, extra: 'x' },
+    ]) {
+      const result = await svc.runProfile('repo-read', { params: bad as Record<string, string> });
+      expect(result.status).toBe('provider_error');
+      expect(result.error).toContain('invalid params');
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('repo-test and repo-build render auto-detect commands', async () => {
+    const sandbox = makeSandbox();
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+
+    await svc.runProfile('repo-test', { params: VALID_PARAMS });
+    let cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(cmd).toContain('npm test');
+    expect(cmd).toContain('pytest');
+
+    await svc.runProfile('repo-build', { params: VALID_PARAMS });
+    cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[1][0] as string;
+    expect(cmd).toContain('npm run build');
   });
 });

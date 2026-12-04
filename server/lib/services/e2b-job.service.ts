@@ -18,6 +18,7 @@ import { writeAuditLog } from "./audit-log.service";
 import {
   e2bExecutionService,
   E2B_COMMAND_PROFILES,
+  parseProfileParams,
   type E2BSandboxLike,
 } from "./e2b-execution.service";
 import type { ExecutionJob } from "@prisma/client";
@@ -33,7 +34,7 @@ const cancelledJobs = new Set<string>();
 export class E2BJobError extends Error {
   constructor(
     message: string,
-    readonly code: "UNKNOWN_PROFILE" | "CONCURRENCY_LIMIT" | "NOT_FOUND" | "ALREADY_TERMINAL"
+    readonly code: "UNKNOWN_PROFILE" | "INVALID_PARAMS" | "CONCURRENCY_LIMIT" | "NOT_FOUND" | "ALREADY_TERMINAL"
   ) {
     super(message);
     this.name = "E2BJobError";
@@ -44,6 +45,7 @@ function toApiShape(job: ExecutionJob) {
   return {
     id: job.id,
     profile: job.profile,
+    params: job.params ?? undefined,
     status: job.status,
     attempt: job.attempt,
     sandboxId: job.sandboxId,
@@ -69,6 +71,7 @@ async function audit(job: ExecutionJob, action: string, extra?: Record<string, u
     action,
     metadata: {
       profile: job.profile,
+      params: job.params ?? undefined,
       status: job.status,
       sandboxId: job.sandboxId ?? undefined,
       exitCode: job.exitCode ?? undefined,
@@ -88,9 +91,14 @@ export class E2BJobService {
     userId: string;
     profile: string;
     idempotencyKey?: string;
+    params?: Record<string, string>;
   }): Promise<ExecutionJob> {
     if (!E2B_COMMAND_PROFILES[input.profile]) {
       throw new E2BJobError(`unknown command profile '${input.profile}'`, "UNKNOWN_PROFILE");
+    }
+    const params = parseProfileParams(input.profile, input.params);
+    if (params === null) {
+      throw new E2BJobError(`invalid params for profile '${input.profile}'`, "INVALID_PARAMS");
     }
 
     // Orphaned RUNNING/QUEUED rows would hold the concurrency slot forever.
@@ -116,6 +124,7 @@ export class E2BJobService {
         data: {
           userId: input.userId,
           profile: input.profile,
+          params: params as object,
           status: "QUEUED",
           idempotencyKey: input.idempotencyKey ?? null,
         },
@@ -147,6 +156,7 @@ export class E2BJobService {
 
     try {
       const result = await e2bExecutionService.runProfile(job.profile, {
+        params: (job.params ?? undefined) as Record<string, string> | undefined,
         onSandboxCreated: (sandbox) => {
           liveSandboxes.set(jobId, sandbox);
           void prisma.executionJob

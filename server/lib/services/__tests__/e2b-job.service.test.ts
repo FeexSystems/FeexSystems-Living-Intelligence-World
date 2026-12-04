@@ -102,6 +102,31 @@ describe('E2BJobService', () => {
     });
   });
 
+  it('rejects invalid params before creating a row', async () => {
+    await expect(
+      svc.submitJob({ userId: 'user-1', profile: 'repo-read', params: { repo: 'bad' } })
+    ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    await expect(
+      svc.submitJob({
+        userId: 'user-1',
+        profile: 'repo-read',
+        params: { repo: 'a/b', ref: 'main' },
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+  });
+
+  it('persists validated params and forwards them to the adapter', async () => {
+    runProfileMock.mockResolvedValue(okResult({ profile: 'repo-read' }));
+    const params = { repo: 'FeexSystems/FeexSystems-Living-Intelligence-World', ref: 'a'.repeat(40) };
+    const job = await svc.submitJob({ userId: 'user-1', profile: 'repo-read', params });
+    const done = await waitForStatus(svc, job.id, ['SUCCEEDED']);
+    expect(done.params).toEqual(params);
+    expect(runProfileMock).toHaveBeenCalledWith(
+      'repo-read',
+      expect.objectContaining({ params })
+    );
+  });
+
   it('enforces one active job per user', async () => {
     let release!: (v: E2BRunResult) => void;
     runProfileMock.mockImplementation(

@@ -1,13 +1,18 @@
 /**
- * E2B Execution Fabric — Phase 1 HTTP surface.
+ * E2B Execution Fabric — HTTP surface (Phases 1–3).
  *
- *   GET  /api/e2b/health — configuration diagnostic; never creates a sandbox
- *   POST /api/e2b/run    — run an allowlisted command profile in an isolated
- *                          E2B sandbox. Body: { "profile": "<id>" }.
+ *   GET  /api/e2b/health        — configuration diagnostic; never creates a sandbox
+ *   POST /api/e2b/run           — run an allowlisted command profile in an isolated
+ *                                 E2B sandbox. Body: { "profile": "<id>", "params"? }.
+ *   POST /api/e2b/jobs          — persisted async job (Phase 2). Body adds
+ *                                 optional "idempotencyKey".
+ *   GET  /api/e2b/jobs          — list caller's jobs
+ *   GET  /api/e2b/jobs/:id      — job status + bounded output
+ *   POST /api/e2b/jobs/:id/cancel — cooperative cancel (kills live sandbox)
  *
  * Per docs/architecture/E2B_EXECUTION_FABRIC.md: authenticated, policy-gated,
- * one fixed profile, bounded output, no secrets in the sandbox. Phase 1 is a
- * proof of concept — no arbitrary commands, no repo writes, no browser code.
+ * allowlisted profiles only, bounded output, no secrets in the sandbox.
+ * Repo profiles take only validated owner/repo + pinned 40-char SHA.
  */
 
 import { Router, Request, Response } from "express";
@@ -18,6 +23,7 @@ import {
   e2bExecutionService,
   E2BNotConfiguredError,
   E2B_COMMAND_PROFILES,
+  parseProfileParams,
 } from "../lib/services/e2b-execution.service";
 import { e2bJobService, E2BJobError } from "../lib/services/e2b-job.service";
 
@@ -40,6 +46,7 @@ const e2bRateLimiter = rateLimit({
 const runSchema = z
   .object({
     profile: z.string().min(1).max(64),
+    params: z.record(z.string().max(64), z.string().max(256)).optional(),
   })
   .strict();
 
@@ -47,6 +54,7 @@ const submitJobSchema = z
   .object({
     profile: z.string().min(1).max(64),
     idempotencyKey: z.string().min(1).max(128).optional(),
+    params: z.record(z.string().max(64), z.string().max(256)).optional(),
   })
   .strict();
 
@@ -72,6 +80,11 @@ router.post("/run", e2bRateLimiter, async (req: Request, res: Response) => {
     });
     return;
   }
+  const params = parseProfileParams(profile, parsed.data.params);
+  if (params === null) {
+    res.status(400).json({ success: false, error: `invalid params for profile '${profile}'` });
+    return;
+  }
 
   const userId = req.user?.id ?? "anonymous";
   if (inFlight.has(userId)) {
@@ -80,7 +93,7 @@ router.post("/run", e2bRateLimiter, async (req: Request, res: Response) => {
   }
   inFlight.add(userId);
   try {
-    const result = await e2bExecutionService.runProfile(profile);
+    const result = await e2bExecutionService.runProfile(profile, { params });
     const httpStatus =
       result.status === "provider_error" ? 502 : 200;
     res.status(httpStatus).json({ success: result.status === "succeeded", ...result });
@@ -103,6 +116,7 @@ router.post("/run", e2bRateLimiter, async (req: Request, res: Response) => {
 function jobErrorStatus(err: E2BJobError): number {
   switch (err.code) {
     case "UNKNOWN_PROFILE":
+    case "INVALID_PARAMS":
       return 400;
     case "CONCURRENCY_LIMIT":
       return 409;
@@ -124,6 +138,7 @@ router.post("/jobs", e2bRateLimiter, async (req: Request, res: Response) => {
       userId: req.user!.id,
       profile: parsed.data.profile,
       idempotencyKey: parsed.data.idempotencyKey,
+      params: parsed.data.params,
     });
     res.status(202).json({ success: true, job });
   } catch (err) {
