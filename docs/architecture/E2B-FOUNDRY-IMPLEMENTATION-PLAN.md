@@ -19,7 +19,7 @@ below is future work.
 | E2B Phase 3 — controlled repo engineering | **Done — live verified** | Parameterized profiles (`repo-read`/`repo-test`/`repo-build`), pinned-SHA checkout, `params` column + migration, 41 E2B tests green, `repo-read` live smoke PASSED against `octocat/Hello-World@7fd1a60` |
 | E2B Phase 4 — desktop/code-interpreter | **Evaluated — deferred** | No concrete use case; packages not added (see §Phase 4) |
 | Foundry G0 — pin | **Done** | `supply-chain/upstream-pins.yaml`, ADR 0001, repo live |
-| Foundry G1 — dependency audit | Not started | — |
+| Foundry G1 — dependency audit | **Done — with findings** | Hash-locked `requirements.lock` (161 pkgs, cu130), OSV scan (4 transformers advisories → DEP-PY-02/FND-SEC-15), CycloneDX SBOM, attestation `2026-12-04`; UI formally descoped; pip-audit deferred to G3/CI |
 | Foundry G2 — security boundary | Not started | threat-model backlog seeded |
 | Foundry G3 — build | Not started | — |
 | Foundry G4 — control plane | Not started | — |
