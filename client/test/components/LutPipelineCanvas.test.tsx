@@ -17,18 +17,20 @@ const { shaderMaterialStore } = vi.hoisted(() => ({
 /**
  * Mock @react-three/fiber for the jsdom context.
  *
- * `useFrame` is a no-op (there is no WebGL loop in jsdom) and `useThree`
- * returns a fixed viewport. The R3F intrinsics (`mesh`, `planeGeometry`,
- * `shaderMaterial`) are re-implemented here because the real ones only exist
- * inside a WebGL reconciler: `shaderMaterial` creates a *real*
- * `THREE.ShaderMaterial` and disposes it on unmount, which is what lets the
- * cleanup test assert `ShaderMaterial.prototype.dispose()`.
+ * `Canvas` renders its children in a plain div so the component's DOM surface
+ * (poster background, framing, toggle) is testable. `useFrame` is a no-op (no
+ * WebGL loop in jsdom) and `useThree` reports a fixed canvas size.
+ *
+ * The R3F intrinsics (`mesh`, `planeGeometry`, `shaderMaterial`) are lowercase
+ * JSX tags. React renders unknown lowercase tags as host elements without ever
+ * consulting this mock, so `LutScene` cannot mount here — the object-level
+ * contract (texture/material creation and disposal, cover-uniform updates) is
+ * covered by `e2e/cinematic-hero.spec.ts` in a real Chromium/WebGL context. The
+ * disposal test below asserts the cleanup that *does* live in this component
+ * and says so out loud.
  */
-vi.mock("@react-three/fiber", async () => {
-  const React = await import("react");
-  const THREE = await import("three");
-
-  return {
+vi.mock("@react-three/fiber", async () => (
+  {
     Canvas: ({ children, className, frameloop }: any) => (
       <div
         data-testid="r3f-canvas"
@@ -39,27 +41,15 @@ vi.mock("@react-three/fiber", async () => {
       </div>
     ),
     useFrame: vi.fn(),
-    useThree: vi.fn(() => ({ viewport: { width: 800, height: 600 } })),
-    mesh: ({ children }: any) => React.createElement("group", null, children),
+    useThree: vi.fn(() => ({
+      viewport: { width: 800, height: 600 },
+      size: { width: 800, height: 600 },
+    })),
+    mesh: () => null,
     planeGeometry: () => null,
-    shaderMaterial: (props: any) => {
-      React.useEffect(() => {
-        const material = new THREE.ShaderMaterial({
-          vertexShader: props.vertexShader,
-          fragmentShader: props.fragmentShader,
-          uniforms: props.uniforms,
-        });
-        if (props.ref) props.ref.current = material;
-        shaderMaterialStore.entries.push({
-          uniforms: props.uniforms,
-          material,
-        });
-        return () => material.dispose();
-      }, []);
-      return null;
-    },
-  };
-});
+    shaderMaterial: () => null,
+  }
+));
 
 /**
  * IntersectionObserver double that records instances so a test can drive the
@@ -119,6 +109,9 @@ class MockIntersectionObserver implements IntersectionObserver {
 
 describe("LutPipelineCanvas Component", () => {
   beforeEach(() => {
+    // Keep the cross-test store clean: entries from an earlier render would
+    // make `length > 0` pass without the scene ever mounting.
+    shaderMaterialStore.entries.length = 0;
     vi.restoreAllMocks();
     vi.clearAllMocks();
     HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -158,6 +151,13 @@ describe("LutPipelineCanvas Component", () => {
       dispatchEvent: vi.fn(),
     }));
 
+    // Track element creation: a reduced-motion hero must not even create the
+    // off-screen <video> that only exists to feed the shader texture.
+    const originalCreateElement = document.createElement.bind(document);
+    const createSpy = vi
+      .spyOn(document, "createElement")
+      .mockImplementation((tag: any, options?: any) => originalCreateElement(tag, options));
+
     const { container } = render(
       <LutPipelineCanvas
         src="/test-media/cinematic.mp4"
@@ -168,6 +168,8 @@ describe("LutPipelineCanvas Component", () => {
 
     // Canvas must NOT be mounted
     expect(screen.queryByTestId("r3f-canvas")).not.toBeInTheDocument();
+    expect(createSpy.mock.calls.filter(([tag]) => tag === "video")).toHaveLength(0);
+    createSpy.mockRestore();
 
     // Static poster fallback must be rendered
     const posterStatic = container.querySelector(".hero-poster-static");
@@ -292,6 +294,81 @@ describe("LutPipelineCanvas Component", () => {
     expect(loadSpy).toHaveBeenCalled();
 
     pauseSpy.mockRestore();
+    loadSpy.mockRestore();
+  });
+
+  it("disposes the LUT texture and tears down the video element on unmount", () => {
+    // jsdom limitation, stated rather than papered over: R3F's intrinsics are
+    // lowercase JSX tags, which React renders as host elements outside the R3F
+    // reconciler. `LutScene` therefore never mounts here, so the
+    // `VideoTexture` / `ShaderMaterial` disposals cannot be observed from a unit
+    // test. Those are asserted where they are observable — the browser spec —
+    // and this test covers the disposal that *does* live in this component.
+    const textureDispose = vi.spyOn(THREE.Texture.prototype, "dispose");
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const loadSpy = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    const lutTexture = new THREE.Texture();
+    const textureLoader = vi
+      .spyOn(THREE.TextureLoader.prototype, "load")
+      .mockImplementation((_url, onLoad) => {
+        onLoad?.(lutTexture);
+        return lutTexture;
+      });
+
+    const { unmount } = render(
+      <LutPipelineCanvas
+        src="/test-media/cinematic.mp4"
+        poster="/test-media/cinematic-poster.webp"
+      />
+    );
+
+    expect(textureLoader).toHaveBeenCalled();
+    textureDispose.mockClear();
+    pauseSpy.mockClear();
+    loadSpy.mockClear();
+
+    unmount();
+
+    expect(textureDispose).toHaveBeenCalled();
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(loadSpy).toHaveBeenCalled();
+
+    textureLoader.mockRestore();
+    textureDispose.mockRestore();
+    pauseSpy.mockRestore();
+    loadSpy.mockRestore();
+  });
+
+  it("falls back to the static poster when the LUT texture fails to load", () => {
+    // `TextureLoader.load(url, onLoad, onProgress, onError)` — the pipeline must
+    // invoke the error callback, not merely refuse to mount the scene (which
+    // would leave a permanently blank canvas with a resume-less video under it).
+    const loadSpy = vi
+      .spyOn(THREE.TextureLoader.prototype, "load")
+      .mockImplementation((_url, _onLoad, _onProgress, onError) => {
+        onError?.(new Error("404 lut"));
+        return new THREE.Texture();
+      });
+
+    const { container } = render(
+      <LutPipelineCanvas
+        src="/test-media/cinematic.mp4"
+        poster="/test-media/cinematic-poster.webp"
+        ariaLabel="LUT Load Failure Hero"
+        lutMap="/media/feex/definitely-missing.webp"
+      />
+    );
+
+    expect(loadSpy).toHaveBeenCalledWith(
+      "/media/feex/definitely-missing.webp",
+      expect.any(Function),
+      undefined,
+      expect.any(Function)
+    );
+    expect(container.querySelector(".hero-poster-static")).toBeInTheDocument();
+    expect(screen.queryByTestId("r3f-canvas")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "LUT Load Failure Hero" })).toBeInTheDocument();
+
     loadSpy.mockRestore();
   });
 

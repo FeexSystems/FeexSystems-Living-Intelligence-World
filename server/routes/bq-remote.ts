@@ -15,6 +15,11 @@
  * key. Fails closed when the env var is unset — this endpoint executes
  * provider calls (embeddings, LLM) and must never be publicly reachable.
  *
+ * OPERATIONAL NOTE: a path-segment key is visible to any layer that logs
+ * URLs (hosting access logs, proxies, BQ job history). Treat
+ * BQ_REMOTE_FUNCTION_KEY as a rotatable secret — regenerate and update the
+ * BQ remote-function DDL if it is ever exposed.
+ *
  * Routing:
  *   POST /api/bq-remote/                 — header auth; each call's first arg is the fn name
  *   POST /api/bq-remote/<key>            — path-key auth; same dispatch
@@ -25,12 +30,30 @@
 
 import { Router, Request, Response, NextFunction } from "express";
 import { timingSafeEqual } from "crypto";
+import rateLimit from "express-rate-limit";
 import { embedText } from "../lib/services/embedding.service";
 import { aiGateway } from "../lib/services/ai-gateway.service";
 
 const router = Router();
 
 const MAX_CALLS_PER_BATCH = 500;
+const MAX_ERROR_LEN = 300;
+
+/**
+ * Provider-call spend guard: each batch can fan out to 500 embed/LLM calls,
+ * so bound request rate per client IP. Generous for BigQuery's batched
+ * remote-function traffic (a batch is one request regardless of call count).
+ */
+const remoteFnRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  handler: (_req, res) => {
+    res.status(429).json({ errorMessage: "remote-function rate limit exceeded" });
+  },
+});
 
 type RemoteFn = (args: unknown[]) => Promise<unknown>;
 
@@ -118,16 +141,17 @@ async function handleBatch(req: Request, res: Response, fixedFn?: string) {
     try {
       replies.push(await entry.fn(args));
     } catch (err) {
-      replies.push({ error: err instanceof Error ? err.message : String(err) });
+      const msg = err instanceof Error ? err.message : String(err);
+      replies.push({ error: msg.slice(0, MAX_ERROR_LEN) });
     }
   }
 
   res.status(200).json({ replies });
 }
 
-router.post(["/", "/:key"], requireRemoteKey, (req, res) => handleBatch(req, res));
+router.post(["/", "/:key"], remoteFnRateLimiter, requireRemoteKey, (req, res) => handleBatch(req, res));
 
-router.post("/:fn/:key", requireRemoteKey, (req, res) => {
+router.post("/:fn/:key", remoteFnRateLimiter, requireRemoteKey, (req, res) => {
   const fn = req.params.fn as string;
   if (!registry[fn]) {
     res.status(404).json({ errorMessage: `unknown remote function '${fn}'` });

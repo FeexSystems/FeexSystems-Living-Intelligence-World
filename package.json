@@ -69,16 +69,17 @@
     "deploy:supabase": "bash scripts/deploy-supabase-functions.sh",
     "deploy:supabase:win": "powershell -ExecutionPolicy Bypass -File scripts/deploy-supabase-functions.ps1",
     "docs:verify": "node scripts/verify-docs.mjs",
-    "smoke:e2b": "tsx scripts/e2b-live-smoke.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:e2e:smoke": "playwright test e2e/living-world-smoke.spec.ts",
+    "skills:import": "node scripts/import-agent-skill.mjs",
     "skills:validate": "node scripts/validate-agent-skill-sources.mjs",
     "verify:feex-sorl": "npm run verify:feex-sorl:manifest && npm run verify:feex-sorl:inventory && npm run verify:feex-sorl:clips && npm run verify:feex-sorl:invariants",
     "verify:feex-sorl:manifest": "node scripts/verify-feex-lab-manifest.mjs docs/assets/feex-sorl/asset-manifest.json",
     "verify:feex-sorl:inventory": "node scripts/mine-feex-sorl-assets.mjs --check",
     "verify:feex-sorl:clips": "node scripts/verify-feex-humanoid-clips.mjs public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
-    "verify:feex-sorl:invariants": "node scripts/verify-no-duplicate-humanoid-canvas.mjs && node scripts/verify-no-physical-actuation-surface.mjs"
+    "verify:feex-sorl:invariants": "node scripts/verify-no-duplicate-humanoid-canvas.mjs && node scripts/verify-no-physical-actuation-surface.mjs",
+    "smoke:e2b": "node scripts/e2b-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -125,7 +126,7 @@
     "dockerode": "^4.0.2",
     "dompurify": "^3.5.0",
     "dotenv": "^16.3.1",
-    "e2b": "^2.67.1",
+    "e2b": "^2.66.0",
     "esbuild": "^0.28.2",
     "express": "^5.2.1",
     "express-rate-limit": "^7.2.0",

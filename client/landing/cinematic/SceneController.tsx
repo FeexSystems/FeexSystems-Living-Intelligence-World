@@ -93,7 +93,11 @@ export function SceneController({
         </span>
       </div>
       <div className="h-px bg-white/20" aria-hidden="true"><div className="h-px bg-white transition-[width] motion-reduce:transition-none" style={{ width: `${(activeIndex + 1) / SCENE_ASSETS.length * 100}%` }} /></div>
-      <div className="flex gap-1 overflow-x-auto md:flex-col md:gap-0">
+      <div
+        className="flex gap-1 overflow-x-auto md:flex-col md:gap-0"
+        role="group"
+        aria-label="Scene scrubber"
+      >
       {SCENE_ASSETS.map((scene, index) => {
         const isActive = index === activeIndex;
         return (

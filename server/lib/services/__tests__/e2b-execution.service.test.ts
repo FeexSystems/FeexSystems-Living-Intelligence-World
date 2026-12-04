@@ -1,263 +1,217 @@
+/** @vitest-environment node */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   E2BExecutionService,
-  EXECUTION_PROFILES,
-  ExecutionRejectedError,
-  type E2BSandboxFactory,
+  E2BNotConfiguredError,
+  E2B_COMMAND_PROFILES,
   type E2BSandboxLike,
-  type E2BCommandResult,
+  type SandboxFactory,
 } from '../e2b-execution.service';
 
-const API_KEY = 'e2b_test_key_1234567890';
-const CONFIGURED_ENV = {
-  E2B_EXECUTION_ENABLED: 'true',
-  E2B_API_KEY: API_KEY,
-} as NodeJS.ProcessEnv;
+const ORIGINAL_ENV = { ...process.env };
 
-interface Harness {
-  factory: E2BSandboxFactory;
-  create: ReturnType<typeof vi.fn>;
-  runCommand: ReturnType<typeof vi.fn>;
-  kill: ReturnType<typeof vi.fn>;
-}
-
-function createHarness(
-  commandImpl?: () => Promise<E2BCommandResult>,
-): Harness {
-  const runCommand = vi.fn(
-    commandImpl ??
-      (async (): Promise<E2BCommandResult> => ({
-        exitCode: 0,
-        stdout: 'ok',
-        stderr: '',
-      })),
-  );
-  const kill = vi.fn(async () => true);
-  const sandbox: E2BSandboxLike = {
-    sandboxId: 'sbx_test_1',
-    commands: { run: runCommand },
-    kill,
-  };
-  const create = vi.fn(async () => sandbox);
-  return { factory: create as unknown as E2BSandboxFactory, create, runCommand, kill };
-}
-
-function service(
-  env: NodeJS.ProcessEnv,
-  harness: Harness,
-  overrides: { now?: () => number } = {},
-): E2BExecutionService {
-  return new E2BExecutionService({
-    factory: harness.factory,
-    env,
+function makeSandbox(overrides: Partial<E2BSandboxLike> = {}): E2BSandboxLike {
+  return {
+    sandboxId: 'sbx-test-1',
+    commands: {
+      run: vi.fn(async () => ({ exitCode: 0, stdout: 'ok', stderr: '' })),
+    },
+    kill: vi.fn(async () => true),
     ...overrides,
-  });
+  };
+}
+
+function factoryReturning(sandbox: E2BSandboxLike): { fn: SandboxFactory; calls: any[] } {
+  const calls: any[] = [];
+  const fn: SandboxFactory = async (opts) => {
+    calls.push(opts);
+    return sandbox;
+  };
+  return { fn, calls };
 }
 
 describe('E2BExecutionService', () => {
-  describe('readiness', () => {
-    it('reports disabled when the feature flag is absent', () => {
-      const harness = createHarness();
-      const status = service({}, harness).getStatus();
-
-      expect(status.enabled).toBe(false);
-      expect(status.ready).toBe(false);
-      expect(status.reason).toBe('disabled');
-      expect(harness.create).not.toHaveBeenCalled();
-    });
-
-    it('reports not_configured when enabled without an API key', () => {
-      const harness = createHarness();
-      const status = service(
-        { E2B_EXECUTION_ENABLED: 'true' } as NodeJS.ProcessEnv,
-        harness,
-      ).getStatus();
-
-      expect(status.enabled).toBe(true);
-      expect(status.configured).toBe(false);
-      expect(status.ready).toBe(false);
-      expect(status.reason).toBe('not_configured');
-      expect(harness.create).not.toHaveBeenCalled();
-    });
-
-    it('is ready when enabled and configured, and advertises no secrets', () => {
-      const harness = createHarness();
-      const status = service(CONFIGURED_ENV, harness).getStatus();
-
-      expect(status.ready).toBe(true);
-      expect(status.reason).toBeNull();
-      expect(status.profiles.map((p) => p.id)).toContain('sandbox-inspect');
-      expect(JSON.stringify(status)).not.toContain(API_KEY);
-    });
+  beforeEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    process.env.E2B_API_KEY = 'e2b_test_key';
   });
 
-  describe('policy', () => {
-    it('rejects an unknown profile before creating a sandbox', async () => {
-      const harness = createHarness();
-      const execution = service(CONFIGURED_ENV, harness);
-
-      await expect(
-        execution.run('rm -rf /', { userId: 'user-1' }),
-      ).rejects.toMatchObject({ code: 'unknown_profile' });
-
-      expect(harness.create).not.toHaveBeenCalled();
-    });
-
-    it('rejects execution when the feature flag is off', async () => {
-      const harness = createHarness();
-      const execution = service({}, harness);
-
-      await expect(
-        execution.run('sandbox-inspect', { userId: 'user-1' }),
-      ).rejects.toBeInstanceOf(ExecutionRejectedError);
-
-      expect(harness.create).not.toHaveBeenCalled();
-    });
-
-    it('enforces the hourly budget ceiling', async () => {
-      const harness = createHarness();
-      const execution = service(
-        {
-          ...CONFIGURED_ENV,
-          E2B_EXECUTION_MAX_RUNS_PER_HOUR: '1',
-        } as NodeJS.ProcessEnv,
-        harness,
-      );
-
-      await execution.run('sandbox-inspect', { userId: 'user-1' });
-
-      await expect(
-        execution.run('sandbox-inspect', { userId: 'user-1' }),
-      ).rejects.toMatchObject({ code: 'budget_exhausted' });
-
-      expect(harness.create).toHaveBeenCalledTimes(1);
-    });
-
-    it('releases the budget window after an hour', async () => {
-      const harness = createHarness();
-      let now = 0;
-      const execution = service(
-        {
-          ...CONFIGURED_ENV,
-          E2B_EXECUTION_MAX_RUNS_PER_HOUR: '1',
-        } as NodeJS.ProcessEnv,
-        harness,
-        { now: () => now },
-      );
-
-      await execution.run('sandbox-inspect', { userId: 'user-1' });
-      now = 61 * 60 * 1000;
-      await expect(
-        execution.run('sandbox-inspect', { userId: 'user-1' }),
-      ).resolves.toMatchObject({ status: 'succeeded' });
-    });
-
-    it('refuses a second concurrent run', async () => {
-      let release: (value: E2BCommandResult) => void = () => {};
-      const pending = new Promise<E2BCommandResult>((resolve) => {
-        release = resolve;
-      });
-      const harness = createHarness(() => pending);
-      const execution = service(
-        {
-          ...CONFIGURED_ENV,
-          E2B_EXECUTION_MAX_CONCURRENT: '1',
-          E2B_EXECUTION_MAX_RUNS_PER_HOUR: '10',
-        } as NodeJS.ProcessEnv,
-        harness,
-      );
-
-      const first = execution.run('sandbox-inspect', { userId: 'user-1' });
-      await expect(
-        execution.run('sandbox-inspect', { userId: 'user-1' }),
-      ).rejects.toMatchObject({ code: 'concurrency_limit' });
-
-      release({ exitCode: 0, stdout: 'ok', stderr: '' });
-      await first;
-    });
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    vi.restoreAllMocks();
   });
 
-  describe('execution', () => {
-    it('runs the fixed profile command with an empty sandbox environment', async () => {
-      const harness = createHarness();
-      const execution = service(CONFIGURED_ENV, harness);
+  it('reports config status without creating a sandbox', () => {
+    const { fn } = factoryReturning(makeSandbox());
+    const svc = new E2BExecutionService(fn);
+    const status = svc.getConfigStatus();
+    expect(status.configured).toBe(true);
+    expect(status.profiles).toEqual(['sandbox-smoke', 'repo-read', 'repo-test', 'repo-build']);
+  });
 
-      const result = await execution.run('sandbox-inspect', { userId: 'user-1' });
+  it('reports unconfigured when E2B_API_KEY is absent', () => {
+    delete process.env.E2B_API_KEY;
+    const { fn } = factoryReturning(makeSandbox());
+    const svc = new E2BExecutionService(fn);
+    expect(svc.getConfigStatus().configured).toBe(false);
+  });
 
-      expect(result.status).toBe('succeeded');
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toBe('ok');
-      expect(result.sandboxId).toBe('sbx_test_1');
-      expect(result.taskId).toMatch(/^[0-9a-f-]{36}$/);
+  it('rejects unknown profiles before sandbox creation', async () => {
+    const sandbox = makeSandbox();
+    const { fn, calls } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('rm-rf-everything');
+    expect(result.status).toBe('provider_error');
+    expect(result.error).toContain('unknown command profile');
+    expect(calls).toHaveLength(0);
+    expect(sandbox.kill).not.toHaveBeenCalled();
+  });
 
-      expect(harness.create).toHaveBeenCalledWith(
-        expect.objectContaining({ envs: {} }),
-      );
-      expect(harness.runCommand).toHaveBeenCalledWith(
-        EXECUTION_PROFILES['sandbox-inspect']?.command,
-        expect.objectContaining({ envs: {} }),
-      );
-      expect(harness.kill).toHaveBeenCalledTimes(1);
+  it('throws E2BNotConfiguredError when the key is missing at run time', async () => {
+    delete process.env.E2B_API_KEY;
+    const { fn, calls } = factoryReturning(makeSandbox());
+    const svc = new E2BExecutionService(fn);
+    await expect(svc.runProfile('sandbox-smoke')).rejects.toBeInstanceOf(E2BNotConfiguredError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('runs the fixed profile command and normalizes success', async () => {
+    const sandbox = makeSandbox();
+    const { fn, calls } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+
+    expect(result.status).toBe('succeeded');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe('ok');
+    expect(result.sandboxId).toBe('sbx-test-1');
+    expect(result.taskId).toBeTruthy();
+    expect(result.outputDigest).toMatch(/^[0-9a-f]{64}$/);
+    // The command executed is the profile's fixed string — never user input.
+    expect(sandbox.commands.run).toHaveBeenCalledWith(
+      E2B_COMMAND_PROFILES['sandbox-smoke'].command!,
+      expect.objectContaining({ timeoutMs: E2B_COMMAND_PROFILES['sandbox-smoke'].timeoutMs })
+    );
+    // Sandbox receives no env secrets — factory opts carry only apiKey/timeout/metadata.
+    expect(calls[0]).not.toHaveProperty('envs');
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
+
+  it('normalizes non-zero exit codes (CommandExitError shape)', async () => {
+    const { CommandExitError } = await import('e2b');
+    const real = new CommandExitError({ exitCode: 3, stdout: 'partial-out', stderr: 'boom' });
+    const sandbox = makeSandbox({
+      commands: { run: vi.fn(async () => { throw real; }) },
     });
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+    expect(result.status).toBe('failed');
+    expect(result.exitCode).toBe(3);
+    expect(result.stdout).toBe('partial-out');
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
 
-    it('normalizes a non-zero exit as failed', async () => {
-      const harness = createHarness(async () => ({
-        exitCode: 2,
-        stdout: '',
-        stderr: 'boom',
-      }));
-      const execution = service(CONFIGURED_ENV, harness);
-
-      const result = await execution.run('sandbox-inspect', { userId: 'user-1' });
-
-      expect(result.status).toBe('failed');
-      expect(result.exitCode).toBe(2);
-      expect(result.stderr).toBe('boom');
+  it('classifies timeouts', async () => {
+    const { TimeoutError } = await import('e2b');
+    const sandbox = makeSandbox({
+      commands: { run: vi.fn(async () => { throw new TimeoutError('timed out'); }) },
     });
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+    expect(result.status).toBe('timeout');
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
 
-    it('truncates oversized streams and flags them', async () => {
-      const profile = EXECUTION_PROFILES['sandbox-inspect'];
-      const oversized = 'x'.repeat((profile?.maxOutputBytes ?? 0) + 100);
-      const harness = createHarness(async () => ({
-        exitCode: 0,
-        stdout: oversized,
-        stderr: '',
-      }));
-      const execution = service(CONFIGURED_ENV, harness);
-
-      const result = await execution.run('sandbox-inspect', { userId: 'user-1' });
-
-      expect(result.stdoutTruncated).toBe(true);
-      expect(Buffer.byteLength(result.stdout, 'utf8')).toBeLessThanOrEqual(
-        profile?.maxOutputBytes ?? 0,
-      );
+  it('truncates oversized output and flags it', async () => {
+    const big = 'x'.repeat(100 * 1024);
+    const sandbox = makeSandbox({
+      commands: { run: vi.fn(async () => ({ exitCode: 0, stdout: big, stderr: '' })) },
     });
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+    expect(result.truncated).toBe(true);
+    expect(Buffer.byteLength(result.stdout ?? '', 'utf8')).toBeLessThanOrEqual(64 * 1024);
+  });
 
-    it('classifies provider timeouts and still cleans up', async () => {
-      const harness = createHarness(async () => {
-        const error = new Error('command timed out');
-        error.name = 'TimeoutError';
-        throw error;
-      });
-      const execution = service(CONFIGURED_ENV, harness);
+  it('returns provider_error when sandbox creation fails and kills nothing', async () => {
+    const fn: SandboxFactory = async () => {
+      throw new Error('e2b api unreachable');
+    };
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+    expect(result.status).toBe('provider_error');
+    expect(result.error).toContain('e2b api unreachable');
+  });
 
-      const result = await execution.run('sandbox-inspect', { userId: 'user-1' });
-
-      expect(result.status).toBe('timeout');
-      expect(result.exitCode).toBeNull();
-      expect(harness.kill).toHaveBeenCalledTimes(1);
+  it('still kills the sandbox when the command throws', async () => {
+    const sandbox = makeSandbox({
+      commands: { run: vi.fn(async () => { throw new Error('envd lost'); }) },
     });
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('sandbox-smoke');
+    expect(result.status).toBe('provider_error');
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
 
-    it('returns provider_error without leaking the API key', async () => {
-      const harness = createHarness(async () => {
-        throw new Error(`unauthorized ${API_KEY}`);
-      });
-      const execution = service(CONFIGURED_ENV, harness);
+  // ── Phase 3: parameterized repo profiles ──────────────────────────────
 
-      const result = await execution.run('sandbox-inspect', { userId: 'user-1' });
+  const VALID_PARAMS = {
+    repo: 'FeexSystems/FeexSystems-Living-Intelligence-World',
+    ref: 'a'.repeat(40),
+  };
 
+  it('repo-read renders a pinned-checkout command from validated params', async () => {
+    const sandbox = makeSandbox();
+    const { fn, calls } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+    const result = await svc.runProfile('repo-read', { params: VALID_PARAMS });
+
+    expect(result.status).toBe('succeeded');
+    const cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(cmd).toContain(`git fetch -q --depth 1 origin ${VALID_PARAMS.ref}`);
+    expect(cmd).toContain(`https://github.com/${VALID_PARAMS.repo}.git`);
+    expect(cmd).toContain('git ls-files');
+    expect(calls).toHaveLength(1);
+    expect(sandbox.kill).toHaveBeenCalledOnce();
+  });
+
+  it('repo profiles reject missing or malformed params before sandbox creation', async () => {
+    const { fn, calls } = factoryReturning(makeSandbox());
+    const svc = new E2BExecutionService(fn);
+
+    for (const bad of [
+      undefined,
+      {},
+      { repo: VALID_PARAMS.repo }, // missing ref
+      { repo: 'not-a-repo', ref: VALID_PARAMS.ref },
+      { repo: '../../etc/passwd', ref: VALID_PARAMS.ref },
+      { repo: VALID_PARAMS.repo, ref: 'main' }, // branches not allowed — pinned SHA only
+      { repo: VALID_PARAMS.repo, ref: 'a'.repeat(40) + '; rm -rf /' },
+      { repo: VALID_PARAMS.repo, ref: VALID_PARAMS.ref, extra: 'x' },
+    ]) {
+      const result = await svc.runProfile('repo-read', { params: bad as Record<string, string> });
       expect(result.status).toBe('provider_error');
-      expect(result.error).not.toContain(API_KEY);
-      expect(result.error).toContain('[redacted]');
-    });
+      expect(result.error).toContain('invalid params');
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('repo-test and repo-build render auto-detect commands', async () => {
+    const sandbox = makeSandbox();
+    const { fn } = factoryReturning(sandbox);
+    const svc = new E2BExecutionService(fn);
+
+    await svc.runProfile('repo-test', { params: VALID_PARAMS });
+    let cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(cmd).toContain('npm test');
+    expect(cmd).toContain('pytest');
+
+    await svc.runProfile('repo-build', { params: VALID_PARAMS });
+    cmd = (sandbox.commands.run as ReturnType<typeof vi.fn>).mock.calls[1][0] as string;
+    expect(cmd).toContain('npm run build');
   });
 });
