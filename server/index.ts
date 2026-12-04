@@ -311,6 +311,18 @@ export async function initializeInfrastructure() {
       try { monitoringService.initialize(); } catch { /* graceful degradation */ }
     });
 
+    // Serverless degradation notice: under Cloud Functions / Cloud Run the
+    // standalone HTTP listener (startServer) never runs, so the WebSocket
+    // services, node-cron schedules, and Bull queue workers wired there are
+    // inactive. Request-scoped paths (SSE telemetry, REST routes) still work.
+    if (process.env.FUNCTION_TARGET || process.env.K_SERVICE || process.env.FIREBASE_CONFIG) {
+      logger.warn(
+        "Serverless runtime detected: deployment/security/team/AI WebSockets, " +
+        "node-cron schedules, and Bull queue workers are NOT active in this " +
+        "environment (they require the always-on startServer() path)."
+      );
+    }
+
     logger.info("Infrastructure initialized successfully");
   } catch (error) {
     logger.error("Infrastructure initialization failed", { error });

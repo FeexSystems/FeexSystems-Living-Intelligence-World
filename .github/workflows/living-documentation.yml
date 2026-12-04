@@ -28,8 +28,8 @@ jobs:
       # typecheck/build import server code that requires generated enums (UserRole).
       - name: Generate Prisma client
         run: npx prisma generate
-      - name: Typecheck client
-        run: npm run typecheck
+      - name: "Typecheck (full project: client + server + shared)"
+        run: npm run typecheck:all
       - name: Build client
         run: npm run build:client
       - name: Sovereign unit suite
