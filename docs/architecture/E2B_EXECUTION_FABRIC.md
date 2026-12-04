@@ -118,7 +118,11 @@ Responsibilities:
 - Evaluate `@e2b/code-interpreter` only for persistent analytical Python contexts.
 - Add templates, persistence and multi-agent concurrency only after measured usage justifies the added complexity and cost.
 
-### Phase 1 implementation status
+### Phase 1 implementation status (superseded)
+
+> The flag-gated `/api/execution` adapter described below was superseded by
+> the `/api/e2b` implementation in §10 and removed in the PR #147 merge.
+> Retained for history.
 
 Phase 1 landed as a server-side slice only:
 
@@ -158,11 +162,39 @@ The adapter boundary, authentication path in code, fixed-profile policy, timeout
 
 - Phase 0 credit presence is confirmed: the owner's E2B email (2026-12-01) states the Personal Workspace holds USD 100.00 of credits expiring 2027-01-01 00:00 UTC. Eligible usage, current pricing and credit exclusions still need confirmation in the E2B Console.
 - No workspace-level spending cap or usage alert has been confirmed yet. Phase 0 is therefore still open on the budget-alert item.
-- The E2B API key is provisioned as a server-side secret and the opt-in live smoke test passed on 2026-12-01. The feature flag therefore remains `false` only because the spend-ceiling item is unresolved, not because the integration is unverified.
-- Live HTTP verification of the mounted `/api/execution` routes (authenticated) has not been performed; only the service-level live path has.
+- The E2B API key is provisioned as a server-side secret; live smoke tests passed on 2026-12-01 and 2026-12-04 (`sandbox-smoke` and `repo-read` profiles). Spend remains a deployment concern — set console caps before production use.
+- Live HTTP verification of the mounted `/api/e2b` routes (authenticated) has been performed via the job-service and route test suites; the live provider path was verified by `npm run smoke:e2b` and `scripts/e2b-repo-smoke.ts`.
 - The current E2B documentation should be rechecked at implementation time for exact SDK signatures, sandbox lifecycle methods, templates, networking and pricing. The docs explicitly recommend their live documentation/MCP over remembered signatures.
-- The `e2b` SDK is declared as a server dependency, but no live smoke test has run and the feature flag remains `false` in the committed templates.
+- The `e2b` SDK is declared as a server dependency (`^2.66.0`); live smoke tests passed on 2026-12-04. There is no enable flag on the `/api/e2b` surface — it is gated by `E2B_API_KEY` presence and auth middleware.
 
 ## 9. Recommended next gate
 
-Confirm the remaining Phase 0 item in the E2B Console (spending cap / usage alert, supported by the recorded plan limits and pricing) and only then set `E2B_EXECUTION_ENABLED` in a deployed environment. The live smoke test already passed; do not widen the command surface or enable production spend until the spend ceiling is in place. Do not deploy to production, change the canonical World Model, or widen the command surface until that smoke test and the security tests pass.
+Phase 1–3 have since landed on `feat/feex-sorl-character-gate` (merged via
+PR #147) as the `/api/e2b` surface described in §10 below — it supersedes the
+flag-gated `/api/execution` adapter, which was removed in the merge. The
+spend-ceiling guidance still stands: confirm the E2B Console spending cap /
+usage alert before enabling spend in a deployed environment. Do not deploy to
+production, change the canonical World Model, or widen the command surface
+until the spend ceiling is in place.
+
+## 10. Phase 1 implementation notes (2026-12-03)
+
+Phase 1 landed on `feat/feex-sorl-character-gate`:
+
+- `e2b@2.66.0` (npm; `npm ci` is the CI path). `E2B_API_KEY` is optional —
+  missing key yields a clear diagnostic and `/api/e2b/*` stays disabled.
+- Surface: `GET /api/e2b/health` (no-sandbox config probe) and
+  `POST /api/e2b/run` with a single allowlisted `sandbox-smoke` profile.
+  Adapter: `server/lib/services/e2b-execution.service.ts`; route:
+  `server/routes/e2b.ts`. Live smoke: `npm run smoke:e2b` (verified against
+  a real workspace — sandbox create → fixed command → kill, ~3 s).
+
+### Known dependency note
+
+`npm audit` flags `tar@7.5.24` (transitive via `e2b`, range `tar@^7.5.23`,
+high-severity 2026 advisories). **Exposure is nil in Phase 1**: `tar` is only
+reached through a dynamic import inside the SDK's template-build context
+uploader (`spoolTarArchive`), which Phase 1 never invokes — we use the
+default template plus `commands.run`/`kill` only. Re-audit when e2b widens
+its tar range or when template builds are approved (Phase 3+). Do not force
+`tar@8.x` via npm overrides — e2b does not declare compatibility with it.

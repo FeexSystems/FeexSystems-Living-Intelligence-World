@@ -62,7 +62,7 @@ interface LutSceneProps {
 function LutScene({ video, lutTexture, intensity, visibleRef }: LutSceneProps) {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const { viewport } = useThree();
+  const { viewport, size } = useThree();
 
   const videoTexture = useMemo(() => {
     const vt = new THREE.VideoTexture(video);
@@ -89,6 +89,11 @@ function LutScene({ video, lutTexture, intensity, visibleRef }: LutSceneProps) {
     };
   }, [videoTexture, lutTexture, intensity]);
 
+  // The visible video surface is the <Canvas> element itself, so the cover
+  // transform is computed from the canvas' CSS-pixel size (`size`), not from
+  // the orthographic viewport, which only matches when the default camera fits
+  // exactly. Mismatched aspects are what stretched the video away from the
+  // poster's `background-size: cover` composition.
   useFrame(() => {
     if (!visibleRef.current || (typeof document !== "undefined" && document.hidden)) {
       return;
@@ -96,8 +101,8 @@ function LutScene({ video, lutTexture, intensity, visibleRef }: LutSceneProps) {
 
     if (materialRef.current && video.videoWidth && video.videoHeight) {
       const transform = computeCoverTransform(
-        viewport.width,
-        viewport.height,
+        size.width,
+        size.height,
         video.videoWidth,
         video.videoHeight
       );

@@ -24,6 +24,7 @@ const _look = new THREE.Vector3();
 const _actorHead = new THREE.Vector3();
 const _zoneCenter = new THREE.Vector3();
 const _mid = new THREE.Vector3();
+const _actorPos = new THREE.Vector3();
 
 const FOLLOW_DIST = 4.6;
 const FOLLOW_HEIGHT = 2.5;
@@ -86,10 +87,8 @@ export function SorlCameraRig({ nav }: { nav: LabNavigation }) {
         if (zone) {
           const [zx, zz] = zoneCenterToScene(zone.center);
           _zoneCenter.set(zx, 1.2, zz);
-          _mid.addVectors(
-            new THREE.Vector3(px, 1.1, pz),
-            _zoneCenter,
-          ).multiplyScalar(0.5);
+          _actorPos.set(px, 1.1, pz);
+          _mid.addVectors(_actorPos, _zoneCenter).multiplyScalar(0.5);
           // Camera on the atrium side, pulled back and up.
           const toCam = Math.sign(zz - pz) || 1;
           _desired.set(

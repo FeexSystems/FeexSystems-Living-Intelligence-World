@@ -73,7 +73,7 @@ export function initialAnimationState(mode: ActorMode = "idle"): AnimationMachin
 
 /** Resolve an actor mode change: base clip swaps, pending one-shots cancel. */
 export function reduceModeChange(
-  state: AnimationMachineState,
+  _state: AnimationMachineState,
   mode: ActorMode,
 ): AnimationMachineState {
   const base = MODE_BASE_ANIMATION[mode];
@@ -139,7 +139,7 @@ export function reduceTick(
   return { ...state, oneShotElapsedMs: next };
 }
 
-export function reduceStop(state: AnimationMachineState): AnimationMachineState {
+export function reduceStop(_state: AnimationMachineState): AnimationMachineState {
   return {
     current: "Idle",
     clip: clipFor("Idle"),

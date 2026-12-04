@@ -195,6 +195,21 @@ describe("lab manifest — runtime contract", () => {
     expect(HUMANOID_MODEL.src).toBe(active!.src);
     expect(HUMANOID_MODEL.src).toBe("/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
   });
+
+  /**
+   * The three places that describe the character (runtime manifest, persona
+   * map, provenance doc) have drifted before — 84 target *entries* was reported
+   * as 84 *channels* while only 51 channels are unique. Assert the relationship
+   * holds so a future asset swap cannot silently desync them.
+   */
+  it("reports morph entries and unique channels consistently", async () => {
+    const { AVATAR_SDK_MORPH_STATUS } = await import("@/lib/lab/avatarsdk-persona-map");
+    const { byMesh, total, uniqueChannels } = AVATAR_SDK_MORPH_STATUS;
+    const summedEntries = Object.values(byMesh).reduce((n, v) => n + v, 0);
+    expect(summedEntries).toBe(total);
+    expect(uniqueChannels).toBe(byMesh.AvatarHead);
+    expect(uniqueChannels).toBeLessThan(total);
+  });
 });
 
 describe("lab navigation — initial origin", () => {

@@ -2,6 +2,12 @@ import { useState, useEffect, type RefObject, type MutableRefObject } from "reac
 
 export interface UseIntersectionPlayOptions {
   pausedRef?: MutableRefObject<boolean>;
+  /**
+   * Called instead of a bare `el.play()` when the element crosses the
+   * visibility threshold. Lets the owner apply its own guards (reduced motion,
+   * latched media errors) without duplicating the observer.
+   */
+  onVisible?: (el: HTMLVideoElement) => void;
 }
 
 export function useIntersectionPlay(
@@ -42,6 +48,10 @@ export function useIntersectionPlay(
             // User explicitly paused playback; preserve paused state
             return;
           }
+          if (opts?.onVisible) {
+            opts.onVisible(el);
+            return;
+          }
           try {
             const p = el.play();
             if (p && typeof p.catch === "function") {
@@ -57,7 +67,7 @@ export function useIntersectionPlay(
 
     io.observe(el);
     return () => io.disconnect();
-  }, [element, ref, threshold, opts?.pausedRef]);
+  }, [element, ref, threshold, opts?.pausedRef, opts?.onVisible]);
 
   return element;
 }
