@@ -207,9 +207,8 @@ export class AIGatewayService {
       openai: pick(orders.openai),
       gemini: pick(orders.gemini),
     };
-    // `pick` only ever removes the "local" entry, so every filtered order
-    // retains at least the two cloud providers — the result is never empty.
-    return filtered[preferred as keyof typeof filtered] ?? filtered.gemini;
+    const chosen = filtered[preferred as keyof typeof filtered] ?? filtered.gemini;
+    return chosen.length > 0 ? chosen : filtered.gemini;
   }
 
   private async callGeminiText(

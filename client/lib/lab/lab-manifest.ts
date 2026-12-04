@@ -13,9 +13,10 @@
  *    actually loaded by `LabZoneProps`. Those 13 Tripo/Blender prop GLBs ARE
  *    tracked and delivered (see `docs/assets/feex-sorl/gate5-report.json`).
  *
- * The lab shell is procedural (`LabEnvironment`) and the lab character is the
- * rollback synthetic GLB (see `humanoid.config.ts`), so neither has a
- * canonical manifest entry yet.
+ * The lab shell is procedural (`LabEnvironment`) and has no tracked GLB, so
+ * `lab_shell` stays `src: null`. The lab character's runtime asset is the
+ * AvatarSDK contract-rig export (`LAB_CHARACTER_ASSETS[0]`, `active: true`),
+ * and `LAB_ASSETS.humanoid` pins its verified digest.
  */
 
 import type { LabAssetEntry } from "./lab-contracts";
@@ -42,7 +43,11 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
   "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
   "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
-  "feex-character-avatarsdk-animated": "5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5",
+  "feex-character-avatarsdk-animated": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
+  // Retarget intermediates kept for manual review only. They are no longer
+  // served from `public/` (moved 2026-12-01); the pinned bytes live under
+  // `docs/assets/feex-sorl/source/`. Digests are keyed by file name, so these
+  // records still pin exactly the bytes that were inspected.
   "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
   "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
@@ -59,7 +64,7 @@ export const LAB_SHELL_MODEL = {
 /**
  * Lab character candidates, ordered. Only the first (`active: true`) entry may
  * be used by the landing loader — currently the AvatarSDK MetaPerson persona
- * (contract rig, 17 clips, 51 unique ARKit morph channels, visual-review passed). The Tripo
+ * (contract rig, 17 clips, 84 ARKit morphs, visual-review passed). The Tripo
  * and synthetic entries stay `active: false` as fallbacks until their own
  * review gates clear.
  */
@@ -67,14 +72,9 @@ export const LAB_CHARACTER_ASSETS = [
   {
     id: "feex-character-avatarsdk",
     // AvatarSDK MetaPerson persona retargeted to the 19-joint contract rig.
-    // 17 clips: all 11 contract states from Quaternius UAL mocap + Xbot
-    // (Acknowledge/Unavailable/HeadShake) + Dance/Sit/Death bonuses;
-    // 84 ARKit morph target entries across 3 meshes = 51 unique channels
-    // (AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4); 13.53 MB
-    // Draco-compressed (KHR_draco_mesh_compression, 11/11 primitives).
-    // Static contract variant: assets/feex-sorl/character/
-    // feex-sorl-humanoid-bay-avatar-contract.glb (staged outside public/ —
-    // inactive candidate, not deployed).
+    // 17 clips: the 11 contract states, plus Run/Sneak/Dance/Sit/Death and
+    // Xbot HeadShake; 84 ARKit morphs; 14,081,748 B post-Draco.
+    // Static contract variant at docs/assets/feex-sorl/source/ (not served).
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
     active: true,
@@ -88,8 +88,7 @@ export const LAB_CHARACTER_ASSETS = [
   {
     id: "feex-character-tripo",
     // Contract GLB: 19-joint rig + 11 clips + 12 ARKit morphs (gate-verified).
-    // The raw unrigged Tripo source (feex-character-tripo.glb) was removed —
-    // regenerate from the Tripo task if the candidate is revisited.
+    // Raw unrigged Tripo export is not in the repo.
     src: "/models/feex-sorl/character/feex-character-contract.glb",
     kind: "tripo-candidate",
     active: false,
@@ -99,19 +98,22 @@ export const LAB_CHARACTER_ASSETS = [
 export const LAB_ASSETS: Record<string, LabAssetEntry> = {
   lab_shell: {
     id: "lab_shell",
-    // No tracked shell GLB ⇒ procedural fallback is authoritative.
+    // No tracked shell GLB ⇒ procedural fallback is authoritative, and no
+    // digest is registered for it (LAB_ASSET_SHA256 has no `lab_shell` key).
     src: LAB_SHELL_MODEL.tracked ? LAB_SHELL_MODEL.src : null,
-    sha256: LAB_ASSET_SHA256.lab_shell,
   },
   humanoid: {
     id: "humanoid",
     // Active runtime character: AvatarSDK MetaPerson persona retargeted to
-    // the contract rig (17 clips, 73 joints incl. fingers, 51 unique ARKit
-    // morph channels / 84 target entries). Binary-inspected 2026-11-28
-    // (skeleton/clips/morphs enumerated, sha256 recorded) — see
-    // docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
-    // NOTE: three clips (Explain/Aware/Point) show raised-arm deviation
-    // in the pose audit — visual review still pending before "approved".
+    // the contract rig (17 clips, 73 joints incl. fingers, 84 morphs).
+    // Binary-inspected 2026-11-28 (skeleton/clips/morphs enumerated,
+    // sha256 recorded) — see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
+    // Explain and Aware were re-authored 2026-12-01 by
+    // scripts/authoring/author_explain_aware_clips.mjs: Explain is now a
+    // palms-up, open-hand two-handed gesture with the figure upright, and Aware
+    // is a gentle head/eye turn with the arms at Idle. Point was clean and is
+    // unchanged. Asset-level visual review complete; the in-product review
+    // (HumanoidStage framing/blending) is still outstanding.
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     sha256: LAB_ASSET_SHA256["feex-character-avatarsdk-animated"],
   },

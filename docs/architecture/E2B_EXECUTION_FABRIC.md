@@ -1,6 +1,6 @@
 # E2B Execution Fabric — Architecture Audit and Integration Plan
 
-**Status:** Design/audit only; no runtime integration is enabled.  
+**Status:** Phase 1 implemented server-side and live-verified against one disposable sandbox; disabled by default.  
 **Target repository:** `FeexSystems/FeexSystems-Living-Intelligence-World`  
 **Branch:** `docs/e2b-execution-fabric-audit`
 
@@ -118,6 +118,33 @@ Responsibilities:
 - Evaluate `@e2b/code-interpreter` only for persistent analytical Python contexts.
 - Add templates, persistence and multi-agent concurrency only after measured usage justifies the added complexity and cost.
 
+### Phase 1 implementation status (superseded)
+
+> The flag-gated `/api/execution` adapter described below was superseded by
+> the `/api/e2b` implementation in §10 and removed in the PR #147 merge.
+> Retained for history.
+
+Phase 1 landed as a server-side slice only:
+
+- `server/lib/services/e2b-execution.service.ts` — adapter with an injectable client boundary (`E2BSandboxFactory`), one fixed read-only profile (`sandbox-inspect`), sandbox/command/output ceilings, in-process concurrency and hourly run limits, normalized `succeeded | failed | timeout | provider_error` results, credential redaction, and best-effort sandbox cleanup.
+- `server/routes/execution.ts` — `GET /api/execution/health` (non-secret readiness, never creates a sandbox) and `POST /api/execution/run` (authenticated, rate-limited, accepts a profile name and nothing else). Mounted at `/api/execution`.
+- Configuration: `E2B_EXECUTION_ENABLED` (default `false`), `E2B_API_KEY`, `E2B_EXECUTION_MAX_RUNS_PER_HOUR` (default 10), `E2B_EXECUTION_MAX_CONCURRENT` (default 1).
+- Unit tests exercise the adapter through a mocked factory; no test requires a live E2B account.
+- `scripts/e2b-live-smoke.ts` (`npm run smoke:e2b`) is the opt-in live smoke test. It refuses to run unless `E2B_API_KEY` is provisioned server-side **and** `E2B_LIVE_SMOKE=true` is set, creates exactly one sandbox, runs only the fixed `sandbox-inspect` profile, prints the normalized result and exits non-zero on any mismatch. It never prints, logs or forwards the key.
+
+Execution remains off until the workspace spending cap is in place. No browser code, desktop automation, code interpreter, arbitrary command execution or repository write path was added.
+
+#### Live smoke test result (2026-12-01)
+
+The opt-in smoke test ran once against a real E2B sandbox:
+
+- Readiness reported `ready=true` with only `sandbox-inspect` advertised.
+- Sandbox `iupsk73e6n084qskfshqt` created, one fixed command profile executed, sandbox killed afterwards.
+- Result: `status=succeeded`, `exitCode=0`, 988 ms execution time, no stream truncation, no credential leakage in the returned payload.
+- Observed sandbox toolchain: Linux 6.1.189+ x86_64, cwd `/home/user`, Node v20.9.0, git 2.39.5, Python 3.11.6.
+
+The adapter boundary, authentication path in code, fixed-profile policy, timeout/output ceilings, credential redaction and cleanup all behaved as designed on the live provider.
+
 ## 7. Initial proof-of-concept acceptance criteria
 
 - Missing E2B configuration produces a clear, non-secret diagnostic and does not break server startup.
@@ -133,14 +160,22 @@ Responsibilities:
 
 ## 8. Current blockers / unknowns
 
-- The E2B API key is not available to this repository audit; no live sandbox has been created.
-- The promotional email states USD 100.00 expires at 2027-01-01 00:00 UTC. Actual eligible usage and current pricing must be confirmed in the console.
+- Phase 0 credit presence is confirmed: the owner's E2B email (2026-12-01) states the Personal Workspace holds USD 100.00 of credits expiring 2027-01-01 00:00 UTC. Eligible usage, current pricing and credit exclusions still need confirmation in the E2B Console.
+- No workspace-level spending cap or usage alert has been confirmed yet. Phase 0 is therefore still open on the budget-alert item.
+- The E2B API key is provisioned as a server-side secret; live smoke tests passed on 2026-12-01 and 2026-12-04 (`sandbox-smoke` and `repo-read` profiles). Spend remains a deployment concern — set console caps before production use.
+- Live HTTP verification of the mounted `/api/e2b` routes (authenticated) has been performed via the job-service and route test suites; the live provider path was verified by `npm run smoke:e2b` and `scripts/e2b-repo-smoke.ts`.
 - The current E2B documentation should be rechecked at implementation time for exact SDK signatures, sandbox lifecycle methods, templates, networking and pricing. The docs explicitly recommend their live documentation/MCP over remembered signatures.
-- No E2B package has been added and no application runtime behavior has been changed in this design-only branch.
+- The `e2b` SDK is declared as a server dependency (`^2.66.0`); live smoke tests passed on 2026-12-04. There is no enable flag on the `/api/e2b` surface — it is gated by `E2B_API_KEY` presence and auth middleware.
 
 ## 9. Recommended next gate
 
-Approve Phase 0 readiness, then implement Phase 1 on a dedicated feature branch. Do not deploy to production, change the canonical World Model, or enable sandbox command execution until security tests and the live smoke test pass.
+Phase 1–3 have since landed on `feat/feex-sorl-character-gate` (merged via
+PR #147) as the `/api/e2b` surface described in §10 below — it supersedes the
+flag-gated `/api/execution` adapter, which was removed in the merge. The
+spend-ceiling guidance still stands: confirm the E2B Console spending cap /
+usage alert before enabling spend in a deployed environment. Do not deploy to
+production, change the canonical World Model, or widen the command surface
+until the spend ceiling is in place.
 
 ## 10. Phase 1 implementation notes (2026-12-03)
 

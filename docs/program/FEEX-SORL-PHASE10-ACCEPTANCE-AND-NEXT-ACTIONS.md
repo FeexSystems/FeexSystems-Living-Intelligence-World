@@ -4,7 +4,9 @@
 **Date:** 2026-11-27  
 **Baseline audit:** FEEX-SORL Humanoid / Laboratory Audit (Live Repo, 2026-11-26)  
 **Repo HEAD at audit:** `4a07b76`  
-**Status:** Working baseline adopted. Physical actuation remains PROHIBITED. G6/G7 treated as frozen until explicit authorization.
+**Status:** Working baseline adopted. Physical actuation remains PROHIBITED. G6/G7 treated as frozen until explicit authorization.  
+**Amended:** 2026-12-01 — §1.3 character-gate blocker restated; see `docs/program/FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md` (F3, R2).  
+**Amended again 2026-12-01:** §1.3 Explain/Aware re-authored on the active rig and re-reviewed at asset level (F3, R7); in-product review still open.
 
 This document supersedes, for decision and sequencing purposes:
 - `docs/program/FEEX-SORL-PHASE9-ACCEPTANCE.md` (2026-11-24)
@@ -22,8 +24,8 @@ It does **not** claim that character quality, full clip coverage, or production 
 |-------|---------------|------|
 | Anatomical / facial fidelity target | MetaHuman (anatomical realism, ARKit-compatible morph vocabulary) | Target quality bar and morph naming |
 | Current authored assets | Tripo AI → Blender MCP → Mixamo retarget | Practical generation path already invested (25–26 Nov) |
-| Live landing character | `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` | Active (17 clips, 51 unique ARKit channels); see §2.1 |
-| Candidate (dormant) | `feex-character-contract.glb` | Manifest `active: false` until visual review passes. Raw Tripo sources (`feex-character-tripo.glb`, `-rigged`, `-animated`, `-retargeted`) were deleted 2026-12-01; only the derived contract GLB ships. |
+| Live landing character | `public/models/.../feex-sovereign-synthetic.glb` | Active until hybrid gate is green |
+| Candidate (dormant) | `feex-character-tripo.glb` | Manifest `active: false` until review + clips + morphs pass |
 
 **Rule:**  
 - New generation may continue on Tripo + Blender + Mixamo.  
@@ -37,9 +39,19 @@ It does **not** claim that character quality, full clip coverage, or production 
 
 Orphaned humanoid/robotics media (~5 MB) removed from `public/media/feex/` in this PR so they stop shipping to every visitor. Assets were unreferenced by live routes (test fixtures / ingest scripts only).
 
-### 1.3 Character quality gate — PLAN AUTHORIZED
+### 1.3 Character quality gate — RESTATED 2026-12-01: the blocker is visual review, not clip coverage
 
-Closing `verify-feex-humanoid-clips.mjs` is the hard remaining red gate for “Scene 01 — Humanoid”.
+*Original text (2026-11-27), retained for the record:* “Closing `verify-feex-humanoid-clips.mjs` is the hard remaining red gate for ‘Scene 01 — Humanoid’.” That statement is superseded.
+
+The 2026-12-01 audit (`FEEX-SORL-HUMANOID-LAB-AUDIT-2026-12-01.md`, F1/F2) found the verifier read morph names from only `prim.extras.targetNames` and compared them case-sensitively, so on the active rig it reported `clips=17 morphs=0 skins=1` and failed. The verifier was corrected (R1) to read `mesh.extras.targetNames` and `prim.extras.targetNames` and to compare case-insensitively; the active GLB `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` now reports **clips 11/11, morphs 12/12, skins 1 — PASS**. Clip and morph coverage is therefore closed, not an open gate.
+
+**The remaining blocker is human visual review of three clips — Explain, Aware and Point — which the pose audit reports with raised-arm deviation** (`client/lib/lab/lab-manifest.ts`: “three clips (Explain/Aware/Point) show raised-arm deviation in the pose audit — visual review still pending before ‘approved’”). No visual review has been performed: the GLB has been measured (17 clips, 84 morph targets, 73 joints, 12.91 MB, digest verified) but not seen.
+
+**Gating rule from 2026-12-01:** do not read the verifier as the activation signal in either direction. A green gate does not approve the art, and the pre-fix red gate never described clip coverage. Activation awaits recorded visual review of Explain/Aware/Point; the gate is a floor, not the decision. No `active` flag was flipped in the course of the audit or this restatement.
+
+**Outcome of that review (2026-12-01).** The review was performed on the GLB in a standalone three.js viewer (front and side, fixed clip times, bone heights sampled; screenshots in `docs/assets/feex-sorl/visual-review/`, detail in the audit's F3). **Explain** holds both hands at face height, palms out, behind a forward-pitched torso and a deep-knee lunge for the whole 2.708 s clip, and drops the figure ~0.19 m; **Aware** brings a hand to the mouth; **Point** is clean — a horizontal forward point at shoulder height. So two of the three clips fail review and the third does not: the registry's "three clips" note over-claims by one. Activation stayed blocked on re-authoring Explain and Aware, or an explicit waiver naming them.
+
+**Re-authoring and re-review (2026-12-01, R7).** Explain and Aware were replaced on the active rig by `scripts/authoring/author_explain_aware_clips.mjs` (Idle base layer + two-bone arm IK, 30 Hz bake; PNGs are still marked SIMULATED and no physical actuation is implied). Explain now raises both forearms to a palms-up, open-hand presentation at chest height with the figure upright and returns to Idle; Aware leaves the arms at Idle and turns the head ~9° toward the visitor and back. Both were re-inspected in the same asset-level viewer, the clip/morph gate still passes (17 clips, 51 distinct morphs, 1 skin), and the asset digest was updated to `404c22e5…a5d2158a` in `lab-manifest.ts` and the Phase 0 audit after the orphaned blocks left by the swap were pruned (383 accessors / 30,884 bytes; all 17 clips verified byte-identical across the prune). The observed clip defect is therefore closed; this register does **not** promote or activate the character. The remaining gate is the in-product visual pass (HumanoidStage framing, blending, Idle's full cycle, the other 14 clips), which has not been performed.
 
 ### 1.4 New SORL acceptance note — THIS DOCUMENT
 
@@ -58,41 +70,19 @@ Not executable in the audit sandbox (Prisma engine egress 403). Must be run on C
 | Typecheck | Clean | Landing + effects |
 | One-Canvas rule | OK | Exactly one humanoid `<Canvas>` (`HumanoidStage`) |
 | Actuation honesty | OK | No unnegated physical-actuation / live-agent claims |
-| Character clip/morph gate | **FAIL** (expected at `4a07b76`) | `clips=4 morphs=0 skins=1`; missing Listen, Think, Inspect, Point, Walk, Speak, Unavailable + 12 ARKit morphs. **Superseded 2026-12-01 → PASS**, see §3.4. |
+| Character clip/morph gate | **FAIL** (expected) | `clips=4 morphs=0 skins=1`; missing Listen, Think, Inspect, Point, Walk, Speak, Unavailable + 12 ARKit morphs |
 | Manifest honesty | Strong | Null-until-verified `src`; empty `LAB_ASSET_SHA256` is intentional |
 | Tripo candidate | Present, `active: false` | Correct |
 | Lab furniture GLBs | 13+ generated, ground-snapped | Live under Gate-7 zones |
 | Overlay disclosure | Explicit SIMULATED / NOT CONNECTED / LOCAL SIMULATION / DISABLED | Hold |
 
-### 2.1 Character gate re-verified 2026-12-01
-
-| Gate | Result | Notes |
-|------|--------|-------|
-| Clip/morph gate — active GLB | **PASS** | `clips=17 morphs=51 declared=51 skins=1` (§3.4) |
-| Clip/morph gate — synthetic contract GLB | PASS | `clips=11 morphs=12` |
-| Clip/morph gate — Tripo contract GLB | PASS | `clips=11 morphs=12`; `active: false` |
-| Clip/morph gate — humanoid-bay avatars | FAIL | 0 clips (static meshes) — correctly rejected |
-| Pose/visual review | **Open** | Explain/Aware/Point raised-arm deviation unresolved |
+> **Note (2026-12-01):** the character-gate row above records the pre-fix verifier at `4a07b76` and is kept as history. After the R1 verifier fix the active rig passes 11/11 clips and 12/12 morphs, so clip/morph coverage is closed; the open blocker is visual review of Explain/Aware/Point — see §1.3.
 
 ---
 
 ## 3. Character Gate Plan (Hybrid)
 
 **Goal:** Make `node scripts/verify-feex-humanoid-clips.mjs` pass on the active humanoid GLB.
-
-**Status 2026-12-01:** the active GLB **passes** — `INFO: clips=17 morphs=51 declared=51 skins=1` → `VERIFICATION PASSED` (exit 0). The gate had been reporting `clips=17 morphs=0` because it read names only from `primitive.extras.targetNames`; glTF 2.0 stores them once in `mesh.extras.targetNames`, and the AvatarSDK export keeps its deltas in *sparse* accessors. The verifier now reads both shapes and only counts a target whose `targets[i].POSITION` resolves to real accessor data (Draco / sparse / bufferView). See §3.4.
-
-### 3.4 Verifier correction (2026-12-01)
-
-| Before | After |
-|---|---|
-| `prim.extras.targetNames` only | `prim.extras` → `mesh.extras.targetNames`, plus Draco / sparse / bufferView backing check |
-| `morphs=0` on every Blender/AvatarSDK export | `morphs=51` on the active GLB; `morphs=12` on both contract GLBs |
-| Exact contract casing required | Contract §4 ARKit equivalents accepted by default (`MORPH_ALIASES`); `--strict-names` for exact casing |
-
-Negative controls still hold: unbacked names are reported as warnings and do not count; a missing clip still fails; `feex-sorl-humanoid-bay-avatar{,-contract}.glb` still fail with 0 clips; non-GLB input exits 2. Regression coverage: `client/test/landing/HumanoidClipGate.test.ts` (6 tests, synthetic GLB fixtures + the shipped active GLB).
-
-This closes acceptance criterion §5.3 for the **clip/morph gate only**. It does **not** record visual approval — the raised-arm deviation in Explain/Aware/Point (§1 of `FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md`) remains open.
 
 ### 3.1 Required clips (minimum)
 
@@ -110,16 +100,18 @@ This closes acceptance criterion §5.3 for the **clip/morph gate only**. It does
 | Speak | Mouth + upper-body speaking | Required |
 | Unavailable | Fallback / offline state | Required |
 
-Current live: 17/11 contract clips (superset). `verify-feex-humanoid-clips.mjs` PASS on the active GLB.
+Current live: 4/11. Target: 11/11 (or the exact set asserted by the verify script).
+
+> **Superseded 2026-12-01:** the active rig now holds 11/11 required clips (17 total) and 12/12 morphs. The clip/morph target below is met; see §1.3 for the blocker that actually remains.
 
 ### 3.2 Required morph targets
 
-12 ARKit-style facial morphs (names must match the verifier / EIL presentation contract). The active GLB carries 84 morph target entries = 51 unique ARKit channels (AvatarHead 51, AvatarEyelashes 29, AvatarTeethLower 4), a superset of the 12 required; the contract GLBs carry exactly 12.
+12 ARKit-style facial morphs (names must match the verifier / EIL presentation contract). Live: 0/12.
 
 ### 3.3 Hybrid execution sequence
 
-1. Review the active AvatarSDK persona and the dormant Tripo contract GLB (`feex-character-contract.glb`) — visual quality, raised-arm pose deviation, licensing.
-2. Author or retarget any remaining clips (prefer Mixamo / Blender on chosen mesh).
+1. Review Tripo candidate (`feex-character-tripo.glb`) — visual quality, topology, licensing, rig.
+2. Author or retarget missing clips (prefer Mixamo / Blender on chosen mesh).
 3. Bake / transfer ARKit morphs (MetaHuman-compatible naming).
 4. Update manifest only after SHA-256 recorded and file tracked; set `active: true` only when verify is green.
 5. Regression: re-run clip gate, one-canvas, actuation-honesty; extend `HumanoidLabAudit.test.tsx` if needed.
@@ -151,7 +143,7 @@ The cinematic component tests use test-only media URLs and do not require the re
 
 1. Hybrid pipeline decision recorded (this document).
 2. Orphan media disposition executed (delete path in this PR).
-3. Character gate green **or** explicit human waiver with residual risk.
+3. Clip/morph gate green (met 2026-12-01: 11/11 clips, 12/12 morphs) **and** recorded human visual review of Explain/Aware/Point — **or** an explicit human waiver naming the raised-arm risk.
 4. Manifest continues to refuse non-verified assets.
 5. Actuation honesty and one-canvas gates remain green.
 6. Overlay continues to disclose SIMULATED / NOT CONNECTED / no hardware control.
@@ -177,8 +169,8 @@ The cinematic component tests use test-only media URLs and do not require the re
 |-------|-----------|--------|
 | A | Phase 10 register in docs/program | This PR |
 | B | Orphan media delete | This PR |
-| C | Character pipeline (clips + morphs) | Gate PASS 2026-12-01 — visual/pose review still open |
-| D | Manifest + active flag after green gate | Active GLB + SHA recorded; remaining blocker is visual approval of Explain/Aware/Point |
+| C | Character pipeline (clips + morphs) | Clips/morphs complete (11/11, 12/12); activation gated on visual review of Explain/Aware/Point |
+| D | Manifest + active flag after green gate | Evidence required |
 | E | Full unit + a11y on capable runner | Measurement |
 | F | G6 / production claim | Explicit separate authorization |
 
@@ -189,14 +181,12 @@ The cinematic component tests use test-only media URLs and do not require the re
 ```text
 BASELINE: FEEX-SORL Phase 10 (2026-11-27). HEAD reference 4a07b76 audit.
 PIPELINE: HYBRID — Tripo/Blender/Mixamo generation allowed; MetaHuman quality bar + ARKit morph naming for acceptance.
-LIVE CHARACTER: feex-character-avatarsdk-animated.glb (17 clips, 51 ARKit morphs) — verify-feex-humanoid-clips.mjs PASS as of 2026-12-01.
-CLIP GATE: reads mesh.extras.targetNames (glTF spec) + Draco/sparse backing; --strict-names forces exact contract casing.
-REMAINING RED: visual/pose review of Explain/Aware/Point (raised-arm deviation). Compression DONE — 11/11 primitives are KHR_draco_mesh_compression (17.96MB→13.53MB).
-TRIPO CANDIDATE: feex-character-contract.glb active:false until review + gate pass (raw Tripo sources deleted 2026-12-01).
+LIVE CHARACTER: feex-character-avatarsdk-animated.glb (active:true; 17 clips, 84 morph targets, 73 joints). Clip/morph gate PASSES 11/11 and 12/12 — activation is gated on visual review of Explain/Aware/Point (raised-arm deviation), not on gate coverage.
+TRIP O CANDIDATE: feex-character-tripo.glb active:false until review + gate pass.
 ORPHANS: deleted from public/media/feex/ (humanoid/robotics unreferenced media).
 HONESTY: Keep null-until-verified manifest, empty-not-placeholder SHA map, actuation CI gate, SIMULATED disclosure.
 FORBIDDEN: physical actuation, live hardware control, production overclaim of full clip/morph set, second humanoid Canvas/engine.
-NEXT: close visual/pose review, re-run full unit+a11y on capable host, register SHA anchors when GLBs land.
+NEXT: record visual review of Explain/Aware/Point (raised-arm deviation); re-run full unit+a11y on capable host; register SHA anchors when new GLBs land.
 ```
 
 ---
@@ -206,11 +196,9 @@ NEXT: close visual/pose review, re-run full unit+a11y on capable host, register 
 | Artifact | SHA / path | Notes |
 |----------|------------|-------|
 | Audit baseline HEAD | `4a07b76` | 2026-11-26 live verification |
-| Active humanoid GLB | `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` · `5afd324380a7860c3cb5c602c099fa60760b51e2f6c2bf7f75630464a1506ac5` | active:true; 17 clips, 51 ARKit morphs; gate PASS 2026-12-01 |
-| Contract candidate (synthetic) | `public/models/feex-sovereign-synthetic.glb` · `87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79` | 11 clips, 12 morphs; gate PASS |
-| Contract candidate (Tripo) | `public/models/feex-sorl/character/feex-character-contract.glb` · `35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5` | active:false; 11 clips, 12 morphs; gate PASS, visual review pending |
-| Clip gate regression suite | `client/test/landing/HumanoidClipGate.test.ts` | 6 tests, 2026-12-01 |
-| This register | `docs/program/FEEX-SORL-PHASE10-ACCEPTANCE-AND-NEXT-ACTIONS.md` | 2026-11-27, updated 2026-12-01 |
+| Active humanoid GLB | `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` | `sha256 5afd3243…06ac5`, 12.91 MB, digest verified; clip/morph gate PASS (11/11, 12/12), visual review pending |
+| Tripo candidate | `public/models/feex-sorl/character/...` | active:false |
+| This register | `docs/program/FEEX-SORL-PHASE10-ACCEPTANCE-AND-NEXT-ACTIONS.md` | 2026-11-27 |
 
 **End of Phase 10 register.**  
 No deployment, character activation, or actuation is authorized solely by this document.

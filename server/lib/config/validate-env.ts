@@ -32,8 +32,13 @@ const envSchema = z.object({
   AI_SERVICE_URL: z.string().url().optional(),
 
   // E2B Execution Fabric (Phase 1 PoC — optional; missing key disables the
-  // /api/e2b endpoints with a clear diagnostic, never breaks startup)
+  // /api/e2b endpoints with a clear diagnostic, never breaks startup).
+  // E2B_EXECUTION_* vars are reserved for the enable-flag/budget controls
+  // ported from the earlier execution.ts adapter — see E2B_EXECUTION_FABRIC.md.
   E2B_API_KEY: z.string().optional(),
+  E2B_EXECUTION_ENABLED: z.enum(['true', 'false']).optional().default('false'),
+  E2B_EXECUTION_MAX_RUNS_PER_HOUR: z.string().optional(),
+  E2B_EXECUTION_MAX_CONCURRENT: z.string().optional(),
   
   // Sentry
   SENTRY_DSN: z.string().url().optional().describe('Sentry DSN for error tracking'),

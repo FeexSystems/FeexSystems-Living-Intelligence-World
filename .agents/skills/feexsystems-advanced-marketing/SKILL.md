@@ -1,7 +1,7 @@
----  
+---
 name: feexsystems-advanced-marketing  
 description: Specialized assistance for FeexSystems Advanced Marketing Intelligence System — Marketing World Model, evidence-first marketing, knowledge graph, Navigator, content gap/decay engines, campaign graph, QIE, agent orchestration, GitHub-to-marketing pipelines, and Command Center. Trigger on FeexSystems marketing, Advanced Marketing Intelligence, Marketing World Model, content intelligence, claim graph, marketing digital twin, or PR #19 architecture work.  
----  
+---
   
 # FeexSystems Advanced Marketing Intelligence  
   

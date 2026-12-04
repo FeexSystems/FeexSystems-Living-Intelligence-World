@@ -23,13 +23,13 @@ export type HumanoidState =
   | "explain"
   | "disabled";
 
-/** Verified animation clips shipped inside the active character GLB
- *  (currently the AvatarSDK persona at feex-character-avatarsdk-animated.glb;
- *  the rollback synthetic GLB carries the same 11 contract clips).
+/** Contract clips used by the state machine, shipped inside the active rig
+ *  public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb.
  *  Gate-verified set (verify-feex-humanoid-clips.mjs): all 11 contract clips
- *  plus 12 ARKit morph targets are present in the GLB. State→clip mapping
- *  below still only exercises the original four; the rest are available for
- *  direct clip triggers. */
+ *  plus the 12 required ARKit morph targets are present in the GLB, alongside
+ *  Run/Sneak/Dance/Sit/Death/HeadShake. State→clip mapping below exercises
+ *  four of them (Idle, Aware, Acknowledge, Explain); the rest are available
+ *  for direct clip triggers. */
 export const HUMANOID_CLIP_NAMES = [
   "Acknowledge",
   "Aware",
@@ -68,9 +68,9 @@ export const HUMANOID_MODEL = {
   /**
    * Active character GLB. Resolved from the lab manifest so the character has
    * ONE source of truth: `LAB_CHARACTER_ASSETS` marks exactly one entry
-   * `active`. Today that is the AvatarSDK MetaPerson persona (contract rig,
-   * 17 clips, visual-review passed); the Tripo contract GLB and the synthetic
-   * rollback stay registered as `active: false` fallbacks.
+   * `active`. Today that is the AvatarSDK persona retargeted to the contract
+   * rig (17 clips, 73 joints, 84 ARKit morphs); the rollback synthetic and
+   * Tripo entries stay `active: false` as fallbacks.
    */
   src: LAB_ACTIVE_CHARACTER.src,
   /** Character root offset — staging placement is owned by the lab
