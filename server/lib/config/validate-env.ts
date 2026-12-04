@@ -31,9 +31,10 @@ const envSchema = z.object({
   AI_SERVICE_API_KEY: z.string().optional(),
   AI_SERVICE_URL: z.string().url().optional(),
 
-  // E2B execution fabric (Phase 1). Disabled unless the flag is explicitly on
-  // AND a key is provisioned; the key is server-only and never sent to a
-  // sandbox. See docs/architecture/E2B_EXECUTION_FABRIC.md.
+  // E2B Execution Fabric (Phase 1 PoC — optional; missing key disables the
+  // /api/e2b endpoints with a clear diagnostic, never breaks startup).
+  // E2B_EXECUTION_* vars are reserved for the enable-flag/budget controls
+  // ported from the earlier execution.ts adapter — see E2B_EXECUTION_FABRIC.md.
   E2B_API_KEY: z.string().optional(),
   E2B_EXECUTION_ENABLED: z.enum(['true', 'false']).optional().default('false'),
   E2B_EXECUTION_MAX_RUNS_PER_HOUR: z.string().optional(),
