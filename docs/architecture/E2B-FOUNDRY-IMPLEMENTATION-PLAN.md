@@ -20,8 +20,8 @@ below is future work.
 | E2B Phase 4 — desktop/code-interpreter | **Evaluated — deferred** | No concrete use case; packages not added (see §Phase 4) |
 | Foundry G0 — pin | **Done** | `supply-chain/upstream-pins.yaml`, ADR 0001, repo live |
 | Foundry G1 — dependency audit | **Done — with findings** | Hash-locked `requirements.lock` (161 pkgs, cu130), OSV scan (4 transformers advisories → DEP-PY-02/FND-SEC-15), CycloneDX SBOM, attestation `2026-12-04`; UI formally descoped; pip-audit deferred to G3/CI |
-| Foundry G2 — security boundary | Not started | threat-model backlog seeded |
-| Foundry G3 — build | Not started | — |
+| Foundry G2 — security boundary | **Done** | `foundry_policy` package (secrets/artifacts/network/tenancy/files/worker), FastAPI boundary with fail-closed HMAC auth, 66/66 security tests green, threat-model sign-off mapping all 14+1 findings |
+| Foundry G3 — build | **In progress — authored, build pending** | Feex-owned `infra/docker/executor.Dockerfile` (digest-pinned CUDA base, SHA-asserted upstream clone, `--require-hashes` lock install, checksum-verified NATTEN/FlashAttention wheels, no Node/SSH/UI, non-root), `wheels.sha256`, `fetch-wheels.sh`, `build-executor.sh`, CI workflow `executor-image.yml` (GHCR push + SBOM/provenance), runbook. **No Docker on build host** — first image build runs in CI; then record digest + image scan to close the gate |
 | Foundry G4 — control plane | Not started | — |
 | Foundry G5 — GPU PoC | Not started | — |
 | Foundry G6 — evaluation | Not started | — |
@@ -192,6 +192,17 @@ Ostris executor unmodified at pinned SHA `e811eda3…`.
 3. SBOM + signed provenance/attestation per image.
 4. **Exit evidence:** reproducible build logs, image digests, scan results
    with no unresolved Critical/High (or documented exception).
+
+**Status (2026-12-04):** all build inputs authored in `feex-model-foundry` —
+`infra/docker/executor.Dockerfile`, `wheels.sha256` (NATTEN + FlashAttention
+sha256 verified against downloaded release assets), `fetch-wheels.sh`,
+`executor-entrypoint.sh` (fail-closed, no default creds), `build-executor.sh`
+(SHA must match `upstream-pins.yaml`), `.github/workflows/executor-image.yml`
+(GHCR push, `provenance: mode=max`, `sbom: true`, digest artifact), and
+`docs/runbooks/executor-image-build.md`. Base pinned to
+`nvidia/cuda:13.0.3-runtime-ubuntu24.04@sha256:76f46f3e…a72efb`. **Remaining:**
+run the CI build (no Docker on the dev host), record `image_digest` in
+`upstream-pins.yaml`, run the image scan, attach attestation.
 
 ### G4 — Control plane
 
