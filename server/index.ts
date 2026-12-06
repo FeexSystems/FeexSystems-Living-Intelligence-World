@@ -198,14 +198,18 @@ export function createServer(): express.Application {
   app.use("/api/teams", teamRoutes);
   app.use("/api/admin", adminRoutes);
 
-  app.use("/api/world-model", worldModelRoutes);
-app.use("/api/robotics", roboticsRoutes);
+  // World Model family: register specific sub-paths BEFORE the parent
+  // prefix (same pattern as the marketing family below) so the
+  // intelligence / omni-command / telemetry sub-routers are never shadowed
+  // by the /api/world-model router.
   app.use("/api/world-model/intelligence", worldIntelligenceRoutes);
   app.use("/api/world-model/omni-command", omniCommandRoutes);
   // Canonical WorldModelEvent SSE telemetry stream for the Feex Sovereign Engine HUD.
   // Mounted as a dedicated sub-router so it is reachable without auth and never
   // blocked by the blanket marketing middleware (same pattern as /omni-command).
   app.use("/api/world-model/telemetry", worldModelTelemetryStreamRoutes);
+  app.use("/api/world-model", worldModelRoutes);
+  app.use("/api/robotics", roboticsRoutes);
   // Mount sub-routers BEFORE the /api/marketing router: Express runs middleware
   // in registration order, and marketingRoutes applies a blanket authMiddleware
   // at the /api/marketing prefix. Mounting the sub-paths first keeps them
@@ -219,7 +223,7 @@ app.use("/api/robotics", roboticsRoutes);
   app.use("/api/rental", rentalRoutes);
   app.use("/api/farm", farmRoutes);
   app.use("/api/knowledge", knowledgeRoutes);
-app.use("/api/mcp", mcpRoutes);
+  app.use("/api/mcp", mcpRoutes);
   app.use("/api/errors", errorReportingRoutes);
 
   // API documentation — available in dev always, in prod only if ENABLE_DOCS=true

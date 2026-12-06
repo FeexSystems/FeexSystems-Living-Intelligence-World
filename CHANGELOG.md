@@ -6,9 +6,23 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ### Added
 - Initial CHANGELOG creation for the FeexSystems repository
+- `client/features/holokai/` — canonical home for the HoloKai context, robotic core, and world/mission registries (moved out of root `src/`)
+- `LabPhysicsErrorBoundary` — physics ambience failures degrade silently instead of surfacing as character errors
+- TTS safety timeout in the SORL conversation dock (iOS silent-switch / cancelled-utterance teardown)
+- `resetNavCache()` for lab navmesh test isolation; navmesh warms when the hero scene nears the viewport
+- Preload hint for the 14 MB humanoid character GLB
+- Unit tests for viseme classification (`p`/`b`/`m` → PP) and zone-intent detection (negation guard)
 
 ### Changed
-- 
+- World Selection Router uses `useNavigate()` so React Router state and the back button work
+- HumanoidModel shares one preloaded DRACOLoader across mounts (no per-mount WASM worker leak)
+- Lab hooks (`useLabNavigation`, `useLabSelection`, `useLabState`) return memoized objects; `HumanoidStage` is `React.memo` — HUD cue ticks skip scene reconciliation
+- Lab drones reset to staging on mount and preserve per-drone altitude
+- One-shot clips return to idle via the mixer `finished` event (12 s fallback timer)
+- Zone-intent regexes narrowed (`model`, `server`, `drone`, `character`) with negation guard
+- World Model sub-routers (`/intelligence`, `/omni-command`, `/telemetry`) mount before the `/api/world-model` parent
+- `.env.test` untracked; `.env.test.example` provided; `DIRECT_URL` validated in `validate-env.ts`
+- `omniStore` consolidated into `client/store/`; zowe configs and dead `CoreSystemsScene.tsx` removed
 
 ### Fixed
 -
