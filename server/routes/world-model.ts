@@ -41,6 +41,8 @@ import {
   NavigatorQueryOptions,
   sanitizeSceneContext,
 } from "../lib/services/navigator-enrichment.service";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { ingestBuildAttestation } from "../lib/services/evidence/build-attestation.service";
 import { asyncHandler } from "../lib/utils/async-handler";
 
 const router = Router();
@@ -342,6 +344,35 @@ router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawReques
   const result = await processWebhook(payload);
   res.status(202).json({ success: true, data: result });
 }, { status: 400, fallbackMessage: "Invalid webhook" }));
+
+/**
+ * POST /api/world-model/evidence/build-attestation
+ *
+ * Ingests BuildKit/SLSA provenance + SBOM payloads from the Dagger CI
+ * pipeline into the Evidence Fabric (Artifact + Evidence nodes anchored to
+ * the commit SHA). Authenticated by HMAC-SHA256 signature in
+ * `x-feex-evidence-signature` using WORLD_MODEL_EVIDENCE_SECRET — CI holds
+ * the secret, no user JWT required. Disabled (503) when the secret is unset.
+ */
+router.post("/evidence/build-attestation", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
+  const secret = process.env.WORLD_MODEL_EVIDENCE_SECRET;
+  if (!secret) {
+    return res.status(503).json({
+      success: false,
+      error: "Build evidence ingestion is not configured (WORLD_MODEL_EVIDENCE_SECRET unset)",
+    });
+  }
+  const signature = req.header("x-feex-evidence-signature") || "";
+  const raw = req.rawBody?.toString("utf8") || JSON.stringify(req.body);
+  const expected = createHmac("sha256", secret).update(raw).digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(signature, "utf8");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return res.status(401).json({ success: false, error: "Invalid evidence signature" });
+  }
+  const result = await ingestBuildAttestation(req.body);
+  res.status(202).json({ success: true, data: result });
+}, { status: 400, fallbackMessage: "Invalid build attestation" }));
 
 // ── FeexSystems faceted metadata & comparison endpoints (world-models.io inspired) ──
 

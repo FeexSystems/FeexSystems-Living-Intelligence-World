@@ -5,9 +5,12 @@ import path from "path";
 export default defineConfig({
   build: {
     lib: {
-      entry: path.resolve(__dirname, "server/node-build.ts"),
+      entry: {
+        "node-build": path.resolve(__dirname, "server/node-build.ts"),
+        worker: path.resolve(__dirname, "server/worker.ts"),
+      },
       name: "server",
-      fileName: "production",
+      fileName: (_format, entryName) => `${entryName}.mjs`,
       formats: ["es"],
     },
     outDir: "dist/server",

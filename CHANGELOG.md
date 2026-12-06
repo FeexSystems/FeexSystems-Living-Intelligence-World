@@ -14,6 +14,11 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - Unit tests for viseme classification (`p`/`b`/`m` → PP) and zone-intent detection (negation guard)
 - `GET /health/capabilities` — runtime capability matrix distinguishing persistent vs serverless deployments
 - `SENTRY_TRACES_SAMPLE_RATE` / `SENTRY_PROFILES_SAMPLE_RATE` env overrides (production default 0.2, non-production 1.0)
+- Root `Dockerfile` refactored into named multi-stage targets (`spa-build`, `api-runtime`, `worker-runtime`) with BuildKit secret mounts (`id=npm_token`) and non-root `USER node`
+- `server/worker.ts` queue-worker entrypoint (Bull workers + graceful SIGTERM/SIGINT shutdown), wired into `vite.config.server.ts` server build
+- `.dagger/` TypeScript module (`@dagger.io/dagger@0.21.12`): `validate`, `buildAndAttest` (SLSA provenance + CycloneDX SBOM via Syft), `ingestBuildEvidence`, and `buildAttestAndIngest`
+- `.github/workflows/dagger-build.yml` — Dagger supply-chain pipeline (validate on PRs; build+attest+ingest on main pushes)
+- `POST /api/world-model/evidence/build-attestation` — HMAC-SHA256-signed ingestion of SLSA provenance/SBOM into WorldModelArtifact/Evidence/Event records (`WORLD_MODEL_EVIDENCE_SECRET`)
 
 ### Changed
 - World Selection Router uses `useNavigate()` so React Router state and the back button work
