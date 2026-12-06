@@ -57,11 +57,20 @@ export const initializeSentry = async (app: Express) => {
     }).catch(_e => console.warn('Sentry profiling integration not available:', err?.message || err));
   }
 
+  // P4-6: env-configurable sampling. Production defaults cap at 0.2 to
+  // bound quota spend; non-production keeps full sampling for debugging.
+  const parseSampleRate = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : fallback;
+  };
+  const isProduction = process.env.NODE_ENV === 'production';
+  const defaultRate = isProduction ? 0.2 : 1.0;
+
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     integrations,
-    tracesSampleRate: 1.0,
-    profilesSampleRate: 1.0,
+    tracesSampleRate: parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, defaultRate),
+    profilesSampleRate: parseSampleRate(process.env.SENTRY_PROFILES_SAMPLE_RATE, defaultRate),
   });
 
   if (sentryAny.Handlers?.requestHandler) {

@@ -16,7 +16,7 @@ import { errorHandler, notFoundHandler } from "./lib/middleware/error.middleware
 import { logger } from "./lib/logging";
 import { handleDemo } from "./routes/demo";
 import { handleChat } from "./routes/chat";
-import { handleHealthCheck, handleReadinessCheck, handleLivenessCheck, handleMetrics } from "./routes/health";
+import { handleHealthCheck, handleReadinessCheck, handleLivenessCheck, handleMetrics, handleCapabilitiesCheck } from "./routes/health";
 import { handlePerformanceMetrics } from "./routes/analytics";
 import subscriptionRoutes from "./routes/subscriptions";
 import authRoutes from "./routes/auth";
@@ -176,6 +176,7 @@ export function createServer(): express.Application {
   app.get("/health/ready", handleReadinessCheck);
   app.get("/health/live", handleLivenessCheck);
   app.get("/health/metrics", handleMetrics);
+  app.get("/health/capabilities", handleCapabilitiesCheck);
 
   app.use("/api/demo", handleDemo);
   app.use("/api/chat", handleChat);

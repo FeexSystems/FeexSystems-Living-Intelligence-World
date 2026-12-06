@@ -12,6 +12,8 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `resetNavCache()` for lab navmesh test isolation; navmesh warms when the hero scene nears the viewport
 - Preload hint for the 14 MB humanoid character GLB
 - Unit tests for viseme classification (`p`/`b`/`m` → PP) and zone-intent detection (negation guard)
+- `GET /health/capabilities` — runtime capability matrix distinguishing persistent vs serverless deployments
+- `SENTRY_TRACES_SAMPLE_RATE` / `SENTRY_PROFILES_SAMPLE_RATE` env overrides (production default 0.2, non-production 1.0)
 
 ### Changed
 - World Selection Router uses `useNavigate()` so React Router state and the back button work
@@ -21,11 +23,12 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - One-shot clips return to idle via the mixer `finished` event (12 s fallback timer)
 - Zone-intent regexes narrowed (`model`, `server`, `drone`, `character`) with negation guard
 - World Model sub-routers (`/intelligence`, `/omni-command`, `/telemetry`) mount before the `/api/world-model` parent
+- `no-console` enabled as a warning for `server/**` to begin the logging burn-down
 - `.env.test` untracked; `.env.test.example` provided; `DIRECT_URL` validated in `validate-env.ts`
 - `omniStore` consolidated into `client/store/`; zowe configs and dead `CoreSystemsScene.tsx` removed
 
 ### Fixed
--
+- Sentry `tracesSampleRate`/`profilesSampleRate` were hardcoded to 1.0 in production; now env-configurable with a 0.2 production default
 
 ## [2.0.0] - 2026-09-14
 

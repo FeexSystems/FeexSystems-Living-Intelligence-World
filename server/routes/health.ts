@@ -72,6 +72,49 @@ export async function handleLivenessCheck(_req: Request, res: Response) {
 }
 
 /**
+ * Capability matrix endpoint — reports which subsystems are active in the
+ * current runtime WITHOUT performing health probes, so operators (and the
+ * deploy pipeline) can distinguish intentional serverless degradation from
+ * a misconfigured persistent deployment. Mounted inside createServer(), so
+ * the Cloud Functions `api` export reports its own degraded mode.
+ */
+export function handleCapabilitiesCheck(_req: Request, res: Response) {
+  const isServerless =
+    Boolean(process.env.FUNCTION_TARGET) ||
+    Boolean(process.env.K_SERVICE) ||
+    Boolean(process.env.FIREBASE_CONFIG) ||
+    process.env.FUNCTIONS_EMULATOR === 'true';
+
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    runtime: {
+      mode: isServerless ? 'serverless' : 'persistent',
+      platform: process.env.K_SERVICE
+        ? 'cloud-run'
+        : process.env.FUNCTION_TARGET || process.env.FIREBASE_CONFIG
+          ? 'firebase-functions'
+          : 'node',
+      node: process.version,
+    },
+    capabilities: {
+      // These subsystems are wired by startServer()'s persistent httpServer
+      // path only; under Cloud Functions / Cloud Run they are NOT active.
+      websockets: { active: !isServerless, requires: 'persistent-process' },
+      cronSchedules: { active: !isServerless, requires: 'persistent-process' },
+      bullQueueWorkers: { active: !isServerless, requires: 'persistent-process' },
+      telemetrySse: { active: true },
+      restApi: { active: true },
+    },
+    integrations: {
+      sentry: { configured: Boolean(process.env.SENTRY_DSN) },
+      database: { configured: Boolean(process.env.DATABASE_URL) },
+      redis: { configured: Boolean(process.env.REDIS_URL) },
+    },
+  });
+}
+
+/**
  * Extended metrics endpoint — exposes process-level performance data for
  * the admin health dashboard. Does NOT require auth so Kubernetes/Cloud Run
  * probes can reach it, but is mounted at /health/metrics (not /api/admin)
