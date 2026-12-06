@@ -41,9 +41,19 @@ FeexSystems-Living-Intelligence-World/
 ├── server/                  # Express API backend & World Model services
 │   ├── index.ts             # Express server setup, health checks & route wiring
 │   ├── routes/              # Route controllers (world-model, auth, ai, devops, security, etc.)
-│   └── lib/services/        # World Model synchronization, AI service, database & redis clients
+│   ├── lib/services/        # World Model synchronization, AI service, database & redis clients
+│   └── sandbox/             # Firecracker microVM isolation for omni-command / repo-ingestion
 ├── shared/                  # Shared TypeScript types & API contracts
 ├── prisma/                  # Prisma schema (SaaS models + World Model entities)
+├── deploy/                  # Self-hosted production artifacts
+│   ├── caddy/               #   Caddyfile — SPA static + /api reverse proxy with SSE flush
+│   ├── nomad/               #   feex-core + feex-gpu Nomad job specs
+│   └── postgres/            #   PG15+pgvector NVMe tuning + pgBackRest WAL archiving runbook
+├── .dagger/                 # Dagger CI module (validate, build+attest+ingest)
+├── server/sandbox/          # Firecracker microVM client + sandbox manager (code isolation)
+├── workers/autoresearch/    # AutoResearch ratchet: mutable retrieval_config.ts +
+│   │                        #   immutable evaluator.py + benchmark.json + ratchet_runner.py
+├── airflow/dags/            # Airflow DAGs (autoresearch_world_model nightly ratchet)
 ├── docs/                    # Architecture, World Model, Evidence Fabric & Ingestion documentation
 │   ├── SECRET-ROTATION-GUIDE.md     # Complete secret rotation procedures
 │   ├── SECRET-MANAGER-SETUP.md      # GCP Secret Manager configuration

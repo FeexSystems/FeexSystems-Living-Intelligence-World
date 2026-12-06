@@ -31,6 +31,20 @@ export interface BuildAttestationInput {
   sbom?: unknown;
   /** Build platform identifier (e.g. "dagger", "buildkit") */
   builderId?: string;
+  /**
+   * AutoResearch ratchet record (Phase 4): a winning retrieval-config
+   * mutation evaluated by workers/autoresearch/evaluator.py. When present,
+   * an `autoresearch-ratchet` evidence row + `autoresearch_ratchet` event
+   * are recorded instead of artifact rows.
+   */
+  autoresearch?: {
+    iteration: number;
+    score: number;
+    previousScore: number | null;
+    diff: string;
+    branch: string;
+    benchmarkVersion?: number;
+  };
 }
 
 export interface BuildAttestationResult {
@@ -115,8 +129,16 @@ export async function ingestBuildAttestation(
   if (!input?.repository || !input?.commitSha) {
     throw new Error("Build attestation requires repository and commitSha");
   }
-  if (!input.slsaProvenance && !input.sbom && !input.imageDigest && !input.imageRef) {
-    throw new Error("Build attestation requires at least one of slsaProvenance, sbom, imageDigest, imageRef");
+  if (
+    !input.slsaProvenance &&
+    !input.sbom &&
+    !input.imageDigest &&
+    !input.imageRef &&
+    !input.autoresearch
+  ) {
+    throw new Error(
+      "Build attestation requires at least one of slsaProvenance, sbom, imageDigest, imageRef, autoresearch"
+    );
   }
 
   const repository = normalizeRepository(input.repository);
@@ -254,13 +276,40 @@ export async function ingestBuildAttestation(
     evidenceIds.push(evidenceId);
   }
 
+  // ── AutoResearch ratchet record ─────────────────────────────────────────
+  if (input.autoresearch) {
+    const ar = input.autoresearch;
+    const evidenceId = key("autoresearch-evidence", `${repository}:${commitSha}:${ar.iteration}`);
+    await prisma.worldModelEvidence.upsert({
+      where: { id: evidenceId },
+      create: {
+        id: evidenceId,
+        projectId,
+        evidenceType: "autoresearch-ratchet",
+        sourceUrl: commitUrl,
+        sourceRef: commitSha,
+        metadata: {
+          iteration: ar.iteration,
+          score: ar.score,
+          previousScore: ar.previousScore,
+          branch: ar.branch,
+          benchmarkVersion: ar.benchmarkVersion ?? null,
+          diffChars: ar.diff.length,
+        } as Prisma.InputJsonValue,
+      },
+      update: { observedAt: new Date() },
+    });
+    evidenceIds.push(evidenceId);
+  }
+
   // ── Event: audit record of the ingestion itself ────────────────────────
+  const isRatchet = Boolean(input.autoresearch);
   await prisma.worldModelEvent.upsert({
-    where: { id: key("build-event", `${repository}:${commitSha}`) },
+    where: { id: key(isRatchet ? "ratchet-event" : "build-event", `${repository}:${commitSha}`) },
     create: {
-      id: key("build-event", `${repository}:${commitSha}`),
+      id: key(isRatchet ? "ratchet-event" : "build-event", `${repository}:${commitSha}`),
       projectId,
-      eventType: "build_attestation",
+      eventType: isRatchet ? "autoresearch_ratchet" : "build_attestation",
       commitSha,
       changedPaths: [],
       payload: {
@@ -271,6 +320,9 @@ export async function ingestBuildAttestation(
         builderId,
         hasSlsa: Boolean(input.slsaProvenance),
         hasSbom: Boolean(input.sbom),
+        autoresearch: input.autoresearch
+          ? { ...input.autoresearch, diff: input.autoresearch.diff.slice(0, 100_000) }
+          : null,
         evidenceIds,
         artifactIds: artifacts,
       } as Prisma.InputJsonValue,

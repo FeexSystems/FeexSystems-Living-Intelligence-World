@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# FeexSystems pre-commit hook.
+#
+# Installed with:  git config core.hooksPath .githooks   (repo-local)
+#
+# Guards the AutoResearch IMMUTABLE evaluator: any staged change to
+# workers/autoresearch/evaluator.py is rejected unless the committer
+# explicitly opts in with ALLOW_EVALUATOR_CHANGE=1 (e.g. benchmark metric
+# version bumps reviewed by @FeexSystems per CODEOWNERS).
+
+set -e
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+EVALUATOR="workers/autoresearch/evaluator.py"
+
+if git diff --cached --name-only | grep -qx "$EVALUATOR"; then
+  if [ "${ALLOW_EVALUATOR_CHANGE:-0}" = "1" ]; then
+    echo "pre-commit: ALLOW_EVALUATOR_CHANGE=1 — evaluator.py change permitted"
+  else
+    echo "pre-commit: BLOCKED — $EVALUATOR is IMMUTABLE (AutoResearch scoring contract)."
+    echo "  Tune workers/autoresearch/retrieval_config.ts instead."
+    echo "  To change the evaluator itself: ALLOW_EVALUATOR_CHANGE=1 git commit ..."
+    exit 1
+  fi
+fi

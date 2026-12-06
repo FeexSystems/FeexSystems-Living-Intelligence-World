@@ -146,3 +146,8 @@ __pycache__/
 artifacts/audit/
 
 !.env.test.example
+
+# AutoResearch ratchet runtime artifacts (regenerated nightly; never source)
+workers/autoresearch/best_score.json
+workers/autoresearch/history/
+workers/autoresearch/results/

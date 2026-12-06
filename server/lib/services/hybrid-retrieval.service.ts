@@ -8,11 +8,12 @@
 import { retrieveWorld } from "./github-pinned.service";
 import { similaritySearch, type SimilarityHit } from "./embedding.service";
 import { prisma } from "../database";
+// AUTO-MUTABLE: weights are tuned nightly by workers/autoresearch — do not
+// hardcode fusion weights here; read them from the ratchet target file.
+import { RETRIEVAL_CONFIG } from "../../../workers/autoresearch/retrieval_config";
 
-const W_KEYWORD = 0.35;
-const W_VECTOR = 0.4;
-const W_GRAPH = 0.15;
-const W_RECENCY = 0.1;
+const { keyword: W_KEYWORD, vector: W_VECTOR, graph: W_GRAPH, recency: W_RECENCY } =
+  RETRIEVAL_CONFIG.weights;
 
 export interface HybridRetrievalResult {
   query: string;

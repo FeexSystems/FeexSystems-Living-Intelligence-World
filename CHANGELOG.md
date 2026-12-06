@@ -29,6 +29,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `deploy/nomad/feex-core.nomad.hcl` + `feex-gpu.nomad.hcl` — Nomad jobspecs for caddy-edge, express-api, bullmq-workers, redis-cache, airflow, gpustack, and Cog child models (Nomad-native service discovery + health checks)
 - `deploy/postgres/` — PostgreSQL 15 + pgvector NVMe tuning (`postgresql.feex.conf`), pgBackRest stanza config, and PITR runbook
 - `server/sandbox/firecracker.ts` + `sandbox-manager.ts` — typed Firecracker microVM client and ephemeral job runner (boot/drives/machine-config/network/vsock, guest-agent job contract, hard timeout teardown, egress allowlist pass-through); `SandboxManager.fromEnv()` degrades gracefully when unconfigured
+- `workers/autoresearch/` — AutoResearch ratchet: mutable `retrieval_config.ts` fusion weights (consumed by `hybrid-retrieval.service.ts`), immutable `evaluator.py` (Recall@10 + citation/provenance accuracy + p95 latency vs `benchmark.json`), and `ratchet_runner.py` (branch `autoresearch/<ts>-i<n>`, mutate→evaluate→commit-or-`reset --hard`, Evidence Fabric report)
+- `airflow/dags/autoresearch_world_model.py` — nightly 02:00 UTC DAG running the ratchet with a 2h execution timeout
+- `.githooks/pre-commit` — blocks staged changes to `workers/autoresearch/evaluator.py` unless `ALLOW_EVALUATOR_CHANGE=1` (evaluator is the immutable scoring contract); `CODEOWNERS` pins it to `@FeexSystems`
+- Build-attestation evidence endpoint now accepts `autoresearch` ratchet records (`autoresearch-ratchet` evidence rows + `autoresearch_ratchet` events)
 
 ### Changed
 - World Selection Router uses `useNavigate()` so React Router state and the back button work
