@@ -19,6 +19,12 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `.dagger/` TypeScript module (`@dagger.io/dagger@0.21.12`): `validate`, `buildAndAttest` (SLSA provenance + CycloneDX SBOM via Syft), `ingestBuildEvidence`, and `buildAttestAndIngest`
 - `.github/workflows/dagger-build.yml` — Dagger supply-chain pipeline (validate on PRs; build+attest+ingest on main pushes)
 - `POST /api/world-model/evidence/build-attestation` — HMAC-SHA256-signed ingestion of SLSA provenance/SBOM into WorldModelArtifact/Evidence/Event records (`WORLD_MODEL_EVIDENCE_SECRET`)
+- `GPUStackProvider` (`server/ai/providers/gpustack.ts`) — OpenAI-compatible sovereign inference gateway (`GPUSTACK_BASE_URL`, optional `GPUSTACK_API_KEY`, `/v1/chat/completions`, `/v1/embeddings`, `/v1/models` discovery)
+- Per-provider circuit breakers (`server/ai/providers/circuit-breaker.ts`) in the AI gateway failover chain: cloud (Gemini/OpenAI) ↔ GPUStack ↔ local runtime ↔ deterministic template
+- `DEFAULT_AI_PROVIDER=gpustack` support + `GPUSTACK_DISABLED` kill-switch; `chat-gpustack` registry service and provider dispatch in `ai-provider.service`
+- `embedText` falls through OpenAI → GPUStack → Gemini; reindex guards recognize GPUStack as an embedding provider
+- `GET /api/world-model/providers/status` (via `getLlmProviderStatus`) now reports `gpustack`/`gpustackModel`
+- `models/3wm-dsp-sonik` + `models/farmplug-ai` — Cog-packaged child-world predictors (CUDA-pinned DSP audio features; CPU-pinned farm telemetry) exposing OpenAPI endpoints, with deterministic scaffold fallbacks pending trained weights
 
 ### Changed
 - World Selection Router uses `useNavigate()` so React Router state and the back button work

@@ -1,6 +1,7 @@
 ﻿import { AIService, AIProviderConfig } from '../types/ai';
 import { aiServiceRegistry } from './ai-registry.service';
 import { aiWebSocketService } from './ai-websocket.service';
+import { GPUStackProvider } from '../../ai/providers/gpustack';
 
 interface ProviderRequest {
   requestId: string;
@@ -57,6 +58,8 @@ export class AIProviderService {
         return this.processAnthropicRequest(service, request, provider);
       case 'gemini':
         return this.processGeminiRequest(service, request, provider);
+      case 'gpustack':
+        return this.processGPUStackRequest(service, request, provider);
       default:
         throw new Error(`Unsupported provider: ${service.provider}`);
     }
@@ -439,6 +442,53 @@ export class AIProviderService {
   }
 
   /**
+   * Process request using the sovereign GPUStack gateway (OpenAI-compatible).
+   * API key is optional — unauthenticated local gateways are supported.
+   */
+  private async processGPUStackRequest(
+    _service: AIService,
+    request: ProviderRequest,
+    provider: AIProviderConfig
+  ): Promise<ProviderResponse> {
+    const baseUrl = (provider.baseUrl || '').trim();
+    if (!baseUrl) {
+      throw new Error('GPUSTACK_BASE_URL not configured');
+    }
+
+    const gpustack = new GPUStackProvider({
+      baseUrl: baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`,
+      apiKey: provider.apiKey || undefined,
+      timeoutMs: provider.timeout,
+    });
+
+    const user =
+      typeof request.input === 'string'
+        ? request.input
+        : JSON.stringify(request.input);
+    const system =
+      typeof request.parameters?.system_prompt === 'string'
+        ? request.parameters.system_prompt
+        : 'You are a helpful engineering assistant.';
+
+    const out = await gpustack.chat(system, user, {
+      temperature: request.parameters?.temperature,
+      maxTokens: request.parameters?.max_tokens,
+      timeoutMs: provider.timeout,
+    });
+
+    if (!out) {
+      throw new Error('GPUStack returned no completion (no usable model?)');
+    }
+
+    return {
+      result: out.text,
+      tokensUsed: out.usage.measured ? out.usage.totalTokens : undefined,
+      model: out.model,
+      confidence: 0.8,
+    };
+  }
+
+  /**
    * Test provider connection
    */
   async testProvider(providerId: string): Promise<{ success: boolean; error?: string }> {
@@ -455,6 +505,8 @@ export class AIProviderService {
           return this.testAnthropicConnection(provider);
         case 'gemini':
           return this.testGeminiConnection(provider);
+        case 'gpustack':
+          return this.testGPUStackConnection(provider);
         default:
           return { success: false, error: 'Unsupported provider' };
       }
@@ -496,6 +548,29 @@ export class AIProviderService {
   private async testAnthropicConnection(_provider: AIProviderConfig): Promise<{ success: boolean; error?: string }> {
     // Placeholder for Anthropic connection test
     return { success: false, error: 'Anthropic provider not yet implemented' };
+  }
+
+  /**
+   * Test GPUStack connection via OpenAI-compatible /models endpoint.
+   */
+  private async testGPUStackConnection(provider: AIProviderConfig): Promise<{ success: boolean; error?: string }> {
+    const baseUrl = (provider.baseUrl || '').trim();
+    if (!baseUrl) {
+      return { success: false, error: 'GPUSTACK_BASE_URL not configured' };
+    }
+    try {
+      const headers: Record<string, string> = {};
+      if (provider.apiKey) headers.Authorization = `Bearer ${provider.apiKey}`;
+      const res = await fetch(`${baseUrl}/models`, { headers });
+      return res.ok
+        ? { success: true }
+        : { success: false, error: `HTTP ${res.status}: ${res.statusText}` };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'GPUStack connection failed',
+      };
+    }
   }
 
   /**

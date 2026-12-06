@@ -4,9 +4,16 @@
  * Provides a synchronous, provider-neutral abstraction over our AI models
  * for use in real-time HTTP requests (like Omni-Command and Grounded Answers).
  * This satisfies the Provider-Neutral Intelligence invariant.
+ *
+ * Provider chain (Phase 2): cloud providers (Gemini/OpenAI) ↔ sovereign
+ * self-hosted GPUStack gateway ↔ local runtime, with per-provider circuit
+ * breakers so a dead endpoint is skipped instead of stalling every request.
  */
 
-export type LlmProviderId = "gemini" | "openai" | "local" | "none";
+import { GPUStackProvider } from "../../ai/providers/gpustack";
+import { breakerFor } from "../../ai/providers/circuit-breaker";
+
+export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
 /**
  * Provider response shapes.
@@ -88,6 +95,7 @@ export class AIGatewayService {
 
     const geminiFn: ProviderFn = () => this.callGeminiText(system, user, options);
     const openaiFn: ProviderFn = () => this.callOpenAIText(system, user, options);
+    const gpustackFn: ProviderFn = () => this.callGPUStackText(system, user, options);
     // No retries for the local runtime: a cold/small model can exceed the
     // timeout once, and retrying would multiply the stall before fallback.
     const localFn: ProviderFn = () =>
@@ -95,15 +103,24 @@ export class AIGatewayService {
 
     const localOrder: [ProviderFn, LlmProviderId][] = [
       [localFn, "local"],
+      [gpustackFn, "gpustack"],
       [geminiFn, "gemini"],
       [openaiFn, "openai"],
     ];
     const openaiOrder: [ProviderFn, LlmProviderId][] = [
       [openaiFn, "openai"],
       [geminiFn, "gemini"],
+      [gpustackFn, "gpustack"],
       [localFn, "local"],
     ];
     const geminiOrder: [ProviderFn, LlmProviderId][] = [
+      [geminiFn, "gemini"],
+      [gpustackFn, "gpustack"],
+      [openaiFn, "openai"],
+      [localFn, "local"],
+    ];
+    const gpustackOrder: [ProviderFn, LlmProviderId][] = [
+      [gpustackFn, "gpustack"],
       [geminiFn, "gemini"],
       [openaiFn, "openai"],
       [localFn, "local"],
@@ -112,17 +129,25 @@ export class AIGatewayService {
       local: localOrder,
       openai: openaiOrder,
       gemini: geminiOrder,
+      gpustack: gpustackOrder,
     };
 
     const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
+      const breaker = breakerFor(providerId);
+      if (!breaker.canExecute()) {
+        console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
+        continue;
+      }
       try {
         const out = await this.executeWithRetry(fn, options);
+        breaker.recordSuccess();
         if (out?.text) {
           return out;
         }
       } catch (e) {
+        breaker.recordFailure();
         console.warn(`[ai-gateway] ${providerId} provider error`, e);
       }
     }
@@ -144,20 +169,30 @@ export class AIGatewayService {
 
     const geminiFn: ProviderFn = () => this.callGeminiObject<T>(system, user, options);
     const openaiFn: ProviderFn = () => this.callOpenAIObject<T>(system, user, options);
+    const gpustackFn: ProviderFn = () => this.callGPUStackObject<T>(system, user, options);
     const localFn: ProviderFn = () =>
       this.callLocalObject<T>(system, user, { ...options, retries: 0 });
 
     const localOrder: [ProviderFn, LlmProviderId][] = [
       [localFn, "local"],
+      [gpustackFn, "gpustack"],
       [geminiFn, "gemini"],
       [openaiFn, "openai"],
     ];
     const openaiOrder: [ProviderFn, LlmProviderId][] = [
       [openaiFn, "openai"],
       [geminiFn, "gemini"],
+      [gpustackFn, "gpustack"],
       [localFn, "local"],
     ];
     const geminiOrder: [ProviderFn, LlmProviderId][] = [
+      [geminiFn, "gemini"],
+      [gpustackFn, "gpustack"],
+      [openaiFn, "openai"],
+      [localFn, "local"],
+    ];
+    const gpustackOrder: [ProviderFn, LlmProviderId][] = [
+      [gpustackFn, "gpustack"],
       [geminiFn, "gemini"],
       [openaiFn, "openai"],
       [localFn, "local"],
@@ -166,17 +201,25 @@ export class AIGatewayService {
       local: localOrder,
       openai: openaiOrder,
       gemini: geminiOrder,
+      gpustack: gpustackOrder,
     };
 
     const tryOrder = this.resolveProviderOrder(orders, preferred);
 
     for (const [fn, providerId] of tryOrder) {
+      const breaker = breakerFor(providerId);
+      if (!breaker.canExecute()) {
+        console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
+        continue;
+      }
       try {
         const out = await this.executeWithRetry(fn, options);
+        breaker.recordSuccess();
         if (out?.object) {
           return out;
         }
       } catch (e) {
+        breaker.recordFailure();
         console.warn(`[ai-gateway] ${providerId} JSON provider error`, e);
       }
     }
@@ -194,18 +237,23 @@ export class AIGatewayService {
       local: [() => Promise<R | null>, LlmProviderId][];
       openai: [() => Promise<R | null>, LlmProviderId][];
       gemini: [() => Promise<R | null>, LlmProviderId][];
+      gpustack: [() => Promise<R | null>, LlmProviderId][];
     },
     preferred: string
   ): [() => Promise<R | null>, LlmProviderId][] {
-    const localDisabled = ["1", "true"].includes(
-      (process.env.LOCAL_LLM_DISABLED || "").toLowerCase()
-    );
+    const disabled = (env: string) =>
+      ["1", "true"].includes((process.env[env] || "").toLowerCase());
+    const localDisabled = disabled("LOCAL_LLM_DISABLED");
+    const gpustackDisabled = disabled("GPUSTACK_DISABLED");
     const pick = (order: [() => Promise<R | null>, LlmProviderId][]) =>
-      localDisabled ? order.filter(([, id]) => id !== "local") : order;
+      order.filter(
+        ([, id]) => !(localDisabled && id === "local") && !(gpustackDisabled && id === "gpustack")
+      );
     const filtered = {
       local: pick(orders.local),
       openai: pick(orders.openai),
       gemini: pick(orders.gemini),
+      gpustack: pick(orders.gpustack),
     };
     const chosen = filtered[preferred as keyof typeof filtered] ?? filtered.gemini;
     return chosen.length > 0 ? chosen : filtered.gemini;
@@ -394,6 +442,69 @@ export class AIGatewayService {
   }
 
   /**
+   * Sovereign self-hosted GPUStack gateway (OpenAI-compatible). Returns null
+   * when GPUSTACK_BASE_URL is unset or the gateway has no usable model, so
+   * callers fall through to the next provider in the failover order.
+   */
+  private async callGPUStackText(
+    system: string,
+    user: string,
+    options: GatewayOptions
+  ): Promise<GatewayResponse | null> {
+    const provider = GPUStackProvider.fromEnv();
+    if (!provider) return null;
+
+    const out = await provider.chat(system, user, {
+      temperature: options.temperature,
+      maxTokens: options.maxTokens,
+      timeoutMs: options.timeoutMs,
+    });
+    return out
+      ? {
+          text: out.text,
+          provider: "gpustack",
+          model: out.model,
+          correlationId: options.correlationId,
+          usage: out.usage,
+        }
+      : null;
+  }
+
+  private async callGPUStackObject<T>(
+    system: string,
+    user: string,
+    options: GatewayOptions
+  ): Promise<ObjectGatewayResponse<T> | null> {
+    const provider = GPUStackProvider.fromEnv();
+    if (!provider) return null;
+
+    const out = await provider.chat(
+      `${system}\n\nReturn ONLY valid JSON without markdown formatting.`,
+      user,
+      {
+        temperature: options.temperature ?? 0.15,
+        maxTokens: options.maxTokens,
+        timeoutMs: options.timeoutMs,
+      }
+    );
+    if (!out?.text) return null;
+
+    try {
+      const cleanJson = out.text.replace(/```json|```/g, "").trim();
+      return {
+        object: JSON.parse(cleanJson) as T,
+        provider: "gpustack",
+        model: out.model,
+        correlationId: options.correlationId,
+        usage: out.usage,
+      };
+    } catch (err) {
+      console.warn("[ai-gateway] Failed to parse JSON from GPUStack", err);
+      return null;
+    }
+  }
+
+  /**
    * Local OpenAI-compatible runtime (llamafile / llama.cpp server).
    * Configured via LOCAL_LLM_BASE_URL (default http://127.0.0.1:8081/v1) and
    * optional LOCAL_LLM_MODEL; when unset the model id is discovered from
@@ -524,8 +635,9 @@ export class AIGatewayService {
       }
     }
 
-    console.warn('[ai-gateway] provider retries exhausted', lastError);
-    return null;
+    // Rethrow so the per-provider circuit breaker observes real failures;
+    // callers already catch and fall through to the next provider.
+    throw lastError instanceof Error ? lastError : new Error("provider retries exhausted");
   }
 
   /** Gemini reports usage under `usageMetadata`. */
