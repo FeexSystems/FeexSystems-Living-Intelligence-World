@@ -56,8 +56,10 @@ function classifyChar(ch: string): VisemeClass {
   if ("fv".includes(c)) return "FF";
   if ("sz".includes(c)) return "SS";
   if ("cgjqx".includes(c)) return "CH"; // c/g/j approximations; q rare
-  if ("nm".includes(c)) return "NN";
-  if ("pbtdkhwlr".includes(c)) return "REST";
+  // Bilabial closure — /p/, /b/, /m/ all close the lips completely.
+  if ("pbm".includes(c)) return "PP";
+  if (c === "n") return "NN";
+  if ("tdkhwlr".includes(c)) return "REST";
   return "REST";
 }
 

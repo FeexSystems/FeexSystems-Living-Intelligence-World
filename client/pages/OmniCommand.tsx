@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Stage } from "@/components/omni/Stage";
 import { OmniCommandBar } from "@/components/omni/OmniCommandBar";
 import { ReasoningTrace } from "@/components/omni/ReasoningTrace";
-import { useOmniStore } from "@/stores/omniStore";
+import { useOmniStore } from "@/store/omniStore";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import "lucide-react";
 import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";

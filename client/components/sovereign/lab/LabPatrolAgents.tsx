@@ -39,23 +39,40 @@ interface Drone {
   dwell: number;
   speed: number;
   phase: number;
+  /** Flight level — path y-coords are ground-plane (y=0); the drone keeps
+   *  its own altitude instead of snapping to the navmesh surface. */
+  altitude: number;
 }
 
-const drones: Drone[] = Array.from({ length: DRONE_COUNT }, (_, i) => ({
-  group: null,
-  position: new THREE.Vector3(
+function stagingPosition(i: number): THREE.Vector3 {
+  return new THREE.Vector3(
     LAB_HUMANOID_STAGING[0] + (i - 1) * 1.4,
-    1.6 + i * 0.3,
+    0,
     LAB_HUMANOID_STAGING[2] + 0.8,
-  ),
-  yaw: 0,
-  path: [],
-  pathIndex: 0,
-  pathPending: false,
-  dwell: i * 1.7, // stagger first picks
-  speed: DRONE_SPEED * (0.85 + i * 0.12),
-  phase: i * 2.1,
-}));
+  );
+}
+
+function makeDrone(i: number): Drone {
+  return {
+    group: null,
+    position: stagingPosition(i),
+    yaw: 0,
+    path: [],
+    pathIndex: 0,
+    pathPending: false,
+    dwell: i * 1.7, // stagger first picks
+    speed: DRONE_SPEED * (0.85 + i * 0.12),
+    phase: i * 2.1,
+    altitude: 1.55 + i * 0.28,
+  };
+}
+
+// Module-level so drone state survives frame callbacks, but fully reset on
+// every mount — a remount must restart patrols from staging, not resume
+// mid-path with a stale pathPending flag (which would stall the drone).
+const drones: Drone[] = Array.from({ length: DRONE_COUNT }, (_, i) =>
+  makeDrone(i),
+);
 
 const _dir = new THREE.Vector3();
 
@@ -72,8 +89,10 @@ function pickTarget(drone: Drone): void {
   ];
   drone.pathPending = true;
   void findLabPath(from, target).then((path) => {
+    // Navmesh paths are ground-plane (y=0); carry the drone's own altitude
+    // so segments never read as altitude changes.
     drone.path = path.map(
-      (p) => [p[0], 0, p[2]] as [number, number, number],
+      (p) => [p[0], drone.altitude, p[2]] as [number, number, number],
     );
     drone.pathIndex = 0;
     drone.pathPending = false;
@@ -91,8 +110,24 @@ export function LabPatrolAgents() {
   const time = useRef(0);
 
   useEffect(() => {
-    // Kick off first patrol legs once mounted.
-    for (const d of drones) pickTarget(d);
+    // (Re)initialise patrol state on every mount — covers Strict Mode
+    // double-mounts and route remounts. Resetting position/dwell/path
+    // here prevents a drone stalling on a pathPending flag orphaned by
+    // the previous unmount.
+    drones.forEach((d, i) => {
+      const fresh = makeDrone(i);
+      d.position.copy(fresh.position);
+      d.yaw = fresh.yaw;
+      d.path = fresh.path;
+      d.pathIndex = fresh.pathIndex;
+      d.pathPending = fresh.pathPending;
+      d.dwell = fresh.dwell;
+      d.speed = fresh.speed;
+      d.phase = fresh.phase;
+      d.altitude = fresh.altitude;
+      d.group = null;
+      pickTarget(d);
+    });
     return () => {
       for (const d of drones) {
         d.path = [];
@@ -107,7 +142,7 @@ export function LabPatrolAgents() {
     time.current += dt;
     const t = time.current;
 
-    drones.forEach((d, i) => {
+    drones.forEach((d) => {
       const g = d.group;
       if (!g) return;
 
@@ -144,7 +179,7 @@ export function LabPatrolAgents() {
       // drones read as aircraft, not sliders.
       const bob = Math.sin(t * 1.4 + d.phase) * 0.12;
       const bank = Math.sin(t * 0.9 + d.phase * 1.7) * 0.06;
-      g.position.set(d.position.x, 1.55 + i * 0.28 + bob, d.position.z);
+      g.position.set(d.position.x, d.altitude + bob, d.position.z);
       g.rotation.set(bank, d.yaw, bank * 0.6);
     });
   });

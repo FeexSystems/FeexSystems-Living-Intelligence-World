@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -27,7 +27,8 @@ import {
 } from "@/lib/lab/feex-lab-state";
 import { useFeexLab } from "../feex-lab/FeexLabContext";
 import { useFeexKeyboardNav } from "@/hooks/lab/useFeexKeyboardNav";
-import { zoneInspectionAnchor, yawToward } from "@/lib/lab/lab-navigation";
+import { getLabNavQuery, zoneInspectionAnchor, yawToward } from "@/lib/lab/lab-navigation";
+import type { LabHotspot } from "@/lib/lab/lab-contracts";
 import { labActor, requestActorNavigate } from "@/lib/lab/actor-runtime";
 import {
   getLabZoneEvidence,
@@ -65,7 +66,7 @@ const STATE_LABELS: Record<HumanoidState, string> = {
 
 export function HumanoidHeroScene() {
   const reducedMotion = useReducedMotion();
-  const { ref: sectionRef, visible } = useSceneVisibility<HTMLElement>();
+  const { ref: sectionRef, visible, near } = useSceneVisibility<HTMLElement>();
   const humanoid = useHumanoidState({ reducedMotion });
   const labState = useLabState();
   const labNav = useLabNavigation({ reducedMotion, actorDriven: true });
@@ -100,6 +101,14 @@ export function HumanoidHeroScene() {
   }, []);
 
   const worldCount = getWorlds().length;
+
+  // Warm the Recast/Detour navmesh while the hero scene is merely NEAR the
+  // viewport — the wasm init + triangulation can take seconds on mobile,
+  // and starting it on first zone click made the actor fall back to
+  // straight-line (prop-clipping) movement for the first walk.
+  useEffect(() => {
+    if (near) void getLabNavQuery();
+  }, [near]);
 
   // Embodied navigation: the ACTOR walks to the zone approach anchor via
   // the navmesh; the camera follows (SorlCameraRig). Arrival — not the
@@ -203,6 +212,27 @@ export function HumanoidHeroScene() {
     ? `${feex?.state.activeLabMode ?? ""} // ${activeInteractMeta.label}: ${activeInteractMeta.cueText}`
     : null;
 
+  // Stable lab prop for HumanoidStage: without memoization every cue-toast
+  // tick (2.4 s flash timer, INTERACT state) handed the stage a fresh
+  // object + inline handler, forcing a full scene-graph reconcile.
+  const handleHotspotActivate = useCallback(
+    (hotspot: LabHotspot) => {
+      labSelection.activate(hotspot, {
+        onNavigate: (zoneId) => navigateToZone(zoneId),
+        onInspect: (zoneId) => labState.markInspected(zoneId),
+      });
+    },
+    [labSelection, navigateToZone, labState],
+  );
+  const labConfig = useMemo(
+    () => ({
+      nav: labNav,
+      activeZoneId,
+      onHotspotActivate: handleHotspotActivate,
+    }),
+    [labNav, activeZoneId, handleHotspotActivate],
+  );
+
   return (
     <section
       ref={sectionRef}
@@ -221,16 +251,8 @@ export function HumanoidHeroScene() {
         reducedMotion={reducedMotion}
         onModelLoaded={handleModelLoaded}
         onModelError={handleModelError}
-        lab={{
-          nav: labNav,
-          activeZoneId,
-          onHotspotActivate: (hotspot) => {
-            labSelection.activate(hotspot, {
-              onNavigate: (zoneId) => navigateToZone(zoneId),
-              onInspect: (zoneId) => labState.markInspected(zoneId),
-            });
-          },
-        }}
+        onOneShotFinished={humanoid.returnToIdle}
+        lab={labConfig}
       />
 
       {/* Legibility gradient behind the content zones only. */}

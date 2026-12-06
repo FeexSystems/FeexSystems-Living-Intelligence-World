@@ -1,6 +1,6 @@
-import { EMAR_THE_SCIENTIST } from '../../../src/data/architectRegistry';
-import { useHoloKai } from '../../../src/context/HoloKaiContext';
-import { EVIDENCE_POSTER_URL, GALAXY_POSTER_URL } from '../../../src/data/canonicalRegistry';
+import { EMAR_THE_SCIENTIST } from '@/features/holokai/data/architectRegistry';
+import { useHoloKai } from '@/features/holokai/context/HoloKaiContext';
+import { EVIDENCE_POSTER_URL, GALAXY_POSTER_URL } from '@/features/holokai/data/canonicalRegistry';
 import { AccessibleDisplayHeading } from '../components/AccessibleDisplayHeading';
 import { HoverPlayVideo } from '../components/HoverPlayVideo';
 import { useMotionPaused } from '../components/useMotionPaused';

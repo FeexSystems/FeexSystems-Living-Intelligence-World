@@ -5,7 +5,7 @@ import { PLANETARY_ECOSYSTEMS } from '../../world-model';
 import { cn } from '@/lib/utils';
 import { HoverPlayVideo } from '../components/HoverPlayVideo';
 import { useMotionPaused } from '../components/useMotionPaused';
-import { getWorldMedia } from '../../../src/data/canonicalRegistry';
+import { getWorldMedia } from '@/features/holokai/data/canonicalRegistry';
 
 /**
  * Capabilities scene — canonical FeexSystems metrics, the world index, card

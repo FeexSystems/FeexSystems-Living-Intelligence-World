@@ -144,3 +144,5 @@ __pycache__/
 # Generated audit artifacts (HTML dashboards). Regenerated per audit; stale
 # copies in source control are misleading. Keep the directory for local runs.
 artifacts/audit/
+
+!.env.test.example

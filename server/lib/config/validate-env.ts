@@ -9,6 +9,10 @@ const envSchema = z.object({
   
   // Database
   DATABASE_URL: z.string().url().describe('PostgreSQL connection string'),
+  // Prisma `directUrl` — used by migrate/introspection against the direct
+  // (non-pooled) endpoint. Optional at request time; env-check.mjs and
+  // `prisma migrate` surface a clear error when it is missing there.
+  DIRECT_URL: z.string().url().optional().describe('PostgreSQL direct connection string for migrations'),
   
   // Redis
   REDIS_URL: z.string().url().describe('Redis connection string'),

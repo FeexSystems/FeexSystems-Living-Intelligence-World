@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
@@ -19,7 +19,7 @@ import { SovereignCharacter } from "@/components/sovereign/lab/SovereignCharacte
 import { ActorNavigationRig } from "@/components/sovereign/lab/ActorNavigationRig";
 import { SorlCameraRig } from "@/components/sovereign/lab/SorlCameraRig";
 import { LabAtmosphere } from "@/components/sovereign/lab/LabAtmosphere";
-import { LabPhysicsProps } from "@/components/sovereign/lab/LabPhysicsProps";
+import { LabPhysicsProps, LabPhysicsErrorBoundary } from "@/components/sovereign/lab/LabPhysicsProps";
 import { LabPatrolAgents } from "@/components/sovereign/lab/LabPatrolAgents";
 import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
@@ -42,6 +42,8 @@ interface HumanoidStageProps {
   reducedMotion: boolean;
   onModelLoaded?: () => void;
   onModelError?: (reason: string) => void;
+  /** One-shot clip completion → return the state machine to idle. */
+  onOneShotFinished?: () => void;
   /** FEEX-SORL lab mode: when present, the stage renders the six-zone
    *  laboratory environment and the character at humanoid-bay staging. */
   lab?: {
@@ -102,6 +104,7 @@ function StageContent({
   modelReady,
   onModelLoaded,
   onModelError,
+  onOneShotFinished,
   lab,
 }: HumanoidStageProps & { pointer: PointerRef; modelReady: boolean }) {
   return (
@@ -130,11 +133,14 @@ function StageContent({
             pointer={pointer.current}
             onLoaded={onModelLoaded}
             onError={(reason) => onModelError?.(reason)}
+            onOneShotFinished={onOneShotFinished}
           />
           <ActorNavigationRig />
           <SorlCameraRig nav={lab.nav} />
           <LabAtmosphere />
-          <LabPhysicsProps />
+          <LabPhysicsErrorBoundary>
+            <LabPhysicsProps />
+          </LabPhysicsErrorBoundary>
           <LabPatrolAgents />
         </>
       ) : (
@@ -144,14 +150,18 @@ function StageContent({
           pointer={pointer.current}
           onLoaded={onModelLoaded}
           onError={(reason) => onModelError?.(reason)}
+          onOneShotFinished={onOneShotFinished}
         />
       )}
     </>
   );
 }
 
-export function HumanoidStage(props: HumanoidStageProps) {
-  const { visible, reducedMotion, onModelLoaded, onModelError } = props;
+// memo(): the parent re-renders on HUD cue ticks (~every 2.4 s) and
+// inspector state; with stable props the Canvas subtree is skipped
+// entirely instead of re-reconciling the R3F scene graph.
+export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStageProps) {
+  const { visible, reducedMotion, onModelLoaded, onModelError, onOneShotFinished } = props;
   const [failed, setFailed] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(false);
   const pointer = useRef({ x: 0, y: 0 });
@@ -214,6 +224,7 @@ export function HumanoidStage(props: HumanoidStageProps) {
               modelReady={modelReady}
               onModelLoaded={handleLoaded}
               onModelError={handleError}
+              onOneShotFinished={onOneShotFinished}
               lab={props.lab}
             />
           </Suspense>
@@ -221,4 +232,4 @@ export function HumanoidStage(props: HumanoidStageProps) {
       </HumanoidErrorBoundary>
     </div>
   );
-}
+});

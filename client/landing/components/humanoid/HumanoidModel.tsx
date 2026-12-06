@@ -10,6 +10,8 @@ import { sampleViseme, type VisemeClass } from "@/lib/lab/viseme";
 import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
+  HUMANOID_STATE_CLIPS,
+  ONE_SHOT_STATES,
   type HumanoidState,
 } from "../../config/humanoid.config";
 
@@ -44,6 +46,9 @@ interface HumanoidModelProps {
   actorDriven?: boolean;
   onLoaded?: () => void;
   onError?: (reason: string) => void;
+  /** Fired when a one-shot clip (welcome/explain) completes its loop —
+   *  the state machine returns to idle on this event, not a fixed timer. */
+  onOneShotFinished?: () => void;
 }
 
 interface LoadedGltf {
@@ -76,17 +81,29 @@ const VISEME_MORPHS: Record<VisemeClass, Partial<Record<ArkitShapeName, number>>
   REST: {},
 };
 
+// The shipped character GLB is Draco-compressed. A single module-level
+// DRACOLoader is shared across mounts: each instance spawns a Draco WASM
+// worker, and per-mount allocation leaked one worker per remount (Strict
+// Mode double-mounts in dev). `preload()` warms the decoder once; the
+// loader is intentionally never disposed because it is reused for the
+// lifetime of the page.
+let sharedDracoLoader: DRACOLoader | null = null;
+function getSharedDracoLoader(): DRACOLoader {
+  if (!sharedDracoLoader) {
+    sharedDracoLoader = new DRACOLoader();
+    sharedDracoLoader.setDecoderPath("/draco/");
+    sharedDracoLoader.preload();
+  }
+  return sharedDracoLoader;
+}
+
 function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => void) {
   const [gltf, setGltf] = useState<LoadedGltf | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const loader = new GLTFLoader();
-    // The shipped character GLB is Draco-compressed; decoder wasm is served
-    // from /public/draco (copied from three/examples/jsm/libs/draco/gltf).
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath("/draco/");
-    loader.setDRACOLoader(dracoLoader);
+    loader.setDRACOLoader(getSharedDracoLoader());
     loader.load(
       HUMANOID_MODEL.src,
       (result) => {
@@ -109,9 +126,13 @@ function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => 
   return gltf;
 }
 
-function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onError }: HumanoidModelProps) {
+function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onError, onOneShotFinished }: HumanoidModelProps) {
   const gltf = useGltfImperative(onLoaded, onError);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const onOneShotFinishedRef = useRef(onOneShotFinished);
+  onOneShotFinishedRef.current = onOneShotFinished;
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
   const headBonesRef = useRef<THREE.Object3D[]>([]);
   const glyphMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
@@ -183,7 +204,26 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     faceMeshesRef.current = faceMeshes;
     currentClip.current = null;
 
+    // One-shot completion: LoopOnce actions emit `finished` on the mixer
+    // when the clip reaches its end. Only the clip belonging to the
+    // CURRENT one-shot state triggers the return — crossfaded-out or
+    // superseded actions are ignored.
+    const handleFinished = (e: { action: THREE.AnimationAction }) => {
+      const current = currentClip.current;
+      const s = stateRef.current;
+      if (
+        current !== null &&
+        ONE_SHOT_STATES.has(s) &&
+        current === HUMANOID_STATE_CLIPS[s] &&
+        e.action === actionsRef.current.get(current)
+      ) {
+        onOneShotFinishedRef.current?.();
+      }
+    };
+    mixer.addEventListener("finished", handleFinished);
+
     return () => {
+      mixer.removeEventListener("finished", handleFinished);
       mixer.stopAllAction();
       mixer.uncacheRoot(scene);
       mixerRef.current = null;
@@ -254,9 +294,19 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     if (resolved !== currentClip.current) {
       const prev = currentClip.current ? actionsRef.current.get(currentClip.current) : null;
       const next = resolved ? actionsRef.current.get(resolved) : null;
+      // One-shot states (welcome/explain) play their clip exactly once and
+      // report completion via the mixer `finished` event; everything else
+      // loops. When the mapped clip is missing the resolved fallback is
+      // "Idle" — not a one-shot — so the state timer still returns to idle.
+      const oneShot =
+        resolved !== null &&
+        ONE_SHOT_STATES.has(state) &&
+        resolved === HUMANOID_STATE_CLIPS[state];
       if (prev && next !== prev) prev.fadeOut(0.25);
       if (next) {
         next.reset().fadeIn(0.25).play();
+        next.loop = oneShot ? THREE.LoopOnce : THREE.LoopRepeat;
+        next.clampWhenFinished = oneShot;
       } else {
         actionsRef.current.forEach((action) => action.fadeOut(0.25));
       }

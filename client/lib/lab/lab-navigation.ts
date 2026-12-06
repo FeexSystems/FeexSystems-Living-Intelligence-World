@@ -269,6 +269,17 @@ export function yawToward(
 
 let navMeshPromise: Promise<NavMeshQuery | null> | null = null;
 
+/**
+ * Drop all cached navigation state. Needed by tests (module singletons
+ * otherwise leak state across cases) and by HMR, where a hot-reloaded
+ * LAB_ZONES geometry must not keep serving a stale navmesh.
+ */
+export function resetNavCache(): void {
+  effectiveRects = null;
+  obstacleRects = null;
+  navMeshPromise = null;
+}
+
 function rectsToGeometry(): { positions: number[]; indices: number[] } {
   const positions: number[] = [];
   const indices: number[] = [];

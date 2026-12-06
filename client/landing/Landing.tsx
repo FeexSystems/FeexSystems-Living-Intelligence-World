@@ -24,7 +24,7 @@ import { NoirWebGLScene } from "./scenes/NoirWebGLScene";
 import { NoirCapabilitiesScene } from "./scenes/NoirCapabilitiesScene";
 import { Effect } from "./effects/EffectGate";
 import { playHyperiuxTransition } from "../components/effects/_lib/transition-router";
-import { HoloKaiProvider } from "../../src/context/HoloKaiContext";
+import { HoloKaiProvider } from "@/features/holokai/context/HoloKaiContext";
 import { FeexLabProvider } from "./feex-lab/FeexLabContext";
 
 /**

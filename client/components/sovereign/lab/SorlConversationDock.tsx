@@ -41,18 +41,27 @@ interface SorlConversationDockProps {
   context?: Record<string, unknown>;
 }
 
-/** Zone keyword → LabZoneId. First match wins; order = most specific first. */
+/** Zone keyword → LabZoneId. First match wins; order = most specific first.
+ *  Bare `model`, `server` and `drone` are deliberately NOT zone triggers —
+ *  "show me the character model", "are there server-side tools?" and
+ *  "what does the drone see?" are questions, not navigation commands. */
 const ZONE_KEYWORDS: ReadonlyArray<readonly [RegExp, LabZoneId]> = [
-  [/robot|simulat|drone|arm\b/i, "robotics-sim"],
+  [/robot|simulat|arm\b|\bdrone\s+(?:sim|simulation|swarm|fleet|patrol)\b|\b(?:survey|patrol|swarm)\s+drone/i, "robotics-sim"],
   [/command|sovereign|console|control/i, "command-centre"],
   [/observ|gallery|evidence|wall/i, "observation-gallery"],
   [/bio|holo\s?kai|culture|research.*bio/i, "bio-research"],
-  [/ai\b|neural|server|model|research/i, "ai-research"],
+  [/\bai\b|neural|\bserver\s+(?:rack|room|cluster)\b|\bai\s+models?\b|\bresearch\b/i, "ai-research"],
   [/engineer|workshop|fabricat|fab\b|bench/i, "engineering-workshop"],
-  [/humanoid|avatar|character|bay/i, "humanoid-bay"],
+  [/humanoid|avatar|\bbay\b/i, "humanoid-bay"],
 ];
 
-function detectZoneIntent(text: string): LabZoneId | null {
+/** Negations suppress zone intent entirely — "don't go to the command
+ *  centre" must never walk the actor there. */
+const ZONE_NEGATION =
+  /\b(?:don't|do not|didn't|doesn't|isn't|aren't|won't|can't|cannot|never|without|not)\b/i;
+
+export function detectZoneIntent(text: string): LabZoneId | null {
+  if (ZONE_NEGATION.test(text)) return null;
   for (const [re, zoneId] of ZONE_KEYWORDS) {
     if (re.test(text)) return zoneId;
   }
@@ -73,6 +82,7 @@ export function SorlConversationDock({
   const [muted, setMuted] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeakRef = useRef<string | null>(null);
+  const safetyTimerRef = useRef<number | null>(null);
   const arrivalSeenRef = useRef(labActor.arrivalCount);
   const submitRef = useRef<(text: string) => void>(() => {});
 
@@ -123,6 +133,10 @@ export function SorlConversationDock({
         startVisemeSequence(clean, performance.now());
       };
       const finish = () => {
+        if (safetyTimerRef.current !== null) {
+          window.clearTimeout(safetyTimerRef.current);
+          safetyTimerRef.current = null;
+        }
         setSpeaking(false);
         labActor.isSpeaking = false;
         if (labActor.mode === "talking") labActor.mode = "idle";
@@ -132,8 +146,38 @@ export function SorlConversationDock({
       utterance.onend = finish;
       utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
+
+      // Safety timeout: speechSynthesis can fail silently — iOS mute switch,
+      // cancelled utterances, lost page focus — leaving neither onend nor
+      // onerror to fire, which would pin speechLevel=1 and the jaw open
+      // forever. If neither fires within the estimated duration + margin,
+      // force the teardown ourselves.
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
+      }
+      const estimatedMs = Math.min(120_000, Math.ceil(clean.length / 12) * 1000 + 5000);
+      safetyTimerRef.current = window.setTimeout(() => {
+        safetyTimerRef.current = null;
+        window.speechSynthesis.cancel();
+        finish();
+      }, estimatedMs);
     },
     [muted],
+  );
+
+  // Unmount safety: never leave the speech bus or viseme sequencer running
+  // after the dock is gone.
+  useEffect(
+    () => () => {
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
+        safetyTimerRef.current = null;
+      }
+      window.speechSynthesis?.cancel();
+      setSpeechLevel(0);
+      stopVisemeSequence();
+    },
+    [],
   );
 
   // Speak-on-arrival: when a zone walk completes, fire the deferred answer.
@@ -235,6 +279,10 @@ export function SorlConversationDock({
 
   const stopAll = useCallback(() => {
     speech.stop();
+    if (safetyTimerRef.current !== null) {
+      window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
     window.speechSynthesis?.cancel();
     setSpeechLevel(0);
     stopVisemeSequence();

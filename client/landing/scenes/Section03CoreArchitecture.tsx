@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { CANONICAL_MISSIONS } from "../../../src/data/canonicalRegistry";
-import { useHoloKai } from "../../../src/context/HoloKaiContext";
-import { HoloKaiRoboticCore } from "../../../src/components/holokai/HoloKaiRoboticCore";
+import { CANONICAL_MISSIONS } from "@/features/holokai/data/canonicalRegistry";
+import { useHoloKai } from "@/features/holokai/context/HoloKaiContext";
+import { HoloKaiRoboticCore } from "@/features/holokai/components/holokai/HoloKaiRoboticCore";
 import { AccessibleDisplayHeading } from "../components/AccessibleDisplayHeading";
 import { CinematicScene } from "../components/CinematicScene";
 

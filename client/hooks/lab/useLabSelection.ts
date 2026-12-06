@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { LabZoneId } from "../../lib/lab/lab-zones";
 import type { LabHotspot, LabHotspotKind } from "../../lib/lab/lab-contracts";
 
@@ -46,5 +46,8 @@ export function useLabSelection(): LabSelection {
     [],
   );
 
-  return { selected, select, activate };
+  return useMemo(
+    () => ({ selected, select, activate }),
+    [selected, select, activate],
+  );
 }

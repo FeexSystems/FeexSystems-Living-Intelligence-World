@@ -89,6 +89,15 @@
     </noscript>
     <!-- Roboto Flex variable font for the variable-text-proximity landing effect -->
     <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,100..1000&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <!-- Warm the 14 MB Draco-compressed hero character GLB (Scene 01) so the
+         fetch begins before the humanoid scene mounts. Low priority keeps it
+         off the critical path; crossorigin matches the GLTFLoader request. -->
+    <link
+      rel="preload"
+      as="fetch"
+      href="/models/feex-sorl/character/feex-character-avatarsdk-animated.glb"
+      crossorigin
+    />
   </head>
 
   <body>

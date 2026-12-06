@@ -16,7 +16,7 @@ import { useMotionPaused } from "../components/useMotionPaused";
 import {
   getWorldMedia,
   hasWorldCutaway,
-} from "../../../src/data/canonicalRegistry";
+} from "@/features/holokai/data/canonicalRegistry";
 
 /**
  * WorldsScene — canonical nine-world presentation and inspection.

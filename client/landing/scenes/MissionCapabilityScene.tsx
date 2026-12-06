@@ -4,7 +4,7 @@ import { Effect } from '../effects/EffectGate';
 import { HoverPlayVideo } from '../components/HoverPlayVideo';
 import { useMotionPaused } from '../components/useMotionPaused';
 import { useState } from 'react';
-import { CANONICAL_MISSIONS, EVIDENCE_POSTER_URL, GALAXY_POSTER_URL } from '../../../src/data/canonicalRegistry';
+import { CANONICAL_MISSIONS, EVIDENCE_POSTER_URL, GALAXY_POSTER_URL } from '@/features/holokai/data/canonicalRegistry';
 
 /** Mission-to-projection mapping per the landing spec: 001->World Model, 002->Evidence Ledger, 003->Omni Command, 004->Spatial Galaxy */
 const MISSION_PROJECTION_MAP: Record<string, number> = {

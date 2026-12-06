@@ -1,4 +1,4 @@
-import { PLANETARY_ECOSYSTEMS } from "../../client/world-model/registry/planetary-ecosystems";
+import { PLANETARY_ECOSYSTEMS } from "@/world-model/registry/planetary-ecosystems";
 
 export interface CanonicalMission {
   id: string;

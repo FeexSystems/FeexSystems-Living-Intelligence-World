@@ -157,6 +157,7 @@ export class SessionService extends CacheService {
 // Rate limiting
 export class RateLimitService extends CacheService {
   private readonly RATE_LIMIT_PREFIX = 'rate_limit:';
+  private readonly memoryFallback = new Map<string, { count: number; resetTime: number }>();
 
   async checkRateLimit(
     identifier: string,
@@ -167,7 +168,15 @@ export class RateLimitService extends CacheService {
     const windowSeconds = Math.ceil(windowMs / 1000);
 
     try {
-      const current = await this.increment(key, windowSeconds);
+      // Call ioredis directly rather than CacheService.increment: increment
+      // swallows command errors and returns 0, which is indistinguishable
+      // from "first request in window" and silently disables limiting while
+      // Redis is unavailable.
+      const current = await this.redis.incr(key);
+      if (current === 1) {
+        await this.redis.expire(key, windowSeconds);
+      }
+
       const remaining = Math.max(0, maxRequests - current);
       const resetTime = Date.now() + windowMs;
 
@@ -177,14 +186,42 @@ export class RateLimitService extends CacheService {
         resetTime
       };
     } catch (error) {
-      logger.error('Rate limit check error:', error);
-      // Allow request on error to prevent blocking users
-      return {
-        allowed: true,
-        remaining: maxRequests - 1,
-        resetTime: Date.now() + windowMs
-      };
+      logger.error('Rate limit check error, using in-memory fallback:', error);
+      return this.checkMemoryFallback(identifier, windowMs, maxRequests);
     }
+  }
+
+  /**
+   * Process-local fixed-window fallback used when Redis is unavailable.
+   * Counters are per-instance (weaker under multi-instance deployments) but
+   * preserve throttling instead of failing fully open.
+   */
+  private checkMemoryFallback(
+    identifier: string,
+    windowMs: number,
+    maxRequests: number
+  ): { allowed: boolean; remaining: number; resetTime: number } {
+    const now = Date.now();
+
+    if (this.memoryFallback.size > 10000) {
+      for (const [k, v] of this.memoryFallback) {
+        if (v.resetTime <= now) this.memoryFallback.delete(k);
+      }
+    }
+
+    const entry = this.memoryFallback.get(identifier);
+    if (!entry || entry.resetTime <= now) {
+      const resetTime = now + windowMs;
+      this.memoryFallback.set(identifier, { count: 1, resetTime });
+      return { allowed: true, remaining: maxRequests - 1, resetTime };
+    }
+
+    entry.count += 1;
+    return {
+      allowed: entry.count <= maxRequests,
+      remaining: Math.max(0, maxRequests - entry.count),
+      resetTime: entry.resetTime
+    };
   }
 }
 

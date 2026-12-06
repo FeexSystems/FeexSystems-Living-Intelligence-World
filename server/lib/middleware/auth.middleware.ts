@@ -159,12 +159,20 @@ export const optionalAuthenticate = async (
 
     const decodedToken = await verifyFirebaseToken(token);
 
+    // Resolve through the same provisioning path as authMiddleware so a
+    // first-time sign-in gets a local row here too, rather than silently
+    // proceeding unauthenticated until a protected route is hit.
     const userService = new UserService(prisma);
-    const user = await userService.findUserById(decodedToken.uid);
+    const user = await userService.findOrCreateFirebaseUser({
+      firebaseUid: decodedToken.uid,
+      email: decodedToken.email,
+      firstName: decodedToken.name?.split(' ')[0] ?? null,
+      lastName: decodedToken.name?.split(' ').slice(1).join(' ') ?? null,
+      profileImageUrl: decodedToken.picture ?? null,
+      emailVerified: Boolean(decodedToken.email_verified),
+    });
 
-    if (user) {
-      req.user = user;
-    }
+    req.user = user;
 
     next();
   } catch {
@@ -347,49 +355,6 @@ export const rateLimit = (options: {
       next();
     }
   };
-};
-
-/**
- * API key authentication middleware (for future use)
- */
-export const authenticateApiKey = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const apiKey = req.headers['x-api-key'] as string;
-
-    if (!apiKey) {
-      res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'API key is required',
-          code: 'MISSING_API_KEY',
-          timestamp: new Date().toISOString(),
-          requestId: generateRequestId(),
-        },
-      });
-      return;
-    }
-
-    // API key validation is not yet implemented for this middleware version.
-    // All authenticated routes use Firebase JWT auth; API key auth can be added
-    // in a future version when server-to-server communication is needed.
-    next();
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'API key authentication failed',
-        code: 'API_KEY_AUTH_INTERNAL_ERROR',
-        timestamp: new Date().toISOString(),
-        requestId: generateRequestId(),
-      },
-    });
-  }
 };
 
 /**
