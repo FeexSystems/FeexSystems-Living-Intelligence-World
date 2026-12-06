@@ -25,6 +25,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `embedText` falls through OpenAI → GPUStack → Gemini; reindex guards recognize GPUStack as an embedding provider
 - `GET /api/world-model/providers/status` (via `getLlmProviderStatus`) now reports `gpustack`/`gpustackModel`
 - `models/3wm-dsp-sonik` + `models/farmplug-ai` — Cog-packaged child-world predictors (CUDA-pinned DSP audio features; CPU-pinned farm telemetry) exposing OpenAPI endpoints, with deterministic scaffold fallbacks pending trained weights
+- `deploy/caddy/Caddyfile` — edge ingress replacing Firebase Hosting: static `dist/spa` with SPA fallback, `/api/*` + `/health*` reverse proxy to Express with `flush_interval -1` for SSE streams, TLS + security headers
+- `deploy/nomad/feex-core.nomad.hcl` + `feex-gpu.nomad.hcl` — Nomad jobspecs for caddy-edge, express-api, bullmq-workers, redis-cache, airflow, gpustack, and Cog child models (Nomad-native service discovery + health checks)
+- `deploy/postgres/` — PostgreSQL 15 + pgvector NVMe tuning (`postgresql.feex.conf`), pgBackRest stanza config, and PITR runbook
+- `server/sandbox/firecracker.ts` + `sandbox-manager.ts` — typed Firecracker microVM client and ephemeral job runner (boot/drives/machine-config/network/vsock, guest-agent job contract, hard timeout teardown, egress allowlist pass-through); `SandboxManager.fromEnv()` degrades gracefully when unconfigured
 
 ### Changed
 - World Selection Router uses `useNavigate()` so React Router state and the back button work

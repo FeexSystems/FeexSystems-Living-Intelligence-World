@@ -1,0 +1,57 @@
+# FeexSystems edge ingress — replaces Firebase Hosting for the SPA and
+# proxies API traffic to the Express 5 service (Nomad service discovery).
+#
+# Env vars (set in the caddy-edge Nomad task env or Caddy runtime env):
+#   SITE_DOMAIN    public hostname            (default feexsystems.codes)
+#   API_UPSTREAM   Express upstream           (default express-api.service.consul:8080)
+#   ACME_EMAIL     Let's Encrypt account email (required for TLS)
+#   SPA_ROOT       directory containing dist/spa (default /srv/spa)
+
+{
+	email {$ACME_EMAIL:admin@feexsystems.codes}
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$SITE_DOMAIN:feexsystems.codes} {
+	encode zstd gzip
+
+	# ── Security headers (edge equivalent of Helmet) ──────────────────────
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# ── API reverse proxy → Express 5 ─────────────────────────────────────
+	# flush_interval -1 disables response buffering so SSE streams
+	# (/api/world-model/omni-command/stream, /api/world-model/telemetry/stream)
+	# reach the client chunk-by-chunk with zero added latency.
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:express-api.service.consul:8080} {
+			flush_interval -1
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Express also serves liveness/readiness at the root — needed by Nomad
+	# service checks which probe /health directly.
+	handle /health* {
+		reverse_proxy {$API_UPSTREAM:express-api.service.consul:8080} {
+			flush_interval -1
+		}
+	}
+
+	# ── Static SPA (dist/spa) with client-side routing fallback ───────────
+	handle {
+		root * {$SPA_ROOT:/srv/spa}
+		try_files {path} /index.html
+		file_server
+	}
+}
