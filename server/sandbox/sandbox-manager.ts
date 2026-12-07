@@ -50,7 +50,15 @@ import {
   type ExecFn as FirewallExecFn,
 } from "./egress-firewall";
 import { emitSecurityEvent } from "../lib/security/security-events";
+import {
+  sandboxJobDurationSeconds,
+  sandboxVmLifecycleTotal,
+  setSandboxPoolMetrics,
+} from "../lib/metrics/registry";
+import type { SandboxLifecycleEvent } from "../lib/services/evidence/runtime-event.service";
 
+export type { SandboxLifecycleEvent };
+export type SandboxEventEmitter = (e: SandboxLifecycleEvent) => void;
 // ── Public types ─────────────────────────────────────────────────────────────
 
 export type SandboxJobKind = "repo-ingest" | "code-exec";
@@ -360,6 +368,13 @@ export interface SandboxManagerDeps {
   /** Firewall seam — tests substitute a fake; defaults hit real iptables. */
   firewallExec?: FirewallExecFn;
   firewallExecIp?: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+  /**
+   * Optional lifecycle emitter (R12/R23): invoked synchronously at
+   * created/failed/destroyed points. Must be non-blocking — implementations
+   * enqueue evidence; they never await I/O. Default undefined keeps all
+   * existing callers/tests unchanged.
+   */
+  emitter?: SandboxEventEmitter;
 }
 
 export class SandboxManager {
@@ -367,6 +382,7 @@ export class SandboxManager {
   private readonly resolveFn: ResolveFn;
   private readonly firewallExec?: FirewallExecFn;
   private readonly firewallExecIp?: SandboxManagerDeps["firewallExecIp"];
+  private readonly emitter?: SandboxEventEmitter;
   /** repo-ingest in-flight counts keyed by submitter. */
   private readonly ingestInflight = new Map<string, number>();
 
@@ -390,6 +406,8 @@ export class SandboxManager {
     this.resolveFn = deps.resolveFn ?? defaultResolve;
     this.firewallExec = deps.firewallExec;
     this.firewallExecIp = deps.firewallExecIp;
+    this.emitter = deps.emitter;
+    setSandboxPoolMetrics(this.config.maxConcurrent, 0, 0);
   }
 
   /** Env-driven factory; null when Firecracker isn't configured. */
@@ -423,12 +441,58 @@ export class SandboxManager {
       maxVcpuCount: clamp(process.env.FIRECRACKER_MAX_VCPU, DEFAULT_MAX_VCPU, 1, 64),
       maxMemSizeMib: clamp(process.env.FIRECRACKER_MAX_MEM_MIB, DEFAULT_MAX_MEM_MIB, 128, 262_144),
       egressBridge: process.env.FIRECRACKER_EGRESS_BRIDGE || DEFAULT_EGRESS_BRIDGE,
-    });
+    },
+    undefined,
+    undefined,
+    {
+      // R12/R14: fire-and-forget evidence emission — dynamically imported so
+      // sandbox-manager stays free of queue/Prisma/Bull load-time deps.
+      emitter: (e) => {
+        void import("../lib/services/evidence/evidence-ingest-queue")
+          .then(async ({ enqueueRuntimeEvents }) => {
+            const { normalizeSandboxEvent } = await import(
+              "../lib/services/evidence/runtime-event.service"
+            );
+            enqueueRuntimeEvents([normalizeSandboxEvent(e)]);
+          })
+          .catch(() => undefined);
+      },
+    }
+    );
   }
 
   /** Live concurrency snapshot for /health/capabilities. */
   getConcurrency(): { active: number; max: number } {
     return { active: this.semaphore.inUse(), max: this.config.maxConcurrent };
+  }
+
+  /**
+   * Emit a lifecycle event to the optional evidence emitter and update the
+   * sandbox metrics. Synchronous, never throws, never awaits (R14).
+   */
+  private emitLifecycle(
+    event: SandboxLifecycleEvent["event"],
+    fields: Omit<SandboxLifecycleEvent, "event">
+  ): void {
+    try {
+      sandboxVmLifecycleTotal.inc({ event, kind: fields.jobKind ?? "unknown" });
+    } catch {
+      /* metrics are best-effort */
+    }
+    if (!this.emitter) return;
+    try {
+      this.emitter({ event, ...fields });
+    } catch {
+      /* emitter failures must never break the job path */
+    }
+  }
+
+  /** Redact + bound a failure reason before it enters evidence (R40). */
+  private static redactReason(reason: string): string {
+    return reason
+      .replace(/bearer\s+\S+/gi, "[REDACTED]")
+      .replace(/(api[_-]?key|secret|token|signature|password)["']?\s*[:=]\s*["']?\S+/gi, "$1=[REDACTED]")
+      .slice(0, 256);
   }
 
   /** Run a job inside a fresh microVM. Always tears the VM down. */
@@ -491,6 +555,10 @@ export class SandboxManager {
     const apiSock = join(workDir, "api.sock");
     let proc: SpawnedProcess | null = null;
     let firewallInstalled = false;
+    // Lifecycle observability state (R12/R23).
+    let vmCreated = false;
+    let jobExitCode: number | null = null;
+    let outcome: "success" | "error" | "timeout" = "error";
 
     const fwOpts = {
       ...(this.firewallExec ? { exec: this.firewallExec } : {}),
@@ -594,6 +662,18 @@ export class SandboxManager {
         });
       }
       await client.start();
+      vmCreated = true;
+      this.emitLifecycle("created", {
+        sandboxId: jobId,
+        jobKind: job.kind,
+        vcpuCount,
+        memSizeMib,
+      });
+      setSandboxPoolMetrics(
+        this.config.maxConcurrent,
+        this.semaphore.inUse(),
+        0
+      );
 
       // 3 ── Submit + await the guest-agent job
       const agentBase = `http://${this.config.guestAgent.ip}:${this.config.guestAgent.port}`;
@@ -666,6 +746,8 @@ export class SandboxManager {
               durationMs: Date.now() - started,
               ...(securityEvents.length ? { securityEvents } : {}),
             };
+            jobExitCode = result.exitCode;
+            outcome = result.ok ? "success" : "error";
             break;
           }
         }
@@ -684,6 +766,14 @@ export class SandboxManager {
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      outcome = error instanceof SandboxTimeoutError ? "timeout" : "error";
+      // R12: record the failure as ops truth (redacted, bounded reason).
+      this.emitLifecycle("failed", {
+        sandboxId: jobId,
+        jobKind: job.kind,
+        durationMs: Date.now() - started,
+        failureReason: SandboxManager.redactReason(message),
+      });
       // Availability/quota failures are infrastructure signals, not job
       // results — propagate so callers can degrade distinctly.
       if (error instanceof SandboxTimeoutError || error instanceof SandboxUnavailableError) throw error;
@@ -706,6 +796,30 @@ export class SandboxManager {
       await sleep(TEARDOWN_GRACE_MS);
       await teardown();
       releaseSlot();
+      // R12/R23: VM is gone — record destruction + job duration. Only emit
+      // when the VM actually started (pre-start admission failures emit
+      // "failed" only, never a phantom create/destroy pair).
+      if (vmCreated) {
+        this.emitLifecycle("destroyed", {
+          sandboxId: jobId,
+          jobKind: job.kind,
+          durationMs: Date.now() - started,
+          exitCode: jobExitCode,
+        });
+      }
+      try {
+        sandboxJobDurationSeconds.observe(
+          { kind: job.kind, outcome },
+          (Date.now() - started) / 1000
+        );
+      } catch {
+        /* metrics are best-effort */
+      }
+      setSandboxPoolMetrics(
+        this.config.maxConcurrent,
+        this.semaphore.inUse(),
+        0
+      );
     }
   }
 

@@ -80,4 +80,81 @@ describe('ingestBuildAttestation', () => {
       ingestBuildAttestation({ repository: REPO, commitSha: COMMIT })
     ).rejects.toThrow('at least one of');
   });
+
+  // ── Runtime-observability spec: R2/R4/R7/R39 ──────────────────────────
+
+  it('reports missingArtifacts without rejecting partial attestations (R2)', async () => {
+    const both = await ingestBuildAttestation({
+      repository: `${REPO}-both`,
+      commitSha: 'd'.repeat(40),
+      slsaProvenance: slsa,
+      sbom,
+    });
+    expect(both.missingArtifacts).toEqual([]);
+
+    const onlySlsa = await ingestBuildAttestation({
+      repository: `${REPO}-slsa`,
+      commitSha: 'e'.repeat(40),
+      slsaProvenance: slsa,
+    });
+    expect(onlySlsa.missingArtifacts).toEqual(['sbom']);
+
+    const onlySbom = await ingestBuildAttestation({
+      repository: `${REPO}-sbom`,
+      commitSha: 'f'.repeat(40),
+      sbom,
+    });
+    expect(onlySbom.missingArtifacts).toEqual(['slsaProvenance']);
+  });
+
+  it('rejects oversized payloads with payload_too_large field error (R7)', async () => {
+    await expect(
+      ingestBuildAttestation({
+        repository: REPO,
+        commitSha: COMMIT,
+        sbom: 'x'.repeat(9_000_000),
+      })
+    ).rejects.toMatchObject({
+      name: 'BuildAttestationValidationError',
+      field: 'body',
+      message: expect.stringContaining('payload_too_large'),
+    });
+  });
+
+  it('maps invalid commitSha to a field-level validation error (R7)', async () => {
+    await expect(
+      ingestBuildAttestation({ repository: REPO, commitSha: 'not-a-sha', sbom })
+    ).rejects.toMatchObject({
+      name: 'BuildAttestationValidationError',
+      field: 'commitSha',
+    });
+  });
+
+  it('writes the R4/R39 provenance block on build evidence rows', async () => {
+    const result = await ingestBuildAttestation({
+      repository: `${REPO}-prov`,
+      commitSha: '1'.repeat(40),
+      imageDigest: `sha256:${'2'.repeat(64)}`,
+      slsaProvenance: slsa,
+      sbom,
+      builderId: 'dagger',
+    });
+
+    const evidence = await prismaMock.worldModelEvidence.findMany({
+      where: { projectId: result.projectId },
+    });
+    expect(evidence).toHaveLength(2);
+    for (const row of evidence) {
+      const meta = row.metadata as Record<string, unknown>;
+      expect(meta.sourceSystem).toBe('build-attestation');
+      expect(meta.commitSha).toBe('1'.repeat(40));
+      expect(meta.builderId).toBe('dagger');
+      expect(meta.receivedAt).toBeTruthy();
+      expect(typeof meta.artifactId).toBe('string');
+    }
+    const byType = Object.fromEntries(evidence.map((e) => [e.evidenceType, e]));
+    expect((byType['build-provenance'].metadata as any).standard).toBe('slsa-provenance');
+    expect((byType['sbom'].metadata as any).standard).toBe('sbom');
+    expect((byType['sbom'].metadata as any).format).toBe('spdx');
+  });
 });

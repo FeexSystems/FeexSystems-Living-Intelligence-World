@@ -3,6 +3,7 @@ import { executeOmniCommand } from "../lib/services/omni-command.service";
 import { validateOmniRequest } from "../../shared/orchestration-schema";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
 import { authMiddleware, rateLimit } from "../lib/middleware/auth.middleware";
+import { trackSseConnection } from "../lib/metrics/sse-metrics";
 
 const router = Router();
 
@@ -58,6 +59,11 @@ router.post("/stream", ...omniAuth, async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders?.();
+
+  // R21: SSE connection metrics for the omni-command stream.
+  const sseTracker = trackSseConnection("omni-command");
+  res.on("close", () => sseTracker.onClose("client_close"));
+  res.on("error", () => sseTracker.onError("socket_error"));
 
   const send = (event: string, data: unknown) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);

@@ -70,6 +70,16 @@ const envSchema = z.object({
   ENABLE_ANALYTICS: z.enum(['true', 'false']).optional().default('true'),
   ENABLE_TELEMETRY: z.enum(['true', 'false']).optional().default('true'),
   
+  // Runtime observability (optional — safe defaults when unset; see
+  // app-config.ts `observability` for the accessor).
+  METRICS_BEARER_TOKEN: z.string().optional().describe('Bearer token required on GET /metrics; unset disables the endpoint (503)'),
+  EVIDENCE_MAX_PAYLOAD_BYTES: z.string().optional().describe('Max bytes for evidence ingest payloads (default 8388608)'),
+  INGEST_QUEUE_MAX: z.string().optional().describe('Bounded in-memory evidence ingest queue size (default 1000)'),
+  INGEST_RETRY_MAX: z.string().optional().describe('DB-down retry buffer bound (default 500)'),
+  INGEST_BATCH_SIZE: z.string().optional().describe('Evidence ingest drain batch size (default 50)'),
+  EVENT_SKEW_TOLERANCE_MS: z.string().optional().describe('Runtime-event timestamp skew clamp window (default 300000)'),
+  OPS_PROJECT_REPOSITORY: z.string().optional().describe('Fallback World Model repository for SHA-less runtime events (default feexsystems/feexsystems)'),
+
   // Infrastructure
   FUNCTIONS_EMULATOR: z.enum(['true', 'false']).optional(),
   FUNCTION_TARGET: z.string().optional(),

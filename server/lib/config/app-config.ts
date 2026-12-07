@@ -43,6 +43,19 @@ export const config = {
     worldModelProjectsTtl: Number(process.env.WM_PROJECTS_CACHE_TTL || 300),
   },
 
+  // ─── Runtime Observability ────────────────────────────────────────────
+  // All values are strings in env; parsed here with safe defaults so unset
+  // vars never break startup (R41).
+  observability: {
+    metricsBearerToken: process.env.METRICS_BEARER_TOKEN || '',
+    evidenceMaxPayloadBytes: Number(process.env.EVIDENCE_MAX_PAYLOAD_BYTES) || 8_388_608,
+    ingestQueueMax: Number(process.env.INGEST_QUEUE_MAX) || 1000,
+    ingestRetryMax: Number(process.env.INGEST_RETRY_MAX) || 500,
+    ingestBatchSize: Number(process.env.INGEST_BATCH_SIZE) || 50,
+    eventSkewToleranceMs: Number(process.env.EVENT_SKEW_TOLERANCE_MS) || 300_000,
+    opsProjectRepository: process.env.OPS_PROJECT_REPOSITORY || 'feexsystems/feexsystems',
+  },
+
   // ─── Maintenance ──────────────────────────────────────────────────────
   maintenance: {
     hours: Number(process.env.WORLD_MODEL_MAINTENANCE_HOURS || 0),

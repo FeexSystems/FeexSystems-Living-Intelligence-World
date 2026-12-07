@@ -36,12 +36,13 @@ describe('World Model sub-router mount order', () => {
     expect(JSON.stringify(res.body)).not.toContain('API_ENDPOINT_NOT_FOUND');
   });
 
-  it('reaches the omni-command router (400 validation, not API 404)', async () => {
+  it('reaches the omni-command router (401 from authMiddleware, not API 404)', async () => {
+    // Omni-Command requires auth (per-identity rate budget, self-hosted-security
+    // spec) — a 401 from authMiddleware proves the sub-router was reached.
     const res = await request(app)
       .post('/api/world-model/omni-command')
       .send({})
-      .expect(400);
-    expect(res.body.success).toBe(false);
+      .expect(401);
     expect(JSON.stringify(res.body)).not.toContain('API_ENDPOINT_NOT_FOUND');
   });
 

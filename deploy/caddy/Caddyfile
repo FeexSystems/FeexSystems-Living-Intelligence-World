@@ -58,6 +58,13 @@
 		-Server
 	}
 
+	# ── Prometheus metrics: NEVER exposed at the public edge (R43) ─────────
+	# GET /metrics is the canonical Prometheus target but requires a bearer
+	# token and is scraped only from inside the cluster network (direct alloc
+	# address). The public edge answers 404 so scrapes can't accidentally hit
+	# the SPA fallback or leak metric cardinality.
+	respond /metrics 404
+
 	# ── API reverse proxy → Express 5 ─────────────────────────────────────
 	# flush_interval -1 disables response buffering so SSE streams
 	# (/api/world-model/omni-command/stream, /api/world-model/telemetry/stream)

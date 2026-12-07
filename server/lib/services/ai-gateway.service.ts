@@ -11,11 +11,20 @@
  */
 
 import { GPUStackProvider } from "../../ai/providers/gpustack";
-import { breakerFor } from "../../ai/providers/circuit-breaker";
+import {
+  breakerFor,
+  setCircuitCorrelationId,
+} from "../../ai/providers/circuit-breaker";
 import { isProviderAuthError, providerHttpError } from "../../ai/providers/provider-errors";
 import { usageService } from "./usage.service";
 import { currentRequestScope } from "../middleware/request-context";
 import { emitSecurityEvent } from "../security/security-events";
+import {
+  aiProviderFailoversTotal,
+  providerLabel,
+} from "../metrics/registry";
+import { enqueueRuntimeEvents } from "./evidence/evidence-ingest-queue";
+import { normalizeProviderFailover } from "./evidence/runtime-event.service";
 
 export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
@@ -137,38 +146,59 @@ export class AIGatewayService {
     };
 
     const tryOrder = this.resolveProviderOrder(orders, preferred);
+    const preferredProviderId = tryOrder[0]?.[1];
 
-    for (const [fn, providerId] of tryOrder) {
-      const breaker = breakerFor(providerId);
-      if (!breaker.canExecute()) {
-        console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
-        continue;
-      }
-      try {
-        const out = await this.executeWithRetry(fn, options);
-        breaker.recordSuccess();
-        if (out?.text) {
-          this.recordTokenUsage(out);
-          return out;
+    // R44: stamp the request correlation id onto breaker transitions that
+    // fire synchronously inside this loop, and record a correlated
+    // provider-failover event when the preferred provider's circuit is open
+    // but a lower-priority provider serves the request.
+    setCircuitCorrelationId(options.correlationId);
+    let preferredCircuitBlocked = false;
+    const attemptedProviders: string[] = [];
+    try {
+      for (const [fn, providerId] of tryOrder) {
+        const breaker = breakerFor(providerId);
+        if (!breaker.canExecute()) {
+          console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
+          if (providerId === preferredProviderId) preferredCircuitBlocked = true;
+          continue;
         }
-      } catch (e) {
-        if (isProviderAuthError(e)) {
-          // REQ-SEC-041: 401/403 is a credential fault — open the breaker
-          // immediately (no threshold wait) and emit a security event. The
-          // error message is status-only; the key never appears.
-          breaker.recordAuthFailure();
-          emitSecurityEvent({
-            type: 'provider.auth_failure',
-            resource: providerId,
-            requestId: options.correlationId,
-            detail: { provider: providerId, status: e.status },
-          });
-          console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
-        } else {
-          breaker.recordFailure();
-          console.warn(`[ai-gateway] ${providerId} provider error`, e);
+        attemptedProviders.push(providerId);
+        try {
+          const out = await this.executeWithRetry(fn, options);
+          breaker.recordSuccess();
+          if (out?.text) {
+            this.recordTokenUsage(out);
+            if (
+              preferredCircuitBlocked &&
+              preferredProviderId &&
+              providerId !== preferredProviderId
+            ) {
+              this.recordFailover(preferredProviderId, providerId, attemptedProviders, options.correlationId);
+            }
+            return out;
+          }
+        } catch (e) {
+          if (isProviderAuthError(e)) {
+            // REQ-SEC-041: 401/403 is a credential fault — open the breaker
+            // immediately (no threshold wait) and emit a security event. The
+            // error message is status-only; the key never appears.
+            breaker.recordAuthFailure();
+            emitSecurityEvent({
+              type: 'provider.auth_failure',
+              resource: providerId,
+              requestId: options.correlationId,
+              detail: { provider: providerId, status: e.status },
+            });
+            console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
+          } else {
+            breaker.recordFailure();
+            console.warn(`[ai-gateway] ${providerId} provider error`, e);
+          }
         }
       }
+    } finally {
+      setCircuitCorrelationId(undefined);
     }
 
     return null;
@@ -224,38 +254,88 @@ export class AIGatewayService {
     };
 
     const tryOrder = this.resolveProviderOrder(orders, preferred);
+    const preferredProviderId = tryOrder[0]?.[1];
 
-    for (const [fn, providerId] of tryOrder) {
-      const breaker = breakerFor(providerId);
-      if (!breaker.canExecute()) {
-        console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
-        continue;
-      }
-      try {
-        const out = await this.executeWithRetry(fn, options);
-        breaker.recordSuccess();
-        if (out?.object) {
-          this.recordTokenUsage(out);
-          return out;
+    setCircuitCorrelationId(options.correlationId);
+    let preferredCircuitBlocked = false;
+    const attemptedProviders: string[] = [];
+    try {
+      for (const [fn, providerId] of tryOrder) {
+        const breaker = breakerFor(providerId);
+        if (!breaker.canExecute()) {
+          console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
+          if (providerId === preferredProviderId) preferredCircuitBlocked = true;
+          continue;
         }
-      } catch (e) {
-        if (isProviderAuthError(e)) {
-          breaker.recordAuthFailure();
-          emitSecurityEvent({
-            type: 'provider.auth_failure',
-            resource: providerId,
-            requestId: options.correlationId,
-            detail: { provider: providerId, status: e.status },
-          });
-          console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
-        } else {
-          breaker.recordFailure();
-          console.warn(`[ai-gateway] ${providerId} JSON provider error`, e);
+        attemptedProviders.push(providerId);
+        try {
+          const out = await this.executeWithRetry(fn, options);
+          breaker.recordSuccess();
+          if (out?.object) {
+            this.recordTokenUsage(out);
+            if (
+              preferredCircuitBlocked &&
+              preferredProviderId &&
+              providerId !== preferredProviderId
+            ) {
+              this.recordFailover(preferredProviderId, providerId, attemptedProviders, options.correlationId);
+            }
+            return out;
+          }
+        } catch (e) {
+          if (isProviderAuthError(e)) {
+            breaker.recordAuthFailure();
+            emitSecurityEvent({
+              type: 'provider.auth_failure',
+              resource: providerId,
+              requestId: options.correlationId,
+              detail: { provider: providerId, status: e.status },
+            });
+            console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
+          } else {
+            breaker.recordFailure();
+            console.warn(`[ai-gateway] ${providerId} JSON provider error`, e);
+          }
         }
       }
+    } finally {
+      setCircuitCorrelationId(undefined);
     }
 
     return null;
+  }
+
+  /**
+   * R11/R22/R44: record a provider failover — one `provider-failover`
+   * runtime-event (sharing the request correlationId so it pairs with any
+   * circuit-transition evidence emitted in the same loop) plus the
+   * `ai_provider_failovers_total` counter. Fire-and-forget enqueue only.
+   */
+  private recordFailover(
+    preferredProvider: LlmProviderId,
+    servedBy: LlmProviderId,
+    attemptedProviders: string[],
+    correlationId?: string
+  ): void {
+    try {
+      aiProviderFailoversTotal.inc({
+        preferred_provider: providerLabel(preferredProvider),
+        served_by: providerLabel(servedBy),
+      });
+      enqueueRuntimeEvents(
+        [
+          normalizeProviderFailover({
+            preferredProvider,
+            servedBy,
+            attemptedProviders,
+            ...(correlationId ? { correlationId } : {}),
+          }),
+        ],
+        correlationId ? { correlationId } : {}
+      );
+    } catch {
+      /* observability must never break the response path */
+    }
   }
 
   /**

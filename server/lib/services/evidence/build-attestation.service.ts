@@ -1,6 +1,21 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../database";
+import { config } from "../../config/app-config";
+
+/**
+ * Validation failure carrying the offending field name so routes can map it
+ * to HTTP 400 with a machine-readable `field` (R7).
+ */
+export class BuildAttestationValidationError extends Error {
+  constructor(
+    public readonly field: string,
+    message: string
+  ) {
+    super(message);
+    this.name = "BuildAttestationValidationError";
+  }
+}
 
 /**
  * Build Attestation Evidence Ingestion (Phase 1, Task 1.3)
@@ -53,6 +68,8 @@ export interface BuildAttestationResult {
   commitSha: string;
   artifacts: string[];
   evidenceIds: string[];
+  /** Artifact kinds absent from the payload (R2 — reported, never rejected). */
+  missingArtifacts: Array<"slsaProvenance" | "sbom">;
 }
 
 function key(scope: string, value: string): string {
@@ -107,7 +124,7 @@ function describeSlsa(doc: unknown): { predicateType: string | null } {
   return { predicateType: null };
 }
 
-async function ensureStubProject(projectId: string, repository: string): Promise<void> {
+export async function ensureStubProject(projectId: string, repository: string): Promise<void> {
   const [owner, name] = repository.split("/");
   await prisma.worldModelProject.upsert({
     where: { repository },
@@ -126,8 +143,19 @@ async function ensureStubProject(projectId: string, repository: string): Promise
 export async function ingestBuildAttestation(
   input: BuildAttestationInput
 ): Promise<BuildAttestationResult> {
+  // R7: payload size guard before any hashing/DB work.
+  const payloadBytes = Buffer.byteLength(JSON.stringify(input ?? {}), "utf8");
+  if (payloadBytes > config.observability.evidenceMaxPayloadBytes) {
+    throw new BuildAttestationValidationError(
+      "body",
+      `payload_too_large: ${payloadBytes} bytes exceeds EVIDENCE_MAX_PAYLOAD_BYTES (${config.observability.evidenceMaxPayloadBytes})`
+    );
+  }
   if (!input?.repository || !input?.commitSha) {
-    throw new Error("Build attestation requires repository and commitSha");
+    throw new BuildAttestationValidationError(
+      !input?.repository ? "repository" : "commitSha",
+      "Build attestation requires repository and commitSha"
+    );
   }
   if (
     !input.slsaProvenance &&
@@ -136,13 +164,22 @@ export async function ingestBuildAttestation(
     !input.imageRef &&
     !input.autoresearch
   ) {
-    throw new Error(
+    throw new BuildAttestationValidationError(
+      "body",
       "Build attestation requires at least one of slsaProvenance, sbom, imageDigest, imageRef, autoresearch"
     );
   }
 
   const repository = normalizeRepository(input.repository);
-  const commitSha = normalizeCommitSha(input.commitSha);
+  let commitSha: string;
+  try {
+    commitSha = normalizeCommitSha(input.commitSha);
+  } catch {
+    throw new BuildAttestationValidationError(
+      "commitSha",
+      `Invalid commit SHA: ${input.commitSha}`
+    );
+  }
   const projectId = `github:${repository}`;
   const commitUrl = `https://github.com/${repository}/commit/${commitSha}`;
   const builderId = input.builderId || "dagger";
@@ -151,6 +188,12 @@ export async function ingestBuildAttestation(
 
   const artifacts: string[] = [];
   const evidenceIds: string[] = [];
+  const receivedAt = new Date().toISOString();
+  // R2: report absent attestation kinds instead of rejecting.
+  const missingArtifacts: Array<"slsaProvenance" | "sbom"> = [
+    ...(input.slsaProvenance ? [] : (["slsaProvenance"] as const)),
+    ...(input.sbom ? [] : (["sbom"] as const)),
+  ];
 
   // ── Artifact: container image ──────────────────────────────────────────
   if (input.imageRef || input.imageDigest) {
@@ -219,11 +262,16 @@ export async function ingestBuildAttestation(
         sourceUrl: commitUrl,
         sourceRef: commitSha,
         metadata: {
+          // R4/R39 provenance block — distinguishes build truth from ops truth.
           standard: "slsa-provenance",
           predicateType,
+          format: "in-toto",
           builderId,
+          commitSha,
           imageDigest: input.imageDigest ?? null,
           artifactId,
+          sourceSystem: "build-attestation",
+          receivedAt,
         } as Prisma.InputJsonValue,
       },
       update: { observedAt: new Date() },
@@ -264,11 +312,17 @@ export async function ingestBuildAttestation(
         sourceUrl: commitUrl,
         sourceRef: commitSha,
         metadata: {
+          // R4/R39 provenance block.
+          standard: "sbom",
+          predicateType: null,
           format,
           componentCount,
           builderId,
+          commitSha,
           imageDigest: input.imageDigest ?? null,
           artifactId,
+          sourceSystem: "build-attestation",
+          receivedAt,
         } as Prisma.InputJsonValue,
       },
       update: { observedAt: new Date() },
@@ -330,5 +384,5 @@ export async function ingestBuildAttestation(
     update: {},
   });
 
-  return { projectId, repository, commitSha, artifacts, evidenceIds };
+  return { projectId, repository, commitSha, artifacts, evidenceIds, missingArtifacts };
 }

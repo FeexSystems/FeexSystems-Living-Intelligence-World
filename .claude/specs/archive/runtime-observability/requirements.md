@@ -1,5 +1,8 @@
 # Runtime Observability — Requirements (EARS)
 
+**Status:** done
+**Updated:** 2026-12-07
+
 ## 1. Overview
 
 This specification extends FeexSystems' evidence-backed engineering intelligence platform so that **build provenance** (SBOM + in-toto/SLSA attestations) and **runtime operational truth** (Nomad deployment lifecycle, AI provider circuit-breaker transitions, Firecracker sandbox VM lifecycle) are captured in the Evidence Fabric and surfaced through the `/evidence` experience, backed by a Prometheus-compatible metrics endpoint scraped by Nomad batch jobs.

@@ -124,6 +124,9 @@ export class FeexBuild {
     imageDigest: string,
     evidenceSecret: Secret,
   ): Promise<string> {
+    // Both attestations already flow through unchanged; the server computes
+    // `missingArtifacts` itself (runtime-observability spec §12.7 — zero
+    // Dagger change required for partial attestations).
     const payload = {
       repository,
       commitSha,

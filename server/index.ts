@@ -48,6 +48,12 @@ import bqRemoteRoutes from "./routes/bq-remote";
 import e2bRoutes from "./routes/e2b";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
 import { edgeAuthMiddleware } from "./lib/middleware/edge-auth";
+import { httpMetricsMiddleware } from "./lib/metrics/http-metrics";
+import metricsRoutes from "./routes/metrics";
+import { evidenceIngestQueue } from "./lib/services/evidence/evidence-ingest-queue";
+import { setCircuitEvidenceSink } from "./ai/providers/circuit-breaker";
+import { normalizeCircuitTransition } from "./lib/services/evidence/runtime-event.service";
+import { enqueueRuntimeEvents } from "./lib/services/evidence/evidence-ingest-queue";
 import { monitoringService } from "./lib/monitoring/monitoring.service";
 import { setupSwagger } from "./lib/docs/swagger";
 import { connectDatabase, disconnectDatabase } from "./lib/database";
@@ -154,6 +160,8 @@ export function createServer(): express.Application {
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());
   app.use(requestContext);
+  // R20: HTTP request metrics — in-memory only, never blocks (R26).
+  app.use(httpMetricsMiddleware);
   app.use(requestLogger);
   app.use(apiVersionMiddleware);
   // Edge→API shared-secret gate (REQ-SEC-035): no-op unless
@@ -180,8 +188,16 @@ export function createServer(): express.Application {
   app.get("/health", handleHealthCheck);
   app.get("/health/ready", handleReadinessCheck);
   app.get("/health/live", handleLivenessCheck);
+  // R28: /health/metrics stays the JSON process-health probe; GET /metrics
+  // (mounted below) is the canonical Prometheus exposition target.
   app.get("/health/metrics", handleMetrics);
   app.get("/health/capabilities", handleCapabilitiesCheck);
+
+  // R19/R43: canonical Prometheus endpoint — bearer-auth'd, mounted at the
+  // root (outside /api, outside worldModelRoutes) BEFORE the /api 404
+  // catch-all. Caddy returns 404 for public /metrics; scrapes reach the
+  // alloc directly inside the cluster network.
+  app.use("/metrics", metricsRoutes);
 
   app.use("/api/demo", handleDemo);
   app.use("/api/chat", handleChat);
@@ -358,6 +374,21 @@ export async function startServer() {
     logger.info(`World Model API: http://localhost:${port}/api/world-model/projects`);
     logger.info(`Omni-Command: http://localhost:${port}/api/world-model/omni-command`);
   });
+
+  // Runtime observability workers — started ONLY on the persistent path
+  // (never in createServer()/serverless, mirroring bullQueueWorkers). Both
+  // are wrapped so observability can never block readiness (AGENTS.md #8).
+  try {
+    setCircuitEvidenceSink((transition) => {
+      enqueueRuntimeEvents([normalizeCircuitTransition(transition)]);
+    });
+    evidenceIngestQueue.start();
+  } catch (obsErr) {
+    logger.warn("Runtime observability init skipped", {
+      error: obsErr instanceof Error ? obsErr.message : obsErr,
+    });
+  }
+
   return httpServer;
 }
 
@@ -394,6 +425,7 @@ if (isMainModule()) {
 
   const gracefulShutdown = async () => {
     logger.info("SIGTERM/SIGINT received. Shutting down gracefully...");
+    evidenceIngestQueue.stop();
     await disconnectDatabase();
     await disconnectRedis();
     process.exit(0);

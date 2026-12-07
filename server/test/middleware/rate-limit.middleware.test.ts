@@ -30,6 +30,13 @@ describe('Rate Limit Middleware', () => {
     };
     mockNext = vi.fn();
     vi.clearAllMocks();
+    // ai_request actions additionally check the plan token budget
+    // (REQ-SEC-056) — default to an unlimited, allowed budget.
+    vi.mocked(usageService.checkTokenBudget).mockResolvedValue({
+      allowed: true,
+      currentUsage: 0,
+      limit: null,
+    });
   });
 
   afterEach(() => {

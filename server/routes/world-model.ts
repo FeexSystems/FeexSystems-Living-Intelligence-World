@@ -43,8 +43,14 @@ import {
   NavigatorQueryOptions,
   sanitizeSceneContext,
 } from "../lib/services/navigator-enrichment.service";
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { ingestBuildAttestation } from "../lib/services/evidence/build-attestation.service";
+import { verifyEvidenceSignature } from "../lib/services/evidence/evidence-auth";
+import {
+  runtimeEventsBatchSchema,
+} from "../lib/services/evidence/runtime-event.service";
+import { evidenceIngestQueue } from "../lib/services/evidence/evidence-ingest-queue";
+import {
+  ingestRejectedTotal,
+} from "../lib/metrics/registry";
 import { asyncHandler } from "../lib/utils/async-handler";
 
 const router = Router();
@@ -380,24 +386,87 @@ router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawReques
  * the secret, no user JWT required. Disabled (503) when the secret is unset.
  */
 router.post("/evidence/build-attestation", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
-  const secret = process.env.WORLD_MODEL_EVIDENCE_SECRET;
-  if (!secret) {
+  const auth = verifyEvidenceSignature(req);
+  if (auth === "not_configured") {
+    ingestRejectedTotal.inc({ reason: "not_configured" });
     return res.status(503).json({
       success: false,
       error: "Build evidence ingestion is not configured (WORLD_MODEL_EVIDENCE_SECRET unset)",
     });
   }
-  const signature = req.header("x-feex-evidence-signature") || "";
-  const raw = req.rawBody?.toString("utf8") || JSON.stringify(req.body);
-  const expected = createHmac("sha256", secret).update(raw).digest("hex");
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(signature, "utf8");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  if (auth === "invalid") {
+    ingestRejectedTotal.inc({ reason: "bad_signature" });
     return res.status(401).json({ success: false, error: "Invalid evidence signature" });
   }
-  const result = await ingestBuildAttestation(req.body);
-  res.status(202).json({ success: true, data: result });
+  // Cheap synchronous pre-validation (R7): grossly malformed requests still
+  // get a 400 with a field identifier; deep validation happens in the worker.
+  const body = req.body as { repository?: unknown; commitSha?: unknown } | undefined;
+  if (typeof body?.repository !== "string" || !body.repository.trim()) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid build attestation",
+      field: "repository",
+    });
+  }
+  if (typeof body?.commitSha !== "string" || !body.commitSha.trim()) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid build attestation",
+      field: "commitSha",
+    });
+  }
+  // R14/R34: enqueue only — ingestion is asynchronous and bounded; the
+  // request path never awaits DB writes.
+  const accepted = evidenceIngestQueue.enqueue({
+    kind: "build-attestation",
+    payload: req.body,
+    enqueuedAt: Date.now(),
+  });
+  res.status(202).json({ success: true, data: { accepted, queued: accepted } });
 }, { status: 400, fallbackMessage: "Invalid build attestation" }));
+
+/**
+ * POST /api/world-model/evidence/runtime-event
+ *
+ * Ingests normalized runtime-observability events (Nomad lifecycle,
+ * circuit-breaker transitions/failovers, sandbox VM lifecycle) into the
+ * Evidence Fabric. Same HMAC-SHA256 scheme as build-attestation (R8):
+ * `x-feex-evidence-signature` over the raw body keyed by
+ * WORLD_MODEL_EVIDENCE_SECRET. Batch payload `{ events: RuntimeEvent[] }`,
+ * max 100 events per request. Always responds 202 once queued — ingestion
+ * is fire-and-forget (R14).
+ */
+router.post("/evidence/runtime-event", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
+  const auth = verifyEvidenceSignature(req);
+  if (auth === "not_configured") {
+    ingestRejectedTotal.inc({ reason: "not_configured" });
+    return res.status(503).json({
+      success: false,
+      error: "Runtime evidence ingestion is not configured (WORLD_MODEL_EVIDENCE_SECRET unset)",
+    });
+  }
+  if (auth === "invalid") {
+    ingestRejectedTotal.inc({ reason: "bad_signature" });
+    return res.status(401).json({ success: false, error: "Invalid evidence signature" });
+  }
+  const parsed = runtimeEventsBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid runtime events",
+      issues: parsed.error.issues.slice(0, 10),
+    });
+  }
+  const accepted = evidenceIngestQueue.enqueue({
+    kind: "runtime-events",
+    payload: parsed.data,
+    enqueuedAt: Date.now(),
+  });
+  res.status(202).json({ success: true, data: { accepted, queued: accepted } });
+}, { status: 400, fallbackMessage: "Invalid runtime events" }));
 
 // ── FeexSystems faceted metadata & comparison endpoints (world-models.io inspired) ──
 

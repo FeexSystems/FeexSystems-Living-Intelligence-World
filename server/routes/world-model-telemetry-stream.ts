@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../lib/database";
+import { trackSseConnection } from "../lib/metrics/sse-metrics";
 
 /**
  * Canonical World Model telemetry stream (SSE).
@@ -87,6 +88,9 @@ router.get("/stream", async (req: Request, res: Response) => {
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
 
+  // R21: SSE connection metrics — pure in-memory, never blocks the stream.
+  const sseTracker = trackSseConnection("telemetry");
+
   const sentIds = new Set<string>();
   let closed = false;
 
@@ -152,6 +156,13 @@ router.get("/stream", async (req: Request, res: Response) => {
     closed = true;
     clearInterval(pollTimer);
     clearInterval(heartbeatTimer);
+    sseTracker.onClose("client_close");
+  });
+  res.on("error", () => {
+    closed = true;
+    clearInterval(pollTimer);
+    clearInterval(heartbeatTimer);
+    sseTracker.onError("socket_error");
   });
 });
 

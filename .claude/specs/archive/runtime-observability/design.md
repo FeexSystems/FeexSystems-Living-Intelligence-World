@@ -1,6 +1,9 @@
 # Runtime Observability — Design
 
-Status: draft · Source of truth: `requirements.md` (45 EARS requirements, R1–R45)
+**Status:** done
+**Updated:** 2026-12-07
+
+Source of truth: `requirements.md` (45 EARS requirements, R1–R45)
 
 This document resolves the open questions left by the requirements agent and maps every requirement section to concrete code changes, files, and data shapes grounded in the current codebase.
 
