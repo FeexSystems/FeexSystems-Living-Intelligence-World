@@ -1,5 +1,8 @@
 # Requirements — engineering-process-gates
 
+**Status:** done
+**Updated:** 2026-12-07
+
 ## 1. Overview
 
 This specification codifies lightweight engineering-process gates for this repository: (a) a bridge between ad-hoc "work orders" (phased execution directives used in Claude Code / agent sessions) and the existing KFC spec-driven workflow (`.claude/system-prompts/spec-workflow-starter.md`, specs under `.claude/specs/<feature>/`), (b) a standard Definition-of-Done, (c) phase verification gates for multi-phase work orders, (d) spec-document hygiene rules, and (e) lightweight, automation-where-feasible enforcement.

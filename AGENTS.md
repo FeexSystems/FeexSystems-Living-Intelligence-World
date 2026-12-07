@@ -23,6 +23,28 @@
 8. **Non-Blocking Infrastructure Initialization**: Database and external service connections must never hang the HTTP dev server or readiness checks.
 9. **WebGL & Scrollytelling 60 FPS Safeguards**: Always clamp WebGL canvas pixel ratios with `dpr={[1, 2]}` to protect high-DPI displays from thermal throttling. Register raw GLSL transform plugins in both `vite.config.ts` and `vitest.config.ts`. Telemetry streams must implement resilient procedural fallback loops.
 
+## Engineering Process Gates
+
+Canonical rules: `docs/ENGINEERING-PROCESS-GATES.md`. DoD: `docs/DEFINITION-OF-DONE.md`. Work-order template: `docs/WORK-ORDER-TEMPLATE.md`.
+
+**When a spec is required** — produce `.claude/specs/<feature>/` artifacts (requirements → design → tasks, each approval-gated) BEFORE writing code when a work order:
+
+- modifies **more than 5 files**, OR
+- spans **more than 2 top-level subsystems** (`client/`, `server/`, `shared/`, `prisma/`, `workers/`, `airflow/`, `deploy/`, `terraform/`, `scripts/`, `e2e/`, `packages/`), OR
+- touches **cross-cutting surfaces** regardless of size: `shared/`, `prisma/`, auth/security paths (`firebase.json`, `firestore.rules`, `.githooks/`, `workers/autoresearch/evaluator.py`, auth routes/services).
+
+Exempt: single-file bug fixes, docs-only edits, config tweaks, small refactors — the DoD still applies. If scope grows past a threshold mid-execution, pause and spec first.
+
+**Definition of Done** (canonical text in `docs/DEFINITION-OF-DONE.md`; keep in sync):
+
+- `npm run typecheck` clean; targeted `npx vitest run <files>` green (`npm test` for phase-final); `npm run build` clean for `client/`/`server/` changes; `npm run lint` no new errors.
+- `CHANGELOG.md` updated for user-visible/public-contract changes; relevant `docs/` and spec `tasks.md` synced.
+- Final report separates **verified** outcomes from **environment-bound** ones (live infra, credentials, external services); no commit while locally-verifiable items fail.
+
+**Spec hygiene:** every spec doc carries `**Status:** draft|in-progress|done` + `**Updated:**` under its H1; `tasks.md` is authoritative and updated in the same commit as implementation; parent tasks roll up; completed specs are archived via `git mv` to `.claude/specs/archive/`; spec drift is fixed through KFC sub-agents, never silently.
+
+**Enforcement:** `.githooks/pre-commit` emits an advisory (non-blocking) reminder when a staged change crosses spec thresholds with no `.claude/specs/` artifact. CI lint is a deliberate non-goal.
+
 ## Project Structure
 
 ```text

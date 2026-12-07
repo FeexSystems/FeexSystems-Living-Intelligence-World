@@ -7,6 +7,13 @@
 # workers/autoresearch/evaluator.py is rejected unless the committer
 # explicitly opts in with ALLOW_EVALUATOR_CHANGE=1 (e.g. benchmark metric
 # version bumps reviewed by @FeexSystems per CODEOWNERS).
+#
+# Also emits an ADVISORY (never-blocking) engineering-process-gates
+# reminder when a staged change crosses spec thresholds (>5 files or
+# cross-cutting paths like shared//prisma//auth surfaces) without a
+# .claude/specs/ artifact. Heuristic only — false positives are expected;
+# the warning never aborts the commit. Opt-out: ignore the warning.
+# See docs/ENGINEERING-PROCESS-GATES.md.
 
 set -e
 
@@ -24,4 +31,16 @@ if git diff --cached --name-only | grep -qx "$EVALUATOR"; then
     echo "  To change the evaluator itself: ALLOW_EVALUATOR_CHANGE=1 git commit ..."
     exit 1
   fi
+fi
+
+# --- Advisory: engineering-process gates (non-blocking) ---
+STAGED="$(git diff --cached --name-only || true)"
+COUNT="$(printf '%s\n' "$STAGED" | grep -c . || true)"
+CROSS="$(printf '%s\n' "$STAGED" | grep -E '^(shared/|prisma/|firebase\.json|firestore\.rules|\.githooks/|workers/autoresearch/evaluator\.py)' || true)"
+SPEC="$(printf '%s\n' "$STAGED" | grep -c '^\.claude/specs/' || true)"
+if [ "$SPEC" -eq 0 ] && { [ "$COUNT" -gt 5 ] || [ -n "$CROSS" ]; }; then
+  echo "pre-commit: advisory — this change crosses spec thresholds"
+  echo "  (>5 files or shared//prisma//auth surface) with no .claude/specs/"
+  echo "  artifact staged. See docs/ENGINEERING-PROCESS-GATES.md."
+  echo "  This is a reminder only; the commit is allowed."
 fi

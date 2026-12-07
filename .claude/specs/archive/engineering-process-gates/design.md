@@ -1,5 +1,8 @@
 # Design — engineering-process-gates
 
+**Status:** done
+**Updated:** 2026-12-07
+
 ## 1. Overview
 
 This spec codifies lightweight engineering-process gates around the existing KFC spec workflow. The design is intentionally documentation-first: almost every requirement is satisfied by new or edited Markdown plus one advisory (never-blocking) addition to `.githooks/pre-commit`. No runtime code, no new dependencies, no blocking automation.
