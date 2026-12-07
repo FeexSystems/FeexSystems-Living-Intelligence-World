@@ -1,5 +1,8 @@
 # Design — infra-live-validation
 
+**Status:** done
+**Updated:** 2026-12-07
+
 ## Overview
 
 Five infrastructure artifact families (`.dagger/`, `deploy/nomad/`, `deploy/postgres/`, `server/sandbox/`, `deploy/caddy/`) are validated by a new harness rooted at `scripts/validate/`, plus one gated Vitest live-test file under `server/test/live/`. Every procedure emits a timestamped JSON evidence artifact to `artifacts/validation/<procedure>/<run-id>.json`, exits with a distinct non-zero code per failure category, and reports `SKIP` (exit 0 contribution, prerequisite named) when its prerequisites are absent. A top-level runner (`scripts/validate/run-all.sh`) aggregates all procedures into a single summary report.

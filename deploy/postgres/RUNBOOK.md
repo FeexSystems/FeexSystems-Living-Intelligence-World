@@ -56,6 +56,12 @@ pgbackrest --stanza=feex info   # WAL archive should show continuous coverage
 0 3 * * 0 pgbackrest --stanza=feex --type=full backup
 ```
 
+## Restore drill
+
+`scripts/validate/pg-restore-drill.sh` automates a full backup→scratch-restore→
+verify drill against the `feex` stanza (never touches live PGDATA). See
+`docs/INFRA-LIVE-VALIDATION.md` for prerequisites and env vars.
+
 ## Point-in-time restore dry run
 
 ```bash

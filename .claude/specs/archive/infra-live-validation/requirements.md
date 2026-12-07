@@ -1,5 +1,8 @@
 # Requirements — infra-live-validation
 
+**Status:** done
+**Updated:** 2026-12-07
+
 ## Overview
 
 The "Self-Hosted Production Mining" work order produced five categories of production infrastructure artifacts — the Dagger CI module (`.dagger/`), Nomad job specs (`deploy/nomad/`), PostgreSQL/pgBackRest backup configuration (`deploy/postgres/`), a typed Firecracker microVM sandbox client (`server/sandbox/`), and edge ingress configuration (`deploy/caddy/Caddyfile`) — that have never been executed against live infrastructure. Every artifact was validated only at the level of code review, unit tests with mocks, or CI workflow definition.

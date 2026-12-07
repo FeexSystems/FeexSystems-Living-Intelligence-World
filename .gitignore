@@ -145,6 +145,9 @@ __pycache__/
 # copies in source control are misleading. Keep the directory for local runs.
 artifacts/audit/
 
+# Infra live-validation evidence (per-run reports/logs; regenerated per run)
+artifacts/validation/
+
 !.env.test.example
 
 # AutoResearch ratchet runtime artifacts (regenerated nightly; never source)

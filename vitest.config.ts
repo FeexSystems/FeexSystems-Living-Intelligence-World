@@ -52,7 +52,10 @@ export default defineConfig({
         // `.test.js` copies alongside the `.test.ts` sources; Vitest collected
         // BOTH, so every suite ran (and failed) twice. Test sources are TypeScript
         // only — see the cleanup in the 2026-10-03 audit.
-        '**/*.test.js', '**/*.spec.js'],
+        '**/*.test.js', '**/*.spec.js',
+        // Live infrastructure tests (Firecracker/KVM etc.) run only via
+        // `--project live` / `npm run validate:firecracker` — never in npm test.
+        'server/test/live/**'],
         env: {
           NODE_ENV: 'test',
           DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb',
@@ -86,6 +89,19 @@ export default defineConfig({
         fileParallelism: false,
       },
       cacheDir: path.resolve(dirname, 'node_modules/.vite-storybook')
+    }, {
+      extends: true,
+      test: {
+        name: 'live',
+        environment: 'node',
+        // Gated live-infrastructure tests (Firecracker microVM on /dev/kvm).
+        // Never collected by `npm test` — run via `npm run validate:firecracker`
+        // or `npx vitest --run --project live` with FIRECRACKER_ENABLED=1.
+        include: ['server/test/live/**/*.test.ts'],
+        testTimeout: 180_000,
+        hookTimeout: 60_000,
+      },
+      cacheDir: path.resolve(dirname, 'node_modules/.vite-live')
     }]
   }
 });
