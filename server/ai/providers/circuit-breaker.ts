@@ -64,6 +64,17 @@ export class CircuitBreaker {
     }
   }
 
+  /**
+   * Auth failures (HTTP 401/403) are configuration faults, not transient
+   * outages — open the circuit immediately instead of waiting for the
+   * consecutive-failure threshold (REQ-SEC-041).
+   */
+  recordAuthFailure(): void {
+    this.failures = this.failureThreshold;
+    this.openedAt = Date.now();
+    this.probing = false;
+  }
+
   reset(): void {
     this.failures = 0;
     this.openedAt = 0;

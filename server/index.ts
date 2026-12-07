@@ -47,6 +47,7 @@ import mcpRoutes from "./routes/mcp";
 import bqRemoteRoutes from "./routes/bq-remote";
 import e2bRoutes from "./routes/e2b";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
+import { edgeAuthMiddleware } from "./lib/middleware/edge-auth";
 import { monitoringService } from "./lib/monitoring/monitoring.service";
 import { setupSwagger } from "./lib/docs/swagger";
 import { connectDatabase, disconnectDatabase } from "./lib/database";
@@ -155,6 +156,10 @@ export function createServer(): express.Application {
   app.use(requestContext);
   app.use(requestLogger);
   app.use(apiVersionMiddleware);
+  // Edge→API shared-secret gate (REQ-SEC-035): no-op unless
+  // EDGE_SHARED_SECRET is configured; when set, every /api/* request must
+  // carry the X-Feex-Edge-Auth header injected by Caddy.
+  app.use(edgeAuthMiddleware);
   app.use("/uploads", express.static("uploads"));
 
   // Request-time env enforcement for the Firebase Functions deployment: the

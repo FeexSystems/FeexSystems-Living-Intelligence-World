@@ -98,7 +98,11 @@ function fakeClientFactory(calls: string[]) {
     }) as unknown as FirecrackerClient;
 }
 
-function managerWith(spawnFn: ReturnType<typeof fakeSpawnFactory>, calls: string[]) {
+function managerWith(
+  spawnFn: ReturnType<typeof fakeSpawnFactory>,
+  calls: string[],
+  deps: ConstructorParameters<typeof SandboxManager>[3] = {}
+) {
   return new SandboxManager(
     {
       firecrackerBin: 'firecracker',
@@ -108,7 +112,8 @@ function managerWith(spawnFn: ReturnType<typeof fakeSpawnFactory>, calls: string
       defaultTimeoutMs: 5_000,
     },
     spawnFn as never,
-    fakeClientFactory(calls)
+    fakeClientFactory(calls),
+    deps
   );
 }
 
@@ -128,7 +133,11 @@ describe('SandboxManager', () => {
   it('runs a job end-to-end and tears the VM down', async () => {
     const calls: string[] = [];
     const killSpy = vi.fn();
-    const manager = managerWith(fakeSpawnFactory(killSpy), calls);
+    // Deterministic DNS: the manager resolves allowlist entries at submit
+    // time and pins the IPs for both enforcement layers.
+    const manager = managerWith(fakeSpawnFactory(killSpy), calls, {
+      resolveFn: async () => ['140.82.121.3'],
+    });
 
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       const u = String(url);
@@ -169,12 +178,13 @@ describe('SandboxManager', () => {
     expect(calls).toContain('shutdown');
     expect(killSpy).toHaveBeenCalledWith('SIGKILL');
 
-    // Egress allowlist reached the guest-agent job spec.
+    // Resolved (pinned) IPs reach the guest-agent job spec — both
+    // enforcement layers agree on the same address set.
     const submitCall = fetchMock.mock.calls.find(
       ([u, i]) => String(u).endsWith('/jobs') && (i as RequestInit)?.method === 'POST'
     );
     const body = JSON.parse(String((submitCall?.[1] as RequestInit)?.body));
-    expect(body.egressAllowlist).toEqual(['github.com']);
+    expect(body.egressAllowlist).toEqual(['140.82.121.3']);
     expect(body.command).toEqual(['git', 'clone', 'https://example.com/repo.git']);
   });
 

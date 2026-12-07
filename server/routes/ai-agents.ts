@@ -12,6 +12,7 @@ import "../lib/services/mcp-tool-registry.service";
 import "../lib/services/a2a-mesh.service";
 import { prisma } from "../lib/database";
 import { kfcAgentService } from "../lib/services/kfcAgentService";
+import { rateLimitMiddleware } from "../lib/middleware/rate-limit.middleware";
 import type { KFCExecutionRequest, KFCStreamEvent } from "../../shared/kfc-contracts";
 
 const router = express.Router();
@@ -84,7 +85,7 @@ router.post("/agents", async (req, res) => {
 
 // ─── Tier 1: Execute Analytics Query ───────────────────────────────
 
-router.post("/agents/query", hardQueryRateLimiter, async (req, res) => {
+router.post("/agents/query", hardQueryRateLimiter, rateLimitMiddleware({ action: "ai_request" }), async (req, res) => {
   try {
     const body = z
       .object({
@@ -180,7 +181,7 @@ router.post("/observability/log", async (req, res) => {
   }
 });
 
-router.post("/observability/evaluate", async (req, res) => {
+router.post("/observability/evaluate", rateLimitMiddleware({ action: "ai_request" }), async (req, res) => {
   try {
     const body = z
       .object({
@@ -328,7 +329,7 @@ router.post("/t2/dashboards/:id/render", async (req, res) => {
 
 // ─── KFC Autonomous Agent Spec Pipeline ────────────────────────────
 
-router.post("/kfc/stream", async (req, res) => {
+router.post("/kfc/stream", rateLimitMiddleware({ action: "ai_request" }), async (req, res) => {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",

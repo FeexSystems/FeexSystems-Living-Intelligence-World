@@ -3,12 +3,85 @@ import { logger } from './logging';
 
 let redis: Redis | null = null;
 
+/**
+ * Rate-limit store health, surfaced on /health/capabilities (REQ-SEC-066).
+ * `degraded` flips true when checkRateLimit falls back to the in-memory
+ * fixed-window path; it never flips back within a process lifetime — a
+ * Redis outage is treated as sticky-degraded for observability.
+ */
+export interface RateLimitStoreState {
+  store: 'redis' | 'memory-fallback';
+  degraded: boolean;
+  lastDegradedAt?: string;
+}
+
+let rateLimitStoreState: RateLimitStoreState = { store: 'redis', degraded: false };
+let lastDegradedEventAt = 0;
+const DEGRADED_EVENT_THROTTLE_MS = 60_000;
+
+export function getRateLimitStoreState(): RateLimitStoreState {
+  return { ...rateLimitStoreState };
+}
+
+/** Test hook: reset degraded-store observability state. */
+export function resetRateLimitStoreState(): void {
+  rateLimitStoreState = { store: 'redis', degraded: false };
+  lastDegradedEventAt = 0;
+}
+
+function markRateLimitStoreDegraded(): void {
+  const now = Date.now();
+  rateLimitStoreState = {
+    store: 'memory-fallback',
+    degraded: true,
+    lastDegradedAt: new Date(now).toISOString(),
+  };
+
+  // Throttled security event: at most one ratelimit.store.degraded per
+  // minute per process so a Redis outage doesn't flood the event stream.
+  if (now - lastDegradedEventAt >= DEGRADED_EVENT_THROTTLE_MS) {
+    lastDegradedEventAt = now;
+    void import('./security/security-events')
+      .then(({ emitSecurityEvent }) => {
+        emitSecurityEvent({
+          type: 'ratelimit.store.degraded',
+          resource: 'rate-limit-store',
+          detail: { fallback: 'in-memory-fixed-window' },
+        });
+      })
+      .catch(() => undefined);
+  }
+}
+
+/**
+ * Resolve the Redis connection URL.
+ *
+ * REQ-SEC-043: production injects REDIS_HOST + REDIS_PASSWORD (from
+ * `nomadVar "feex/core/env"`) and NO REDIS_URL, so the localhost default
+ * can never silently apply. An explicit REDIS_URL always wins (local dev,
+ * tests, credentialed `redis://:pass@host` URLs).
+ */
+function resolveRedisUrl(): string {
+  const explicit = process.env['REDIS_URL'];
+  if (explicit) return explicit;
+
+  const host = process.env['REDIS_HOST'];
+  if (host) {
+    const port = process.env['REDIS_PORT'] || '6379';
+    const password = process.env['REDIS_PASSWORD'];
+    const auth = password ? `:${encodeURIComponent(password)}@` : '';
+    return `redis://${auth}${host}:${port}`;
+  }
+
+  return 'redis://localhost:6379';
+}
+
 export function createRedisClient(): Redis {
   if (redis) {
     return redis;
   }
 
-  const redisUrl = process.env['REDIS_URL'] || 'redis://localhost:6379';
+  const redisUrl = resolveRedisUrl();
 
   redis = new Redis(redisUrl, {
     enableReadyCheck: false,
@@ -177,6 +250,12 @@ export class RateLimitService extends CacheService {
         await this.redis.expire(key, windowSeconds);
       }
 
+      // Redis answered — the store is healthy again (degraded flag clears;
+      // the throttled degraded event already recorded the outage window).
+      if (rateLimitStoreState.store === 'memory-fallback') {
+        rateLimitStoreState = { store: 'redis', degraded: false };
+      }
+
       const remaining = Math.max(0, maxRequests - current);
       const resetTime = Date.now() + windowMs;
 
@@ -187,6 +266,7 @@ export class RateLimitService extends CacheService {
       };
     } catch (error) {
       logger.error('Rate limit check error, using in-memory fallback:', error);
+      markRateLimitStoreDegraded();
       return this.checkMemoryFallback(identifier, windowMs, maxRequests);
     }
   }

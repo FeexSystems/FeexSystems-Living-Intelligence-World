@@ -12,6 +12,10 @@
 
 import { GPUStackProvider } from "../../ai/providers/gpustack";
 import { breakerFor } from "../../ai/providers/circuit-breaker";
+import { isProviderAuthError, providerHttpError } from "../../ai/providers/provider-errors";
+import { usageService } from "./usage.service";
+import { currentRequestScope } from "../middleware/request-context";
+import { emitSecurityEvent } from "../security/security-events";
 
 export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
@@ -144,11 +148,26 @@ export class AIGatewayService {
         const out = await this.executeWithRetry(fn, options);
         breaker.recordSuccess();
         if (out?.text) {
+          this.recordTokenUsage(out);
           return out;
         }
       } catch (e) {
-        breaker.recordFailure();
-        console.warn(`[ai-gateway] ${providerId} provider error`, e);
+        if (isProviderAuthError(e)) {
+          // REQ-SEC-041: 401/403 is a credential fault — open the breaker
+          // immediately (no threshold wait) and emit a security event. The
+          // error message is status-only; the key never appears.
+          breaker.recordAuthFailure();
+          emitSecurityEvent({
+            type: 'provider.auth_failure',
+            resource: providerId,
+            requestId: options.correlationId,
+            detail: { provider: providerId, status: e.status },
+          });
+          console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
+        } else {
+          breaker.recordFailure();
+          console.warn(`[ai-gateway] ${providerId} provider error`, e);
+        }
       }
     }
 
@@ -216,11 +235,23 @@ export class AIGatewayService {
         const out = await this.executeWithRetry(fn, options);
         breaker.recordSuccess();
         if (out?.object) {
+          this.recordTokenUsage(out);
           return out;
         }
       } catch (e) {
-        breaker.recordFailure();
-        console.warn(`[ai-gateway] ${providerId} JSON provider error`, e);
+        if (isProviderAuthError(e)) {
+          breaker.recordAuthFailure();
+          emitSecurityEvent({
+            type: 'provider.auth_failure',
+            resource: providerId,
+            requestId: options.correlationId,
+            detail: { provider: providerId, status: e.status },
+          });
+          console.warn(`[ai-gateway] ${providerId} auth failure (HTTP ${e.status}), circuit opened`);
+        } else {
+          breaker.recordFailure();
+          console.warn(`[ai-gateway] ${providerId} JSON provider error`, e);
+        }
       }
     }
 
@@ -283,7 +314,7 @@ export class AIGatewayService {
       }),
     });
     
-    if (!res.ok) throw new Error(`gemini HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError("gemini", res.status);
     const data = await readJson<GeminiResponse>(res);
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     
@@ -326,7 +357,7 @@ export class AIGatewayService {
       }),
     });
     
-    if (!res.ok) throw new Error(`openai HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError("openai", res.status);
     const data = await readJson<OpenAIResponse>(res);
     const text = data?.choices?.[0]?.message?.content;
     
@@ -367,7 +398,7 @@ export class AIGatewayService {
       }),
     });
     
-    if (!res.ok) throw new Error(`gemini HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError("gemini", res.status);
     const data = await readJson<GeminiResponse>(res);
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     
@@ -419,7 +450,7 @@ export class AIGatewayService {
       }),
     });
     
-    if (!res.ok) throw new Error(`openai HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError("openai", res.status);
     const data = await readJson<OpenAIResponse>(res);
     const text = data?.choices?.[0]?.message?.content;
     
@@ -563,7 +594,7 @@ export class AIGatewayService {
       }),
     });
 
-    if (!res.ok) throw new Error(`local HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError("local", res.status);
     const data = await readJson<OpenAIResponse>(res);
     const text = data?.choices?.[0]?.message?.content;
 
@@ -616,6 +647,32 @@ export class AIGatewayService {
     }
   }
 
+  /**
+   * REQ-SEC-055: after a successful provider call, record provider-MEASURED
+   * token usage against the current request's principal (bound by
+   * authMiddleware via AsyncLocalStorage request scope). Unmeasured usage
+   * (`measured === false`) counts nothing — token counts are never fabricated.
+   * Fire-and-forget: accounting must never delay or fail the response.
+   */
+  private recordTokenUsage(resp: {
+    provider: LlmProviderId;
+    model: string;
+    usage?: GatewayUsage;
+  }): void {
+    const usage = resp.usage;
+    if (!usage?.measured || typeof usage.totalTokens !== 'number' || usage.totalTokens <= 0) {
+      return;
+    }
+    const userId = currentRequestScope()?.userId;
+    if (!userId) return;
+    void usageService
+      .recordTokenUsage(userId, usage.totalTokens, {
+        provider: resp.provider,
+        model: resp.model,
+      })
+      .catch(() => undefined);
+  }
+
   /** Bounded retries for transient provider failures. */
   private async executeWithRetry<T>(
     fn: () => Promise<T | null>,
@@ -629,6 +686,11 @@ export class AIGatewayService {
         return await fn();
       } catch (error) {
         lastError = error;
+        // REQ-SEC-041: auth failures are non-retryable — a bad credential
+        // cannot heal within the retry window.
+        if (isProviderAuthError(error)) {
+          throw error;
+        }
         if (attempt < attempts) {
           await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
         }

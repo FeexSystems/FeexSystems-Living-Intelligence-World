@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { checkDatabaseHealth } from '../lib/database';
-import { checkRedisHealth } from '../lib/redis';
+import { checkRedisHealth, getRateLimitStoreState } from '../lib/redis';
+import { probeEgressFirewall, type FirewallStatus } from '../sandbox/egress-firewall';
 
 export async function handleHealthCheck(_req: Request, res: Response) {
   try {
@@ -78,6 +79,69 @@ export async function handleLivenessCheck(_req: Request, res: Response) {
  * a misconfigured persistent deployment. Mounted inside createServer(), so
  * the Cloud Functions `api` export reports its own degraded mode.
  */
+// ── Security capability probes (REQ-SEC-066/071) ─────────────────────────────
+// All probes are cached with a 30s TTL and refreshed fire-and-forget: a
+// request NEVER awaits iptables/GPUStack/Firecracker connectivity, so
+// /health/capabilities (and readiness/liveness) can never hang on infra.
+
+const CAPABILITIES_CACHE_TTL_MS = 30_000;
+
+interface GpustackProbe {
+  reachable: boolean | null; // null = never probed yet
+  authRequired: boolean;
+  checkedAt?: string;
+}
+
+const capsCache: {
+  firewall?: { status: FirewallStatus; at: number };
+  gpustack?: GpustackProbe;
+  firewallInflight: boolean;
+  gpustackInflight: boolean;
+} = { firewallInflight: false, gpustackInflight: false };
+
+function refreshFirewallProbe(): void {
+  if (capsCache.firewallInflight) return;
+  if (capsCache.firewall?.at && Date.now() - capsCache.firewall.at < CAPABILITIES_CACHE_TTL_MS) return;
+  capsCache.firewallInflight = true;
+  void probeEgressFirewall()
+    .catch(() => ({
+      available: false, bridgePresent: false, chainPresent: false,
+      forwardJumpPresent: false, reason: 'probe-error',
+    }) as FirewallStatus)
+    .then((status) => {
+      capsCache.firewall = { status, at: Date.now() };
+    })
+    .finally(() => { capsCache.firewallInflight = false; });
+}
+
+function refreshGpustackProbe(): void {
+  if (capsCache.gpustackInflight) return;
+  const authRequired = Boolean(process.env.GPUSTACK_API_KEY);
+  const base = process.env.GPUSTACK_BASE_URL;
+  if (!base) {
+    capsCache.gpustack = { reachable: null, authRequired };
+    return;
+  }
+  capsCache.gpustackInflight = true;
+  const headers: Record<string, string> = {};
+  if (authRequired) headers.Authorization = `Bearer ${process.env.GPUSTACK_API_KEY}`;
+  void fetch(`${base.replace(/\/$/, '')}/v1/models`, {
+    headers,
+    signal: AbortSignal.timeout(1_500),
+  })
+    .then((res) => {
+      capsCache.gpustack = {
+        reachable: res.ok || res.status === 401 || res.status === 403,
+        authRequired,
+        checkedAt: new Date().toISOString(),
+      };
+    })
+    .catch(() => {
+      capsCache.gpustack = { reachable: false, authRequired, checkedAt: new Date().toISOString() };
+    })
+    .finally(() => { capsCache.gpustackInflight = false; });
+}
+
 export function handleCapabilitiesCheck(_req: Request, res: Response) {
   const isServerless =
     Boolean(process.env.FUNCTION_TARGET) ||
@@ -109,8 +173,45 @@ export function handleCapabilitiesCheck(_req: Request, res: Response) {
     integrations: {
       sentry: { configured: Boolean(process.env.SENTRY_DSN) },
       database: { configured: Boolean(process.env.DATABASE_URL) },
-      redis: { configured: Boolean(process.env.REDIS_URL) },
+      redis: { configured: Boolean(process.env.REDIS_URL || process.env.REDIS_HOST) },
     },
+    // REQ-SEC-066: security subsystem state. Values are cached/async —
+    // never a live probe on the request path (REQ-SEC-071).
+    security: (() => {
+      refreshFirewallProbe();
+      refreshGpustackProbe();
+
+      const sandboxEnabled =
+        process.env.FIRECRACKER_ENABLED === '1' ||
+        Boolean(process.env.FIRECRACKER_KERNEL_IMAGE);
+      const maxConcurrent = Math.min(
+        8,
+        Math.max(1, Number(process.env.FIRECRACKER_MAX_CONCURRENT) || 2)
+      );
+      const firewall = capsCache.firewall?.status;
+
+      const rl = getRateLimitStoreState();
+      return {
+        sandbox: {
+          enabled: sandboxEnabled,
+          // Configured ≠ verified-live; live VMM state is per-job.
+          firecrackerOk: sandboxEnabled && Boolean(process.env.FIRECRACKER_KERNEL_IMAGE),
+          egressFirewallOk: firewall?.available ?? null,
+          concurrent: 0, // in-flight count lives in SandboxManager; reported via logs
+          max: maxConcurrent,
+        },
+        ratelimit: {
+          store: rl.store,
+          degraded: rl.degraded,
+          lastDegradedAt: rl.lastDegradedAt,
+        },
+        gpustack: capsCache.gpustack ?? {
+          reachable: null,
+          authRequired: Boolean(process.env.GPUSTACK_API_KEY),
+        },
+        edgeAuth: { enforced: Boolean(process.env.EDGE_SHARED_SECRET) },
+      };
+    })(),
   });
 }
 

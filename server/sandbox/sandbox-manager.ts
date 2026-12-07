@@ -1,19 +1,26 @@
 /**
- * Sandbox Manager — Firecracker microVM job runner (Phase 3).
+ * Sandbox Manager — Firecracker microVM job runner (Phase 3 + security spec).
  *
  * Orchestrates the full ephemeral-VM lifecycle for untrusted workloads:
  *
- *   spawn firecracker → configure (boot/drives/machine/net/vsock)
+ *   acquire slot → spawn firecracker → configure (boot/drives/machine/net)
  *   → InstanceStart → submit job to the in-guest agent → poll result
- *   → teardown (CtrlAltDel → SIGKILL → socket dir removal)
+ *   → teardown (shutdown → firewall rules → tap → SIGKILL → workdir → release)
  *
  * Isolation contract (Invariant #5):
  * - Every job gets a fresh microVM with an ephemeral rootfs — no host
- *   filesystem, no host network namespace, no host Docker socket.
- * - Egress is allowlist-only and enforced by the guest-side egress proxy
- *   (`egressAllowlist` is passed through to the agent job spec; the proxy
- *   must deny everything not listed).
+ * filesystem, no host network namespace, no host Docker socket.
+ * - `network: "none"` (default): air-gapped — no tap device, no egress at all.
+ * - `network: "filtered"`: dual enforcement — host `SBX_EGRESS` iptables
+ *   chain (authoritative, `server/sandbox/egress-firewall.ts`) AND the
+ *   guest-side egress proxy (`egressAllowlist` in the agent job spec).
  * - Hard timeout: the VM is killed when `timeoutMs` elapses, win or lose.
+ *
+ * Concurrency (REQ-SEC-057/058): an in-process semaphore sized by
+ * `FIRECRACKER_MAX_CONCURRENT` (default 2, clamp 1–8) bounds pending VMs;
+ * `run()` waits up to `FIRECRACKER_QUEUE_WAIT_MS` (default 5000) then throws
+ * SandboxUnavailableError. `repo-ingest` jobs are additionally limited to
+ * one concurrent job per submitter.
  *
  * Non-blocking invariant (#3): `SandboxManager.fromEnv()` returns null when
  * Firecracker isn't configured, and `run()` fails fast with
@@ -22,19 +29,32 @@
  * Guest agent contract (implemented by the sandbox rootfs init):
  *   POST http://<guestIp>:<agentPort>/jobs   { id, command, env, egressAllowlist }
  *   GET  http://<guestIp>:<agentPort>/jobs/:id →
- *        { status: "running"|"completed"|"failed", exitCode?, stdout?, stderr? }
+ *        { status: "running"|"completed"|"failed", exitCode?, stdout?,
+ *          stderr?, denied?: string[] }
  */
 
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { FirecrackerClient } from "./firecracker";
+import {
+  allowJobEgress,
+  assertJobRulesRemoved,
+  denyJobEgress,
+  probeEgressFirewall,
+  type EgressRuleSpec,
+  type ExecFn as FirewallExecFn,
+} from "./egress-firewall";
+import { emitSecurityEvent } from "../lib/security/security-events";
 
 // ── Public types ─────────────────────────────────────────────────────────────
 
 export type SandboxJobKind = "repo-ingest" | "code-exec";
+export type SandboxNetworkMode = "none" | "filtered";
 
 export interface SandboxJob {
   kind: SandboxJobKind;
@@ -43,13 +63,24 @@ export interface SandboxJob {
   /** Guest command argv executed by the in-guest agent. */
   command: string[];
   env?: Record<string, string>;
-  /** Hostnames/IPs the egress proxy may reach; everything else denied. */
+  /**
+   * Hostnames/IPs (optionally `host:port`) the egress layers may reach;
+   * everything else denied. Entries are DNS-resolved at submit time and
+   * pinned for the job lifetime — unresolvable or non-public targets are
+   * rejected (fail closed, REQ-SEC-060).
+   */
   egressAllowlist?: string[];
+  /**
+   * Network mode. `"none"` (default) = air-gapped microVM, no tap device.
+   * `"filtered"` = tap device + host SBX_EGRESS rules + guest proxy allowlist.
+   * Filtered jobs are rejected when the host firewall isn't provisioned.
+   */
+  network?: SandboxNetworkMode;
+  /** Identity used for the repo-ingest per-submitter quota. */
+  submitterId?: string;
   timeoutMs?: number;
   vcpuCount?: number;
   memSizeMib?: number;
-  /** Optional tap device for guest networking; omit for air-gapped jobs. */
-  tapDevice?: string;
 }
 
 export interface SandboxResult {
@@ -60,6 +91,8 @@ export interface SandboxResult {
   stdout: string;
   stderr: string;
   durationMs: number;
+  /** Agent-reported egress denies (defense-in-depth telemetry). */
+  securityEvents?: string[];
   error?: string;
 }
 
@@ -90,12 +123,28 @@ export interface SandboxManagerConfig {
   maxTimeoutMs: number;
   /** Default per-job timeout. */
   defaultTimeoutMs: number;
+  /** In-process concurrency cap (FIRECRACKER_MAX_CONCURRENT, clamp 1–8). */
+  maxConcurrent: number;
+  /** How long run() waits for a free slot before failing (ms). */
+  queueWaitMs: number;
+  /** Upper clamps for caller-supplied VM sizing (REQ-SEC-016/017). */
+  maxVcpuCount: number;
+  maxMemSizeMib: number;
+  /** Linux bridge the tap devices attach to for filtered jobs. */
+  egressBridge: string;
 }
 
 const DEFAULT_MAX_TIMEOUT_MS = 120_000;
 const SOCKET_APPEAR_TIMEOUT_MS = 5_000;
 const AGENT_BOOT_BUDGET_MS = 15_000;
 const TEARDOWN_GRACE_MS = 2_000;
+const DEFAULT_MAX_CONCURRENT = 2;
+const MAX_CONCURRENT_HARD_CAP = 8;
+const DEFAULT_QUEUE_WAIT_MS = 5_000;
+const DEFAULT_MAX_VCPU = 4;
+const DEFAULT_MAX_MEM_MIB = 2048;
+const DEFAULT_EGRESS_BRIDGE = "br-feex-sandbox";
+const TAP_PREFIX = "tap-sbx-";
 
 // ── Injectable process/transport seams (tests substitute fakes) ─────────────
 
@@ -113,19 +162,235 @@ export type SpawnFn = (
 
 export type ClientFactory = (apiSocketPath: string) => FirecrackerClient;
 
+/** DNS resolution seam — returns all A/AAAA addresses for a hostname. */
+export type ResolveFn = (hostname: string) => Promise<string[]>;
+
 const defaultSpawn: SpawnFn = (bin, args, opts) =>
   spawn(bin, args, { stdio: opts.stdio }) as unknown as SpawnedProcess;
 
 const defaultClientFactory: ClientFactory = (sock) => new FirecrackerClient(sock);
 
+const defaultResolve: ResolveFn = async (hostname) => {
+  if (isIP(hostname)) return [hostname];
+  const results = await lookup(hostname, { all: true, verbatim: true });
+  return results.map((r) => r.address);
+};
+
+// ── Egress admission validation (REQ-SEC-060) ────────────────────────────────
+
+const PRIVATE_V4: Array<[number, number]> = [
+  [0x00000000, 8], // 0/8 "this" network
+  [0x0a000000, 8], // 10/8
+  [0xac100000, 12], // 172.16/12
+  [0xc0a80000, 16], // 192.168/16
+  [0x7f000000, 8], // 127/8 loopback
+  [0xa9fe0000, 16], // 169.254/16 link-local + metadata
+  [0x64400000, 10], // 100.64/10 CGNAT
+  [0xe0000000, 4], // 224/4 multicast
+  [0xf0000000, 4], // 240/4 reserved
+];
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
+    const v = Number(p);
+    if (v > 255) return null;
+    n = n * 256 + v;
+  }
+  return n >>> 0;
+}
+
+/** True when the IP literal is public-routable (not private/loopback/etc.). */
+export function isPublicIp(ip: string): boolean {
+  const v4 = ipv4ToInt(ip);
+  if (v4 !== null) {
+    return PRIVATE_V4.every(([base, bits]) => {
+      const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+      return (v4 & mask) !== (base & mask);
+    });
+  }
+  const lower = ip.toLowerCase();
+  if (lower === "::1" || lower === "::") return false;
+  if (lower.startsWith("fc") || lower.startsWith("fd")) return false; // fc00::/7 ULA
+  if (/^fe[89ab]/.test(lower)) return false; // fe80::/10 link-local
+  if (lower.startsWith("ff")) return false; // ff00::/8 multicast
+  if (lower.startsWith("::ffff:")) {
+    const mapped = lower.slice(7);
+    return isPublicIp(mapped.includes(".") ? mapped : mapped);
+  }
+  // IPv6 literals we don't fully parse: allow only global unicast 2000::/3.
+  return /^2[0-9a-f]{3}:/.test(lower) || /^3[0-9a-f]{3}:/.test(lower);
+}
+
+interface ParsedAllowlistEntry {
+  host: string;
+  port?: string;
+}
+
+function parseAllowlistEntry(entry: string): ParsedAllowlistEntry {
+  const trimmed = entry.trim();
+  // Bracketed IPv6 with optional port: [::1]:443
+  const bracket = trimmed.match(/^\[([^\]]+)\](?::(\d+))?$/);
+  if (bracket) return { host: bracket[1]!, port: bracket[2] };
+  // host:port — only when the tail is numeric and there's exactly one colon
+  // (avoids mangling bare IPv6 literals).
+  const idx = trimmed.lastIndexOf(":");
+  if (idx > 0 && trimmed.indexOf(":") === idx && /^\d+$/.test(trimmed.slice(idx + 1))) {
+    return { host: trimmed.slice(0, idx), port: trimmed.slice(idx + 1) };
+  }
+  return { host: trimmed };
+}
+
+interface ResolvedEgress {
+  /** Original allowlist strings for the guest agent. */
+  agentList: string[];
+  /** Pinned IP rules for the host firewall. */
+  rules: EgressRuleSpec[];
+}
+
+async function resolveAllowlist(
+  entries: string[] | undefined,
+  resolve: ResolveFn
+): Promise<ResolvedEgress> {
+  const agentList: string[] = [];
+  const rules: EgressRuleSpec[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of entries ?? []) {
+    const { host, port } = parseAllowlistEntry(raw);
+    if (!host) continue;
+    let ips: string[];
+    try {
+      ips = await resolve(host);
+    } catch {
+      throw new SandboxUnavailableError(
+        `egressAllowlist entry '${raw}' could not be resolved — failing closed`
+      );
+    }
+    if (ips.length === 0) {
+      throw new SandboxUnavailableError(
+        `egressAllowlist entry '${raw}' resolved to no addresses — failing closed`
+      );
+    }
+    for (const ip of ips) {
+      if (!isPublicIp(ip)) {
+        throw new SandboxUnavailableError(
+          `egressAllowlist entry '${raw}' resolves to non-public address ${ip} — denied`
+        );
+      }
+      const key = `${ip}/${port ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rules.push({
+        dst: isIP(ip) === 6 ? `${ip}/128` : `${ip}/32`,
+        protocol: "tcp",
+        ...(port ? { dport: port } : {}),
+      });
+      agentList.push(`${ip}${port ? `:${port}` : ""}`);
+    }
+  }
+  return { agentList, rules };
+}
+
+// ── Concurrency primitives ───────────────────────────────────────────────────
+
+/** Counting semaphore with bounded wait — no unbounded pending VMs. */
+class SlotSemaphore {
+  private readonly free: number[];
+  private readonly waiters: Array<() => void> = [];
+  private checkedOutCount = 0;
+
+  constructor(size: number) {
+    // Slot indices 0..size-1, handed out uniquely so tap-sbx-<slot> names
+    // can never collide between concurrent jobs.
+    this.free = Array.from({ length: size }, (_, i) => size - 1 - i);
+  }
+
+  /**
+   * Acquire a slot index, or null after `waitMs`. FIFO wakeup.
+   */
+  async acquire(waitMs: number): Promise<number | null> {
+    const slot = this.free.pop();
+    if (slot !== undefined) {
+      this.checkedOutCount++;
+      return slot;
+    }
+    return new Promise<number | null>((resolve) => {
+      const timer = setTimeout(() => {
+        const i = this.waiters.indexOf(wake);
+        if (i >= 0) this.waiters.splice(i, 1);
+        resolve(null);
+      }, Math.max(0, waitMs));
+      const wake = () => {
+        clearTimeout(timer);
+        const s = this.free.pop();
+        if (s === undefined) {
+          // Defensive: shouldn't happen — release() only wakes when a
+          // slot is free — but never hand out an invalid slot.
+          resolve(null);
+          return;
+        }
+        this.checkedOutCount++;
+        resolve(s);
+      };
+      this.waiters.push(wake);
+    });
+  }
+
+  release(slot: number): void {
+    this.free.push(slot);
+    this.checkedOutCount--;
+    const next = this.waiters.shift();
+    if (next) next();
+  }
+
+  /** Slots currently checked out (for health/capabilities reporting). */
+  inUse(): number {
+    return this.checkedOutCount;
+  }
+}
+
 // ── Manager ──────────────────────────────────────────────────────────────────
 
+export interface SandboxManagerDeps {
+  resolveFn?: ResolveFn;
+  /** Firewall seam — tests substitute a fake; defaults hit real iptables. */
+  firewallExec?: FirewallExecFn;
+  firewallExecIp?: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+}
+
 export class SandboxManager {
+  private readonly semaphore: SlotSemaphore;
+  private readonly resolveFn: ResolveFn;
+  private readonly firewallExec?: FirewallExecFn;
+  private readonly firewallExecIp?: SandboxManagerDeps["firewallExecIp"];
+  /** repo-ingest in-flight counts keyed by submitter. */
+  private readonly ingestInflight = new Map<string, number>();
+
   constructor(
     private readonly config: SandboxManagerConfig,
     private readonly spawnFn: SpawnFn = defaultSpawn,
-    private readonly clientFactory: ClientFactory = defaultClientFactory
-  ) {}
+    private readonly clientFactory: ClientFactory = defaultClientFactory,
+    deps: SandboxManagerDeps = {}
+  ) {
+    // Default the security knobs so hand-built configs (tests, embedders)
+    // get sane values without going through fromEnv().
+    this.config = {
+      ...config,
+      maxConcurrent: clampInt(config.maxConcurrent, DEFAULT_MAX_CONCURRENT, 1, MAX_CONCURRENT_HARD_CAP),
+      queueWaitMs: clampInt(config.queueWaitMs, DEFAULT_QUEUE_WAIT_MS, 0, 300_000),
+      maxVcpuCount: clampInt(config.maxVcpuCount, DEFAULT_MAX_VCPU, 1, 64),
+      maxMemSizeMib: clampInt(config.maxMemSizeMib, DEFAULT_MAX_MEM_MIB, 128, 262_144),
+      egressBridge: config.egressBridge || DEFAULT_EGRESS_BRIDGE,
+    };
+    this.semaphore = new SlotSemaphore(this.config.maxConcurrent);
+    this.resolveFn = deps.resolveFn ?? defaultResolve;
+    this.firewallExec = deps.firewallExec;
+    this.firewallExecIp = deps.firewallExecIp;
+  }
 
   /** Env-driven factory; null when Firecracker isn't configured. */
   static fromEnv(): SandboxManager | null {
@@ -134,6 +399,11 @@ export class SandboxManager {
     if (!kernel) {
       throw new SandboxUnavailableError("FIRECRACKER_KERNEL_IMAGE is required when FIRECRACKER_ENABLED=1");
     }
+    const clamp = (v: string | undefined, dflt: number, min: number, max: number) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) return dflt;
+      return Math.min(max, Math.max(min, Math.floor(n)));
+    };
     return new SandboxManager({
       firecrackerBin: process.env.FIRECRACKER_BIN || "firecracker",
       kernelImagePath: kernel,
@@ -143,33 +413,127 @@ export class SandboxManager {
       },
       maxTimeoutMs: Number(process.env.FIRECRACKER_MAX_TIMEOUT_MS) || DEFAULT_MAX_TIMEOUT_MS,
       defaultTimeoutMs: Number(process.env.FIRECRACKER_JOB_TIMEOUT_MS) || 30_000,
+      maxConcurrent: clamp(
+        process.env.FIRECRACKER_MAX_CONCURRENT,
+        DEFAULT_MAX_CONCURRENT,
+        1,
+        MAX_CONCURRENT_HARD_CAP
+      ),
+      queueWaitMs: Number(process.env.FIRECRACKER_QUEUE_WAIT_MS) || DEFAULT_QUEUE_WAIT_MS,
+      maxVcpuCount: clamp(process.env.FIRECRACKER_MAX_VCPU, DEFAULT_MAX_VCPU, 1, 64),
+      maxMemSizeMib: clamp(process.env.FIRECRACKER_MAX_MEM_MIB, DEFAULT_MAX_MEM_MIB, 128, 262_144),
+      egressBridge: process.env.FIRECRACKER_EGRESS_BRIDGE || DEFAULT_EGRESS_BRIDGE,
     });
+  }
+
+  /** Live concurrency snapshot for /health/capabilities. */
+  getConcurrency(): { active: number; max: number } {
+    return { active: this.semaphore.inUse(), max: this.config.maxConcurrent };
   }
 
   /** Run a job inside a fresh microVM. Always tears the VM down. */
   async run(job: SandboxJob): Promise<SandboxResult> {
     const started = Date.now();
     const jobId = randomUUID();
+    const network = job.network ?? "none";
     const timeoutMs = Math.min(
       job.timeoutMs ?? this.config.defaultTimeoutMs,
       this.config.maxTimeoutMs
     );
     const deadline = started + timeoutMs;
 
+    // ── Admission validation (before any VM work) ──────────────────────────
     if (!existsSync(job.rootfsPath)) {
       throw new SandboxUnavailableError(`Sandbox rootfs not found: ${job.rootfsPath}`);
     }
+    const vcpuCount = Math.min(job.vcpuCount ?? 1, this.config.maxVcpuCount);
+    const memSizeMib = Math.min(job.memSizeMib ?? 512, this.config.maxMemSizeMib);
+    const resolved = await resolveAllowlist(job.egressAllowlist, this.resolveFn);
+    if (network === "filtered" && resolved.rules.length === 0) {
+      // A filtered job with an empty allowlist is just "none" with extra
+      // steps — still valid, but requires the firewall to be provisioned.
+    }
 
+    // Per-kind quota: repo-ingest ≤ 1 concurrent per submitter (REQ-SEC-058).
+    const submitter = job.submitterId ?? "anonymous";
+    if (job.kind === "repo-ingest") {
+      const current = this.ingestInflight.get(submitter) ?? 0;
+      if (current >= 1) {
+        emitSecurityEvent({
+          type: "sandbox.quota.exceeded",
+          resource: "repo-ingest",
+          detail: { submitter, limit: 1 },
+        });
+        throw new SandboxUnavailableError(
+          `repo-ingest quota exceeded: 1 concurrent job per submitter (${submitter})`
+        );
+      }
+    }
+
+    // ── Concurrency slot ───────────────────────────────────────────────────
+    const slot = await this.semaphore.acquire(this.config.queueWaitMs);
+    if (slot === null) {
+      emitSecurityEvent({
+        type: "sandbox.quota.exceeded",
+        resource: "sandbox-concurrency",
+        detail: { limit: this.config.maxConcurrent, waitedMs: this.config.queueWaitMs },
+      });
+      throw new SandboxUnavailableError(
+        `Sandbox concurrency limit reached (${this.config.maxConcurrent}); queue wait ${this.config.queueWaitMs}ms exceeded`
+      );
+    }
+    if (job.kind === "repo-ingest") {
+      this.ingestInflight.set(submitter, (this.ingestInflight.get(submitter) ?? 0) + 1);
+    }
+
+    const tapDevice = network === "none" ? undefined : `${TAP_PREFIX}${slot}`;
     const workDir = mkdtempSync(join(tmpdir(), `fc-${jobId}-`));
     const apiSock = join(workDir, "api.sock");
     let proc: SpawnedProcess | null = null;
+    let firewallInstalled = false;
+
+    const fwOpts = {
+      ...(this.firewallExec ? { exec: this.firewallExec } : {}),
+      ...(this.firewallExecIp ? { execIp: this.firewallExecIp } : {}),
+    };
 
     const teardown = async () => {
+      // 1 ── Guest-agent unreachable; kill the VMM process.
       try {
         proc?.kill("SIGKILL");
       } catch {
         /* already dead */
       }
+      // 2 ── Host firewall rules tagged for this job (retry once on leak).
+      if (firewallInstalled) {
+        await denyJobEgress(jobId, fwOpts).catch(() => ({ removed: 0 }));
+        let sweep = await assertJobRulesRemoved(jobId, fwOpts).catch(() => ({
+          clean: false,
+          remaining: -1,
+        }));
+        if (!sweep.clean) {
+          // Retry once before declaring a leak.
+          await denyJobEgress(jobId, fwOpts).catch(() => ({ removed: 0 }));
+          sweep = await assertJobRulesRemoved(jobId, fwOpts).catch(() => ({
+            clean: false,
+            remaining: -1,
+          }));
+        }
+        if (!sweep.clean) {
+          emitSecurityEvent({
+            type: "sandbox.teardown.leak",
+            jobId,
+            resource: "iptables-rules",
+            detail: { remaining: sweep.remaining },
+          });
+        }
+      }
+      // 3 ── Tap device (filtered jobs only).
+      if (tapDevice) {
+        const ipDel = this.firewallExecIp ?? defaultIpDel;
+        await ipDel(["link", "del", tapDevice]).catch(() => undefined);
+      }
+      // 4 ── Workdir.
       try {
         rmSync(workDir, { recursive: true, force: true });
       } catch {
@@ -177,7 +541,36 @@ export class SandboxManager {
       }
     };
 
+    const releaseSlot = () => {
+      if (job.kind === "repo-ingest") {
+        const n = (this.ingestInflight.get(submitter) ?? 1) - 1;
+        if (n <= 0) this.ingestInflight.delete(submitter);
+        else this.ingestInflight.set(submitter, n);
+      }
+      this.semaphore.release(slot);
+    };
+
     try {
+      // ── Filtered-network admission: firewall must be provisioned ─────────
+      if (network === "filtered") {
+        const status = await probeEgressFirewall({
+          bridge: this.config.egressBridge,
+          ...fwOpts,
+        });
+        if (!status.available) {
+          throw new SandboxUnavailableError(
+            `network:"filtered" requested but egress firewall unavailable: ${status.reason ?? "unknown"}`
+          );
+        }
+        const allow = await allowJobEgress(jobId, resolved.rules, fwOpts);
+        if (!allow.ok) {
+          throw new SandboxUnavailableError(
+            `failed to install egress allow rules: ${allow.reason ?? "unknown"}`
+          );
+        }
+        firewallInstalled = true;
+      }
+
       // 1 ── Spawn the VMM (API socket only; no network listener of its own)
       proc = this.spawnFn(this.config.firecrackerBin, ["--api-sock", apiSock], { stdio: "ignore" });
       proc.on?.("error", () => { /* surfaced via socket-appear timeout */ });
@@ -193,14 +586,11 @@ export class SandboxManager {
         isRootDevice: true,
         isReadOnly: false, // ephemeral scratch rootfs
       });
-      await client.setMachineConfig({
-        vcpuCount: job.vcpuCount ?? 1,
-        memSizeMib: job.memSizeMib ?? 512,
-      });
-      if (job.tapDevice) {
+      await client.setMachineConfig({ vcpuCount, memSizeMib });
+      if (tapDevice) {
         await client.addNetworkInterface({
           ifaceId: "eth0",
-          hostDevName: job.tapDevice,
+          hostDevName: tapDevice,
         });
       }
       await client.start();
@@ -220,6 +610,12 @@ export class SandboxManager {
         await sleep(200);
       }
       if (!agentUp) {
+        emitSecurityEvent({
+          type: "sandbox.kill",
+          jobId,
+          resource: job.kind,
+          detail: { reason: "agent-unreachable" },
+        });
         throw new SandboxTimeoutError("Guest agent did not become reachable before deadline");
       }
 
@@ -232,14 +628,15 @@ export class SandboxManager {
           kind: job.kind,
           command: job.command,
           env: job.env ?? {},
-          egressAllowlist: job.egressAllowlist ?? [],
+          // Both layers agree on the resolved, pinned IP set.
+          egressAllowlist: resolved.agentList,
         }),
       });
       if (!submit.ok) {
         throw new Error(`Guest agent rejected job: HTTP ${submit.status}`);
       }
 
-      // Poll for completion.
+      // Poll for completion; capture agent-reported egress denies.
       let result: SandboxResult | null = null;
       while (Date.now() < deadline) {
         const res = await fetch(`${agentBase}/jobs/${jobId}`, {
@@ -251,8 +648,14 @@ export class SandboxManager {
             exitCode?: number;
             stdout?: string;
             stderr?: string;
+            denied?: string[];
+            securityEvents?: string[];
           };
           if (data.status === "completed" || data.status === "failed") {
+            const securityEvents = [
+              ...(data.securityEvents ?? []),
+              ...(data.denied ?? []).map((d) => `egress.denied: ${d}`),
+            ];
             result = {
               ok: data.status === "completed" && (data.exitCode ?? 1) === 0,
               jobId,
@@ -261,6 +664,7 @@ export class SandboxManager {
               stdout: data.stdout ?? "",
               stderr: data.stderr ?? "",
               durationMs: Date.now() - started,
+              ...(securityEvents.length ? { securityEvents } : {}),
             };
             break;
           }
@@ -269,12 +673,20 @@ export class SandboxManager {
       }
 
       if (!result) {
+        emitSecurityEvent({
+          type: "sandbox.kill",
+          jobId,
+          resource: job.kind,
+          detail: { reason: "timeout", timeoutMs },
+        });
         throw new SandboxTimeoutError(`Sandbox job exceeded ${timeoutMs}ms — VM killed`);
       }
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (error instanceof SandboxTimeoutError) throw error;
+      // Availability/quota failures are infrastructure signals, not job
+      // results — propagate so callers can degrade distinctly.
+      if (error instanceof SandboxTimeoutError || error instanceof SandboxUnavailableError) throw error;
       return {
         ok: false,
         jobId,
@@ -293,6 +705,7 @@ export class SandboxManager {
       } catch { /* socket may already be gone */ }
       await sleep(TEARDOWN_GRACE_MS);
       await teardown();
+      releaseSlot();
     }
   }
 
@@ -304,6 +717,25 @@ export class SandboxManager {
     }
     throw new SandboxUnavailableError(`Firecracker API socket did not appear: ${path}`);
   }
+}
+
+/** Default `ip link del` used when no execIp seam is injected. */
+const defaultIpDel = (args: string[]) =>
+  new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile("ip", args, { timeout: 10_000 }, (error, stdout, stderr) => {
+      const code =
+        error && typeof (error as { code?: number }).code === "number"
+          ? (error as { code: number }).code
+          : error
+            ? 1
+            : 0;
+      resolve({ code, stdout: String(stdout), stderr: String(stderr) });
+    });
+  });
+
+function clampInt(v: number | undefined, dflt: number, min: number, max: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) return dflt;
+  return Math.min(max, Math.max(min, Math.floor(v)));
 }
 
 function sleep(ms: number): Promise<void> {

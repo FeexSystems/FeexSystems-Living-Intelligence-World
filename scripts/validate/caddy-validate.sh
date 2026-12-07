@@ -8,8 +8,9 @@
 #
 # Prerequisites (either):
 #   - `caddy` binary on PATH, or
-#   - `docker` on PATH (falls back to caddy:2.8-alpine, matching
-#     deploy/nomad/feex-core.nomad.hcl image pin)
+#   - `docker` on PATH (uses ghcr.io/feexsystems/caddy-ratelimit:2.8.4,
+#     the plugin image the Caddyfile requires; built from deploy/caddy/Dockerfile
+#     on first run)
 # Neither -> SKIP (exit 0, skippedReason names "caddy binary or docker").
 #
 # Placeholder env (REQ-CAD-01/03) is always exported to exercise the
@@ -38,14 +39,30 @@ USE_DOCKER=0
 CADDY_BIN=""
 CADDY_VERSION=""
 
+# The Caddyfile uses the `rate_limit` directive from the caddy-ratelimit
+# plugin (deploy/caddy/Dockerfile). Validation therefore requires the
+# custom image/binary — the stock caddy image cannot parse the config.
+RATELIMIT_IMAGE="ghcr.io/feexsystems/caddy-ratelimit:2.8.4"
+
 if command -v caddy >/dev/null 2>&1; then
-  CADDY_BIN="caddy"
-  CADDY_VERSION="$(caddy version 2>&1 | head -1)"
-  ENV_STRATEGY="placeholders"
+  if caddy list-modules 2>/dev/null | grep -qi ratelimit; then
+    CADDY_BIN="caddy"
+    CADDY_VERSION="$(caddy version 2>&1 | head -1)"
+    ENV_STRATEGY="placeholders"
+  else
+    evidence_finish SKIP "caddy binary lacks caddy-ratelimit module (build deploy/caddy/Dockerfile)"
+  fi
 elif command -v docker >/dev/null 2>&1; then
   USE_DOCKER=1
-  CADDY_VERSION="docker:caddy:2.8-alpine"
+  CADDY_VERSION="docker:$RATELIMIT_IMAGE"
   ENV_STRATEGY="placeholders-via-docker"
+  # Ensure the plugin image exists locally; build it if missing.
+  if ! docker image inspect "$RATELIMIT_IMAGE" >/dev/null 2>&1; then
+    echo "[caddy-validate] building $RATELIMIT_IMAGE (first run may take a few minutes)"
+    if ! docker build -f deploy/caddy/Dockerfile -t "$RATELIMIT_IMAGE" deploy/caddy; then
+      evidence_finish SKIP "caddy-ratelimit image unavailable and docker build failed"
+    fi
+  fi
 else
   evidence_finish SKIP "caddy binary or docker"
 fi
@@ -72,7 +89,7 @@ if [ "$USE_DOCKER" -eq 1 ]; then
   MSYS_NO_PATHCONV=1 docker run --rm \
     -v "$(docker_host_path "$CADDYFILE"):/etc/caddy/Caddyfile:ro" \
     -e SITE_DOMAIN -e API_UPSTREAM -e ACME_EMAIL -e SPA_ROOT \
-    caddy:2.8-alpine \
+    "$RATELIMIT_IMAGE" \
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
     > "$EVD_RUN_DIR/$VALIDATE_LOG" 2>&1
 else
@@ -96,7 +113,7 @@ if [ "$USE_DOCKER" -eq 1 ]; then
     -v "$(docker_host_path "$CADDYFILE"):/etc/caddy/Caddyfile:ro" \
     -v "$(docker_host_path "$EVD_RUN_DIR/steps"):/out" \
     -e SITE_DOMAIN -e API_UPSTREAM -e ACME_EMAIL -e SPA_ROOT \
-    caddy:2.8-alpine \
+    "$RATELIMIT_IMAGE" \
     sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty > /out/caddy-adapted.json' \
     > "$EVD_RUN_DIR/$ADAPT_LOG" 2>&1
 else

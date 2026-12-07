@@ -49,7 +49,9 @@ job "feex-core" {
       driver = "docker"
 
       config {
-        image = "caddy:2.8-alpine"
+        # Custom image with the caddy-ratelimit plugin — required by the
+        # `rate_limit` zones in Caddyfile (deploy/caddy/Dockerfile).
+        image = "ghcr.io/feexsystems/caddy-ratelimit:2.8.4"
         args = [
           "caddy", "run",
           "--config", "/etc/caddy/Caddyfile",
@@ -77,7 +79,18 @@ job "feex-core" {
         SITE_DOMAIN  = "feexsystems.codes"
         API_UPSTREAM = "express-api.service.consul:8080"
         SPA_ROOT     = "/srv/spa"
+        # EDGE_SHARED_SECRET + rate-limit budgets come from Nomad Variables.
         # ACME_EMAIL is supplied via Nomad Variables (feex/core/env).
+      }
+
+      # Edge secrets/config (EDGE_SHARED_SECRET, CADDY_RATELIMIT_* budgets).
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/core/caddy" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/env"
+        env         = true
+        change_mode = "restart"
       }
 
       service {
@@ -190,7 +203,24 @@ EOH
 
       config {
         image = "redis:7-alpine"
-        args  = ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+        # REDIS_PASSWORD is injected via the feex/core/redis Nomad Variable
+        # (KEY=VALUE env format, same convention as feex/core/env). The
+        # requirepass value is expanded by the container shell — never
+        # baked into the job spec. If REDIS_PASSWORD is empty, redis runs
+        # unauthenticated (dev only — set it in production, REQ-SEC-043).
+        args = [
+          "sh", "-c",
+          "exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass \"${REDIS_PASSWORD:-}\"",
+        ]
+      }
+
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/core/redis" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/env"
+        env         = true
+        change_mode = "restart"
       }
 
       service {
@@ -231,6 +261,24 @@ EOH
         AIRFLOW__CORE__EXECUTOR        = "LocalExecutor"
         AIRFLOW__CORE__LOAD_EXAMPLES   = "False"
         AIRFLOW__CORE__DAGS_ARE_PAUSED = "False"
+        # Airflow webserver UI/API auth + Fernet encryption key come from
+        # the feex/airflow/env Nomad Variable (REQ-SEC-044):
+        #   AIRFLOW__API__AUTH_BACKENDS
+        #   AIRFLOW__WEBSERVER__AUTHENTICATE (basic_auth / no_auth is NOT
+        #     acceptable in production)
+        #   AIRFLOW__WEBSERVER__SECRET_KEY
+        #   AIRFLOW__WEBSERVER__FERNET_KEY
+        # The webserver port is cluster-internal only — no Caddy handle
+        # reaches port 8085.
+      }
+
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/airflow/env" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/env"
+        env         = true
+        change_mode = "restart"
       }
 
       service {

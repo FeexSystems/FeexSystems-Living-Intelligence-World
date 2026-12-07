@@ -6,6 +6,12 @@
 #   API_UPSTREAM   Express upstream           (default express-api.service.consul:8080)
 #   ACME_EMAIL     Let's Encrypt account email (required for TLS)
 #   SPA_ROOT       directory containing dist/spa (default /srv/spa)
+#   EDGE_SHARED_SECRET  shared secret injected as X-Feex-Edge-Auth on /api/*
+#                       (REQ-SEC-035); Express rejects /api/* without it
+#   CADDY_RATELIMIT_OMNI_EVENTS      zone "omni" event budget (default 10)
+#   CADDY_RATELIMIT_NAVIGATOR_EVENTS zone "navigator" event budget (default 60)
+#   Off-switch: set the event budgets very high (e.g. 1000000) or run the
+#   stock caddy image without the ratelimit plugin (deploy/caddy/README.md).
 
 {
 	email {$ACME_EMAIL:admin@feexsystems.codes}
@@ -16,6 +22,31 @@
 
 {$SITE_DOMAIN:feexsystems.codes} {
 	encode zstd gzip
+
+	# ── Edge rate limiting (caddy-ratelimit plugin, REQ-SEC-050/051/052) ──
+	# Zones count REQUESTS (one SSE stream = one request), keyed on the TCP
+	# peer {remote_host} — Caddy is the outermost hop so this is the real
+	# client IP. Requires the custom plugin image (deploy/caddy/Dockerfile);
+	# the stock caddy image will fail to parse this block.
+	rate_limit {
+		zone omni {
+			match {
+				method POST
+				path /api/world-model/omni-command*
+			}
+			key    {remote_host}
+			events {$CADDY_RATELIMIT_OMNI_EVENTS:10}
+			window 15m
+		}
+		zone navigator {
+			match {
+				path /api/world-model/navigator*
+			}
+			key    {remote_host}
+			events {$CADDY_RATELIMIT_NAVIGATOR_EVENTS:60}
+			window 1m
+		}
+	}
 
 	# ── Security headers (edge equivalent of Helmet) ──────────────────────
 	header {
@@ -37,6 +68,9 @@
 			header_up X-Forwarded-Proto {scheme}
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Real-IP {remote_host}
+			# REQ-SEC-035: proves the request traversed this edge; Express
+			# edge-auth middleware rejects /api/* without it.
+			header_up X-Feex-Edge-Auth {$EDGE_SHARED_SECRET:}
 		}
 	}
 

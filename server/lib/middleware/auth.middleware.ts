@@ -4,6 +4,8 @@ import { verifyFirebaseToken } from '../firebase-admin';
 import { UserService } from '../services/user.service';
 import { RateLimitService } from '../redis';
 import { prisma } from '../database';
+import { bindRequestScopeUser } from './request-context';
+import { emitSecurityEvent } from '../security/security-events';
 
 // Extend Express Request type to include user
 declare global {
@@ -38,6 +40,13 @@ export const authMiddleware = async (
     // Extract token from Authorization header
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      emitSecurityEvent({
+        type: 'auth.failure',
+        sourceIp: req.ip,
+        resource: req.originalUrl || req.path,
+        requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
+        detail: { code: 'MISSING_TOKEN' },
+      });
       res.status(401).json({
         success: false,
         error: {
@@ -76,6 +85,13 @@ export const authMiddleware = async (
     try {
       decodedToken = await verifyFirebaseToken(token);
     } catch {
+      emitSecurityEvent({
+        type: 'auth.failure',
+        sourceIp: req.ip,
+        resource: req.originalUrl || req.path,
+        requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
+        detail: { code: 'INVALID_TOKEN' },
+      });
       res.status(401).json({
         success: false,
         error: {
@@ -110,6 +126,7 @@ export const authMiddleware = async (
 
     // Attach user to request
     req.user = user;
+    bindRequestScopeUser(user.id);
     next();
   } catch (error) {
     res.status(500).json({
@@ -173,6 +190,7 @@ export const optionalAuthenticate = async (
     });
 
     req.user = user;
+    bindRequestScopeUser(user.id);
 
     next();
   } catch {
@@ -284,6 +302,30 @@ function normalizeIp(ip: string | undefined): string {
   return mapped?.[1] ?? ip;
 }
 
+/**
+ * Scopes whose limiter failure must fail CLOSED (HTTP 503) rather than
+ * silently allow the request (REQ-SEC-060). These guard authentication,
+ * paid AI surfaces, the per-identity Omni-Command budget, and webhook-
+ * adjacent paths. Non-security scopes may opt back into fail-open via
+ * `failClosed: false`.
+ */
+const FAIL_CLOSED_SCOPES = new Set([
+  'auth',
+  'ai-services',
+  'omni-user',
+  'password-reset',
+  'webhook',
+]);
+
+/**
+ * REQ-SEC-060 kill-switch: `RATE_LIMIT_FAIL_CLOSED=0` restores the legacy
+ * fail-open behavior for emergency rollback. Default (unset/anything else)
+ * is fail-closed on security scopes.
+ */
+function failClosedEnabled(): boolean {
+  return process.env.RATE_LIMIT_FAIL_CLOSED !== '0';
+}
+
 export const rateLimit = (options: {
   windowMs: number;
   maxRequests: number;
@@ -297,8 +339,20 @@ export const rateLimit = (options: {
   skipSuccessfulRequests?: boolean;
   skipFailedRequests?: boolean;
   message?: string;
+  /**
+   * REQ-SEC-060: when the limiter itself throws (not the Redis-degraded
+   * fallback — that path already degrades to an in-memory window), security
+   * scopes return HTTP 503 `RATE_LIMIT_UNAVAILABLE` instead of `next()`.
+   * Defaults to `true` for FAIL_CLOSED_SCOPES unless `RATE_LIMIT_FAIL_CLOSED=0`.
+   */
+  failClosed?: boolean;
 }) => {
   const scope = options.scope || `${options.windowMs}:${options.maxRequests}`;
+  // RATE_LIMIT_FAIL_CLOSED=0 is a hard kill-switch: it restores the legacy
+  // fail-open path for every scope, including explicit failClosed:true.
+  const failClosed = failClosedEnabled()
+    ? (options.failClosed ?? FAIL_CLOSED_SCOPES.has(scope))
+    : false;
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -330,6 +384,14 @@ export const rateLimit = (options: {
       });
 
       if (!result.allowed) {
+        emitSecurityEvent({
+          type: 'ratelimit.trip',
+          sourceIp: req.ip,
+          identity: req.user?.id,
+          resource: req.originalUrl || req.path,
+          requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
+          detail: { scope, limit: options.maxRequests, key: identity },
+        });
         res.status(429).json({
           success: false,
           error: {
@@ -350,8 +412,36 @@ export const rateLimit = (options: {
 
       next();
     } catch (error) {
-      // On error, allow the request to proceed to avoid blocking users
+      // REQ-SEC-060: security scopes fail CLOSED — a limiter that cannot
+      // evaluate must not silently allow the request through. Non-security
+      // scopes (and the RATE_LIMIT_FAIL_CLOSED=0 rollback) keep the legacy
+      // fail-open behavior for availability.
       console.error('Rate limiting error:', error);
+      emitSecurityEvent({
+        type: 'ratelimit.store.degraded',
+        sourceIp: req.ip,
+        identity: req.user?.id,
+        resource: req.originalUrl || req.path,
+        requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
+        detail: {
+          scope,
+          failClosed,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      });
+      if (failClosed) {
+        res.status(503).json({
+          success: false,
+          error: {
+            type: 'RATE_LIMIT_ERROR',
+            message: 'Rate limiting is temporarily unavailable',
+            code: 'RATE_LIMIT_UNAVAILABLE',
+            timestamp: new Date().toISOString(),
+            requestId: generateRequestId(),
+          },
+        });
+        return;
+      }
       next();
     }
   };

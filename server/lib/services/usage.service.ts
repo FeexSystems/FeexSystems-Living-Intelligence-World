@@ -6,6 +6,8 @@ export interface UsageData {
   userId: string;
   period: string;
   aiRequestsCount: number;
+  /** Provider-measured AI tokens consumed this period (REQ-SEC-055). */
+  aiTokensUsed: bigint;
   deploymentCount: number;
   securityScansCount: number;
   storageUsed: bigint;
@@ -38,7 +40,7 @@ export interface UsageReport {
 
 export interface UsageIncrement {
   userId: string;
-  type: 'ai_request' | 'deployment' | 'security_scan' | 'storage' | 'bandwidth';
+  type: 'ai_request' | 'ai_tokens' | 'deployment' | 'security_scan' | 'storage' | 'bandwidth';
   amount?: number;
   storageBytes?: bigint;
   bandwidthBytes?: bigint;
@@ -65,6 +67,7 @@ export class UsageService {
       userId,
       period: currentPeriod,
       aiRequestsCount: usage?.aiRequestsCount || 0,
+      aiTokensUsed: usage?.aiTokensUsed || BigInt(0),
       deploymentCount: usage?.deploymentCount || 0,
       securityScansCount: usage?.securityScansCount || 0,
       storageUsed: usage?.storageUsed || BigInt(0),
@@ -159,6 +162,10 @@ export class UsageService {
       case 'ai_request':
         incrementData.aiRequestsCount = { increment: increment.amount || 1 };
         break;
+      case 'ai_tokens':
+        // Provider-measured tokens only — callers must never pass estimates.
+        incrementData.aiTokensUsed = { increment: BigInt(Math.max(0, Math.floor(increment.amount || 0))) };
+        break;
       case 'deployment':
         incrementData.deploymentCount = { increment: increment.amount || 1 };
         break;
@@ -190,6 +197,7 @@ export class UsageService {
         userId: increment.userId,
         period,
         aiRequestsCount: increment.type === 'ai_request' ? (increment.amount || 1) : 0,
+        aiTokensUsed: increment.type === 'ai_tokens' ? BigInt(Math.max(0, Math.floor(increment.amount || 0))) : BigInt(0),
         deploymentCount: increment.type === 'deployment' ? (increment.amount || 1) : 0,
         securityScansCount: increment.type === 'security_scan' ? (increment.amount || 1) : 0,
         storageUsed: increment.type === 'storage' ? (increment.storageBytes || BigInt(0)) : BigInt(0),
@@ -284,6 +292,7 @@ export class UsageService {
         userId,
         period,
         aiRequestsCount: usage?.aiRequestsCount || 0,
+        aiTokensUsed: usage?.aiTokensUsed || BigInt(0),
         deploymentCount: usage?.deploymentCount || 0,
         securityScansCount: usage?.securityScansCount || 0,
         storageUsed: usage?.storageUsed || BigInt(0),
@@ -343,6 +352,76 @@ export class UsageService {
         deployments: totalUsers > 0 ? Math.round(totalDeployments / totalUsers) : 0,
         securityScans: totalUsers > 0 ? Math.round(totalSecurityScans / totalUsers) : 0,
       },
+    };
+  }
+
+  /**
+   * Record provider-measured token consumption for an AI gateway call
+   * (REQ-SEC-055). Callers MUST only invoke this when the provider reported
+   * real usage — never with estimates. Fire-and-forget safe: failures are
+   * logged, not thrown.
+   */
+  async recordTokenUsage(
+    userId: string,
+    totalTokens: number,
+    meta?: { provider?: string; model?: string }
+  ): Promise<void> {
+    if (!Number.isFinite(totalTokens) || totalTokens <= 0) return;
+    try {
+      await this.incrementUsage({
+        userId,
+        type: 'ai_tokens',
+        amount: Math.floor(totalTokens),
+      });
+      if (meta?.provider || meta?.model) {
+        // Token usage metadata is observability-only; keep it out of the
+        // canonical counters to avoid schema churn.
+        console.debug('[usage] ai_tokens recorded', {
+          userId,
+          tokens: Math.floor(totalTokens),
+          provider: meta.provider,
+          model: meta.model,
+        });
+      }
+    } catch (error) {
+      console.error('[usage] failed to record ai_tokens:', error);
+    }
+  }
+
+  /**
+   * Pre-flight token budget check (REQ-SEC-056). Plan limits come from the
+   * subscription plan `features` JSON under `aiTokensPerMonth` or
+   * `tokensPerMonth`; absent/non-numeric or -1 means unlimited and is always
+   * allowed. The check compares CURRENT usage only — it cannot predict the
+   * size of the next completion, so enforcement is "stop once the period
+   * budget is exhausted" rather than "estimate + deny".
+   */
+  async checkTokenBudget(
+    userId: string,
+    period?: string
+  ): Promise<{ allowed: boolean; reason?: string; currentUsage: number; limit: number | null }> {
+    const currentPeriod = period || new Date().toISOString().slice(0, 7);
+    const usage = await this.getUserUsage(userId, currentPeriod);
+    const limits = await subscriptionService.getSubscriptionLimits(userId);
+
+    const rawLimit = limits?.['aiTokensPerMonth'] ?? limits?.['tokensPerMonth'];
+    const limit = typeof rawLimit === 'number' && Number.isFinite(rawLimit) ? rawLimit : null;
+
+    // No configured token budget → request-count limits still apply.
+    if (limit === null || limit === -1) {
+      return { allowed: true, currentUsage: Number(usage.aiTokensUsed), limit: null };
+    }
+
+    const currentUsage = Number(usage.aiTokensUsed);
+    if (currentUsage < limit) {
+      return { allowed: true, currentUsage, limit };
+    }
+
+    return {
+      allowed: false,
+      reason: `AI token budget exceeded for ${currentPeriod}. Used: ${currentUsage}, Limit: ${limit}`,
+      currentUsage,
+      limit,
     };
   }
 

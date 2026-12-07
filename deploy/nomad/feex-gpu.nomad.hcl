@@ -59,6 +59,12 @@ job "feex-gpu" {
       }
 
       # GPUStack worker env: model catalog + worker backends (vLLM/SGLang).
+      # REQ-SEC-038: `feex/gpu/env` MUST set GPUSTACK_API_KEY to enable
+      # server-side API-key auth on /v1/models, /v1/chat/completions and
+      # /v1/embeddings. The SAME key must be present in `feex/core/env`
+      # (express-api reads it as GPUSTACK_API_KEY for the Bearer header) —
+      # the two Nomad Variables rotate together (SECRET-ROTATION-GUIDE).
+      # This endpoint is cluster-internal only: no Caddy handle reaches it.
       template {
         data        = <<EOH
 {{ with nomadVar "feex/gpu/env" }}{{ . }}{{ end }}
@@ -110,6 +116,11 @@ EOH
       env {
         # Trained checkpoint — populated by artifact sync in production.
         SONIK_CHECKPOINT = "/models/sonik/checkpoint.pt"
+        # REQ-SEC-042: if the Cog image supports an auth token header,
+        # inject it here via a feex/gpu/child-models Nomad Variable. If the
+        # image cannot enforce auth, this task relies on cluster-internal
+        # network policy only — accepted risk documented in
+        # docs/SECURITY-AUDIT-CHECKLIST.md. Never proxy via Caddy.
       }
 
       service {
@@ -141,6 +152,7 @@ EOH
 
       env {
         FARMPLUG_MODEL = "/models/farmplug/model.joblib"
+        # Same auth posture as 3wm-dsp-sonik (REQ-SEC-042).
       }
 
       service {

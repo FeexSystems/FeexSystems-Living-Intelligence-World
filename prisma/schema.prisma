@@ -384,6 +384,7 @@ model UsageMetrics {
   userId             String   @map("user_id")
   period             String
   aiRequestsCount    Int      @default(0) @map("ai_requests_count")
+  aiTokensUsed       BigInt   @default(0) @map("ai_tokens_used")
   deploymentCount    Int      @default(0) @map("deployment_count")
   securityScansCount Int      @default(0) @map("security_scans_count")
   storageUsed        BigInt   @default(0) @map("storage_used")

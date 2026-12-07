@@ -29,7 +29,9 @@ import {
   isMaintenanceRunning,
 } from "../lib/services/world-model-maintenance.service";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
-import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
+import { authMiddleware, authorize, optionalAuthenticate } from "../lib/middleware/auth.middleware";
+import { rateLimitMiddleware } from "../lib/middleware/rate-limit.middleware";
+import { emitSecurityEvent } from "../lib/security/security-events";
 import { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "../lib/database";
 import {
@@ -108,6 +110,19 @@ async function handleNavigatorQuery(
  */
 const requireAdmin = [authMiddleware, authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN)];
 
+/**
+ * REQ-SEC-054: Navigator spends AI budget. Authenticated users get the
+ * plan-tier `ai_request` budget check (incl. token budget, REQ-SEC-056);
+ * guests stay on the coarse `hardQueryRateLimiter` + Caddy edge zone.
+ */
+const navigatorBudget: import("express").RequestHandler[] = [
+  optionalAuthenticate,
+  (req, res, next) => {
+    if (!req.user) return next();
+    return rateLimitMiddleware({ action: "ai_request" })(req, res, next);
+  },
+];
+
 router.get("/projects", hardQueryRateLimiter, asyncHandler(async (_req, res) => {
   const projects = await getPinnedWorldModelProjects();
   res.json({
@@ -168,7 +183,7 @@ router.get("/temporal/:projectId/events", hardQueryRateLimiter, asyncHandler(asy
   res.json({ success: true, data: events });
 }, { fallbackMessage: "Event listing failed" }));
 
-router.get("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+router.get("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) {
     return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
@@ -178,7 +193,7 @@ router.get("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => 
   res.json({ success: true, data: result });
 }, { fallbackMessage: "Navigator retrieval failed" }));
 
-router.post("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+router.post("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.body?.query || req.body?.q || "").trim();
   if (!q) {
     return res.status(400).json({ success: false, error: "Body field 'query' is required" });
@@ -327,6 +342,16 @@ router.get("/maintenance/status", async (_req: Request, res: Response) => {
 router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
   const raw = req.rawBody?.toString("utf8") || JSON.stringify(req.body);
   if (!verifyGitHubSignature(raw, req.header("x-hub-signature-256"))) {
+    emitSecurityEvent({
+      type: "webhook.signature_rejected",
+      sourceIp: req.ip,
+      resource: "/api/world-model/webhook",
+      detail: {
+        reason: process.env.GITHUB_WEBHOOK_SECRET
+          ? "bad-signature"
+          : "secret-or-signature-missing",
+      },
+    });
     return res.status(401).json({ success: false, error: "Invalid GitHub webhook signature" });
   }
   const payload = req.body;

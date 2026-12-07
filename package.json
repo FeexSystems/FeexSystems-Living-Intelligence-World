@@ -70,6 +70,7 @@
     "validate:firecracker": "bash scripts/validate/firecracker-gate.sh",
     "validate:all": "bash scripts/validate/run-all.sh",
     "env:check": "node scripts/env-check.mjs",
+    "audit:secrets": "node scripts/audit-secrets.mjs",
     "deploy:firebase": "bash scripts/deploy-firebase.sh",
     "deploy:firebase:win": "powershell -ExecutionPolicy Bypass -File scripts/deploy-firebase.ps1",
     "deploy:supabase": "bash scripts/deploy-supabase-functions.sh",

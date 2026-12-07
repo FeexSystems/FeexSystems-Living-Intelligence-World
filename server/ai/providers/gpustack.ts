@@ -22,6 +22,8 @@
  * - Provider-neutral: same result shape as the Gemini/OpenAI gateway legs.
  */
 
+import { isProviderAuthError, providerHttpError } from './provider-errors';
+
 export interface GPUStackConfig {
   baseUrl: string;
   apiKey?: string;
@@ -108,7 +110,7 @@ export class GPUStackProvider {
       headers: this.headers(),
       signal: AbortSignal.timeout(Math.min(this.config.timeoutMs ?? 20_000, 5_000)),
     });
-    if (!res.ok) throw new Error(`gpustack /models HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError('gpustack', res.status);
     const data = await readJson<OpenAIModelsResponse>(res);
     return (data?.data || [])
       .map((m) => m.id)
@@ -136,7 +138,11 @@ export class GPUStackProvider {
           : models[0] ?? null;
       if (id) GPUStackProvider.modelCache.set(cacheKey, { id, at: Date.now() });
       return id;
-    } catch {
+    } catch (error) {
+      // REQ-SEC-041: an auth rejection during model discovery is a credential
+      // fault — surface it so the gateway trips the breaker instead of
+      // silently treating GPUStack as "no usable model".
+      if (isProviderAuthError(error)) throw error;
       return null;
     }
   }
@@ -165,7 +171,7 @@ export class GPUStackProvider {
       }),
     });
 
-    if (!res.ok) throw new Error(`gpustack chat HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError('gpustack', res.status);
     const data = await readJson<OpenAIChatResponse>(res);
     const text = data?.choices?.[0]?.message?.content;
     if (!text) return null;
@@ -195,7 +201,7 @@ export class GPUStackProvider {
       body: JSON.stringify({ model, input: text.slice(0, 8000) }),
     });
 
-    if (!res.ok) throw new Error(`gpustack embeddings HTTP ${res.status}`);
+    if (!res.ok) throw providerHttpError('gpustack', res.status);
     const data = await readJson<OpenAIEmbeddingResponse>(res);
     const vector = data?.data?.[0]?.embedding;
     if (!Array.isArray(vector) || vector.length === 0) return null;
