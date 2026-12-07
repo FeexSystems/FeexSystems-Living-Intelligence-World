@@ -154,3 +154,6 @@ artifacts/validation/
 workers/autoresearch/best_score.json
 workers/autoresearch/history/
 workers/autoresearch/results/
+# Shadow canary candidate configs + active.json pointer (ephemeral, runner-written)
+workers/autoresearch/shadow/*
+!workers/autoresearch/shadow/README.md

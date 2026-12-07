@@ -5,6 +5,7 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 ## [unreleased]
 
 ### Added
+- AutoResearch flywheel (spec `.claude/specs/autoresearch-flywheel/`): `retrieval_config.ts` schema v2 (`recencyDecayHalfLifeDays`, deterministic `reranker`), runner-owned `guardrails.json` + `search_space.json` (pre-commit/CODEOWNERS-guarded), seeded random/grid candidate search, `best_score.json` v2 Pareto frontier, shadow canary via `GET /api/world-model/navigator/shadow` + `shadow/active.json`, A/B promotion rule with auto-rollback, append-only history v2 with per-case attribution, extended Evidence Fabric payload, and Airflow DAG params (`candidates_per_iteration`, `strategy`, `seed`)
 - Initial CHANGELOG creation for the FeexSystems repository
 - `client/features/holokai/` — canonical home for the HoloKai context, robotic core, and world/mission registries (moved out of root `src/`)
 - `LabPhysicsErrorBoundary` — physics ambience failures degrade silently instead of surfacing as character errors

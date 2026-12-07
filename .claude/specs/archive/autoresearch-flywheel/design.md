@@ -1,7 +1,8 @@
 # AutoResearch Flywheel — Design
 
 **Spec:** autoresearch-flywheel
-**Status:** Design draft
+**Status:** done
+**Updated:** 2026-12-07
 **Baseline:** `workers/autoresearch/` ratchet as of current `main`
 **Source of truth:** `requirements.md` (42 EARS requirements, REQ-1 … REQ-42)
 

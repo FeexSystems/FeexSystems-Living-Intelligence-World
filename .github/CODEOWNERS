@@ -6,3 +6,6 @@
 
 * @FeexSystems
 workers/autoresearch/evaluator.py @FeexSystems
+workers/autoresearch/benchmark.json @FeexSystems
+workers/autoresearch/guardrails.json @FeexSystems
+workers/autoresearch/search_space.json @FeexSystems

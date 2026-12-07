@@ -1,7 +1,8 @@
 # AutoResearch Flywheel — Requirements
 
 **Spec:** autoresearch-flywheel
-**Status:** Draft
+**Status:** done
+**Updated:** 2026-12-07
 **Baseline:** `workers/autoresearch/` ratchet as of current `main`
 
 ---

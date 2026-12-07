@@ -1,4 +1,7 @@
 import { Request, Response, Router } from "express";
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   getAllProjectsEvidenceSummary,
   getArtifactContent,
@@ -215,6 +218,112 @@ router.post("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler
   });
   res.json({ success: true, data: result });
 }, { fallbackMessage: "Navigator retrieval failed" }));
+
+// ── AutoResearch shadow canary (REQ-23 … REQ-27) ────────────────────────────
+//
+// GET /api/world-model/navigator/shadow?q=…&limit=…
+//
+// Serves retrieval under a candidate RETRIEVAL_CONFIG materialized by
+// workers/autoresearch/ratchet_runner.py into the gitignored
+// workers/autoresearch/shadow/ directory. The runner writes
+// shadow/active.json → { config_hash, path }; this route resolves it
+// per-request (mtime-cached) and passes it to retrieveWorldHybrid as a
+// request-scoped override — the production config is never touched and the
+// shadow path performs reads only (no writes to canonical data, REQ-27).
+// When no active pointer exists the route returns 404 — it never silently
+// falls back to the incumbent config.
+
+function shadowDir(): string {
+  const override = process.env.AUTORESEARCH_SHADOW_DIR;
+  if (override) return path.resolve(override);
+  return path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../workers/autoresearch/shadow"
+  );
+}
+
+interface ActiveShadow {
+  configHash: string;
+  config: unknown;
+}
+
+// mtime-keyed cache so a runner-updated candidate file is picked up without
+// a server restart, while steady-state requests skip re-parsing.
+const shadowConfigCache = new Map<string, { mtimeMs: number; config: unknown }>();
+
+function loadActiveShadowConfig(): ActiveShadow | null {
+  const dir = shadowDir();
+  let pointer: { config_hash?: unknown; path?: unknown };
+  try {
+    pointer = JSON.parse(readFileSync(path.join(dir, "active.json"), "utf-8"));
+  } catch {
+    return null; // no active shadow config — route answers 404
+  }
+  const configHash = String(pointer?.config_hash || "").trim();
+  if (!configHash) return null;
+  // Only the basename is honored — the pointer can never escape shadowDir.
+  const fileName = path.basename(String(pointer?.path || ""));
+  const expected = `${configHash.replace(/:/g, "_")}.json`;
+  const resolved = path.join(dir, fileName || expected);
+  if (path.dirname(resolved) !== dir) return null;
+
+  let stat;
+  try {
+    stat = statSync(resolved);
+  } catch {
+    return null;
+  }
+  const cached = shadowConfigCache.get(configHash);
+  if (cached && cached.mtimeMs === stat.mtimeMs) {
+    return { configHash, config: cached.config };
+  }
+  try {
+    const config = JSON.parse(readFileSync(resolved, "utf-8"));
+    shadowConfigCache.set(configHash, { mtimeMs: stat.mtimeMs, config });
+    return { configHash, config };
+  } catch {
+    return null;
+  }
+}
+
+router.get("/navigator/shadow", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (!q) {
+    return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
+  }
+  const active = loadActiveShadowConfig();
+  if (!active) {
+    return res.status(404).json({
+      success: false,
+      error: "No active shadow retrieval config",
+    });
+  }
+  const limit = parseLimit(req.query.limit, 12);
+  const started = Date.now();
+  // Read-only path: identical reads to /navigator plus the config override.
+  const result = await retrieveWorldHybrid(
+    q,
+    limit,
+    active.config as Parameters<typeof retrieveWorldHybrid>[2]
+  );
+  const latencyMs = Date.now() - started;
+  const entityCount =
+    (result.projects?.length || 0) +
+    (result.technologies?.length || 0) +
+    (result.artifacts?.length || 0);
+  // Structured shadow-request log (design §6.4 layer 2 / REQ-26 groundwork).
+  console.log(JSON.stringify({
+    event: "navigator_shadow",
+    mode: "shadow",
+    config_hash: active.configHash,
+    latency_ms: latencyMs,
+    entity_count: entityCount,
+  }));
+  res.json({
+    success: true,
+    data: { ...result, shadow: { config_hash: active.configHash } },
+  });
+}, { fallbackMessage: "Shadow retrieval failed" }));
 
 /**
  * GET /api/world-model/providers/status
