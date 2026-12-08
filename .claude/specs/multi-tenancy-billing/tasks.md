@@ -1,5 +1,8 @@
 # Tasks — multi-tenancy-billing
 
+**Status:** in-progress (code-complete phases 0-1 partial, 2.12 types; migration application, backfill, and final verification environment-bound)
+**Updated:** 2026-12-08
+
 **Spec:** `.claude/specs/multi-tenancy-billing/requirements.md` (61 EARS requirements)
 **Design:** `.claude/specs/multi-tenancy-billing/design.md`
 **Migration safety rule:** every phase must leave the system deployable and legacy-uid tenants fully functional. Phase ordering is strictly additive → backfill → enforce; no task may make a column `NOT NULL` or disable the legacy fallback before its checkpoint passes.

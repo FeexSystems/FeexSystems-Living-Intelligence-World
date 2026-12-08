@@ -48,7 +48,8 @@ declare global {
 }
 
 /** Set false to refuse legacy uid scoping once the backfill has run. */
-export const ALLOW_LEGACY_UID = false;
+export // Phase 0.1: allow legacy UID resolution during backfill window
+const ALLOW_LEGACY_UID = true;
 
 /**
  * Resolve `req.tenantKey` for an authenticated request.

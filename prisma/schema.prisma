@@ -127,6 +127,7 @@ model Plan {
 model Subscription {
   id                 String             @id @default(cuid())
   userId             String             @map("user_id")
+  tenantKey          String?            @map("tenant_key")
   planId             String             @map("plan_id")
   status             SubscriptionStatus
   currentPeriodStart DateTime           @map("current_period_start")
@@ -143,6 +144,7 @@ model Subscription {
   plan Plan @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([userId])
+  @@index([tenantKey])
   @@index([planId])
   @@index([status])
   @@map("subscriptions")
@@ -151,6 +153,7 @@ model Subscription {
 model AIRequest {
   id             String        @id @default(cuid())
   userId         String        @map("user_id")
+  tenantKey      String?       @map("tenant_key")
   serviceId      String        @map("service_id")
   inputData      Json          @map("input_data")
   outputData     Json?         @map("output_data")
@@ -164,6 +167,7 @@ model AIRequest {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tenantKey])
   @@index([status])
   @@index([createdAt])
   @@map("ai_requests")
@@ -172,6 +176,7 @@ model AIRequest {
 model Repository {
   id                   String      @id @default(cuid())
   userId               String      @map("user_id")
+  tenantKey            String?     @map("tenant_key")
   provider             GitProvider
   repoUrl              String      @map("repo_url")
   branch               String      @default("main")
@@ -186,12 +191,14 @@ model Repository {
   marketingProducts MarketingProduct[]
 
   @@index([userId])
+  @@index([tenantKey])
   @@map("repositories")
 }
 
 model Pipeline {
   id           String         @id @default(cuid())
   repositoryId String         @map("repository_id")
+  tenantKey    String?        @map("tenant_key")
   name         String
   stages       Json
   triggers     Json
@@ -204,6 +211,7 @@ model Pipeline {
   deployments Deployment[]
 
   @@index([repositoryId])
+  @@index([tenantKey])
   @@map("pipelines")
 }
 
