@@ -1,17 +1,21 @@
 import { PrismaClient } from '@prisma/client';
 import { logger } from './logging';
+import { createTenantExtension } from './tenant/prisma-tenant-extension';
 
 declare global {
   var __prisma: PrismaClient | undefined;
 }
 
 // Prevent multiple instances of Prisma Client in development
-const prisma = globalThis.__prisma || new PrismaClient({
+const basePrisma = globalThis.__prisma || new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 });
 
+// Apply tenant extension for multi-tenancy query scoping
+const prisma = basePrisma.$extends(createTenantExtension()) as unknown as PrismaClient;
+
 if (process.env.NODE_ENV === 'development') {
-  globalThis.__prisma = prisma;
+  globalThis.__prisma = basePrisma;
 }
 
 export { prisma, prisma as db };

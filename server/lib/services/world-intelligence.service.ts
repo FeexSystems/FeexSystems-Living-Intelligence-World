@@ -9,6 +9,8 @@
 
 import { randomUUID } from 'crypto';
 import { prisma } from '../database';
+import { getCurrentTenantKey } from '../tenant/als-context';
+import { evidenceWhereForTenant } from '../evidence/evidence-acl';
 import { aiGateway } from './ai-gateway.service';
 import {
   buildDeterministicInterpretation,
@@ -40,9 +42,15 @@ export class WorldIntelligenceService {
       throw new WorldIntelligenceError('World Model project not found', 'PROJECT_NOT_FOUND', 404);
     }
 
+    const tenantKey = getCurrentTenantKey();
+    const evidenceAcl = evidenceWhereForTenant(tenantKey);
+
     const [evidence, artifactCount, relationshipCount] = await Promise.all([
       prisma.worldModelEvidence.findMany({
-        where: { projectId },
+        where: {
+          projectId,
+          AND: [evidenceAcl],
+        },
         orderBy: { observedAt: 'desc' },
         take: 50,
       }),
