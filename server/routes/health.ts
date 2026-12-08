@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
-import { checkDatabaseHealth } from '../lib/database';
-import { checkRedisHealth, getRateLimitStoreState } from '../lib/redis';
+import { checkDatabaseHealth, getPostgresReplicationInfo } from '../lib/database';
+import { checkRedisHealth, getRateLimitStoreState, getRedisMode } from '../lib/redis';
 import { probeEgressFirewall, type FirewallStatus } from '../sandbox/egress-firewall';
+import { getGpuTierState, getLastScalerReplicaCount, type GpuTierState } from '../lib/services/gpu-tier.service';
+import { getFanoutStatus, isFanoutEnabled } from '../lib/world-model/world-model-event-bus';
 
 export async function handleHealthCheck(_req: Request, res: Response) {
   try {
@@ -37,27 +39,147 @@ export async function handleHealthCheck(_req: Request, res: Response) {
   }
 }
 
-export async function handleReadinessCheck(_req: Request, res: Response) {
+// ── /health/ready dependency model (scale-resilience §7, req. 51–52) ────────
+//
+// Every dependency probe is wrapped in a 2 s Promise.race so a hung
+// dependency can never stall the readiness endpoint (req. 52).
+// Readiness semantics (design §7 decision):
+//   ready      — all required dependencies healthy
+//   degraded   — serving, but ≥1 dependency degraded (HTTP 200 — prevents
+//                Nomad flapping during sub-minute failovers, req. 38)
+//   not_ready  — a hard dependency is down (HTTP 503)
+//   ?strict=1  — degraded also returns 503 for operator strict checks.
+//
+// Hard dependencies: postgres writable path + redis master.
+// Soft (degraded-only): gpustack tier, telemetry fan-out.
+
+const READINESS_PROBE_TIMEOUT_MS = 2_000;
+/** Redis unreachable for longer than this → unhealthy (req. 38). */
+const REDIS_FAILOVER_GRACE_MS = 10_000;
+
+let redisFirstFailureAt: number | null = null;
+
+function withTimeout<T>(p: Promise<T>, fallback: T): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), READINESS_PROBE_TIMEOUT_MS)),
+  ]);
+}
+
+type DepStatus = 'healthy' | 'degraded' | 'unhealthy';
+
+interface ReadinessDependencies {
+  postgres: { status: DepStatus; role: string; replica_lag_seconds: number | null };
+  redis: { status: DepStatus; mode: string; failover: boolean };
+  gpustack: { status: DepStatus; state: GpuTierState | 'unknown'; replicas: number | null };
+  telemetry_fanout: { status: 'pubsub' | 'poll_only' | 'down' };
+}
+
+async function probePostgres(): Promise<ReadinessDependencies['postgres']> {
+  const unhealthyDb = { status: 'unhealthy', timestamp: new Date().toISOString() };
+  const [health, repl] = await Promise.all([
+    withTimeout(checkDatabaseHealth(), unhealthyDb),
+    withTimeout(getPostgresReplicationInfo(), null),
+  ]);
+  if (health.status !== 'healthy') {
+    return { status: 'unhealthy', role: 'unknown', replica_lag_seconds: null };
+  }
+  const role = repl?.role ?? 'unknown';
+  // A replica-only connection has no writable path → degraded, not ready.
+  const status: DepStatus = role === 'replica' ? 'degraded' : 'healthy';
+  return { status, role, replica_lag_seconds: repl?.replicaLagSeconds ?? null };
+}
+
+async function probeRedis(redisHealthy: boolean): Promise<ReadinessDependencies['redis']> {
+  const mode = getRedisMode();
+  if (redisHealthy) {
+    redisFirstFailureAt = null;
+    return { status: 'healthy', mode, failover: false };
+  }
+  // Sentinel failover window: report degraded until the master has been
+  // unreachable >10 s (req. 38), then unhealthy.
+  const now = Date.now();
+  if (redisFirstFailureAt === null) redisFirstFailureAt = now;
+  const downFor = now - redisFirstFailureAt;
+  const failover = mode === 'sentinel' && downFor <= REDIS_FAILOVER_GRACE_MS;
+  return {
+    status: downFor > REDIS_FAILOVER_GRACE_MS ? 'unhealthy' : 'degraded',
+    mode,
+    failover,
+  };
+}
+
+async function probeGpustack(): Promise<ReadinessDependencies['gpustack']> {
+  const [state, replicas] = await Promise.all([
+    withTimeout(getGpuTierState(), 'unknown' as GpuTierState),
+    withTimeout(getLastScalerReplicaCount(), null),
+  ]);
+  const status: DepStatus =
+    state === 'healthy' || state === 'unknown' ? 'healthy'
+    : state === 'unreachable' ? 'unhealthy'
+    : 'degraded'; // warming | scaled_to_zero — degraded-but-ready (req. 14)
+  return { status, state, replicas };
+}
+
+function probeTelemetryFanout(redisHealthy: boolean): ReadinessDependencies['telemetry_fanout'] {
+  const fanout = getFanoutStatus();
+  if (fanout === 'pubsub') return { status: 'pubsub' };
+  if (fanout === 'down') return { status: 'down' };
+  // 'poll_only' (flag off or subscriber error) — 'down' only when Redis is
+  // hard-down too, since the poll path also needs Redis-adjacent health.
+  return { status: !redisHealthy && fanout === 'poll_only' ? 'down' : 'poll_only' };
+}
+
+/** Test hook: reset the redis failover-window tracker. */
+export function resetReadinessStateForTests(): void {
+  redisFirstFailureAt = null;
+}
+
+export async function handleReadinessCheck(req: Request, res: Response) {
   try {
+    const strict = req.query.strict === '1';
+
+    const unhealthyDep = { status: 'unhealthy', timestamp: new Date().toISOString() };
     const [dbHealth, redisHealth] = await Promise.all([
-      checkDatabaseHealth(),
-      checkRedisHealth()
+      withTimeout(checkDatabaseHealth(), unhealthyDep),
+      withTimeout(checkRedisHealth(), unhealthyDep),
     ]);
 
-    const isReady = dbHealth.status === 'healthy' && redisHealth.status === 'healthy';
+    const dependencies: ReadinessDependencies = {
+      postgres: await probePostgres(),
+      redis: await probeRedis(redisHealth.status === 'healthy'),
+      gpustack: await probeGpustack(),
+      telemetry_fanout: probeTelemetryFanout(redisHealth.status === 'healthy'),
+    };
 
-    if (isReady) {
-      res.status(200).json({ status: 'ready', timestamp: new Date().toISOString() });
-    } else {
-      res.status(503).json({
-        status: 'not ready',
-        timestamp: new Date().toISOString(),
-        services: { database: dbHealth, redis: redisHealth }
-      });
-    }
+    // Hard-fail rules: postgres unreachable, replica-only (no writable
+    // path), or redis master unreachable beyond the failover grace.
+    const hardFail =
+      dependencies.postgres.status === 'unhealthy' ||
+      dependencies.redis.status === 'unhealthy';
+    const anyDegraded =
+      dependencies.postgres.status === 'degraded' ||
+      dependencies.redis.status === 'degraded' ||
+      dependencies.gpustack.status !== 'healthy' ||
+      // Fan-out only degrades readiness when the feature is actually on;
+      // REDIS_FANOUT=off (default) means poll-only is the intended mode.
+      (isFanoutEnabled() && dependencies.telemetry_fanout.status !== 'pubsub');
+
+    const status = hardFail ? 'not_ready' : anyDegraded ? 'degraded' : 'ready';
+    const httpStatus =
+      status === 'not_ready' || (strict && status === 'degraded') ? 503 : 200;
+
+    res.status(httpStatus).json({
+      status,
+      timestamp: new Date().toISOString(),
+      strict,
+      dependencies,
+      // Legacy fields kept for existing probes/consumers.
+      services: { database: dbHealth, redis: redisHealth },
+    });
   } catch (error) {
     res.status(503).json({
-      status: 'not ready',
+      status: 'not_ready',
       timestamp: new Date().toISOString(),
       error: error instanceof Error ? error.message : 'Unknown error'
     });

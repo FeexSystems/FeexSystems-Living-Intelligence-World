@@ -29,6 +29,7 @@
  */
 
 import Bull from "bull";
+import { bullCreateClient } from "../../bull-redis";
 import { logger } from "../../logging";
 import { config } from "../../config/app-config";
 import { currentRequestScope } from "../../middleware/request-context";
@@ -364,13 +365,10 @@ class EvidenceIngestQueue {
 
   private getBullQueue(): Bull.Queue<IngestJob> {
     if (!this.bullQueue) {
+      // HA Redis (scale-resilience §5.3): Bull-safe client factory —
+      // maxRetriesPerRequest:null + Sentinel discovery for blocking commands.
       const queue = new Bull<IngestJob>("evidence-ingest", {
-        redis: {
-          host: process.env.REDIS_HOST || "localhost",
-          port: parseInt(process.env.REDIS_PORT || "6379", 10),
-          password: process.env.REDIS_PASSWORD,
-          db: parseInt(process.env.REDIS_DB || "0", 10),
-        },
+        createClient: bullCreateClient(0),
         defaultJobOptions: {
           removeOnComplete: 100,
           removeOnFail: 50,

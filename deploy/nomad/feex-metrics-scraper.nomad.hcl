@@ -51,6 +51,10 @@ EOH
 
       env {
         TSDB_DIR       = "/prometheus"
+        # express-api uses a DYNAMIC port (scale-resilience req. 48); the
+        # nomadService template above resolves the real port. This fallback
+        # only applies when Nomad discovery returns nothing — set it to a
+        # Consul SRV-resolved host:port for your cluster.
         METRICS_TARGET = "express-api.service.consul:8080"
       }
 

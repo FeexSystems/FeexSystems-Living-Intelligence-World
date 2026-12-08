@@ -16,6 +16,7 @@ import { logger } from '../logging';
 import { scrubSensitive } from '../logging/sentry';
 import { writeAuditLog } from '../services/audit-log.service';
 import { prisma } from '../database';
+import { publishEvent } from '../world-model/world-model-event-bus';
 import { randomUUID } from 'node:crypto';
 
 export type SecurityEventType =
@@ -149,22 +150,31 @@ export function emitSecurityEvent(event: SecurityEvent): EmittedSecurityEvent {
     // polls world_model_events and will surface it with kind "security".
     void (async () => {
       try {
+        const securityPayload = {
+          kind: 'security',
+          securityEventType: emitted.type,
+          sourceIp: emitted.sourceIp,
+          identity: emitted.identity,
+          resource: emitted.resource,
+          jobId: emitted.jobId,
+          requestId: emitted.requestId,
+          detail: emitted.detail,
+          timestamp: emitted.timestamp,
+        };
         await prisma.$executeRawUnsafe(
           `INSERT INTO world_model_events(id,project_id,event_type,changed_paths,payload)
            VALUES($1,NULL,'security','[]'::jsonb,$2::jsonb)`,
           emitted.eventId,
-          JSON.stringify({
-            kind: 'security',
-            securityEventType: emitted.type,
-            sourceIp: emitted.sourceIp,
-            identity: emitted.identity,
-            resource: emitted.resource,
-            jobId: emitted.jobId,
-            requestId: emitted.requestId,
-            detail: emitted.detail,
-            timestamp: emitted.timestamp,
-          })
+          JSON.stringify(securityPayload)
         );
+        // Scale-resilience §6.1: publish committed row for SSE fan-out
+        // (fire-and-forget; poll path remains the canonical backstop).
+        publishEvent({
+          id: emitted.eventId,
+          event_type: 'security',
+          payload: securityPayload,
+          occurred_at: emitted.timestamp ?? new Date().toISOString(),
+        });
       } catch {
         /* telemetry fan-out is best-effort; the event is already logged+audited */
       }

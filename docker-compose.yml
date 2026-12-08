@@ -21,7 +21,21 @@ services:
       timeout: 5s
       retries: 5
 
-  # Redis Cache
+  # Redis Cache — LOCAL DEV MODE (scale-resilience §11 / task 1.7).
+  #
+  # Production runs the 3-node Sentinel HA job `feex-redis`
+  # (deploy/nomad/feex-redis.nomad.hcl: 1 master + 2 replicas + 3 sentinel
+  # voters, AOF everysec, noeviction). docker-compose intentionally keeps a
+  # single node for dev speed — the app code path is IDENTICAL because
+  # server/lib/redis.ts and server/lib/bull-redis.ts fall back to
+  # REDIS_URL/REDIS_HOST standalone mode when REDIS_SENTINEL_* is unset.
+  #
+  # To exercise the Sentinel path locally, run 3 redis-server + 3
+  # redis-sentinel containers (see deploy/nomad/feex-redis.nomad.hcl for the
+  # reference config) and set:
+  #   REDIS_SENTINEL_MASTER=feex-redis-master
+  #   REDIS_SENTINEL_SENTINELS=host1:26379,host2:26379,host3:26379
+  #   REDIS_PASSWORD=...  REDIS_SENTINEL_PASSWORD=...
   redis:
     image: redis:7-alpine
     container_name: feexsystems-redis

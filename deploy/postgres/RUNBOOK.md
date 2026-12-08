@@ -1,5 +1,9 @@
 # PostgreSQL 15 + pgvector — NVMe + pgBackRest Runbook
 
+> **HA:** the production topology is Patroni-managed primary + sync standby
+> behind pgbouncer — see [`RUNBOOK-HA.md`](RUNBOOK-HA.md) for failover,
+> drill, and PITR procedures, and `deploy/postgres/feex-postgres.nomad.hcl`.
+
 Dedicated, isolated PostgreSQL for the World Model (system of record).
 **Never** run `postgresml` or other in-database ML engines inside this
 container — inference stays in GPUStack/Cog (Invariant #1).

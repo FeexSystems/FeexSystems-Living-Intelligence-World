@@ -35,6 +35,8 @@ job "feex-nomad-events" {
         # Nomad client agent on the host network; adjust for your topology
         # (raw_exec on the client, or the client agent's advertised address).
         NOMAD_ADDR       = "http://127.0.0.1:4646"
+        # express-api uses a DYNAMIC port (scale-resilience req. 48);
+        # resolve host:port via Consul catalog/SRV for the target cluster.
         API_ENDPOINT     = "http://express-api.service.consul:8080/api/world-model/evidence/runtime-event"
         COLLECT_JOBS     = "feex-core feex-gpu"
         COLLECT_KV_KEY   = "feex/runtime/last-seen"

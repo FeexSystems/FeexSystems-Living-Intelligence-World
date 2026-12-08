@@ -1,4 +1,5 @@
 import Bull from 'bull';
+import { bullCreateClient } from '../bull-redis';
 import '../redis';
 import { AIRequestJob, AIResponse } from '../types/ai';
 import { aiServiceRegistry } from './ai-registry.service';
@@ -27,16 +28,15 @@ export class AIQueueService {
       // see `Queue | null` and fail on every `this.queue.…` access. Passing the
       // freshly constructed instance explicitly keeps the field nullable while
       // handing the helpers a definitely-non-null queue.
+      // HA Redis (scale-resilience §5.3): Bull needs maxRetriesPerRequest:null
+      // and Sentinel support for blocking commands — the shared cache client
+      // is NOT Bull-safe, so queues use the dedicated factory. db0 is the
+      // queue keyspace (noeviction; see deploy/nomad/README.md).
       const queue = new Bull<AIRequestJob>('ai-requests', {
-        redis: {
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379'),
-          password: process.env.REDIS_PASSWORD,
-          db: parseInt(process.env.REDIS_DB || '0')
-        },
+        createClient: bullCreateClient(0),
         defaultJobOptions: {
           removeOnComplete: 100, // Keep last 100 completed jobs
-          removeOnFail: 50, // Keep last 50 failed jobs
+          removeOnFail: 200, // Keep last 200 failed jobs (post-failover reconciliation, req. 35)
           attempts: 3,
           backoff: {
             type: 'exponential',

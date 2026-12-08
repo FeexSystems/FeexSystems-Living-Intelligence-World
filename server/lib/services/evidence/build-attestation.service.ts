@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../database";
 import { config } from "../../config/app-config";
+import { publishEvent } from "../../world-model/world-model-event-bus";
 
 /**
  * Validation failure carrying the offending field name so routes can map it
@@ -358,30 +359,42 @@ export async function ingestBuildAttestation(
 
   // ── Event: audit record of the ingestion itself ────────────────────────
   const isRatchet = Boolean(input.autoresearch);
+  const eventId = key(isRatchet ? "ratchet-event" : "build-event", `${repository}:${commitSha}`);
+  const eventPayload = {
+    repository,
+    commitSha,
+    imageRef: input.imageRef ?? null,
+    imageDigest: input.imageDigest ?? null,
+    builderId,
+    hasSlsa: Boolean(input.slsaProvenance),
+    hasSbom: Boolean(input.sbom),
+    autoresearch: input.autoresearch
+      ? { ...input.autoresearch, diff: input.autoresearch.diff.slice(0, 100_000) }
+      : null,
+    evidenceIds,
+    artifactIds: artifacts,
+  };
   await prisma.worldModelEvent.upsert({
-    where: { id: key(isRatchet ? "ratchet-event" : "build-event", `${repository}:${commitSha}`) },
+    where: { id: eventId },
     create: {
-      id: key(isRatchet ? "ratchet-event" : "build-event", `${repository}:${commitSha}`),
+      id: eventId,
       projectId,
       eventType: isRatchet ? "autoresearch_ratchet" : "build_attestation",
       commitSha,
       changedPaths: [],
-      payload: {
-        repository,
-        commitSha,
-        imageRef: input.imageRef ?? null,
-        imageDigest: input.imageDigest ?? null,
-        builderId,
-        hasSlsa: Boolean(input.slsaProvenance),
-        hasSbom: Boolean(input.sbom),
-        autoresearch: input.autoresearch
-          ? { ...input.autoresearch, diff: input.autoresearch.diff.slice(0, 100_000) }
-          : null,
-        evidenceIds,
-        artifactIds: artifacts,
-      } as Prisma.InputJsonValue,
+      payload: eventPayload as Prisma.InputJsonValue,
     },
     update: {},
+  });
+  // Scale-resilience §6.1: publish committed row for SSE fan-out
+  // (fire-and-forget; poll path remains the canonical backstop).
+  publishEvent({
+    id: eventId,
+    project_id: projectId,
+    event_type: isRatchet ? "autoresearch_ratchet" : "build_attestation",
+    commit_sha: commitSha,
+    payload: eventPayload,
+    occurred_at: new Date().toISOString(),
   });
 
   return { projectId, repository, commitSha, artifacts, evidenceIds, missingArtifacts };

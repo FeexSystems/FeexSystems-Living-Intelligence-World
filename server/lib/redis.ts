@@ -1,5 +1,6 @@
-import Redis from 'ioredis';
+import Redis, { RedisOptions } from 'ioredis';
 import { logger } from './logging';
+import { resolveRedisConnectionConfig } from './bull-redis';
 
 let redis: Redis | null = null;
 
@@ -76,38 +77,74 @@ function resolveRedisUrl(): string {
   return 'redis://localhost:6379';
 }
 
-export function createRedisClient(): Redis {
-  if (redis) {
-    return redis;
-  }
-
-  const redisUrl = resolveRedisUrl();
-
-  redis = new Redis(redisUrl, {
-    enableReadyCheck: false,
-    lazyConnect: true,
-    connectTimeout: 5000,
-    commandTimeout: 3000,
-    maxRetriesPerRequest: 1,
-    retryStrategy: (times) => {
-      if (times > 2) return null; // Stop retrying after 2 attempts in local/offline dev
-      return Math.min(times * 500, 2000);
-    },
-  });
-
-  redis.on('connect', () => {
+function attachRedisLogging(client: Redis): Redis {
+  client.on('connect', () => {
     logger.info('✅ Redis connected successfully');
   });
 
-  redis.on('error', () => {
+  client.on('error', () => {
     // NEVER log the raw error object — ioredis errors embed the full REDIS_URL
     // (including credentials). Cloud Logging captures the message only.
     logger.error('Redis connection error (credentials redacted)');
   });
 
-  redis.on('close', () => {
+  client.on('close', () => {
     logger.info('🔌 Redis connection closed');
   });
+  return client;
+}
+
+/**
+ * Redis connection mode for /health/ready reporting (scale-resilience §5.4).
+ * 'sentinel' when REDIS_SENTINEL_MASTER + REDIS_SENTINEL_SENTINELS are set.
+ */
+export function getRedisMode(): 'sentinel' | 'standalone' {
+  return resolveRedisConnectionConfig().mode;
+}
+
+export function createRedisClient(): Redis {
+  if (redis) {
+    return redis;
+  }
+
+  const cfg = resolveRedisConnectionConfig();
+
+  if (cfg.mode === 'sentinel') {
+    // HA topology (scale-resilience §5.2): discover the current master through
+    // Sentinel. maxRetriesPerRequest stays 1 — this is the cache/session
+    // client, not a Bull blocking client (Bull uses bull-redis.ts).
+    redis = attachRedisLogging(new Redis({
+      sentinels: cfg.sentinels,
+      name: cfg.name,
+      role: 'master',
+      ...(cfg.password ? { password: cfg.password } : {}),
+      ...(cfg.sentinelPassword ? { sentinelPassword: cfg.sentinelPassword } : {}),
+      ...(cfg.db !== undefined ? { db: cfg.db } : {}),
+      enableReadyCheck: false,
+      lazyConnect: true,
+      connectTimeout: 5000,
+      commandTimeout: 3000,
+      maxRetriesPerRequest: 1,
+      retryStrategy: (times: number) => {
+        if (times > 30) return null; // keep retrying through failover windows in prod
+        return Math.min(times * 500, 5000);
+      },
+    } as RedisOptions));
+    return redis;
+  }
+
+  const redisUrl = cfg.url ?? resolveRedisUrl();
+  redis = attachRedisLogging(new Redis(redisUrl, {
+    enableReadyCheck: false,
+    lazyConnect: true,
+    connectTimeout: 5000,
+    commandTimeout: 3000,
+    maxRetriesPerRequest: 1,
+    retryStrategy: (times: number) => {
+      if (times > 2) return null; // Stop retrying after 2 attempts in local/offline dev
+      return Math.min(times * 500, 2000);
+    },
+  }));
 
   return redis;
 }

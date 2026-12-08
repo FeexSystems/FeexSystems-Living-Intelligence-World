@@ -1,7 +1,8 @@
 # Scale-Resilience — Requirements
 
 **Spec:** scale-resilience
-**Status:** Draft
+**Status:** done
+**Updated:** 2026-12-07
 **Owner:** Platform / SRE
 **Last updated:** 2026-02-09
 

@@ -25,6 +25,7 @@ import {
 } from "../metrics/registry";
 import { enqueueRuntimeEvents } from "./evidence/evidence-ingest-queue";
 import { normalizeProviderFailover } from "./evidence/runtime-event.service";
+import { isGpuTierWarming, GpuTierWarmingError } from "./gpu-tier.service";
 
 export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
@@ -154,6 +155,7 @@ export class AIGatewayService {
     // but a lower-priority provider serves the request.
     setCircuitCorrelationId(options.correlationId);
     let preferredCircuitBlocked = false;
+    let gpuTierWarmingBlocked = false;
     const attemptedProviders: string[] = [];
     try {
       for (const [fn, providerId] of tryOrder) {
@@ -161,6 +163,15 @@ export class AIGatewayService {
         if (!breaker.canExecute()) {
           console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
           if (providerId === preferredProviderId) preferredCircuitBlocked = true;
+          continue;
+        }
+        // Scale-resilience §3.5 (req. 10–11): GPU tier scaled-to-zero with
+        // pending Bull demand is a DISTINCT state from provider-down — skip
+        // the doomed call and, if nothing else can serve, surface
+        // GPU_TIER_WARMING (503 + Retry-After) instead of a generic failure.
+        if (providerId === "gpustack" && (await isGpuTierWarming())) {
+          gpuTierWarmingBlocked = true;
+          console.warn("[ai-gateway] gpustack tier warming (scaled-to-zero), skipping provider");
           continue;
         }
         attemptedProviders.push(providerId);
@@ -199,6 +210,13 @@ export class AIGatewayService {
       }
     } finally {
       setCircuitCorrelationId(undefined);
+    }
+
+    // GPU tier warming is retryable, not a provider outage: when the GPU
+    // provider was skipped for scale-from-zero AND no provider could serve,
+    // surface the distinct GPU_TIER_WARMING contract (req. 10–11).
+    if (gpuTierWarmingBlocked) {
+      throw new GpuTierWarmingError();
     }
 
     return null;
@@ -258,6 +276,7 @@ export class AIGatewayService {
 
     setCircuitCorrelationId(options.correlationId);
     let preferredCircuitBlocked = false;
+    let gpuTierWarmingBlocked = false;
     const attemptedProviders: string[] = [];
     try {
       for (const [fn, providerId] of tryOrder) {
@@ -265,6 +284,11 @@ export class AIGatewayService {
         if (!breaker.canExecute()) {
           console.warn(`[ai-gateway] ${providerId} circuit open, skipping provider`);
           if (providerId === preferredProviderId) preferredCircuitBlocked = true;
+          continue;
+        }
+        if (providerId === "gpustack" && (await isGpuTierWarming())) {
+          gpuTierWarmingBlocked = true;
+          console.warn("[ai-gateway] gpustack tier warming (scaled-to-zero), skipping provider");
           continue;
         }
         attemptedProviders.push(providerId);
@@ -300,6 +324,10 @@ export class AIGatewayService {
       }
     } finally {
       setCircuitCorrelationId(undefined);
+    }
+
+    if (gpuTierWarmingBlocked) {
+      throw new GpuTierWarmingError();
     }
 
     return null;

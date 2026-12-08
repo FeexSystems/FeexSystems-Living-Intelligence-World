@@ -28,7 +28,9 @@ job "feex-core" {
     network {
       port "http" { static = 80 }
       port "https" { static = 443 }
-      port "api" { static = 8080 }
+      # NOTE: express-api moved to its own group "api" (scale-resilience
+      # §6.3/req. 48) — Nomad `count` applies per-group, so API replicas
+      # must not share a group with the singleton caddy-edge task.
     }
 
     volume "spa" {
@@ -51,11 +53,17 @@ job "feex-core" {
       config {
         # Custom image with the caddy-ratelimit plugin — required by the
         # `rate_limit` zones in Caddyfile (deploy/caddy/Dockerfile).
+        # Also bundles consul-template for multi-replica upstream rendering.
         image = "ghcr.io/feexsystems/caddy-ratelimit:2.8.4"
         args = [
-          "caddy", "run",
-          "--config", "/etc/caddy/Caddyfile",
-          "--adapter", "caddyfile",
+          "sh", "-c",
+          # Render /data/Caddyfile from Caddyfile.tmpl once (blocking), then
+          # keep consul-template watching the Consul catalog and hot-reload
+          # Caddy on upstream changes (scale-resilience req. 47).
+          "consul-template -once -template '/etc/caddy/Caddyfile.tmpl:/data/Caddyfile' && " +
+          "(consul-template -template '/etc/caddy/Caddyfile.tmpl:/data/Caddyfile' " +
+          "-exec 'caddy reload --config /data/Caddyfile --adapter caddyfile' &) && " +
+          "sleep 2 && exec caddy run --config /data/Caddyfile --adapter caddyfile",
         ]
         ports = ["http", "https"]
       }
@@ -77,7 +85,14 @@ job "feex-core" {
 
       env {
         SITE_DOMAIN  = "feexsystems.codes"
-        API_UPSTREAM = "express-api.service.consul:8080"
+        # Multi-replica upstreams come from the Consul catalog via
+        # consul-template (Caddyfile.tmpl `service "express-api"`). This
+        # fallback is used only when the catalog returns zero allocs
+        # (single-replica dev). Dynamic ports mean :8080 is NOT valid here —
+        # set this to the actual alloc address:port in non-Consul deploys.
+        API_UPSTREAM_FALLBACK = "127.0.0.1:8080"
+        # Consul HTTP API for consul-template catalog queries.
+        CONSUL_HTTP_ADDR = "consul.service.consul:8500"
         SPA_ROOT     = "/srv/spa"
         # EDGE_SHARED_SECRET + rate-limit budgets come from Nomad Variables.
         # ACME_EMAIL is supplied via Nomad Variables (feex/core/env).
@@ -111,6 +126,63 @@ EOH
       }
     }
 
+    # BullMQ queue workers (worker-runtime image)
+    task "bullmq-workers" {
+      driver = "docker"
+
+      config {
+        image = "ghcr.io/feexsystems/worker:latest"
+      }
+
+      env {
+        NODE_ENV     = "production"
+        SERVICE_NAME = "bullmq-workers"
+      }
+
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/core/env" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/env"
+        env         = true
+        change_mode = "restart"
+      }
+
+      # HA Redis discovery for Bull workers (scale-resilience §5.2/5.3).
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/redis/env" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/redis-env"
+        env         = true
+        change_mode = "restart"
+      }
+
+      resources {
+        cpu    = 500
+        memory = 1024
+      }
+    }
+  }
+
+  # ── Group: API tier (express-api) ───────────────────────────────────────
+  # Dedicated group so `count` scales ONLY the API replicas — Nomad counts
+  # are per-group, and caddy-edge/bullmq-workers must stay singleton here.
+  # count = 1 until the Phase-2 SSE fan-out flag (REDIS_FANOUT=on) and Caddy
+  # multi-upstream discovery are verified live (scale-resilience tasks
+  # 5.7/5.8); then raise to 2. Dynamic port (req. 48) avoids static-port
+  # conflicts at count > 1.
+  group "api" {
+    count = 1
+
+    update {
+      max_parallel = 1 # rolling: drain one replica at a time (SSE clients reconnect + re-prime)
+    }
+
+    network {
+      port "api" {} # dynamic — Caddy discovers via service discovery, not :8080
+    }
+
     # Express 5 API
     task "express-api" {
       driver = "docker"
@@ -118,12 +190,27 @@ EOH
       config {
         image = "ghcr.io/feexsystems/api:latest"
         # api-runtime stage CMD already starts node dist/server/index.mjs
+        # PORT is injected dynamically by Nomad (NOMAD_PORT_api).
       }
 
       env {
         NODE_ENV     = "production"
-        PORT         = "8080"
         SERVICE_NAME = "express-api"
+        # REDIS_FANOUT=on enables the Redis pub/sub SSE bridge (Phase 2);
+        # default off until the multi-replica soak passes.
+        REDIS_FANOUT = "off"
+      }
+
+      # Dynamic port wiring (req. 48): Nomad injects NOMAD_PORT_api per
+      # allocation; the app reads PORT. Rendered via template because env
+      # blocks do not interpolate.
+      template {
+        data        = <<EOH
+PORT={{ env "NOMAD_PORT_api" }}
+EOH
+        destination = "secrets/port-env"
+        env         = true
+        change_mode = "restart"
       }
 
       # Secrets from Nomad Variables — referenced, never inlined.
@@ -132,6 +219,17 @@ EOH
 {{ with nomadVar "feex/core/env" }}{{ . }}{{ end }}
 EOH
         destination = "secrets/env"
+        env         = true
+        change_mode = "restart"
+      }
+
+      # HA Redis discovery (scale-resilience §5.2): REDIS_SENTINEL_MASTER +
+      # REDIS_SENTINEL_SENTINELS + REDIS_PASSWORD for the feex-redis job.
+      template {
+        data        = <<EOH
+{{ with nomadVar "feex/redis/env" }}{{ . }}{{ end }}
+EOH
+        destination = "secrets/redis-env"
         env         = true
         change_mode = "restart"
       }
@@ -160,87 +258,13 @@ EOH
         memory = 1024
       }
     }
-
-    # BullMQ queue workers (worker-runtime image)
-    task "bullmq-workers" {
-      driver = "docker"
-
-      config {
-        image = "ghcr.io/feexsystems/worker:latest"
-      }
-
-      env {
-        NODE_ENV     = "production"
-        SERVICE_NAME = "bullmq-workers"
-      }
-
-      template {
-        data        = <<EOH
-{{ with nomadVar "feex/core/env" }}{{ . }}{{ end }}
-EOH
-        destination = "secrets/env"
-        env         = true
-        change_mode = "restart"
-      }
-
-      resources {
-        cpu    = 500
-        memory = 1024
-      }
-    }
   }
 
   # ── Group: data tier ────────────────────────────────────────────────────
-  group "data" {
-    count = 1
-
-    network {
-      port "redis" { static = 6379 }
-    }
-
-    task "redis-cache" {
-      driver = "docker"
-
-      config {
-        image = "redis:7-alpine"
-        # REDIS_PASSWORD is injected via the feex/core/redis Nomad Variable
-        # (KEY=VALUE env format, same convention as feex/core/env). The
-        # requirepass value is expanded by the container shell — never
-        # baked into the job spec. If REDIS_PASSWORD is empty, redis runs
-        # unauthenticated (dev only — set it in production, REQ-SEC-043).
-        args = [
-          "sh", "-c",
-          "exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass \"${REDIS_PASSWORD:-}\"",
-        ]
-      }
-
-      template {
-        data        = <<EOH
-{{ with nomadVar "feex/core/redis" }}{{ . }}{{ end }}
-EOH
-        destination = "secrets/env"
-        env         = true
-        change_mode = "restart"
-      }
-
-      service {
-        name     = "redis-cache"
-        port     = "redis"
-        provider = "nomad"
-
-        check {
-          type     = "tcp"
-          interval = "15s"
-          timeout  = "3s"
-        }
-      }
-
-      resources {
-        cpu    = 100
-        memory = 640
-      }
-    }
-  }
+  # REMOVED (scale-resilience §5.2, task 1.6): the single-node `redis-cache`
+  # task is replaced by the `feex-redis` Nomad job (3-node Sentinel HA).
+  # Keeping it would create dual masters. App-side Redis discovery moved to
+  # REDIS_SENTINEL_* vars injected via `nomadVar "feex/redis/env"`.
 
   # ── Group: Airflow scheduler (World Model maintenance DAGs) ─────────────
   group "airflow" {

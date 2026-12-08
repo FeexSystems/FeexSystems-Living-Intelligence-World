@@ -28,6 +28,7 @@ import { prisma } from "../../database";
 import { config } from "../../config/app-config";
 import { ensureStubProject } from "./build-attestation.service";
 import { redactForEvidence } from "./redact";
+import { publishEvent } from "../../world-model/world-model-event-bus";
 import type { CircuitTransition } from "../../../ai/providers/circuit-breaker";
 
 // ── Schema (design §4.2) ─────────────────────────────────────────────────────
@@ -408,6 +409,17 @@ export async function ingestRuntimeEvents(
         occurredAt: skew.observedAt,
         payload: metadata as Prisma.InputJsonValue,
       },
+    });
+
+    // Scale-resilience §6.1: publish the committed mirror row for SSE
+    // fan-out (fire-and-forget; poll path remains the canonical backstop).
+    publishEvent({
+      id: mirrorId,
+      project_id: projectId,
+      event_type: ev.eventType,
+      commit_sha: ev.commitSha?.toLowerCase() ?? null,
+      payload: metadata,
+      occurred_at: skew.observedAt,
     });
   }
 

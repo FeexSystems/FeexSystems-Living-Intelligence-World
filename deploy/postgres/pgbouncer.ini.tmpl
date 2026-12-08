@@ -1,0 +1,47 @@
+;; pgbouncer.ini — feex-pg pooler template (scale-resilience §4.3).
+;;
+;; Primary discovery: Patroni promotes one member to the leader; the DCS
+;; and Consul service alias `pg-leader` resolve to the current primary's
+;; pgBouncer-local Postgres (127.0.0.1:5432 on the leader node). Each
+;; sidecar points at its OWN node's Postgres; read traffic may use the
+;; replica aliases `pg-replica-N.service.consul` (optional pool).
+;;
+;; The Nomad template renders NOMAD_IP below. Adjust `auth_file` path to
+;; wherever the job mounts `userlist.txt`.
+
+[databases]
+; Primary pool — API writes. host=127.0.0.1 means this node's own
+; Postgres; Patroni keeps it primary OR read-only replica. A Patroni
+; callback updates the Consul alias on promotion; pgbouncer's periodic
+; DNS refresh picks up failover without restart.
+feex_primary = host=127.0.0.1 port=5432 dbname=feex
+; Replica pool — read-only queries when replica lag < 5s. Point at the
+; Consul service alias for the replica set.
+feex_replica = host=pg-replica.service.consul port=5432 dbname=feex pool_mode=transaction
+
+[pgbouncer]
+listen_addr = 0.0.0.0
+listen_port = 6432
+auth_type = md5
+auth_file = /etc/pgbouncer/userlist.txt
+auth_user = pgbouncer_admin
+admin_users = pgbouncer_admin
+stats_users = pgbouncer_stats
+pool_mode = transaction
+max_client_conn = 500
+; API asks max_connections=200 at PG level; pgbouncer server pool stays
+; below that so PG never sees connection storms.
+default_pool_size = 20
+reserve_pool_size = 5
+server_idle_timeout = 60
+server_lifetime = 3600
+query_wait_timeout = 10
+log_connections = 1
+log_disconnections = 1
+server_reset_query = DISCARD ALL
+ignore_startup_parameters = extra_float_digits
+
+; Periodic DNS re-resolution so post-failover pgbouncer reconnects to the
+; new primary without a restart (req. 24-ish resilience).
+server_check_query = select 1
+server_check_delay = 10

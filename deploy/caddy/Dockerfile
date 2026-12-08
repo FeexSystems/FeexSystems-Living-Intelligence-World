@@ -24,5 +24,16 @@ FROM caddy:2.8.4-alpine
 
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
+# consul-template renders Caddyfile.tmpl → /data/Caddyfile, resolving the
+# express-api upstream set from the Consul catalog on every alloc change
+# (scale-resilience req. 47 — multi-replica SSE/API load balancing).
+ARG CONSUL_TEMPLATE_VERSION=0.37.2
+ADD https://releases.hashicorp.com/consul-template/${CONSUL_TEMPLATE_VERSION}/consul-template_${CONSUL_TEMPLATE_VERSION}_linux_amd64.zip /tmp/consul-template.zip
+RUN apk add --no-cache unzip \
+ && unzip -o /tmp/consul-template.zip -d /usr/local/bin \
+ && chmod +x /usr/local/bin/consul-template \
+ && rm /tmp/consul-template.zip
+
 # Keep the stock entrypoint/CMD: `caddy run --config /etc/caddy/Caddyfile
-# --adapter caddyfile`.
+# --adapter caddyfile`. The feex-core caddy-edge task overrides args to run
+# consul-template first and point --config at the rendered /data/Caddyfile.

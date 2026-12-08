@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "../database";
 import { processMarketingSignalFromWebhook } from "../marketing/github-marketing.service";
 import { cacheService, CacheService } from "./cache.service";
+import { publishEvent } from "../world-model/world-model-event-bus";
 
 export type PinnedRepository={name:string;fullName:string;url:string;description:string|null;source:"github-profile-pinned"|"environment"};
 type Repo={id:number;name:string;full_name:string;html_url:string;default_branch:string;description:string|null;language:string|null;stargazers_count:number;topics?:string[];pushed_at:string;updated_at:string};
@@ -86,7 +87,10 @@ export async function syncRepository(repo:Repo,pinned?:PinnedRepository,changedP
     const params=relRows.map((row)=>[row[0],row[1],row[2],"USES",JSON.stringify({source:"repository-analysis"})]).flat();
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_relationships(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(id) DO NOTHING`,...params);
   }
-  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,changed_paths,payload) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)`,key("event",`${repo.full_name}:${Date.now()}`),projectId,changedPaths.length?"incremental_sync":"repository_sync",JSON.stringify(artifacts),JSON.stringify({repository:repo.full_name,branch:repo.default_branch}));
+  const syncEventId=key("event",`${repo.full_name}:${Date.now()}`); const syncEventType=changedPaths.length?"incremental_sync":"repository_sync";
+  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,changed_paths,payload) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)`,syncEventId,projectId,syncEventType,JSON.stringify(artifacts),JSON.stringify({repository:repo.full_name,branch:repo.default_branch}));
+  // Scale-resilience §6.1: publish committed row for SSE fan-out (fire-and-forget).
+  publishEvent({id:syncEventId,project_id:projectId,event_type:syncEventType,payload:{repository:repo.full_name,branch:repo.default_branch},occurred_at:new Date().toISOString()});
   await Promise.all([
     cacheService.del(CacheService.keys.worldModelGraph()),
     cacheService.del(CacheService.keys.worldModelProjects()),

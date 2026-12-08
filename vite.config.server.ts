@@ -8,6 +8,7 @@ export default defineConfig({
       entry: {
         "node-build": path.resolve(__dirname, "server/node-build.ts"),
         worker: path.resolve(__dirname, "server/worker.ts"),
+        "gpu-scaler": path.resolve(__dirname, "server/gpu-scaler.ts"),
       },
       name: "server",
       fileName: (_format, entryName) => `${entryName}.mjs`,

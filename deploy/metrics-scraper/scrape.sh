@@ -6,9 +6,11 @@
 #
 # Env:
 #   METRICS_URL    full base URL of the API alloc, e.g.
-#                  http://10.0.0.5:8080  (resolved by the Nomad job template)
+#                  http://10.0.0.5:35001  (resolved by the Nomad job template)
 #   METRICS_TARGET fallback host:port when METRICS_URL is empty
-#                  (default express-api.service.consul:8080)
+#                  (default express-api.service.consul:8080 —
+#                   NOTE: express-api uses a dynamic port; prefer
+#                   METRICS_URL resolved via nomadService/Consul SRV)
 #   METRICS_TOKEN  bearer token for GET /metrics (from Nomad Variables)
 #   TSDB_DIR       TSDB root (default /prometheus, a mounted host volume)
 #

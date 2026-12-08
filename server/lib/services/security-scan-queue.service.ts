@@ -1,4 +1,5 @@
 import Bull from 'bull';
+import { bullCreateClient } from '../bull-redis';
 import '../redis';
 import { SecurityScanJob, ScanQueueStats } from '../types/security';
 import { securityScanRequestService } from './security-scan-request.service';
@@ -31,13 +32,11 @@ export class SecurityScanQueueService extends EventEmitter {
       // see `Queue | null` and fail on every `this.queue.…` access. Passing the
       // freshly constructed instance explicitly keeps the field nullable while
       // handing the helpers a definitely-non-null queue.
+      // HA Redis (scale-resilience §5.3): Bull-safe client factory —
+      // maxRetriesPerRequest:null + Sentinel discovery for blocking commands.
+      // db1 keeps the security-scan keyspace separate from ai-requests (db0).
       const queue = new Bull<SecurityScanJob>('security-scans', {
-        redis: {
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379'),
-          password: process.env.REDIS_PASSWORD,
-          db: parseInt(process.env.REDIS_DB || '1') // Use different DB than AI queue
-        },
+        createClient: bullCreateClient(1),
         defaultJobOptions: {
           removeOnComplete: 50, // Keep last 50 completed jobs
           removeOnFail: 25, // Keep last 25 failed jobs
