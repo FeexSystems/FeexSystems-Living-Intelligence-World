@@ -218,6 +218,7 @@ model Pipeline {
 model Deployment {
   id           String           @id @default(cuid())
   repositoryId String           @map("repository_id")
+  tenantKey    String?          @map("tenant_key")
   pipelineId   String?          @map("pipeline_id")
   commit       String
   status       DeploymentStatus @default(PENDING)
@@ -229,6 +230,7 @@ model Deployment {
   pipeline   Pipeline?  @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
 
   @@index([repositoryId])
+  @@index([tenantKey])
   @@index([pipelineId])
   @@index([status])
   @@map("deployments")
@@ -237,6 +239,7 @@ model Deployment {
 model SecurityScan {
   id          String           @id @default(cuid())
   userId      String           @map("user_id")
+  tenantKey   String?          @map("tenant_key")
   targetData  Json             @map("target_data")
   scanType    SecurityScanType @map("scan_type")
   status      ScanStatus       @default(QUEUED)
@@ -390,6 +393,7 @@ model TeamActivityLog {
 model UsageMetrics {
   id                 String   @id @default(cuid())
   userId             String   @map("user_id")
+  tenantKey          String?  @map("tenant_key")
   period             String
   aiRequestsCount    Int      @default(0) @map("ai_requests_count")
   aiTokensUsed       BigInt   @default(0) @map("ai_tokens_used")
@@ -666,19 +670,28 @@ model WorldModelProject {
   @@map("world_model_projects")
 }
 
+enum EvidenceScope {
+  GLOBAL
+  TENANT
+}
+
 model WorldModelEvidence {
-  id           String   @id
-  projectId    String   @map("project_id")
-  evidenceType String   @map("evidence_type")
-  sourceUrl    String   @map("source_url")
-  sourceRef    String?  @map("source_ref")
-  metadata     Json     @default("{}")
-  observedAt   DateTime @default(now()) @map("observed_at")
+  id           String        @id
+  projectId    String        @map("project_id")
+  evidenceType String        @map("evidence_type")
+  sourceUrl    String        @map("source_url")
+  sourceRef    String?       @map("source_ref")
+  metadata     Json          @default("{}")
+  observedAt   DateTime      @default(now()) @map("observed_at")
+  scope        EvidenceScope @default(GLOBAL)
+  tenantKey    String?       @map("tenant_key")
 
   project    WorldModelProject        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   claimLinks MarketingClaimEvidence[]
 
   @@index([projectId])
+  @@index([scope, tenantKey])
+  @@index([tenantKey])
   @@map("world_model_evidence")
 }
 
@@ -1290,20 +1303,32 @@ model WorkflowStep {
 /// distinguishes measured provider usage from estimated/unavailable usage and
 /// carries tenant attribution.
 model PlatformUsageEvent {
-  id            String   @id @default(cuid())
-  tenantId      String   @map("tenant_id")
-  actorId       String?  @map("actor_id")
-  operation     String
-  provider      String?
-  model         String?
-  units         Int      @default(0)
-  measured      Boolean  @default(false)
-  correlationId String?  @map("correlation_id")
-  metadata      Json?
-  createdAt     DateTime @default(now()) @map("created_at")
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  actorId          String?  @map("actor_id")
+  operation        String
+  provider         String?
+  model            String?
+  units            Int      @default(0)
+  measured         Boolean  @default(false)
+  correlationId    String?  @map("correlation_id")
+  metadata         Json?
+  tenantKeySource  String?  @map("tenant_key_source")
+  resourceClass    String   @default("ai_request") @map("resource_class")
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  totalTokens      Int?     @map("total_tokens")
+  requestCount     Int      @default(1) @map("request_count")
+  durationMs       Int?     @map("duration_ms")
+  outcome          String   @default("success")
+  period           String?
+  idempotencyKey   String?  @map("idempotency_key")
+  createdAt        DateTime @default(now()) @map("created_at")
 
   @@index([tenantId, createdAt])
   @@index([operation])
+  @@index([tenantId, period, resourceClass])
+  @@index([idempotencyKey])
   @@map("platform_usage_events")
 }
 
