@@ -8,6 +8,7 @@ import { securityScanProcessor } from './security-scan-processor.service';
 import { vulnerabilityAlertingService } from './vulnerability-alerting.service';
 
 import { EventEmitter } from 'events';
+import { runWithTenant } from '../tenant/als-context';
 
 /**
  * Security Scan Queue Service - Manages security scan processing queue using Bull
@@ -80,9 +81,19 @@ export class SecurityScanQueueService extends EventEmitter {
    * Setup job processors
    */
   private setupProcessors(queue: Bull.Queue<SecurityScanJob>): void {
-    // Process security scan jobs
+    // Process security scan jobs — rebound under the enqueuing tenant's ALS
+    // context so metering and tenant-scoped queries resolve the same key (4.3).
     queue.process('security-scan', 3, async (job) => {
       const { scanId,  target, scanType, configuration } = job.data;
+      const tenantKey = job.data.tenantKey ?? job.data.userId;
+
+      return runWithTenant(
+        {
+          tenantKey,
+          tenantKeySource: job.data.tenantKeySource ?? 'legacy-uid',
+          actorId: job.data.userId,
+        },
+        async () => {
 
       console.log(`🔍 Processing security scan: ${scanId} (${scanType})`);
 
@@ -153,6 +164,8 @@ export class SecurityScanQueueService extends EventEmitter {
 
         throw error;
       }
+        },
+      );
     });
   }
 
@@ -333,7 +346,9 @@ export class SecurityScanQueueService extends EventEmitter {
             userId: scan.userId,
             target: scan.target,
             scanType: scan.scanType,
-            priority: 'normal'
+            priority: 'normal',
+            tenantKey: scan.tenantKey ?? scan.userId,
+            tenantKeySource: scan.tenantKey ? 'team' : 'legacy-uid',
           };
 
           await this.addScan(scanJob);

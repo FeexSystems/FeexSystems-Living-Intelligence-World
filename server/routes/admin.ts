@@ -9,6 +9,7 @@ import { protectAdminRoute, protectSuperAdminRoute, adminRateLimit } from '../li
 import pkg from '@prisma/client';
 const { UserRole } = pkg;
 import { AdminService } from '../lib/services/admin.service';
+import { platformAuditService } from '../lib/services/platform-audit.service';
 
 const router = express.Router();
 
@@ -377,6 +378,46 @@ router.get('/security',
       timestamp: new Date().toISOString()
     });
   }, { message: 'Failed to fetch security analytics', code: 'SECURITY_ANALYTICS_FAILED' })
+);
+
+/**
+ * GET /api/admin/evidence/:id
+ * Read a single WorldModelEvidence row across tenant boundaries.
+ * Admin-only; bypasses the tenant ACL filter but is fail-closed audited via
+ * TeamActivityLog (recordAuditStrict) before the evidence is returned.
+ */
+router.get('/evidence/:id',
+  ...protectAdminRoute('canViewSecurity', 'view_tenant_evidence', 'world_model_evidence'),
+  adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
+  asyncHandler(async (req, res) => {
+    const id = param(req, 'id');
+    const evidence = await prisma.worldModelEvidence.findUnique({ where: { id } });
+    if (!evidence) {
+      return res.status(404).json({
+        success: false,
+        error: { type: 'NOT_FOUND', message: 'Evidence not found', code: 'EVIDENCE_NOT_FOUND', timestamp: new Date().toISOString() }
+      });
+    }
+
+    // Audit BEFORE returning data — an audit failure denies the read (fail-closed).
+    // teamId is the evidence's tenantKey when tenant-scoped; GLOBAL evidence is
+    // audited against the admin's own team context fallback 'platform'.
+    await platformAuditService.recordAuditStrict({
+      tenantId: evidence.tenantKey ?? 'platform',
+      actorId: req.user!.id,
+      action: 'evidence.cross_tenant_read',
+      resource: 'world_model_evidence',
+      resourceId: evidence.id,
+      outcome: 'success',
+      metadata: {
+        evidenceScope: evidence.scope,
+        evidenceTenantKey: evidence.tenantKey ?? null,
+        adminUserId: req.user!.id,
+      },
+    });
+
+    res.json({ success: true, evidence, timestamp: new Date().toISOString() });
+  }, { message: 'Failed to fetch evidence', code: 'EVIDENCE_FETCH_FAILED' })
 );
 
 /**

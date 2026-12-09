@@ -5,6 +5,7 @@ import { AIRequestJob, AIResponse } from '../types/ai';
 import { aiServiceRegistry } from './ai-registry.service';
 import { aiRequestService } from './ai-request.service';
 import { aiProviderService } from './ai-provider.service';
+import { runWithTenant } from '../tenant/als-context';
 
 /**
  * AI Queue Service - Manages AI request processing queue using Bull
@@ -165,9 +166,20 @@ export class AIQueueService {
    * Setup queue processors
    */
   private setupProcessors(queue: Bull.Queue<AIRequestJob>): void {
-    // Main AI request processor
+    // Main AI request processor — rebound under the enqueuing tenant's ALS
+    // context so metering, entitlement checks, and tenant-scoped queries
+    // inside the job resolve the same key as the originating request (4.3).
     queue.process('process-ai-request', 5, async (job: Bull.Job<AIRequestJob>) => {
       const { requestId,  serviceId, input, parameters } = job.data;
+      const tenantKey = job.data.tenantKey ?? job.data.userId;
+
+      return runWithTenant(
+        {
+          tenantKey,
+          tenantKeySource: job.data.tenantKeySource ?? 'legacy-uid',
+          actorId: job.data.userId,
+        },
+        async () => {
 
       try {
         // Update job progress
@@ -228,6 +240,8 @@ export class AIQueueService {
 
         throw error;
       }
+        },
+      );
     });
   }
 

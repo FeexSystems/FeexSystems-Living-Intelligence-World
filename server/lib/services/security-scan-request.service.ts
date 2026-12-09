@@ -345,6 +345,7 @@ export class SecurityScanRequestService {
       startedAt: scan.startedAt || undefined,
       completedAt: scan.completedAt || undefined,
       createdAt: scan.createdAt,
+      tenantKey: scan.tenantKey ?? undefined,
     };
   }
 }
