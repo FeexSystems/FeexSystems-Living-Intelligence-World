@@ -4,6 +4,7 @@ import { checkRedisHealth, getRateLimitStoreState, getRedisMode } from '../lib/r
 import { probeEgressFirewall, type FirewallStatus } from '../sandbox/egress-firewall';
 import { getGpuTierState, getLastScalerReplicaCount, type GpuTierState } from '../lib/services/gpu-tier.service';
 import { getFanoutStatus, isFanoutEnabled } from '../lib/world-model/world-model-event-bus';
+import { getMeteringFailureCount } from '../lib/services/usage-metering.service';
 
 export async function handleHealthCheck(_req: Request, res: Response) {
   try {
@@ -73,6 +74,9 @@ interface ReadinessDependencies {
   redis: { status: DepStatus; mode: string; failover: boolean };
   gpustack: { status: DepStatus; state: GpuTierState | 'unknown'; replicas: number | null };
   telemetry_fanout: { status: 'pubsub' | 'poll_only' | 'down' };
+  // Informational only (multi-tenancy task 2.2): metering write failures are
+  // non-fatal and never gate readiness, but must be observable here.
+  usage_metering: { write_failures: number };
 }
 
 async function probePostgres(): Promise<ReadinessDependencies['postgres']> {
@@ -150,6 +154,7 @@ export async function handleReadinessCheck(req: Request, res: Response) {
       redis: await probeRedis(redisHealth.status === 'healthy'),
       gpustack: await probeGpustack(),
       telemetry_fanout: probeTelemetryFanout(redisHealth.status === 'healthy'),
+      usage_metering: { write_failures: getMeteringFailureCount() },
     };
 
     // Hard-fail rules: postgres unreachable, replica-only (no writable

@@ -59,6 +59,18 @@ function getPeriod(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
 }
 
+// Task 2.2: metering write failures are non-fatal but must be observable —
+// surfaced on /health/ready detail via getMeteringFailureCount().
+let meteringWriteFailures = 0;
+
+export function getMeteringFailureCount(): number {
+  return meteringWriteFailures;
+}
+
+function noteMeteringFailure(): void {
+  meteringWriteFailures += 1;
+}
+
 const THRESHOLD_PERCENTS = [80, 95] as const;
 
 /**
@@ -138,6 +150,7 @@ export async function recordGatewayUsage(input: GatewayUsageInput): Promise<void
 
     scheduleThresholdCheck(tenantKey, 'ai_request', period);
   } catch (error) {
+    noteMeteringFailure();
     console.error('[usage-metering] write failed:', {
       correlationId: input.correlationId,
       tenantKey: input.tenantKey ? '[hashed]' : 'anonymous',
@@ -172,6 +185,7 @@ export async function recordUsage(input: NonAiUsageInput): Promise<void> {
 
     scheduleThresholdCheck(tenantKey, input.resourceClass, period);
   } catch (error) {
+    noteMeteringFailure();
     console.error('[usage-metering] write failed:', {
       correlationId: input.correlationId,
       tenantKey: input.tenantKey ? '[hashed]' : 'anonymous',
