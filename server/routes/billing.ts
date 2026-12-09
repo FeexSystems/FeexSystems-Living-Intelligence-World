@@ -6,6 +6,7 @@ import { UserRole } from '@prisma/client';
 import { prisma } from '../lib/database.js';
 import { getCurrentTenantKey } from '../lib/tenant/als-context.js';
 import type { TenantUsageSummary, UsageQuantity, BillableResourceClass } from '../../shared/billing-contract.js';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
 
 const router = express.Router();
 
@@ -63,6 +64,7 @@ function authed(
 
 // Apply authentication and bandwidth tracking to all routes
 router.use(requireAuth);
+router.use(resolveTenantKey);
 router.use(trackBandwidthUsage());
 
 /**

@@ -4,6 +4,7 @@ import { executeOmniCommand } from "../lib/services/omni-command.service";
 import { validateOmniRequest } from "../../shared/orchestration-schema";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
 import { authMiddleware, rateLimit } from "../lib/middleware/auth.middleware";
+import { resolveTenantKey } from "../lib/middleware/tenant-key.middleware";
 import { trackSseConnection } from "../lib/metrics/sse-metrics";
 import {
   publishOmniFrame,
@@ -35,7 +36,7 @@ const omniUserRateLimiter = rateLimit({
   message: "Omni-Command rate limit exceeded for this account",
 });
 
-const omniAuth = [authMiddleware, omniUserRateLimiter];
+const omniAuth = [authMiddleware, resolveTenantKey, omniUserRateLimiter];
 
 router.post("/", ...omniAuth, async (req: Request, res: Response) => {
   try {

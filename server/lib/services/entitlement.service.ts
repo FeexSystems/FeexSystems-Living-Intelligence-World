@@ -1,6 +1,17 @@
 import { prisma } from '../database';
 import { getCurrentTenantKey } from '../tenant/als-context';
+import { cacheService } from './cache.service';
 import type { BillableResourceClass } from '../../../shared/billing-contract';
+
+const PLAN_LIMITS_CACHE_TTL_S = 60;
+
+export function entitlementLimitsCacheKey(tenantKey: string): string {
+  return `entitlement:limits:${tenantKey}`;
+}
+
+export async function invalidateEntitlementLimits(tenantKey: string): Promise<void> {
+  await cacheService.del(entitlementLimitsCacheKey(tenantKey));
+}
 
 export interface EntitlementCheckResult {
   allowed: boolean;
@@ -39,7 +50,7 @@ const FREE_TIER_LIMITS: PlanLimits = {
   computeHours: 100,
 };
 
-async function getPlanLimits(tenantKey: string): Promise<PlanLimits> {
+async function fetchPlanLimits(tenantKey: string): Promise<PlanLimits> {
   try {
     // Try tenantKey first, then ownerId fallback during transition
     const subscription = await prisma.subscription.findFirst({
@@ -65,23 +76,60 @@ async function getPlanLimits(tenantKey: string): Promise<PlanLimits> {
   }
 }
 
+async function getPlanLimits(tenantKey: string): Promise<PlanLimits> {
+  try {
+    return await cacheService.getOrSet(
+      entitlementLimitsCacheKey(tenantKey),
+      () => fetchPlanLimits(tenantKey),
+      PLAN_LIMITS_CACHE_TTL_S,
+    );
+  } catch {
+    // Cache unavailable — fall through to a live fetch.
+    return fetchPlanLimits(tenantKey);
+  }
+}
+
 async function getCurrentUsage(tenantKey: string, resourceClass: BillableResourceClass): Promise<number> {
   try {
     const period = new Date().toISOString().slice(0, 7);
+    // ai_request events carry tokens in `units`; the request count is the
+    // billable quantity for that class. Other classes meter `units` directly.
+    const sumField = resourceClass === 'ai_request' ? 'requestCount' : 'units';
     const result = await prisma.platformUsageEvent.aggregate({
       where: {
         tenantId: tenantKey,
         period,
         resourceClass,
       },
-      _sum: { units: true },
+      _sum: { [sumField]: true } as any,
     });
 
-    return result._sum.units ?? 0;
+    return (result._sum as any)[sumField] ?? 0;
   } catch (error) {
     console.error('[entitlement] usage fetch failed:', error);
     return 0;
   }
+}
+
+const RESOURCE_CLASS_LIMIT_KEY: Record<BillableResourceClass, keyof PlanLimits> = {
+  ai_request: 'aiRequestsPerMonth',
+  deployment: 'deploymentsPerMonth',
+  security_scan: 'securityScansPerMonth',
+  storage_gb: 'storageGb',
+  bandwidth_gb: 'bandwidthGb',
+  compute_hour: 'computeHours',
+};
+
+/**
+ * Numeric plan limit for a resource class, or undefined when the plan does
+ * not meter it. -1 means unlimited.
+ */
+export async function getEntitlementLimit(
+  tenantKey: string,
+  resourceClass: BillableResourceClass,
+): Promise<number | undefined> {
+  const limits = await getPlanLimits(tenantKey);
+  return limits[RESOURCE_CLASS_LIMIT_KEY[resourceClass]] as number | undefined;
 }
 
 export async function checkEntitlement(
@@ -91,9 +139,7 @@ export async function checkEntitlement(
   const resolvedTenantKey = tenantKey ?? getCurrentTenantKey() ?? 'anonymous';
 
   try {
-    const limits = await getPlanLimits(resolvedTenantKey);
-    const limitKey = `${resourceClass}PerMonth` as keyof PlanLimits;
-    const limit = limits[limitKey] as number | undefined;
+    const limit = await getEntitlementLimit(resolvedTenantKey, resourceClass);
 
     if (limit === undefined || limit === -1) {
       return { allowed: true, limit: -1 };

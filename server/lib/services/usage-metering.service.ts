@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../database';
 import { getCurrentTenantKey, getMeteringContext } from '../tenant/als-context';
+import { emitBillingEvent } from './billing-event.service';
+import { getEntitlementLimit } from './entitlement.service';
 import type { BillableResourceClass } from '../../../shared/billing-contract';
 
 export interface GatewayUsageInput {
@@ -57,6 +59,53 @@ function getPeriod(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
 }
 
+const THRESHOLD_PERCENTS = [80, 95] as const;
+
+/**
+ * Emit `usage.threshold` BillingEvents when a tenant crosses 80%/95% of its
+ * plan limit for a resource class. Idempotency keys make each threshold fire
+ * at most once per tenant+period+class. Fire-and-forget from the write path.
+ */
+async function maybeEmitThresholdEvents(
+  tenantKey: string,
+  resourceClass: BillableResourceClass,
+  period: string,
+): Promise<void> {
+  try {
+    const limit = await getEntitlementLimit(tenantKey, resourceClass);
+    if (limit === undefined || limit === -1 || limit === 0) return;
+
+    const sumField = resourceClass === 'ai_request' ? 'requestCount' : 'units';
+    const sum = await prisma.platformUsageEvent.aggregate({
+      where: { tenantId: tenantKey, period, resourceClass },
+      _sum: { [sumField]: true } as any,
+    });
+    const current = (sum._sum as any)[sumField] ?? 0;
+    const pct = (current / limit) * 100;
+
+    for (const threshold of THRESHOLD_PERCENTS) {
+      if (pct >= threshold) {
+        await emitBillingEvent({
+          tenantKey,
+          type: 'usage.threshold',
+          payload: { resourceClass, threshold, current, limit, period },
+          idempotencyKey: `threshold:${tenantKey}:${period}:${resourceClass}:${threshold}`,
+        });
+      }
+    }
+  } catch (error) {
+    console.error('[usage-metering] threshold check failed:', error);
+  }
+}
+
+function scheduleThresholdCheck(
+  tenantKey: string,
+  resourceClass: BillableResourceClass,
+  period: string,
+): void {
+  maybeEmitThresholdEvents(tenantKey, resourceClass, period).catch(() => {});
+}
+
 export async function recordGatewayUsage(input: GatewayUsageInput): Promise<void> {
   try {
     const tenantKey = input.tenantKey ?? getCurrentTenantKey() ?? 'anonymous';
@@ -86,6 +135,8 @@ export async function recordGatewayUsage(input: GatewayUsageInput): Promise<void
         idempotencyKey: input.idempotencyKey ?? meteringContext?.idempotencyKey,
       },
     });
+
+    scheduleThresholdCheck(tenantKey, 'ai_request', period);
   } catch (error) {
     console.error('[usage-metering] write failed:', {
       correlationId: input.correlationId,
@@ -118,6 +169,8 @@ export async function recordUsage(input: NonAiUsageInput): Promise<void> {
         idempotencyKey: input.idempotencyKey,
       },
     });
+
+    scheduleThresholdCheck(tenantKey, input.resourceClass, period);
   } catch (error) {
     console.error('[usage-metering] write failed:', {
       correlationId: input.correlationId,

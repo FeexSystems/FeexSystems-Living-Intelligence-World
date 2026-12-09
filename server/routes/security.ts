@@ -1,6 +1,7 @@
 ﻿import express from 'express';
 import 'zod';
 import { authMiddleware } from '../lib/middleware/auth.middleware';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 import { param } from '../lib/utils/route-params';
 import { rateLimit } from 'express-rate-limit';
 import { securityService } from '../lib/services/security.service';
@@ -25,6 +26,7 @@ const router = express.Router();
 // `req.prisma` or `req.tenantKey`. Mounting the isolation guard here rejected
 // every request with TENANT_KEY_REQUIRED.
 router.use(authMiddleware);
+router.use(resolveTenantKey);
 
 /**
  * POST /api/security/scan

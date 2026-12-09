@@ -9,11 +9,13 @@ import { aiAnalyticsService } from '../lib/services/ai-analytics.service';
 import { cacheService, CacheService } from '../lib/services/cache.service';
 import { aiRequestSchema } from '../lib/validations/ai';
 import { rateLimitMiddleware } from '../lib/middleware/rate-limit.middleware';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = express.Router();
 
 // Apply authentication to all AI routes
 router.use(authMiddleware);
+router.use(resolveTenantKey);
 
 /**
  * GET /api/ai/services

@@ -1,6 +1,10 @@
 import { Subscription, Plan, SubscriptionStatus } from '@prisma/client';
 import { prisma } from '../database';
 import { cacheService, CacheService } from './cache.service';
+import { emitBillingEvent } from './billing-event.service';
+import { invalidateEntitlementLimits } from './entitlement.service';
+import { getCurrentTenantKey, getTenantContext } from '../tenant/als-context';
+import type { BillingEventType } from '../../../shared/billing-contract';
 
 export interface CreateSubscriptionRequest {
   userId: string;
@@ -18,6 +22,49 @@ export interface SubscriptionWithPlan extends Subscription {
   plan: Plan;
 }
 
+/**
+ * Resolve the tenant key for subscription lookups: ALS tenant context first,
+ * then the legacy userId (transition window — rows predating the backfill are
+ * keyed by uid).
+ */
+function resolveTenantKey(userId: string): string {
+  return getCurrentTenantKey() ?? userId;
+}
+
+/**
+ * Emit a billing outbox event plus a TeamActivityLog row when the tenant is a
+ * real team (legacy-uid tenants have no Team row to attach activity to).
+ */
+async function emitSubscriptionEvent(
+  subscription: Subscription,
+  type: BillingEventType,
+  payload: Record<string, unknown>,
+  discriminator: string,
+): Promise<void> {
+  const tenantKey = subscription.tenantKey ?? subscription.userId;
+  const idempotencyKey = `subscription:${subscription.id}:${type}:${discriminator}`;
+
+  await emitBillingEvent({ tenantKey, type, payload, idempotencyKey });
+
+  const tenantContext = getTenantContext();
+  if (tenantContext?.tenantKeySource === 'team') {
+    try {
+      await prisma.teamActivityLog.create({
+        data: {
+          teamId: tenantKey,
+          userId: subscription.userId,
+          action: 'subscription.changed',
+          resource: 'subscription',
+          resourceId: subscription.id,
+          metadata: { type, ...payload } as any,
+        },
+      });
+    } catch (error) {
+      console.error('[subscription] TeamActivityLog write failed:', error);
+    }
+  }
+}
+
 export class SubscriptionService {
   /**
    * Get all available plans
@@ -33,12 +80,13 @@ export class SubscriptionService {
    * Get user's current subscription
    */
   async getUserSubscription(userId: string): Promise<SubscriptionWithPlan | null> {
+    const tenantKey = resolveTenantKey(userId);
     return cacheService.getOrSet(
-      CacheService.keys.userSubscription(userId),
+      CacheService.keys.userSubscription(tenantKey),
       async () => {
         return await prisma.subscription.findFirst({
           where: {
-            userId,
+            OR: [{ tenantKey }, { userId: tenantKey }],
             status: {
               in: ['ACTIVE', 'TRIALING', 'PAST_DUE'],
             },
@@ -99,9 +147,11 @@ export class SubscriptionService {
     }
 
     // Create subscription in database
+    const tenantKey = resolveTenantKey(request.userId);
     const subscription = await prisma.subscription.create({
       data: {
         userId: request.userId,
+        tenantKey,
         planId: request.planId,
         status,
         currentPeriodStart: now,
@@ -114,7 +164,14 @@ export class SubscriptionService {
     });
 
     console.log(`✅ Created subscription ${subscription.id} for user ${request.userId}`);
-    await cacheService.del(CacheService.keys.userSubscription(request.userId));
+    await cacheService.del(CacheService.keys.userSubscription(tenantKey));
+    await invalidateEntitlementLimits(tenantKey);
+    await emitSubscriptionEvent(
+      subscription,
+      'subscription.created',
+      { planId: subscription.planId, status: subscription.status, tenantKey },
+      'created',
+    );
 
     return { subscription };
   }
@@ -161,7 +218,23 @@ export class SubscriptionService {
     });
 
     console.log(`✅ Updated subscription ${subscription.id}`);
+    const cacheKey = subscription.tenantKey ?? subscription.userId;
+    await cacheService.del(CacheService.keys.userSubscription(cacheKey));
     await cacheService.del(CacheService.keys.userSubscription(subscription.userId));
+    await invalidateEntitlementLimits(cacheKey);
+
+    const planChanged = updateData.planId !== undefined;
+    await emitSubscriptionEvent(
+      updatedSubscription,
+      planChanged ? 'plan.changed' : 'subscription.changed',
+      {
+        planId: updatedSubscription.planId,
+        previousPlanId: subscription.planId,
+        cancelAtPeriodEnd: updatedSubscription.cancelAtPeriodEnd,
+        status: updatedSubscription.status,
+      },
+      `${planChanged ? updatedSubscription.planId : 'flags'}:${Date.now()}`,
+    );
 
     return updatedSubscription;
   }
@@ -198,7 +271,22 @@ export class SubscriptionService {
     });
 
     console.log(`✅ Canceled subscription ${subscriptionId} (immediate: ${immediate})`);
+    const cacheKey = subscription.tenantKey ?? subscription.userId;
+    await cacheService.del(CacheService.keys.userSubscription(cacheKey));
     await cacheService.del(CacheService.keys.userSubscription(subscription.userId));
+    await invalidateEntitlementLimits(cacheKey);
+
+    await emitSubscriptionEvent(
+      updatedSubscription,
+      immediate ? 'subscription.ended' : 'subscription.canceled',
+      {
+        planId: updatedSubscription.planId,
+        immediate,
+        cancelAtPeriodEnd: updatedSubscription.cancelAtPeriodEnd,
+        status: updatedSubscription.status,
+      },
+      `${immediate ? 'ended' : 'canceled'}:${Date.now()}`,
+    );
 
     return updatedSubscription;
   }

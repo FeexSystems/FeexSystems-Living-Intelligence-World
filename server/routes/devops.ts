@@ -7,8 +7,14 @@ import { deploymentTrackingService } from '../lib/services/deployment-tracking.s
 import { GitProviderFactory } from '../lib/services/git-providers/index';
 import { gitProviderSchema, oauthCallbackSchema, repositoryQuerySchema, webhookPayloadSchema, pipelineCreateSchema, pipelineUpdateSchema, pipelineQuerySchema, deploymentQuerySchema } from '../lib/validations/devops';
 import { param } from '../lib/utils/route-params';
+import { authMiddleware as routerAuth } from '../lib/middleware/auth.middleware';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = Router();
+
+// All devops routes require auth; resolve the tenant once at router level so
+// handlers can rely on req.tenantKey without per-route middleware edits.
+router.use(routerAuth, resolveTenantKey);
 
 // Initialize git providers
 GitProviderFactory.initialize();

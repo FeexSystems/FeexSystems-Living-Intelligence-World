@@ -34,6 +34,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { resolveActiveTenant } from '../tenant/resolve-active-tenant';
+import { runWithTenant } from '../tenant/als-context';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -99,7 +100,18 @@ export async function resolveTenantKey(
 
     req.tenantKey = context.tenantId;
     req.tenantKeySource = context.source;
-    next();
+    // Populate the AsyncLocalStorage tenant context so downstream services
+    // (usage metering, entitlement checks, billing) resolve the same key
+    // without threading it through every call signature.
+    runWithTenant(
+      {
+        tenantKey: context.tenantId,
+        tenantKeySource: context.source === 'legacy-uid' ? 'legacy-uid' : 'team',
+        actorId: userId,
+        role: context.role ?? undefined,
+      },
+      () => next()
+    );
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'TENANT_ACCESS_DENIED') {
       res.status(403).json({

@@ -26,6 +26,9 @@ import {
 import { enqueueRuntimeEvents } from "./evidence/evidence-ingest-queue";
 import { normalizeProviderFailover } from "./evidence/runtime-event.service";
 import { isGpuTierWarming, GpuTierWarmingError } from "./gpu-tier.service";
+import { recordGatewayUsage } from "./usage-metering.service";
+import { assertEntitlement } from "./entitlement.service";
+import { getCurrentTenantKey, getMeteringContext } from "../tenant/als-context";
 
 export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
@@ -75,6 +78,15 @@ export interface GatewayOptions {
   retries?: number;
   /** Correlation id echoed back so callers can join logs to a workflow run. */
   correlationId?: string;
+  /**
+   * Explicit metering attribution for the usage ledger. ALS meteringContext
+   * fills any gaps; values set here win over the ambient context.
+   */
+  metering?: {
+    actorId?: string;
+    correlationId?: string;
+    idempotencyKey?: string;
+  };
 }
 
 interface GatewayResponse {
@@ -103,6 +115,7 @@ export class AIGatewayService {
     user: string,
     options: GatewayOptions = {}
   ): Promise<GatewayResponse | null> {
+    await this.assertTenantEntitlement();
     const preferred = (process.env.DEFAULT_AI_PROVIDER || "gemini").toLowerCase();
 
     type ProviderFn = () => Promise<GatewayResponse | null>;
@@ -176,7 +189,10 @@ export class AIGatewayService {
         }
         attemptedProviders.push(providerId);
         try {
-          const out = await this.executeWithRetry(fn, options);
+          const out = await this.executeWithRetry(
+            this.meterProviderAttempt(providerId, "generate_text", fn, options),
+            options
+          );
           breaker.recordSuccess();
           if (out?.text) {
             this.recordTokenUsage(out);
@@ -230,6 +246,7 @@ export class AIGatewayService {
     user: string,
     options: GatewayOptions = {}
   ): Promise<ObjectGatewayResponse<T> | null> {
+    await this.assertTenantEntitlement();
     const preferred = (process.env.DEFAULT_AI_PROVIDER || "gemini").toLowerCase();
 
     type ProviderFn = () => Promise<ObjectGatewayResponse<T> | null>;
@@ -293,7 +310,10 @@ export class AIGatewayService {
         }
         attemptedProviders.push(providerId);
         try {
-          const out = await this.executeWithRetry(fn, options);
+          const out = await this.executeWithRetry(
+            this.meterProviderAttempt(providerId, "generate_object", fn, options),
+            options
+          );
           breaker.recordSuccess();
           if (out?.object) {
             this.recordTokenUsage(out);
@@ -779,6 +799,67 @@ export class AIGatewayService {
         model: resp.model,
       })
       .catch(() => undefined);
+  }
+
+  /**
+   * Entitlement pre-check (multi-tenancy task 2.15): when a tenant context is
+   * active, verify ai_request headroom BEFORE any provider is invoked, so an
+   * at-limit tenant gets ENTITLEMENT_EXCEEDED with zero provider calls.
+   * Callers without tenant context (internal jobs, public surfaces) pass.
+   */
+  private async assertTenantEntitlement(): Promise<void> {
+    const tenantKey = getCurrentTenantKey();
+    if (!tenantKey) return;
+    await assertEntitlement(tenantKey, "ai_request");
+  }
+
+  /**
+   * Wraps a provider attempt so every invocation that reaches the provider
+   * writes one PlatformUsageEvent (task 2.3). Circuit-breaker-skipped
+   * providers never invoke fn, so they record nothing; pre-invocation
+   * failures inside fn surface as outcome 'error' events.
+   */
+  private meterProviderAttempt<R extends { model?: string; usage?: GatewayUsage } | null>(
+    providerId: LlmProviderId,
+    operation: string,
+    fn: () => Promise<R>,
+    options: GatewayOptions
+  ): () => Promise<R> {
+    return async () => {
+      const startedAt = Date.now();
+      const alsMetering = getMeteringContext();
+      const base = {
+        provider: providerId === "none" ? undefined : providerId,
+        operation,
+        actorId: options.metering?.actorId,
+        correlationId:
+          options.metering?.correlationId ??
+          options.correlationId ??
+          alsMetering?.correlationId,
+        idempotencyKey: options.metering?.idempotencyKey ?? alsMetering?.idempotencyKey,
+      };
+      try {
+        const out = await fn();
+        const usage = out?.usage;
+        void recordGatewayUsage({
+          ...base,
+          model: out?.model ?? undefined,
+          inputTokens: usage?.promptTokens ?? null,
+          outputTokens: usage?.completionTokens ?? null,
+          totalTokens: usage?.totalTokens ?? null,
+          durationMs: Date.now() - startedAt,
+          outcome: out ? "success" : "empty",
+        });
+        return out;
+      } catch (error) {
+        void recordGatewayUsage({
+          ...base,
+          durationMs: Date.now() - startedAt,
+          outcome: "error",
+        });
+        throw error;
+      }
+    };
   }
 
   /** Bounded retries for transient provider failures. */

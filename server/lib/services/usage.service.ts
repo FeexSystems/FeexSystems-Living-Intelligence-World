@@ -1,6 +1,9 @@
 import { UsageMetrics } from '@prisma/client';
 import { prisma } from '../database.js';
 import { subscriptionService } from './subscription.service.js';
+import { recordUsage, recordGatewayUsage } from './usage-metering.service.js';
+import { getCurrentTenantKey } from '../tenant/als-context.js';
+import type { BillableResourceClass } from '../../../shared/billing-contract.js';
 
 export interface UsageData {
   userId: string;
@@ -48,6 +51,93 @@ export interface UsageIncrement {
 }
 
 export class UsageService {
+  /**
+   * Tenant key for metering: ALS tenant context when a request is in scope,
+   * otherwise the legacy userId (pre-migration rows are uid-keyed).
+   */
+  private tenantKeyFor(userId: string): string {
+    return getCurrentTenantKey() ?? userId;
+  }
+
+  /**
+   * Mirror a legacy UsageMetrics increment into the tenant-keyed
+   * PlatformUsageEvent stream so billing rollups see every billable action.
+   * Fire-and-forget: metering failures never block the caller.
+   */
+  private async mirrorToMetering(increment: UsageIncrement): Promise<void> {
+    const tenantKey = this.tenantKeyFor(increment.userId);
+    const period = increment.period || new Date().toISOString().slice(0, 7);
+    const GB = 1024 * 1024 * 1024;
+
+    switch (increment.type) {
+      case 'ai_request':
+        await recordUsage({
+          tenantKey, actorId: increment.userId,
+          resourceClass: 'ai_request', quantity: increment.amount || 1, unit: 'requests', period,
+        });
+        break;
+      case 'ai_tokens':
+        await recordGatewayUsage({
+          tenantKey, actorId: increment.userId, operation: 'ai_tokens',
+          totalTokens: Math.max(0, Math.floor(increment.amount || 0)),
+        });
+        break;
+      case 'deployment':
+        await recordUsage({
+          tenantKey, actorId: increment.userId,
+          resourceClass: 'deployment', quantity: increment.amount || 1, unit: 'deployments', period,
+        });
+        break;
+      case 'security_scan':
+        await recordUsage({
+          tenantKey, actorId: increment.userId,
+          resourceClass: 'security_scan', quantity: increment.amount || 1, unit: 'scans', period,
+        });
+        break;
+      case 'storage':
+        if (increment.storageBytes) {
+          await recordUsage({
+            tenantKey, actorId: increment.userId,
+            resourceClass: 'storage_gb', quantity: Number(increment.storageBytes) / GB, unit: 'GB', period,
+          });
+        }
+        break;
+      case 'bandwidth':
+        if (increment.bandwidthBytes) {
+          await recordUsage({
+            tenantKey, actorId: increment.userId,
+            resourceClass: 'bandwidth_gb', quantity: Number(increment.bandwidthBytes) / GB, unit: 'GB', period,
+          });
+        }
+        break;
+    }
+  }
+
+  /**
+   * Tenant-scoped usage read over PlatformUsageEvent (the billing source of
+   * truth). Legacy per-user reads stay on UsageMetrics for compatibility.
+   */
+  async getTenantUsage(tenantKey: string, period?: string) {
+    const currentPeriod = period || new Date().toISOString().slice(0, 7);
+    const rows = await prisma.platformUsageEvent.groupBy({
+      by: ['resourceClass'],
+      where: { tenantId: tenantKey, period: currentPeriod },
+      _sum: { units: true, totalTokens: true, requestCount: true },
+    });
+    const byClass = new Map(rows.map((r) => [r.resourceClass, r._sum]));
+    const qty = (c: BillableResourceClass) => Number(byClass.get(c)?.units ?? 0);
+    return {
+      tenantKey,
+      period: currentPeriod,
+      aiRequestsCount: byClass.get('ai_request')?.requestCount ?? qty('ai_request'),
+      aiTokensUsed: BigInt(byClass.get('ai_request')?.totalTokens ?? 0),
+      deploymentCount: qty('deployment'),
+      securityScansCount: qty('security_scan'),
+      storageUsed: BigInt(Math.round(qty('storage_gb') * 1024 * 1024 * 1024)),
+      bandwidthUsed: BigInt(Math.round(qty('bandwidth_gb') * 1024 * 1024 * 1024)),
+    };
+  }
+
   /**
    * Get current usage metrics for a user
    */
@@ -184,6 +274,8 @@ export class UsageService {
         break;
     }
 
+    const tenantKey = this.tenantKeyFor(increment.userId);
+
     // Upsert usage metrics
     const usage = await prisma.usageMetrics.upsert({
       where: {
@@ -192,9 +284,10 @@ export class UsageService {
           period,
         },
       },
-      update: incrementData,
+      update: { ...incrementData, tenantKey },
       create: {
         userId: increment.userId,
+        tenantKey,
         period,
         aiRequestsCount: increment.type === 'ai_request' ? (increment.amount || 1) : 0,
         aiTokensUsed: increment.type === 'ai_tokens' ? BigInt(Math.max(0, Math.floor(increment.amount || 0))) : BigInt(0),
@@ -203,6 +296,11 @@ export class UsageService {
         storageUsed: increment.type === 'storage' ? (increment.storageBytes || BigInt(0)) : BigInt(0),
         bandwidthUsed: increment.type === 'bandwidth' ? (increment.bandwidthBytes || BigInt(0)) : BigInt(0),
       },
+    });
+
+    // Mirror into the tenant-keyed metering stream (non-blocking).
+    this.mirrorToMetering(increment).catch((error) => {
+      console.error('[usage] metering mirror failed:', error);
     });
 
     return usage;
@@ -440,6 +538,7 @@ export class UsageService {
       update: {}, // Don't update if already exists
       create: {
         userId,
+        tenantKey: this.tenantKeyFor(userId),
         period: newPeriod,
         aiRequestsCount: 0,
         deploymentCount: 0,
