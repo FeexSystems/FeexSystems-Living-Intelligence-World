@@ -218,9 +218,11 @@ describe('UsageService', () => {
         },
         update: {
           aiRequestsCount: { increment: 1 },
+          tenantKey: 'user-1',
         },
         create: {
           userId: 'user-1',
+          tenantKey: 'user-1',
           period: '2024-01',
           aiRequestsCount: 1,
           aiTokensUsed: BigInt(0),
@@ -266,9 +268,11 @@ describe('UsageService', () => {
         },
         update: {
           storageUsed: { increment: storageBytes },
+          tenantKey: 'user-1',
         },
         create: {
           userId: 'user-1',
+          tenantKey: 'user-1',
           period: '2024-01',
           aiRequestsCount: 0,
           aiTokensUsed: BigInt(0),
@@ -504,6 +508,7 @@ describe('UsageService', () => {
         update: {},
         create: {
           userId: 'user-1',
+          tenantKey: 'user-1',
           period: '2024-02',
           aiRequestsCount: 0,
           deploymentCount: 0,
