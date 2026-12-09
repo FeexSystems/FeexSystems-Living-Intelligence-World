@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../database';
 import { getCurrentTenantKey, getMeteringContext } from '../tenant/als-context';
 import type { BillableResourceClass } from '../../../shared/billing-contract';
@@ -41,15 +42,15 @@ const METADATA_ALLOWLIST = new Set([
   'outcome',
 ]);
 
-function sanitizeMetadata(metadata?: Record<string, unknown>): Record<string, unknown> | undefined {
+function sanitizeMetadata(metadata?: Record<string, unknown>): Prisma.InputJsonObject | undefined {
   if (!metadata) return undefined;
-  const sanitized: Record<string, unknown> = {};
+  const sanitized: Record<string, Prisma.InputJsonValue> = {};
   for (const [key, value] of Object.entries(metadata)) {
     if (METADATA_ALLOWLIST.has(key)) {
-      sanitized[key] = value;
+      sanitized[key] = value as Prisma.InputJsonValue;
     }
   }
-  return Object.keys(sanitized).length > 0 ? sanitized : undefined;
+  return Object.keys(sanitized).length > 0 ? (sanitized as Prisma.InputJsonObject) : undefined;
 }
 
 function getPeriod(): string {
