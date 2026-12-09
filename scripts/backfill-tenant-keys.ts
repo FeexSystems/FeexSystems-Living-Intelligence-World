@@ -21,6 +21,7 @@
  *   npx tsx scripts/backfill-tenant-keys.ts --apply         # perform backfill
  *   npx tsx scripts/backfill-tenant-keys.ts --rollback      # restore old keys
  *   npx tsx scripts/backfill-tenant-keys.ts --rollback --apply
+ *   npx tsx scripts/backfill-tenant-keys.ts --rollup        # rebuild TenantUsageRollup (3.5)
  *
  * See docs/TENANT-KEY-RECONCILIATION.md §8.6.
  */
@@ -31,6 +32,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 const APPLY = process.argv.includes('--apply');
 const ROLLBACK = process.argv.includes('--rollback');
+const ROLLUP = process.argv.includes('--rollup');
 const BATCH_SIZE = 5000;
 
 /** Column name per table for rollback restoration. */
@@ -265,9 +267,68 @@ async function rollback(): Promise<void> {
   console.log(`Unmapped: ${missing}`);
 }
 
+/**
+ * Task 3.5 / R-MIG-05: rebuild tenant_usage_rollups from
+ * platform_usage_events so tenant-scoped aggregates cover all history.
+ * Idempotent — upserts on (tenantKey, period, resourceClass).
+ */
+async function rebuildRollups(): Promise<void> {
+  console.log(`=== TENANT USAGE ROLLUP REBUILD (${APPLY ? 'APPLY' : 'DRY RUN'}) ===\n`);
+
+  const groups = await prisma.$queryRawUnsafe<{
+    tenant_id: string;
+    period: string;
+    resource_class: string;
+    quantity: bigint;
+    event_count: bigint;
+  }[]>(
+    `SELECT tenant_id, period, resource_class,
+            COALESCE(SUM(CASE WHEN resource_class = 'ai_request' THEN request_count ELSE units END), 0) AS quantity,
+            COUNT(*) AS event_count
+     FROM platform_usage_events
+     WHERE period IS NOT NULL
+     GROUP BY tenant_id, period, resource_class`,
+  );
+
+  console.log(`Rollup groups: ${groups.length}`);
+  if (!APPLY) {
+    for (const g of groups.slice(0, 10)) {
+      console.log(`   ${g.tenant_id} ${g.period} ${g.resource_class}: qty=${g.quantity} events=${g.event_count}`);
+    }
+    if (groups.length > 10) console.log(`   ... and ${groups.length - 10} more`);
+    console.log('Status: DRY RUN — pass --apply to write');
+    return;
+  }
+
+  for (const g of groups) {
+    await prisma.tenantUsageRollup.upsert({
+      where: {
+        tenantKey_period_resourceClass: {
+          tenantKey: g.tenant_id,
+          period: g.period,
+          resourceClass: g.resource_class,
+        },
+      },
+      update: { quantity: g.quantity, eventCount: Number(g.event_count) },
+      create: {
+        tenantKey: g.tenant_id,
+        period: g.period,
+        resourceClass: g.resource_class,
+        quantity: g.quantity,
+        eventCount: Number(g.event_count),
+      },
+    });
+  }
+  console.log(`Status: APPLIED — ${groups.length} rollup rows written`);
+}
+
 async function main() {
   if (ROLLBACK) {
     await rollback();
+    return;
+  }
+  if (ROLLUP) {
+    await rebuildRollups();
     return;
   }
 
