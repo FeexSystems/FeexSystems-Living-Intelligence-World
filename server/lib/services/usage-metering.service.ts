@@ -118,6 +118,50 @@ function scheduleThresholdCheck(
   maybeEmitThresholdEvents(tenantKey, resourceClass, period).catch(() => {});
 }
 
+/**
+ * Recompute tenant_usage_rollups from platform_usage_events (R-MET-08).
+ * ai_request quantity sums request_count (tokens live in units); other
+ * classes sum units. Idempotent upsert per (tenantKey, period, class).
+ * Returns the number of rollup groups written.
+ */
+export async function recomputeTenantUsageRollups(): Promise<number> {
+  const groups = await prisma.platformUsageEvent.groupBy({
+    by: ['tenantId', 'period', 'resourceClass'],
+    where: { period: { not: null } },
+    _sum: { units: true, requestCount: true },
+    _count: { _all: true },
+  });
+
+  for (const g of groups) {
+    const period = g.period;
+    if (!period) continue;
+    const quantity =
+      g.resourceClass === 'ai_request'
+        ? (g._sum.requestCount ?? 0)
+        : (g._sum.units ?? 0);
+
+    await prisma.tenantUsageRollup.upsert({
+      where: {
+        tenantKey_period_resourceClass: {
+          tenantKey: g.tenantId,
+          period,
+          resourceClass: g.resourceClass,
+        },
+      },
+      update: { quantity: BigInt(quantity), eventCount: g._count._all },
+      create: {
+        tenantKey: g.tenantId,
+        period,
+        resourceClass: g.resourceClass,
+        quantity: BigInt(quantity),
+        eventCount: g._count._all,
+      },
+    });
+  }
+
+  return groups.length;
+}
+
 export async function recordGatewayUsage(input: GatewayUsageInput): Promise<void> {
   try {
     const tenantKey = input.tenantKey ?? getCurrentTenantKey() ?? 'anonymous';

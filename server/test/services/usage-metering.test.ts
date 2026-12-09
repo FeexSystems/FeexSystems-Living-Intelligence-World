@@ -4,6 +4,11 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     platformUsageEvent: {
       create: vi.fn(),
+      aggregate: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    tenantUsageRollup: {
+      upsert: vi.fn(),
     },
   } as any,
 }));
@@ -15,7 +20,7 @@ vi.mock('../../lib/tenant/als-context', () => ({
   getMeteringContext: () => undefined,
 }));
 
-import { recordGatewayUsage, recordUsage } from '../../lib/services/usage-metering.service';
+import { recordGatewayUsage, recordUsage, recomputeTenantUsageRollups } from '../../lib/services/usage-metering.service';
 
 describe('usage-metering', () => {
   beforeEach(() => {
@@ -108,7 +113,7 @@ describe('usage-metering', () => {
 
     it('never throws when the write fails', async () => {
       mockPrisma.platformUsageEvent.create.mockRejectedValueOnce(new Error('db down'));
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
 
       await expect(
         recordGatewayUsage({ tenantKey: 'tenant-a', operation: 'complete' }),
@@ -141,11 +146,67 @@ describe('usage-metering', () => {
 
     it('never throws when the write fails', async () => {
       mockPrisma.platformUsageEvent.create.mockRejectedValueOnce(new Error('db down'));
-      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => { });
 
       await expect(
         recordUsage({ tenantKey: 'tenant-a', resourceClass: 'bandwidth', quantity: 1, unit: 'gb' }),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('recomputeTenantUsageRollups (R-MET-08)', () => {
+    it('writes rollup quantities equal to event sums per tenant/period/class', async () => {
+      // Fixture: two ai_request events (3 + 2 requests, tokens in units)
+      // and one deployment event (4 units) for the same tenant+period.
+      mockPrisma.platformUsageEvent.groupBy.mockResolvedValue([
+        {
+          tenantId: 'tenant-a',
+          period: '2026-12',
+          resourceClass: 'ai_request',
+          _sum: { units: 9000, requestCount: 5 },
+          _count: { _all: 2 },
+        },
+        {
+          tenantId: 'tenant-a',
+          period: '2026-12',
+          resourceClass: 'deployment',
+          _sum: { units: 4, requestCount: 0 },
+          _count: { _all: 1 },
+        },
+        {
+          tenantId: 'tenant-b',
+          period: '2026-12',
+          resourceClass: 'deployment',
+          _sum: { units: 7, requestCount: 0 },
+          _count: { _all: 1 },
+        },
+      ]);
+      mockPrisma.tenantUsageRollup.upsert.mockResolvedValue({});
+
+      const groups = await recomputeTenantUsageRollups();
+
+      expect(groups).toBe(3);
+      expect(mockPrisma.tenantUsageRollup.upsert).toHaveBeenCalledTimes(3);
+
+      const aiCall = mockPrisma.tenantUsageRollup.upsert.mock.calls.find(
+        (c: any) => c[0].create.resourceClass === 'ai_request',
+      );
+      // Invariant: rollup.quantity == SUM(events) — ai_request counts requests,
+      // not the token units carried on the same rows.
+      expect(aiCall[0].create.quantity).toBe(BigInt(5));
+      expect(aiCall[0].create.eventCount).toBe(2);
+      expect(aiCall[0].create.tenantKey).toBe('tenant-a');
+      expect(aiCall[0].create.period).toBe('2026-12');
+
+      const depA = mockPrisma.tenantUsageRollup.upsert.mock.calls.find(
+        (c: any) => c[0].create.tenantKey === 'tenant-a' && c[0].create.resourceClass === 'deployment',
+      );
+      expect(depA[0].create.quantity).toBe(BigInt(4));
+
+      const depB = mockPrisma.tenantUsageRollup.upsert.mock.calls.find(
+        (c: any) => c[0].create.tenantKey === 'tenant-b',
+      );
+      expect(depB[0].create.quantity).toBe(BigInt(7));
     });
   });
 });

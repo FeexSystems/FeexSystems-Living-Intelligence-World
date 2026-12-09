@@ -106,8 +106,10 @@ async function getCurrentUsage(tenantKey: string, resourceClass: BillableResourc
 
     return (result._sum as any)[sumField] ?? 0;
   } catch (error) {
+    // Fail closed (design §6.1): a usage-read outage must not silently
+    // grant unlimited billable actions — surface as CHECK_FAILED (503).
     console.error('[entitlement] usage fetch failed:', error);
-    return 0;
+    throw error;
   }
 }
 

@@ -65,6 +65,14 @@ export async function resolveActiveTenant(
       return { tenantId: requestedTeamId, userId, source: 'team', role: membership.role };
     }
     // An explicit but unauthorized team id is a denial, not a silent fallback.
+    // Structured denial log (R-SEC-01/03): attempted key + actor only — the
+    // error body returned to the client never echoes tenant identifiers.
+    console.warn('[tenant] denied', {
+      attemptedTeamId: requestedTeamId,
+      userId,
+      resource: 'tenant-resolution',
+      timestamp: new Date().toISOString(),
+    });
     throw new TenantResolutionError(
       'You do not have access to the requested team',
       'TENANT_ACCESS_DENIED'

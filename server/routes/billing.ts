@@ -7,6 +7,7 @@ import { prisma } from '../lib/database.js';
 import { getCurrentTenantKey } from '../lib/tenant/als-context.js';
 import type { TenantUsageSummary, UsageQuantity, BillableResourceClass } from '../../shared/billing-contract.js';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
+import { recomputeTenantUsageRollups } from '../lib/services/usage-metering.service.js';
 
 const router = express.Router();
 
@@ -204,6 +205,36 @@ router.get('/admin/revenue', requireAdmin, authed(async (req, res) => {
 }, { message: 'Failed to retrieve revenue analytics', code: 'REVENUE_ANALYTICS_FAILED', log: 'Get revenue analytics error' }));
 
 /**
+ * GET /api/billing/usage/events
+ * Get usage events with cursor pagination
+ */
+router.get('/usage/events', authed(async (req, res) => {
+  const tenantKey = getCurrentTenantKey() ?? req.user.id;
+  const cursor = req.query.cursor as string | undefined;
+  const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+
+  const events = await prisma.platformUsageEvent.findMany({
+    where: { tenantId: tenantKey },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  });
+
+  const hasMore = events.length > limit;
+  const items = hasMore ? events.slice(0, limit) : events;
+  const nextCursor = hasMore ? items[items.length - 1]?.id : undefined;
+
+  res.json({
+    success: true,
+    data: {
+      events: items,
+      nextCursor,
+      hasMore,
+    },
+  });
+}, { message: 'Failed to get usage events', code: 'USAGE_EVENTS_FAILED', log: 'Get usage events error' }));
+
+/**
  * GET /api/billing/usage/:period
  * Get tenant usage summary for a period (current, previous, or YYYY-MM)
  */
@@ -267,36 +298,6 @@ router.get('/usage/:period', authed(async (req, res) => {
 }, { message: 'Failed to get usage summary', code: 'USAGE_SUMMARY_FAILED', log: 'Get usage summary error' }));
 
 /**
- * GET /api/billing/usage/events
- * Get usage events with cursor pagination
- */
-router.get('/usage/events', authed(async (req, res) => {
-  const tenantKey = getCurrentTenantKey() ?? req.user.id;
-  const cursor = req.query.cursor as string | undefined;
-  const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
-
-  const events = await prisma.platformUsageEvent.findMany({
-    where: { tenantId: tenantKey },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-  });
-
-  const hasMore = events.length > limit;
-  const items = hasMore ? events.slice(0, limit) : events;
-  const nextCursor = hasMore ? items[items.length - 1]?.id : undefined;
-
-  res.json({
-    success: true,
-    data: {
-      events: items,
-      nextCursor,
-      hasMore,
-    },
-  });
-}, { message: 'Failed to get usage events', code: 'USAGE_EVENTS_FAILED', log: 'Get usage events error' }));
-
-/**
  * GET /api/billing/events
  * Get billing events (subscription lifecycle, usage thresholds)
  */
@@ -358,5 +359,39 @@ router.get('/summary', authed(async (req, res) => {
     data: summary,
   });
 }, { message: 'Failed to get billing summary', code: 'BILLING_SUMMARY_FAILED', log: 'Get billing summary error' }));
+
+/**
+ * POST /api/billing/usage/recompute (Admin only)
+ * Rebuild tenant_usage_rollups from platform_usage_events (R-MET-08).
+ */
+router.post('/usage/recompute', requireAdmin, authed(async (_req, res) => {
+  const groups = await recomputeTenantUsageRollups();
+  res.json({ success: true, data: { rollupGroups: groups } });
+}, { message: 'Failed to recompute usage rollups', code: 'ROLLUP_RECOMPUTE_FAILED', log: 'Rollup recompute error' }));
+
+/**
+ * POST /api/billing/events/ack (Admin only)
+ * Mark billing outbox events as delivered/processed. Accepts
+ * { ids?: string[], type?: string, delivered?: boolean }.
+ */
+router.post('/events/ack', requireAdmin, authed(async (req, res) => {
+  const { ids, type, delivered = true, processed = false } = req.body ?? {};
+  const where: any = {};
+  if (Array.isArray(ids) && ids.length) where.id = { in: ids };
+  if (typeof type === 'string' && type) where.type = type;
+  if (Object.keys(where).length === 0) {
+    return res.status(400).json({
+      error: { type: 'VALIDATION_ERROR', message: 'Provide ids[] or type to ack', code: 'MISSING_ACK_FILTER' },
+    });
+  }
+  const result = await prisma.billingEvent.updateMany({
+    where,
+    data: {
+      ...(delivered ? { deliveredAt: new Date() } : {}),
+      ...(processed ? { processedAt: new Date() } : {}),
+    },
+  });
+  res.json({ success: true, data: { acknowledged: result.count } });
+}, { message: 'Failed to ack billing events', code: 'EVENT_ACK_FAILED', log: 'Billing event ack error' }));
 
 export default router;
