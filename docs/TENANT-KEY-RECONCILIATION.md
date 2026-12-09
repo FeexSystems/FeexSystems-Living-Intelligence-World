@@ -286,3 +286,29 @@ reconciliation into the billing/metering plane. Status of the phases that touch 
   acceptance window without a deploy rollback.
 
 See `docs/BILLING-CONTRACT.md` for the metering/entitlement/billing-event contract.
+
+---
+
+## 10. Appendix — raw-SQL / PrismaClient wart audit (task 0.3, 2026-12)
+
+Audit of call sites that bypass the Prisma `$extends` tenant guard
+(`prisma-tenant-extension.ts`). Classification: **tenant-scoped** (must add an
+explicit tenant filter) vs **global** (documented exemption).
+
+| Call site | SQL target | Classification | Disposition |
+| --- | --- | --- | --- |
+| `evidence/github-pinned.evidence.service.ts:22` | `INSERT INTO world_model_events` | **Global** — canonical world-model ledger; table has no `tenant_key` | Exempt. Webhook ingestion is platform-canonical, not tenant data. |
+| `admin.service.ts:346` | `SELECT 1` health check | **Global** | Exempt — no data access. |
+| `agent-observability.service.ts:191,195,206,224` | `agent_interactions` aggregates | **User-scoped, not tenant-keyed** — table has `userId` but no `tenant_key`; not in `TENANT_SCOPED_MODELS` | Exempt for now; app-level `agentId`/`userId` filters apply. Flagged: if `agent_interactions` ever gains tenant scope, these raw queries need explicit `tenant_key` predicates. |
+| `agent-observability.service.ts:323` | `INSERT INTO agent_interactions` | Same as above | Same disposition. |
+| `analytics-agent.service.ts:217` | `world_model_projects` search | **Global** — canonical world-model table | Exempt. |
+| `embedding.service.ts` (lines 24–25, 40–45, 163, 181, 237, 251, 300–392) | DDL + `world_model_embeddings`, `world_model_projects`, `world_model_technologies` | **Global** — canonical world-model/embedding tables | Exempt. |
+
+**`subscription.middleware.ts` PrismaClient wart (task 0.2):** resolved — the
+middleware no longer instantiates its own client; it delegates entitlement
+checks to `entitlement.service.ts` on the shared extended client (Phase 2.10).
+
+**Rule going forward:** any new raw-SQL call site touching a table in
+`TENANT_SCOPED_MODELS` or carrying `tenant_key` MUST add an explicit
+`tenant_key = $n` predicate (or run inside `runWithTenant` on the shared
+client) — the `$extends` guard cannot see `$queryRaw*`/`$executeRaw*`.

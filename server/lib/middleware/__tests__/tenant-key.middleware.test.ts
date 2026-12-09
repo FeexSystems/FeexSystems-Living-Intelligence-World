@@ -66,6 +66,9 @@ describe('resolveTenantKey — team-scoped tenant', () => {
     expect(next).toHaveBeenCalled();
     expect(req.tenantKey).toBe(team.id);
     expect(req.tenantKeySource).toBe('team');
+    // 1.8: req.activeTenant carries the full resolved context and agrees with req.tenantKey
+    expect(req.activeTenant?.tenantId).toBe(req.tenantKey);
+    expect(req.activeTenant?.userId).toBe(USER);
     expect(res.statusCode).toBe(200);
   });
 

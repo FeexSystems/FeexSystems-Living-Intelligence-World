@@ -33,7 +33,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { resolveActiveTenant } from '../tenant/resolve-active-tenant';
+import { resolveActiveTenant, type ActiveTenant } from '../tenant/resolve-active-tenant';
 import { runWithTenant } from '../tenant/als-context';
 
 declare global {
@@ -44,6 +44,8 @@ declare global {
       tenantKey?: string;
       /** How the key was determined — `team` once migrated, `legacy-uid` before. */
       tenantKeySource?: 'team' | 'legacy-uid';
+      /** Full resolved tenant context (key + source + role + actor). */
+      activeTenant?: ActiveTenant;
     }
   }
 }
@@ -100,6 +102,7 @@ export async function resolveTenantKey(
 
     req.tenantKey = context.tenantId;
     req.tenantKeySource = context.source;
+    req.activeTenant = context;
     // Populate the AsyncLocalStorage tenant context so downstream services
     // (usage metering, entitlement checks, billing) resolve the same key
     // without threading it through every call signature.
