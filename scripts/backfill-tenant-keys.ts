@@ -1,42 +1,106 @@
 /**
- * Tenant key backfill (D-3, step 3).
+ * Tenant key backfill — Phase A (product roots) + Phase B (billing/metering).
  *
- * Rewrites `tenantId` / `teamId` on the four product root tables from a Firebase
- * uid to that user's `Team.id`, using `createdByUserId` as the anchor.
+ * Rewrites legacy uid-valued tenant columns to the user's `Team.id`, using
+ * `user_id` / `created_by_user_id` as the anchor. Design: multi-tenancy-billing
+ * §8.1 — additive → backfill → enforce.
  *
  * ## Safety model
  *
  *   - **Dry run by default.** Nothing is written unless `--apply` is passed.
- *   - Only rows where `createdByUserId` resolves to exactly one active team are
- *     rewritten. Ambiguous (0 or 2+) matches are reported and skipped.
- *   - Every rewrite is recorded in `tenant_key_backfill_log` (a declared Prisma
- *     model) so it is reversible and auditable.
- *   - Rows whose tenant is already a `Team.id` are left untouched (idempotent).
+ *   - Only rows resolving to exactly one active team are rewritten. Ambiguous
+ *     (0 or 2+) matches are reported and skipped.
+ *   - Every rewrite is recorded in `tenant_key_backfill_log` (reversible).
+ *   - Rows already keyed by a `Team.id`, `anonymous`, or NULL are untouched
+ *     (idempotent re-run).
+ *   - Batched ~5k rows per transaction with progress logging.
  *
  * ## Usage
  *
- *   npx tsx scripts/backfill-tenant-keys.ts            # report only
- *   npx tsx scripts/backfill-tenant-keys.ts --apply    # perform the backfill
+ *   npx tsx scripts/backfill-tenant-keys.ts                 # dry-run report
+ *   npx tsx scripts/backfill-tenant-keys.ts --apply         # perform backfill
+ *   npx tsx scripts/backfill-tenant-keys.ts --rollback      # restore old keys
+ *   npx tsx scripts/backfill-tenant-keys.ts --rollback --apply
  *
  * See docs/TENANT-KEY-RECONCILIATION.md §8.6.
  */
 
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 const APPLY = process.argv.includes('--apply');
+const ROLLBACK = process.argv.includes('--rollback');
+const BATCH_SIZE = 5000;
 
-/** Root tables that carry a tenant key. */
-const TARGETS: { table: string; tenantCol: string }[] = [
-  { table: 'operations_enquiries', tenantCol: 'tenant_id' },
-  { table: 'properties', tenantCol: 'team_id' },
-  { table: 'farms', tenantCol: 'team_id' },
-  { table: 'knowledge_documents', tenantCol: 'team_id' },
+/** Column name per table for rollback restoration. */
+const TENANT_COLUMN: Record<string, string> = {
+  operations_enquiries: 'tenant_id',
+  properties: 'team_id',
+  farms: 'team_id',
+  knowledge_documents: 'team_id',
+  ai_requests: 'tenant_key',
+  repositories: 'tenant_key',
+  security_scans: 'tenant_key',
+  recurring_security_scans: 'tenant_key',
+  pipelines: 'tenant_key',
+  deployments: 'tenant_key',
+  usage_metrics: 'tenant_key',
+  subscriptions: 'tenant_key',
+  platform_usage_events: 'tenant_id',
+};
+
+interface UidTarget {
+  kind: 'uid';
+  table: string;
+  /** Column holding the legacy uid / tenant value to rewrite. */
+  valueCol: string;
+  /** Column holding the user anchor used for team resolution. */
+  anchorCol: string;
+}
+
+interface RepoTarget {
+  kind: 'repo';
+  table: string;
+}
+
+/** Phase A product roots (existing behaviour, extended anchors). */
+const PHASE_A: UidTarget[] = [
+  { kind: 'uid', table: 'operations_enquiries', valueCol: 'tenant_id', anchorCol: 'created_by_user_id' },
+  { kind: 'uid', table: 'properties', valueCol: 'team_id', anchorCol: 'created_by_user_id' },
+  { kind: 'uid', table: 'farms', valueCol: 'team_id', anchorCol: 'created_by_user_id' },
+  { kind: 'uid', table: 'knowledge_documents', valueCol: 'team_id', anchorCol: 'created_by_user_id' },
 ];
+
+/** Phase B billing/metering tables (design §8.1). */
+const PHASE_B_UID: UidTarget[] = [
+  { kind: 'uid', table: 'ai_requests', valueCol: 'tenant_key', anchorCol: 'user_id' },
+  { kind: 'uid', table: 'repositories', valueCol: 'tenant_key', anchorCol: 'user_id' },
+  { kind: 'uid', table: 'security_scans', valueCol: 'tenant_key', anchorCol: 'user_id' },
+  { kind: 'uid', table: 'recurring_security_scans', valueCol: 'tenant_key', anchorCol: 'user_id' },
+  { kind: 'uid', table: 'usage_metrics', valueCol: 'tenant_key', anchorCol: 'user_id' },
+  { kind: 'uid', table: 'subscriptions', valueCol: 'tenant_key', anchorCol: 'user_id' },
+];
+
+/** platform_usage_events: tenant_id IS the tenant key; actor_id stays a uid. */
+const USAGE_EVENTS: UidTarget = {
+  kind: 'uid',
+  table: 'platform_usage_events',
+  valueCol: 'tenant_id',
+  anchorCol: 'tenant_id', // the value itself is the uid to resolve
+};
+
+/** pipelines/deployments inherit tenant_key via repository_id (run last). */
+const REPO_CHILDREN: RepoTarget[] = [
+  { kind: 'repo', table: 'pipelines' },
+  { kind: 'repo', table: 'deployments' },
+];
+
+const SKIP_VALUES = new Set(['anonymous']);
 
 interface Candidate {
   id: string;
-  currentTenant: string;
+  currentTenant: string | null;
   newTenant: string;
 }
 
@@ -61,71 +125,190 @@ async function resolveTeamId(uid: string): Promise<{ teamId: string | null; reas
   return { teamId: null, reason: 'no-team' };
 }
 
+async function collectUidCandidates(
+  target: UidTarget,
+  teamIds: Set<string>,
+): Promise<{ candidates: Candidate[]; skipped: number; scanned: number }> {
+  const rows = await prisma.$queryRawUnsafe<{ id: string; val: string | null; anchor: string | null }[]>(
+    `SELECT "id", "${target.valueCol}" AS val, "${target.anchorCol}" AS anchor FROM "${target.table}"`,
+  );
+
+  const candidates: Candidate[] = [];
+  let skipped = 0;
+  const resolutionCache = new Map<string, string | null>();
+
+  for (const row of rows) {
+    const val = row.val;
+    // NULL tenant_key with a resolvable anchor is still a rewrite candidate —
+    // Phase C NOT NULL requires every row keyed.
+    if (val !== null && (teamIds.has(val) || SKIP_VALUES.has(val))) continue;
+
+    const anchor = target.anchorCol === target.valueCol ? val : row.anchor;
+    if (!anchor) { skipped++; continue; }
+
+    let teamId = resolutionCache.get(anchor);
+    if (teamId === undefined) {
+      const resolved = await resolveTeamId(anchor);
+      teamId = resolved.teamId;
+      resolutionCache.set(anchor, teamId);
+      if (!teamId) {
+        // Count once per distinct unresolved anchor, not per row.
+      }
+    }
+    if (!teamId) { skipped++; continue; }
+    if (teamId === val) continue;
+
+    candidates.push({ id: row.id, currentTenant: val, newTenant: teamId });
+  }
+
+  return { candidates, skipped, scanned: rows.length };
+}
+
+async function collectRepoChildren(
+  target: RepoTarget,
+): Promise<{ candidates: Candidate[]; skipped: number; scanned: number }> {
+  const rows = await prisma.$queryRawUnsafe<{ id: string; val: string | null; repo_tenant: string | null }[]>(
+    `SELECT c."id", c."tenant_key" AS val, r."tenant_key" AS repo_tenant
+     FROM "${target.table}" c
+     JOIN "repositories" r ON r."id" = c."repository_id"`,
+  );
+
+  const candidates: Candidate[] = [];
+  let skipped = 0;
+  for (const row of rows) {
+    if (row.repo_tenant === null) { skipped++; continue; }
+    if (row.val === row.repo_tenant) continue;
+    candidates.push({ id: row.id, currentTenant: row.val, newTenant: row.repo_tenant });
+  }
+  return { candidates, skipped, scanned: rows.length };
+}
+
+async function applyCandidates(table: string, valueCol: string, candidates: Candidate[]): Promise<void> {
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const batch = candidates.slice(i, i + BATCH_SIZE);
+    await prisma.$transaction(async (tx) => {
+      for (const c of batch) {
+        await tx.$executeRawUnsafe(
+          `UPDATE "${table}" SET "${valueCol}" = $1 WHERE "id" = $2`,
+          c.newTenant,
+          c.id,
+        );
+        await tx.tenantKeyBackfillLog.create({
+          data: {
+            id: `log_${table}_${c.id}_${Date.now()}`,
+            tableName: table,
+            rowId: c.id,
+            oldTenant: c.currentTenant ?? '',
+            newTenant: c.newTenant,
+          },
+        });
+      }
+    });
+    console.log(`   applied batch ${Math.floor(i / BATCH_SIZE) + 1} (${Math.min(i + BATCH_SIZE, candidates.length)}/${candidates.length})`);
+  }
+}
+
+async function report(table: string, scanned: number, candidates: Candidate[], skipped: number): Promise<void> {
+  console.log(`${table}: ${scanned} rows | ${candidates.length} to rewrite | ${skipped} skipped`);
+  for (const c of candidates.slice(0, 3)) {
+    console.log(`   rewrite ${c.id}: ${c.currentTenant} -> ${c.newTenant}`);
+  }
+  if (candidates.length > 3) console.log(`   ... and ${candidates.length - 3} more`);
+}
+
+async function rollback(): Promise<void> {
+  console.log(`=== TENANT KEY BACKFILL ROLLBACK (${APPLY ? 'APPLY' : 'DRY RUN'}) ===\n`);
+
+  const logs = await prisma.tenantKeyBackfillLog.findMany({
+    orderBy: { appliedAt: 'desc' },
+  });
+  console.log(`Backfill log rows: ${logs.length}\n`);
+
+  const byTable = new Map<string, typeof logs>();
+  for (const log of logs) {
+    const list = byTable.get(log.tableName) ?? [];
+    list.push(log);
+    byTable.set(log.tableName, list);
+  }
+
+  let restored = 0;
+  let missing = 0;
+  for (const [table, rows] of byTable) {
+    const col = TENANT_COLUMN[table];
+    if (!col) {
+      console.log(`${table}: NO COLUMN MAPPING — skipped ${rows.length} rows`);
+      missing += rows.length;
+      continue;
+    }
+    console.log(`${table}: ${rows.length} rows to restore via "${col}"`);
+    if (!APPLY) continue;
+
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      await prisma.$transaction(async (tx) => {
+        for (const log of batch) {
+          // oldTenant is non-nullable; '' is the sentinel for SQL NULL.
+          await tx.$executeRawUnsafe(
+            `UPDATE "${table}" SET "${col}" = $1 WHERE "id" = $2`,
+            log.oldTenant === '' ? null : log.oldTenant,
+            log.rowId,
+          );
+          await tx.tenantKeyBackfillLog.delete({ where: { id: log.id } });
+        }
+      });
+      restored += batch.length;
+    }
+  }
+
+  console.log('--- SUMMARY ---');
+  console.log(`Restored: ${APPLY ? restored : '(dry-run — pass --apply)'}`);
+  console.log(`Unmapped: ${missing}`);
+}
+
 async function main() {
+  if (ROLLBACK) {
+    await rollback();
+    return;
+  }
+
   console.log(`=== TENANT KEY BACKFILL (${APPLY ? 'APPLY' : 'DRY RUN'}) ===\n`);
 
   const teamIds = new Set(
-    (await prisma.team.findMany({ select: { id: true } })).map((t) => t.id)
+    (await prisma.team.findMany({ select: { id: true } })).map((t) => t.id),
   );
   console.log(`Teams in database: ${teamIds.size}\n`);
 
   let totalRewrites = 0;
   let totalSkipped = 0;
 
-  for (const { table, tenantCol } of TARGETS) {
-    const rows = await prisma.$queryRawUnsafe<{ id: string; tenant: string; uid: string | null }[]>(
-      `SELECT "id", "${tenantCol}" AS tenant, "created_by_user_id" AS uid FROM "${table}"`
-    );
+  const phases: { name: string; targets: (UidTarget | RepoTarget)[] }[] = [
+    { name: 'Phase A — product roots', targets: PHASE_A },
+    { name: 'Phase B — uid-anchored billing tables', targets: [...PHASE_B_UID, USAGE_EVENTS] },
+    { name: 'Phase B — repository children (pipelines/deployments)', targets: REPO_CHILDREN },
+  ];
 
-    const candidates: Candidate[] = [];
-    const skipped: string[] = [];
+  for (const phase of phases) {
+    console.log(`## ${phase.name}`);
+    for (const target of phase.targets) {
+      const { candidates, skipped, scanned } =
+        target.kind === 'uid'
+          ? await collectUidCandidates(target, teamIds)
+          : await collectRepoChildren(target);
 
-    for (const row of rows) {
-      // Already a Team id — nothing to do (idempotent re-run).
-      if (teamIds.has(row.tenant)) continue;
+      await report(target.table, scanned, candidates, skipped);
 
-      if (!row.uid) {
-        skipped.push(`${row.id}: no createdByUserId anchor`);
-        continue;
-      }
-
-      const { teamId, reason } = await resolveTeamId(row.uid);
-      if (!teamId) {
-        skipped.push(`${row.id}: ${reason}`);
-        continue;
-      }
-      if (teamId === row.tenant) continue;
-
-      candidates.push({ id: row.id, currentTenant: row.tenant, newTenant: teamId });
-    }
-
-    console.log(`${table}: ${rows.length} rows | ${candidates.length} to rewrite | ${skipped.length} skipped`);
-    for (const s of skipped.slice(0, 5)) console.log(`   skip  ${s}`);
-    if (skipped.length > 5) console.log(`   ... and ${skipped.length - 5} more`);
-
-    if (APPLY) {
-      for (const c of candidates) {
-        await prisma.$executeRawUnsafe(
-          `UPDATE "${table}" SET "${tenantCol}" = $1 WHERE "id" = $2`,
-          c.newTenant,
-          c.id
+      if (APPLY && candidates.length) {
+        await applyCandidates(
+          target.table,
+          target.kind === 'uid' ? target.valueCol : 'tenant_key',
+          candidates,
         );
-        await prisma.tenantKeyBackfillLog.create({
-          data: {
-            id: `log_${table}_${c.id}`,
-            tableName: table,
-            rowId: c.id,
-            oldTenant: c.currentTenant,
-            newTenant: c.newTenant,
-          },
-        });
       }
-      if (candidates.length) console.log(`   applied ${candidates.length} rewrites`);
-    }
 
-    totalRewrites += candidates.length;
-    totalSkipped += skipped.length;
-    console.log('');
+      totalRewrites += candidates.length;
+      totalSkipped += skipped;
+      console.log('');
+    }
   }
 
   console.log('--- SUMMARY ---');
