@@ -418,6 +418,7 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
   - Record each gate's result + the commit SHA in `docs/RELEASE-GATE.md` execution log or tasks.md.
   - _Environment-bound:_ human sign-off and visual review are human gates — record sign-off artifact; do not mark complete without it.
   - _Requirements: 41.1, 41.2_
+  - _In progress (2026-12-12): chain executed on `477295d` — npm ci clean; release-gate.mjs PASS (typecheck + verify:feex-sorl clips + canvas/actuation invariants, SHA stable, clean tree); npm test 2167 pass / 0 fail (2 storybook suite import errors, pre-existing); npm run build clean; playwright lab-surface chromium 6/6; a11y suites green; perf audit = P3.4 lab-proxy record. **Remaining human gates:** visual review (step 10) + owner sign-off (step 12) — task stays open per its own rule._
 - [ ] **P3.9** Final spec closure.
   - Confirm all 46 requirements traced; mark completed tasks verified in tasks.md; archive spec via `git mv` to `.claude/specs/archive/feex-experience-surface-audit/` per spec hygiene; update `CHANGELOG.md` for user-visible changes.
   - _Requirements: process gate_

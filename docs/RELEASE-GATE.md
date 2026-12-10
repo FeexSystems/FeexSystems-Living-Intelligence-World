@@ -41,6 +41,16 @@ sign-off.
 - **Optional automation:** `scripts/release-gate.mjs` asserts
   `git rev-parse HEAD` stability across steps; the doc above is the contract.
 
+## Execution log
+
+| Date | Commit | Steps executed | Result | Sign-off |
+|------|--------|----------------|--------|----------|
+| 2026-12-12 | `477295d30616b6ed51e2d9db36f8c6acab6ac292` | npm ci ✓ · typecheck ✓ · verify:feex-sorl (clips/invariants) ✓ · npm test 2167 pass / 0 fail (2 storybook suite import errors — pre-existing tooling issue) · npm run build ✓ · playwright e2e/lab-surface chromium 6/6 ✓ · a11y unit suites ✓ · perf audit = P3.4 lab-proxy record | **PASS — locally-verifiable chain green on one SHA** | _pending human visual review + owner sign-off_ |
+
+Env-bound at this SHA: real-GPU FPS/draw calls (P3.4), production browser
+smoke Req 27.4, deployed-env Playwright/a11y, human visual review (step 10),
+license-gate owner confirmation (step 11).
+
 ## Exact-commit-SHA assertion (P3.7)
 
 - **CI pins the SHA.** `actions/checkout` checks out the triggering commit —
