@@ -221,7 +221,7 @@ export function LabZoneSet({
             <Workstation x={cx + wx / 4} z={wsZ} rotY={z.faceDeg * Math.PI / 180 + Math.PI} />
             {/* Gate 7: GLB props replace procedural signature where assets exist */}
             {LAB_ZONE_PROPS[z.id]?.length ? (
-              <LabZonePropsBoundary zone={z} />
+              <LabZonePropsBoundary zone={z} active={z.id === activeZoneId} />
             ) : (
               <SignatureEquipment zone={z} />
             )}

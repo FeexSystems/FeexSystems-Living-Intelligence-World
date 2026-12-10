@@ -9,7 +9,7 @@
  * SIMULATED / DESIGN_SPEC.
  */
 
-import { getWorldEvidence, type WorldEvidenceView } from "../../landing/world/WorldModel";
+import { getWorldEvidence, type WorldEvidenceView } from "../../landing/world";
 import type { LabZoneId } from "./lab-zones";
 import {
   LAB_ASSET_FILES,

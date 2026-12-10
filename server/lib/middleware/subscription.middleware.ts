@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { subscriptionService } from '../services/subscription.service.js';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../database.js';
+import { getCurrentTenantKey } from '../tenant/als-context.js';
+import { checkEntitlement, EntitlementError } from '../services/entitlement.service.js';
+import type { BillableResourceClass } from '../../../shared/billing-contract.js';
 
 export interface AuthenticatedRequest extends Omit<Request, 'user'> {
   user?: {
@@ -90,6 +91,29 @@ export const checkUsageLimit = (action: 'ai_request' | 'deployment' | 'security_
           },
         });
         return;
+      }
+
+      // Tenant-scoped entitlement check (falls back to userId-scoped
+      // subscription lookup during the backfill transition window).
+      const tenantKey = (req as any).tenantKey ?? getCurrentTenantKey() ?? req.user.id;
+      const resourceClass = action as BillableResourceClass;
+
+      try {
+        await checkEntitlement(tenantKey, resourceClass);
+      } catch (entErr) {
+        if (entErr instanceof EntitlementError && entErr.code === 'ENTITLEMENT_EXCEEDED') {
+          const period = new Date().toISOString().slice(0, 7);
+          res.status(429).json({
+            error: {
+              type: 'RATE_LIMIT_ERROR',
+              message: `Monthly ${action} limit exceeded`,
+              code: 'USAGE_LIMIT_EXCEEDED',
+              details: { action, tenantKey, period },
+            },
+          });
+          return;
+        }
+        throw entErr;
       }
 
       const canPerform = await subscriptionService.canPerformAction(req.user.id, action);

@@ -33,7 +33,8 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { resolveActiveTenant } from '../tenant/resolve-active-tenant';
+import { resolveActiveTenant, type ActiveTenant } from '../tenant/resolve-active-tenant';
+import { runWithTenant } from '../tenant/als-context';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -43,12 +44,15 @@ declare global {
       tenantKey?: string;
       /** How the key was determined — `team` once migrated, `legacy-uid` before. */
       tenantKeySource?: 'team' | 'legacy-uid';
+      /** Full resolved tenant context (key + source + role + actor). */
+      activeTenant?: ActiveTenant;
     }
   }
 }
 
 /** Set false to refuse legacy uid scoping once the backfill has run. */
-export const ALLOW_LEGACY_UID = false;
+export // Phase 0.1: allow legacy UID resolution during backfill window
+const ALLOW_LEGACY_UID = true;
 
 /**
  * Resolve `req.tenantKey` for an authenticated request.
@@ -98,7 +102,19 @@ export async function resolveTenantKey(
 
     req.tenantKey = context.tenantId;
     req.tenantKeySource = context.source;
-    next();
+    req.activeTenant = context;
+    // Populate the AsyncLocalStorage tenant context so downstream services
+    // (usage metering, entitlement checks, billing) resolve the same key
+    // without threading it through every call signature.
+    runWithTenant(
+      {
+        tenantKey: context.tenantId,
+        tenantKeySource: context.source === 'legacy-uid' ? 'legacy-uid' : 'team',
+        actorId: userId,
+        role: context.role ?? undefined,
+      },
+      () => next()
+    );
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'TENANT_ACCESS_DENIED') {
       res.status(403).json({

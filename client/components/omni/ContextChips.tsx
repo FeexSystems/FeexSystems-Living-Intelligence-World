@@ -1,6 +1,6 @@
 import "react";
 import { X, Crosshair } from "lucide-react";
-import { useOmniStore } from "@/stores/omniStore";
+import { useOmniStore } from "@/store/omniStore";
 
 export function ContextChips() {
   const { context, setContext } = useOmniStore();

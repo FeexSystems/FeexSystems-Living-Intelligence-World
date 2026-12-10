@@ -7,11 +7,54 @@ import { deploymentTrackingService } from '../lib/services/deployment-tracking.s
 import { GitProviderFactory } from '../lib/services/git-providers/index';
 import { gitProviderSchema, oauthCallbackSchema, repositoryQuerySchema, webhookPayloadSchema, pipelineCreateSchema, pipelineUpdateSchema, pipelineQuerySchema, deploymentQuerySchema } from '../lib/validations/devops';
 import { param } from '../lib/utils/route-params';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = Router();
 
 // Initialize git providers
 GitProviderFactory.initialize();
+
+/**
+ * POST /api/devops/webhooks/:provider
+ * Handle incoming webhooks from git providers.
+ *
+ * Registered BEFORE the router-wide auth guard: git-provider webhooks are
+ * authenticated by HMAC signature (`x-hub-signature-256` / `x-gitlab-token`),
+ * not a user JWT, and must remain reachable without `resolveTenantKey`.
+ */
+router.post('/webhooks/:provider', async (req, res) => {
+  try {
+    const provider = gitProviderSchema.parse(param(req, 'provider'));
+    const signature = req.headers['x-hub-signature-256'] ||
+                     req.headers['x-gitlab-token'] ||
+                     req.headers['x-event-key'] || '';
+
+    const payload = webhookPayloadSchema.parse(req.body);
+    const rawPayload = JSON.stringify(req.body);
+
+    await repositoryService.handleWebhook(provider, payload as any, signature as string, rawPayload);
+
+    res.json({
+      success: true,
+      data: {
+        message: 'Webhook processed successfully',
+      },
+    });
+  } catch (error) {
+    console.error('Error processing webhook:', error instanceof Error ? error.message : String(error));
+    return res.status(400).json({
+      success: false,
+      error: {
+        type: 'WEBHOOK_ERROR',
+        message: 'Failed to process webhook',
+      },
+    });
+  }
+});
+
+// All remaining devops routes require auth; resolve the tenant once at router
+// level so handlers can rely on req.tenantKey without per-route middleware edits.
+router.use(authMiddleware, resolveTenantKey);
 
 /**
  * GET /api/devops/providers
@@ -1268,37 +1311,8 @@ router.get('/analytics/trends', authMiddleware, async (req, res) => {
 });
 
 /**
- * POST /api/devops/webhooks/:provider
- * Handle incoming webhooks from git providers
+ * POST /api/devops/webhooks/:provider is registered at the top of this file
+ * (before the router-wide auth guard) — see the comment there.
  */
-router.post('/webhooks/:provider', async (req, res) => {
-  try {
-    const provider = gitProviderSchema.parse(param(req, 'provider'));
-    const signature = req.headers['x-hub-signature-256'] || 
-                     req.headers['x-gitlab-token'] || 
-                     req.headers['x-event-key'] || '';
-    
-    const payload = webhookPayloadSchema.parse(req.body);
-    const rawPayload = JSON.stringify(req.body);
-    
-    await repositoryService.handleWebhook(provider, payload as any, signature as string, rawPayload);
-    
-    res.json({
-      success: true,
-      data: {
-        message: 'Webhook processed successfully',
-      },
-    });
-  } catch (error) {
-    console.error('Error processing webhook:', error instanceof Error ? error.message : String(error));
-    return res.status(400).json({
-      success: false,
-      error: {
-        type: 'WEBHOOK_ERROR',
-        message: 'Failed to process webhook',
-      },
-    });
-  }
-});
 
 export default router;

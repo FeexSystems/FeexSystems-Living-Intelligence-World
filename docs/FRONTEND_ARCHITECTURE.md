@@ -52,7 +52,7 @@ client/
 ├── landing/                   # Cinematic landing experience
 │   ├── Landing.tsx            # Main landing orchestrator
 │   ├── components/            # CinematicScene, NavigationOverlay
-│   ├── scenes/                # Seven-scene landing composition
+│   ├── scenes/                # 12-scene landing composition (SCENE_ASSETS registry)
 │   │   ├── HeroScene.tsx
 │   │   ├── WorldsScene.tsx
 │   │   ├── GalaxySequenceScene.tsx

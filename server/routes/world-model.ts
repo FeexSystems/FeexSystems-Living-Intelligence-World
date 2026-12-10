@@ -1,4 +1,7 @@
 import { Request, Response, Router } from "express";
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   getAllProjectsEvidenceSummary,
   getArtifactContent,
@@ -29,7 +32,9 @@ import {
   isMaintenanceRunning,
 } from "../lib/services/world-model-maintenance.service";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
-import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
+import { authMiddleware, authorize, optionalAuthenticate } from "../lib/middleware/auth.middleware";
+import { rateLimitMiddleware } from "../lib/middleware/rate-limit.middleware";
+import { emitSecurityEvent } from "../lib/security/security-events";
 import { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "../lib/database";
 import {
@@ -41,6 +46,14 @@ import {
   NavigatorQueryOptions,
   sanitizeSceneContext,
 } from "../lib/services/navigator-enrichment.service";
+import { verifyEvidenceSignature } from "../lib/services/evidence/evidence-auth";
+import {
+  runtimeEventsBatchSchema,
+} from "../lib/services/evidence/runtime-event.service";
+import { evidenceIngestQueue } from "../lib/services/evidence/evidence-ingest-queue";
+import {
+  ingestRejectedTotal,
+} from "../lib/metrics/registry";
 import { asyncHandler } from "../lib/utils/async-handler";
 
 const router = Router();
@@ -106,6 +119,19 @@ async function handleNavigatorQuery(
  */
 const requireAdmin = [authMiddleware, authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN)];
 
+/**
+ * REQ-SEC-054: Navigator spends AI budget. Authenticated users get the
+ * plan-tier `ai_request` budget check (incl. token budget, REQ-SEC-056);
+ * guests stay on the coarse `hardQueryRateLimiter` + Caddy edge zone.
+ */
+const navigatorBudget: import("express").RequestHandler[] = [
+  optionalAuthenticate,
+  (req, res, next) => {
+    if (!req.user) return next();
+    return rateLimitMiddleware({ action: "ai_request" })(req, res, next);
+  },
+];
+
 router.get("/projects", hardQueryRateLimiter, asyncHandler(async (_req, res) => {
   const projects = await getPinnedWorldModelProjects();
   res.json({
@@ -166,7 +192,7 @@ router.get("/temporal/:projectId/events", hardQueryRateLimiter, asyncHandler(asy
   res.json({ success: true, data: events });
 }, { fallbackMessage: "Event listing failed" }));
 
-router.get("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+router.get("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) {
     return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
@@ -176,7 +202,7 @@ router.get("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => 
   res.json({ success: true, data: result });
 }, { fallbackMessage: "Navigator retrieval failed" }));
 
-router.post("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+router.post("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.body?.query || req.body?.q || "").trim();
   if (!q) {
     return res.status(400).json({ success: false, error: "Body field 'query' is required" });
@@ -192,6 +218,112 @@ router.post("/navigator", hardQueryRateLimiter, asyncHandler(async (req, res) =>
   });
   res.json({ success: true, data: result });
 }, { fallbackMessage: "Navigator retrieval failed" }));
+
+// ── AutoResearch shadow canary (REQ-23 … REQ-27) ────────────────────────────
+//
+// GET /api/world-model/navigator/shadow?q=…&limit=…
+//
+// Serves retrieval under a candidate RETRIEVAL_CONFIG materialized by
+// workers/autoresearch/ratchet_runner.py into the gitignored
+// workers/autoresearch/shadow/ directory. The runner writes
+// shadow/active.json → { config_hash, path }; this route resolves it
+// per-request (mtime-cached) and passes it to retrieveWorldHybrid as a
+// request-scoped override — the production config is never touched and the
+// shadow path performs reads only (no writes to canonical data, REQ-27).
+// When no active pointer exists the route returns 404 — it never silently
+// falls back to the incumbent config.
+
+function shadowDir(): string {
+  const override = process.env.AUTORESEARCH_SHADOW_DIR;
+  if (override) return path.resolve(override);
+  return path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../workers/autoresearch/shadow"
+  );
+}
+
+interface ActiveShadow {
+  configHash: string;
+  config: unknown;
+}
+
+// mtime-keyed cache so a runner-updated candidate file is picked up without
+// a server restart, while steady-state requests skip re-parsing.
+const shadowConfigCache = new Map<string, { mtimeMs: number; config: unknown }>();
+
+function loadActiveShadowConfig(): ActiveShadow | null {
+  const dir = shadowDir();
+  let pointer: { config_hash?: unknown; path?: unknown };
+  try {
+    pointer = JSON.parse(readFileSync(path.join(dir, "active.json"), "utf-8"));
+  } catch {
+    return null; // no active shadow config — route answers 404
+  }
+  const configHash = String(pointer?.config_hash || "").trim();
+  if (!configHash) return null;
+  // Only the basename is honored — the pointer can never escape shadowDir.
+  const fileName = path.basename(String(pointer?.path || ""));
+  const expected = `${configHash.replace(/:/g, "_")}.json`;
+  const resolved = path.join(dir, fileName || expected);
+  if (path.dirname(resolved) !== dir) return null;
+
+  let stat;
+  try {
+    stat = statSync(resolved);
+  } catch {
+    return null;
+  }
+  const cached = shadowConfigCache.get(configHash);
+  if (cached && cached.mtimeMs === stat.mtimeMs) {
+    return { configHash, config: cached.config };
+  }
+  try {
+    const config = JSON.parse(readFileSync(resolved, "utf-8"));
+    shadowConfigCache.set(configHash, { mtimeMs: stat.mtimeMs, config });
+    return { configHash, config };
+  } catch {
+    return null;
+  }
+}
+
+router.get("/navigator/shadow", hardQueryRateLimiter, asyncHandler(async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (!q) {
+    return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
+  }
+  const active = loadActiveShadowConfig();
+  if (!active) {
+    return res.status(404).json({
+      success: false,
+      error: "No active shadow retrieval config",
+    });
+  }
+  const limit = parseLimit(req.query.limit, 12);
+  const started = Date.now();
+  // Read-only path: identical reads to /navigator plus the config override.
+  const result = await retrieveWorldHybrid(
+    q,
+    limit,
+    active.config as Parameters<typeof retrieveWorldHybrid>[2]
+  );
+  const latencyMs = Date.now() - started;
+  const entityCount =
+    (result.projects?.length || 0) +
+    (result.technologies?.length || 0) +
+    (result.artifacts?.length || 0);
+  // Structured shadow-request log (design §6.4 layer 2 / REQ-26 groundwork).
+  console.log(JSON.stringify({
+    event: "navigator_shadow",
+    mode: "shadow",
+    config_hash: active.configHash,
+    latency_ms: latencyMs,
+    entity_count: entityCount,
+  }));
+  res.json({
+    success: true,
+    data: { ...result, shadow: { config_hash: active.configHash } },
+  });
+}, { fallbackMessage: "Shadow retrieval failed" }));
 
 /**
  * GET /api/world-model/providers/status
@@ -325,6 +457,16 @@ router.get("/maintenance/status", async (_req: Request, res: Response) => {
 router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
   const raw = req.rawBody?.toString("utf8") || JSON.stringify(req.body);
   if (!verifyGitHubSignature(raw, req.header("x-hub-signature-256"))) {
+    emitSecurityEvent({
+      type: "webhook.signature_rejected",
+      sourceIp: req.ip,
+      resource: "/api/world-model/webhook",
+      detail: {
+        reason: process.env.GITHUB_WEBHOOK_SECRET
+          ? "bad-signature"
+          : "secret-or-signature-missing",
+      },
+    });
     return res.status(401).json({ success: false, error: "Invalid GitHub webhook signature" });
   }
   const payload = req.body;
@@ -342,6 +484,98 @@ router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawReques
   const result = await processWebhook(payload);
   res.status(202).json({ success: true, data: result });
 }, { status: 400, fallbackMessage: "Invalid webhook" }));
+
+/**
+ * POST /api/world-model/evidence/build-attestation
+ *
+ * Ingests BuildKit/SLSA provenance + SBOM payloads from the Dagger CI
+ * pipeline into the Evidence Fabric (Artifact + Evidence nodes anchored to
+ * the commit SHA). Authenticated by HMAC-SHA256 signature in
+ * `x-feex-evidence-signature` using WORLD_MODEL_EVIDENCE_SECRET — CI holds
+ * the secret, no user JWT required. Disabled (503) when the secret is unset.
+ */
+router.post("/evidence/build-attestation", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
+  const auth = verifyEvidenceSignature(req);
+  if (auth === "not_configured") {
+    ingestRejectedTotal.inc({ reason: "not_configured" });
+    return res.status(503).json({
+      success: false,
+      error: "Build evidence ingestion is not configured (WORLD_MODEL_EVIDENCE_SECRET unset)",
+    });
+  }
+  if (auth === "invalid") {
+    ingestRejectedTotal.inc({ reason: "bad_signature" });
+    return res.status(401).json({ success: false, error: "Invalid evidence signature" });
+  }
+  // Cheap synchronous pre-validation (R7): grossly malformed requests still
+  // get a 400 with a field identifier; deep validation happens in the worker.
+  const body = req.body as { repository?: unknown; commitSha?: unknown } | undefined;
+  if (typeof body?.repository !== "string" || !body.repository.trim()) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid build attestation",
+      field: "repository",
+    });
+  }
+  if (typeof body?.commitSha !== "string" || !body.commitSha.trim()) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid build attestation",
+      field: "commitSha",
+    });
+  }
+  // R14/R34: enqueue only — ingestion is asynchronous and bounded; the
+  // request path never awaits DB writes.
+  const accepted = evidenceIngestQueue.enqueue({
+    kind: "build-attestation",
+    payload: req.body,
+    enqueuedAt: Date.now(),
+  });
+  res.status(202).json({ success: true, data: { accepted, queued: accepted } });
+}, { status: 400, fallbackMessage: "Invalid build attestation" }));
+
+/**
+ * POST /api/world-model/evidence/runtime-event
+ *
+ * Ingests normalized runtime-observability events (Nomad lifecycle,
+ * circuit-breaker transitions/failovers, sandbox VM lifecycle) into the
+ * Evidence Fabric. Same HMAC-SHA256 scheme as build-attestation (R8):
+ * `x-feex-evidence-signature` over the raw body keyed by
+ * WORLD_MODEL_EVIDENCE_SECRET. Batch payload `{ events: RuntimeEvent[] }`,
+ * max 100 events per request. Always responds 202 once queued — ingestion
+ * is fire-and-forget (R14).
+ */
+router.post("/evidence/runtime-event", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
+  const auth = verifyEvidenceSignature(req);
+  if (auth === "not_configured") {
+    ingestRejectedTotal.inc({ reason: "not_configured" });
+    return res.status(503).json({
+      success: false,
+      error: "Runtime evidence ingestion is not configured (WORLD_MODEL_EVIDENCE_SECRET unset)",
+    });
+  }
+  if (auth === "invalid") {
+    ingestRejectedTotal.inc({ reason: "bad_signature" });
+    return res.status(401).json({ success: false, error: "Invalid evidence signature" });
+  }
+  const parsed = runtimeEventsBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    ingestRejectedTotal.inc({ reason: "invalid_schema" });
+    return res.status(400).json({
+      success: false,
+      error: "Invalid runtime events",
+      issues: parsed.error.issues.slice(0, 10),
+    });
+  }
+  const accepted = evidenceIngestQueue.enqueue({
+    kind: "runtime-events",
+    payload: parsed.data,
+    enqueuedAt: Date.now(),
+  });
+  res.status(202).json({ success: true, data: { accepted, queued: accepted } });
+}, { status: 400, fallbackMessage: "Invalid runtime events" }));
 
 // ── FeexSystems faceted metadata & comparison endpoints (world-models.io inspired) ──
 
@@ -631,29 +865,8 @@ router.post(
   }, { fallbackMessage: "Sync timestamp update failed" })
 );
 
-router.post(
-  "/sync/github-pinned",
-  hardQueryRateLimiter,
-  ...requireAdmin,
-  asyncHandler(async (_req, res) => {
-    const result = await syncPinnedProjects();
-    res.json({ success: true, data: result });
-  }, { fallbackMessage: "GitHub sync failed" })
-);
-
-router.post(
-  "/evidence/verify",
-  hardQueryRateLimiter,
-  ...requireAdmin,
-  asyncHandler(async (req, res) => {
-    const repository = String(req.body?.repository || "").trim();
-    const commitSha = String(req.body?.commitSha || "").trim();
-    if (!repository || !commitSha) {
-      return res.status(400).json({ success: false, error: "repository and commitSha are required" });
-    }
-    const result = await verifyRepositoryCommit(repository, commitSha);
-    res.json({ success: true, data: result });
-  }, { status: 400, fallbackMessage: "Commit verification failed" })
-);
+// NOTE: the `/sync/github-pinned` (line ~338) and `/evidence/verify` (line ~416)
+// routes above are the canonical registrations. Duplicate copies previously
+// existed here but were unreachable (Express matches the first registration).
 
 export default router;

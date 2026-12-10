@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { usageService } from '../services/usage.service.js';
 import { subscriptionService } from '../services/subscription.service.js';
+import { emitSecurityEvent } from '../security/security-events.js';
+import { currentRequestScope } from './request-context.js';
 
 export interface RateLimitOptions {
   action: 'ai_request' | 'deployment' | 'security_scan';
@@ -29,7 +31,56 @@ export function rateLimitMiddleware(options: RateLimitOptions) {
       // Check if user can perform the action
       const canPerform = await usageService.canPerformAction(userId, options.action);
 
+      // REQ-SEC-056: for AI requests, also enforce the plan's token budget
+      // (provider-measured usage accumulated by the AI gateway). Plans
+      // without a configured token limit always pass this check.
+      let tokenBudget: { allowed: boolean; reason?: string; currentUsage: number; limit: number | null } | null = null;
+      if (canPerform.allowed && options.action === 'ai_request') {
+        tokenBudget = await usageService.checkTokenBudget(userId);
+        if (!tokenBudget.allowed) {
+          emitSecurityEvent({
+            type: 'ai.budget.exceeded',
+            identity: userId,
+            resource: 'ai_request',
+            requestId: currentRequestScope()?.requestId,
+            detail: {
+              action: options.action,
+              dimension: 'tokens',
+              currentUsage: tokenBudget.currentUsage,
+              limit: tokenBudget.limit,
+            },
+          });
+          return res.status(429).json({
+            error: {
+              type: 'RATE_LIMIT_ERROR',
+              message: tokenBudget.reason || 'AI token budget exceeded',
+              code: 'RATE_LIMIT_EXCEEDED',
+              details: {
+                action: options.action,
+                dimension: 'tokens',
+                currentUsage: tokenBudget.currentUsage,
+                limit: tokenBudget.limit,
+                period: new Date().toISOString().slice(0, 7),
+              },
+            },
+          });
+        }
+      }
+
       if (!canPerform.allowed) {
+        // REQ-SEC-056/064: budget trips are security+billing events.
+        emitSecurityEvent({
+          type: options.action === 'ai_request' ? 'ai.budget.exceeded' : 'ratelimit.trip',
+          identity: userId,
+          resource: options.action,
+          requestId: currentRequestScope()?.requestId,
+          detail: {
+            action: options.action,
+            currentUsage: canPerform.currentUsage,
+            limit: canPerform.limit,
+          },
+        });
+
         // Get subscription info for upgrade suggestions
         const subscription = await subscriptionService.getUserSubscription(userId);
         const plans = await subscriptionService.getPlans();

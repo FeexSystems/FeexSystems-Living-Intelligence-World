@@ -36,6 +36,11 @@ jobs:
         # stale code. See scripts/check-shadow-js.mjs.
         run: npm run check:shadows
 
+      - name: Verify FEEX-SORL assets and invariants
+        # No continue-on-error: manifest/inventory/clip/invariant drift must
+        # fail the job. A runner missing a required binary gets fixed, not skipped.
+        run: npm run verify:feex-sorl
+
       - name: Run unit tests
         run: npm run test:unit
 

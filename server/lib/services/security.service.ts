@@ -4,6 +4,8 @@ import { securityScannerRegistry } from './security-scanner-registry.service';
 import { securityScanRequestService } from './security-scan-request.service';
 import { securityScanQueueService } from './security-scan-queue.service';
 import { cveDatabase } from './cve-database.service';
+import { recordUsage } from './usage-metering.service';
+import { getCurrentTenantKey, getTenantContext } from '../tenant/als-context';
 
 /**
  * Main Security Service - Orchestrates security scanning functionality
@@ -96,17 +98,34 @@ export class SecurityServiceManager {
         scheduledAt: data.scheduledAt
       });
 
-      // Add to processing queue
+      // Add to processing queue — carry the resolved tenant for worker ALS
+      // rebinding (task 4.3).
+      const tenantContext = getTenantContext();
       const scanJob: SecurityScanJob = {
         scanId: scan.id,
         userId: data.userId,
         target: data.target,
         scanType: normalizedScanType,
         configuration: data.configuration,
-        priority: data.priority || 'normal'
+        priority: data.priority || 'normal',
+        tenantKey: tenantContext?.tenantKey ?? getCurrentTenantKey() ?? data.userId,
+        tenantKeySource: tenantContext?.tenantKeySource === 'team' ? 'team' : 'legacy-uid',
       };
 
       await securityScanQueueService.addScan(scanJob);
+
+      // Tenant-attributed billable metering (non-blocking).
+      recordUsage({
+        tenantKey: getCurrentTenantKey() ?? data.userId,
+        actorId: data.userId,
+        resourceClass: 'security_scan',
+        quantity: 1,
+        unit: 'scans',
+        idempotencyKey: `security_scan:${scan.id}`,
+        metadata: { operation: 'security_scan' },
+      }).catch((error) => {
+        console.error('[security] scan metering failed:', error);
+      });
 
       return { success: true, scanId: scan.id };
 

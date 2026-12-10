@@ -5,3 +5,7 @@
 # docs/governance/PROC-01-merge-control.md for the enforcement profile options.
 
 * @FeexSystems
+workers/autoresearch/evaluator.py @FeexSystems
+workers/autoresearch/benchmark.json @FeexSystems
+workers/autoresearch/guardrails.json @FeexSystems
+workers/autoresearch/search_space.json @FeexSystems

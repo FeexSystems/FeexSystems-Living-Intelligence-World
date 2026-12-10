@@ -1,40 +1,150 @@
-import Redis from 'ioredis';
+import Redis, { RedisOptions } from 'ioredis';
 import { logger } from './logging';
+import { resolveRedisConnectionConfig } from './bull-redis';
 
 let redis: Redis | null = null;
+
+/**
+ * Rate-limit store health, surfaced on /health/capabilities (REQ-SEC-066).
+ * `degraded` flips true when checkRateLimit falls back to the in-memory
+ * fixed-window path; it never flips back within a process lifetime — a
+ * Redis outage is treated as sticky-degraded for observability.
+ */
+export interface RateLimitStoreState {
+  store: 'redis' | 'memory-fallback';
+  degraded: boolean;
+  lastDegradedAt?: string;
+}
+
+let rateLimitStoreState: RateLimitStoreState = { store: 'redis', degraded: false };
+let lastDegradedEventAt = 0;
+const DEGRADED_EVENT_THROTTLE_MS = 60_000;
+
+export function getRateLimitStoreState(): RateLimitStoreState {
+  return { ...rateLimitStoreState };
+}
+
+/** Test hook: reset degraded-store observability state. */
+export function resetRateLimitStoreState(): void {
+  rateLimitStoreState = { store: 'redis', degraded: false };
+  lastDegradedEventAt = 0;
+}
+
+function markRateLimitStoreDegraded(): void {
+  const now = Date.now();
+  rateLimitStoreState = {
+    store: 'memory-fallback',
+    degraded: true,
+    lastDegradedAt: new Date(now).toISOString(),
+  };
+
+  // Throttled security event: at most one ratelimit.store.degraded per
+  // minute per process so a Redis outage doesn't flood the event stream.
+  if (now - lastDegradedEventAt >= DEGRADED_EVENT_THROTTLE_MS) {
+    lastDegradedEventAt = now;
+    void import('./security/security-events')
+      .then(({ emitSecurityEvent }) => {
+        emitSecurityEvent({
+          type: 'ratelimit.store.degraded',
+          resource: 'rate-limit-store',
+          detail: { fallback: 'in-memory-fixed-window' },
+        });
+      })
+      .catch(() => undefined);
+  }
+}
+
+/**
+ * Resolve the Redis connection URL.
+ *
+ * REQ-SEC-043: production injects REDIS_HOST + REDIS_PASSWORD (from
+ * `nomadVar "feex/core/env"`) and NO REDIS_URL, so the localhost default
+ * can never silently apply. An explicit REDIS_URL always wins (local dev,
+ * tests, credentialed `redis://:pass@host` URLs).
+ */
+function resolveRedisUrl(): string {
+  const explicit = process.env['REDIS_URL'];
+  if (explicit) return explicit;
+
+  const host = process.env['REDIS_HOST'];
+  if (host) {
+    const port = process.env['REDIS_PORT'] || '6379';
+    const password = process.env['REDIS_PASSWORD'];
+    const auth = password ? `:${encodeURIComponent(password)}@` : '';
+    return `redis://${auth}${host}:${port}`;
+  }
+
+  return 'redis://localhost:6379';
+}
+
+function attachRedisLogging(client: Redis): Redis {
+  client.on('connect', () => {
+    logger.info('✅ Redis connected successfully');
+  });
+
+  client.on('error', () => {
+    // NEVER log the raw error object — ioredis errors embed the full REDIS_URL
+    // (including credentials). Cloud Logging captures the message only.
+    logger.error('Redis connection error (credentials redacted)');
+  });
+
+  client.on('close', () => {
+    logger.info('🔌 Redis connection closed');
+  });
+  return client;
+}
+
+/**
+ * Redis connection mode for /health/ready reporting (scale-resilience §5.4).
+ * 'sentinel' when REDIS_SENTINEL_MASTER + REDIS_SENTINEL_SENTINELS are set.
+ */
+export function getRedisMode(): 'sentinel' | 'standalone' {
+  return resolveRedisConnectionConfig().mode;
+}
 
 export function createRedisClient(): Redis {
   if (redis) {
     return redis;
   }
 
-  const redisUrl = process.env['REDIS_URL'] || 'redis://localhost:6379';
+  const cfg = resolveRedisConnectionConfig();
 
-  redis = new Redis(redisUrl, {
+  if (cfg.mode === 'sentinel') {
+    // HA topology (scale-resilience §5.2): discover the current master through
+    // Sentinel. maxRetriesPerRequest stays 1 — this is the cache/session
+    // client, not a Bull blocking client (Bull uses bull-redis.ts).
+    redis = attachRedisLogging(new Redis({
+      sentinels: cfg.sentinels,
+      name: cfg.name,
+      role: 'master',
+      ...(cfg.password ? { password: cfg.password } : {}),
+      ...(cfg.sentinelPassword ? { sentinelPassword: cfg.sentinelPassword } : {}),
+      ...(cfg.db !== undefined ? { db: cfg.db } : {}),
+      enableReadyCheck: false,
+      lazyConnect: true,
+      connectTimeout: 5000,
+      commandTimeout: 3000,
+      maxRetriesPerRequest: 1,
+      retryStrategy: (times: number) => {
+        if (times > 30) return null; // keep retrying through failover windows in prod
+        return Math.min(times * 500, 5000);
+      },
+    } as RedisOptions));
+    return redis;
+  }
+
+  const redisUrl = cfg.url ?? resolveRedisUrl();
+  redis = attachRedisLogging(new Redis(redisUrl, {
     enableReadyCheck: false,
     lazyConnect: true,
     connectTimeout: 5000,
     commandTimeout: 3000,
     maxRetriesPerRequest: 1,
-    retryStrategy: (times) => {
+    retryStrategy: (times: number) => {
       if (times > 2) return null; // Stop retrying after 2 attempts in local/offline dev
       return Math.min(times * 500, 2000);
     },
-  });
-
-  redis.on('connect', () => {
-    logger.info('✅ Redis connected successfully');
-  });
-
-  redis.on('error', () => {
-    // NEVER log the raw error object — ioredis errors embed the full REDIS_URL
-    // (including credentials). Cloud Logging captures the message only.
-    logger.error('Redis connection error (credentials redacted)');
-  });
-
-  redis.on('close', () => {
-    logger.info('🔌 Redis connection closed');
-  });
+  }));
 
   return redis;
 }
@@ -157,6 +267,7 @@ export class SessionService extends CacheService {
 // Rate limiting
 export class RateLimitService extends CacheService {
   private readonly RATE_LIMIT_PREFIX = 'rate_limit:';
+  private readonly memoryFallback = new Map<string, { count: number; resetTime: number }>();
 
   async checkRateLimit(
     identifier: string,
@@ -167,7 +278,21 @@ export class RateLimitService extends CacheService {
     const windowSeconds = Math.ceil(windowMs / 1000);
 
     try {
-      const current = await this.increment(key, windowSeconds);
+      // Call ioredis directly rather than CacheService.increment: increment
+      // swallows command errors and returns 0, which is indistinguishable
+      // from "first request in window" and silently disables limiting while
+      // Redis is unavailable.
+      const current = await this.redis.incr(key);
+      if (current === 1) {
+        await this.redis.expire(key, windowSeconds);
+      }
+
+      // Redis answered — the store is healthy again (degraded flag clears;
+      // the throttled degraded event already recorded the outage window).
+      if (rateLimitStoreState.store === 'memory-fallback') {
+        rateLimitStoreState = { store: 'redis', degraded: false };
+      }
+
       const remaining = Math.max(0, maxRequests - current);
       const resetTime = Date.now() + windowMs;
 
@@ -177,14 +302,43 @@ export class RateLimitService extends CacheService {
         resetTime
       };
     } catch (error) {
-      logger.error('Rate limit check error:', error);
-      // Allow request on error to prevent blocking users
-      return {
-        allowed: true,
-        remaining: maxRequests - 1,
-        resetTime: Date.now() + windowMs
-      };
+      logger.error('Rate limit check error, using in-memory fallback:', error);
+      markRateLimitStoreDegraded();
+      return this.checkMemoryFallback(identifier, windowMs, maxRequests);
     }
+  }
+
+  /**
+   * Process-local fixed-window fallback used when Redis is unavailable.
+   * Counters are per-instance (weaker under multi-instance deployments) but
+   * preserve throttling instead of failing fully open.
+   */
+  private checkMemoryFallback(
+    identifier: string,
+    windowMs: number,
+    maxRequests: number
+  ): { allowed: boolean; remaining: number; resetTime: number } {
+    const now = Date.now();
+
+    if (this.memoryFallback.size > 10000) {
+      for (const [k, v] of this.memoryFallback) {
+        if (v.resetTime <= now) this.memoryFallback.delete(k);
+      }
+    }
+
+    const entry = this.memoryFallback.get(identifier);
+    if (!entry || entry.resetTime <= now) {
+      const resetTime = now + windowMs;
+      this.memoryFallback.set(identifier, { count: 1, resetTime });
+      return { allowed: true, remaining: maxRequests - 1, resetTime };
+    }
+
+    entry.count += 1;
+    return {
+      allowed: entry.count <= maxRequests,
+      remaining: Math.max(0, maxRequests - entry.count),
+      resetTime: entry.resetTime
+    };
   }
 }
 

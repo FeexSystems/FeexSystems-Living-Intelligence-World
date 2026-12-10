@@ -184,6 +184,19 @@ echo -e "${YELLOW}Validating environment variables...${NC}"
 echo -e "${YELLOW}Note: Secret validation skipped for Windows deployment${NC}"
 echo -e "${YELLOW}Ensure all secrets are set in GCP Secret Manager before production deployment${NC}"
 echo -e "${YELLOW}Run ./scripts/setup-secrets.sh to configure secrets${NC}"
+
+# REQ-SEC-030: fail the deploy on any secret-hygiene findings before any
+# build/deploy step runs. The audit is zero-dependency and CI-safe.
+echo -e "${YELLOW}Running secrets audit (REQ-SEC-030)...${NC}"
+if command -v node &> /dev/null; then
+  node scripts/audit-secrets.mjs || {
+    print_error "Secrets audit failed — resolve findings before deploying"
+    exit 1
+  }
+  print_success "Secrets audit passed"
+else
+  print_warning "node not found — skipping secrets audit"
+fi
 print_success "Environment validation skipped (manual verification required)"
 
 # ============================================================================

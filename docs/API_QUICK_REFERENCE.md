@@ -15,13 +15,6 @@ Development: http://localhost:3001 or http://localhost:8080
 Authorization: Bearer <firebase_jwt_token>
 ```
 
-### Mock Auth (Development Only)
-
-```bash
-X-Mock-User: <user-id>
-# Set USE_MOCK_AUTH=true in .env
-```
-
 ### Client-Side Google Login (`loginWithGoogle`)
 
 The frontend `FirebaseAuthProvider` (`client/lib/firebase-auth.tsx`) resolves a
@@ -31,9 +24,7 @@ guaranteed session on failure:
 1. **Firebase popup** — attempted only when real Firebase credentials are
    configured (`VITE_FIREBASE_API_KEY` starts with `AIza`, not a dummy value).
 2. **Backend exchange** — falls back to `POST /api/auth/google`, which exchanges
-   the Firebase ID token for application tokens. In dev/mock mode
-   (`USE_MOCK_AUTH=true`) this is served by the mock-auth route in
-   `server/routes/mock-auth.ts`.
+   the Firebase ID token for application tokens.
 
 If both steps fail, the call **rejects with `Authentication failed. Please try
 again.`** rather than silently authenticating. This is intentional hardening:
@@ -395,20 +386,11 @@ eventSource.addEventListener('result', (e) => {
 
 ## Development Notes
 
-### Mock Auth
-
-For local development without Firebase:
-
-1. Set `USE_MOCK_AUTH=true` in `.env`
-2. Send any request with `X-Mock-User: user-123` header
-3. Gets you a mock user with ID `user-123`
-
 ### Environment Variables
 
 ```bash
 FRONTEND_URL=http://localhost:3000
 NODE_ENV=development|production
-USE_MOCK_AUTH=true|false
 FIREBASE_PROJECT_ID=your-project
 DATABASE_URL=postgresql://...
 REDIS_URL=redis://...
@@ -442,4 +424,4 @@ Production:
 
 ---
 
-Last updated: 2026-09-14
+Last updated: 2026-12-09

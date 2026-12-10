@@ -2,6 +2,7 @@
 import { prisma } from "../../database";
 import { verifyGitHubSignature } from "../github-pinned.service";
 import { processMarketingSignalFromWebhook } from "../../marketing/github-marketing.service";
+import { publishEvent } from "../../world-model/world-model-event-bus";
 import { createHash } from "node:crypto";
 
 function key(p: string, v: string) {
@@ -26,6 +27,15 @@ export async function processWebhookEvidence(payload: any) {
     JSON.stringify(changed),
     JSON.stringify({ action: payload.action, ref: payload.ref })
   );
+  // Scale-resilience §6.1: publish committed row for SSE fan-out (fire-and-forget).
+  publishEvent({
+    id: projectId,
+    project_id: projectId,
+    event_type: "github_webhook",
+    commit_sha: payload.after || null,
+    payload: { action: payload.action, ref: payload.ref },
+    occurred_at: new Date().toISOString(),
+  });
   
   // Process marketing signal
   await processMarketingSignalFromWebhook(payload, projectId);

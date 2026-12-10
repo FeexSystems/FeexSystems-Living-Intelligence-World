@@ -7,7 +7,7 @@ import { Express } from 'express';
  * anything that must never reach Sentry, stdout, or a persisted error log.
  */
 const SENSITIVE_KEY_PATTERN =
-  /passw|passwd|secret|token|api[-_]?key|auth|credential|private[-_]?key|client[-_]?secret|session|cookie|database[-_]?url|redis[-_]?url|dsn|webhook/i;
+  /passw|passwd|secret|token|api[-_]?key|auth|credential|private[.\-_]?key|client[-_]?secret|session|cookie|database[-_]?url|redis[-_]?url|dsn|webhook|bearer|authorization/i;
 
 export function scrubSensitive<T>(value: T, depth = 0): T {
   if (value === null || value === undefined || depth > 6) return value;
@@ -29,6 +29,7 @@ export function scrubSensitive<T>(value: T, depth = 0): T {
       /postgres(ql)?:\/\/[^/\s]*:[^@/\s]*@/i.test(value) ||
       /redis:\/\/[^/\s]*:[^@/\s]*@/i.test(value) ||
       /bearer\s+[A-Za-z0-9\-._~+/=]{8,}/i.test(value) ||
+      /(?:api[-_]?key|access[-_]?token|auth[-_]?token|client[-_]?secret)["'\s:=]+["']?[A-Za-z0-9\-._~+/=]{16,}/i.test(value) ||
       /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(value)
     ) {
       return '[REDACTED]' as unknown as T;
@@ -57,11 +58,20 @@ export const initializeSentry = async (app: Express) => {
     }).catch(_e => console.warn('Sentry profiling integration not available:', err?.message || err));
   }
 
+  // P4-6: env-configurable sampling. Production defaults cap at 0.2 to
+  // bound quota spend; non-production keeps full sampling for debugging.
+  const parseSampleRate = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : fallback;
+  };
+  const isProduction = process.env.NODE_ENV === 'production';
+  const defaultRate = isProduction ? 0.2 : 1.0;
+
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     integrations,
-    tracesSampleRate: 1.0,
-    profilesSampleRate: 1.0,
+    tracesSampleRate: parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, defaultRate),
+    profilesSampleRate: parseSampleRate(process.env.SENTRY_PROFILES_SAMPLE_RATE, defaultRate),
   });
 
   if (sentryAny.Handlers?.requestHandler) {

@@ -19,12 +19,14 @@ export function SovereignCharacter({
   pointer,
   onLoaded,
   onError,
+  onOneShotFinished,
 }: {
   state: HumanoidState;
   clip: string | null;
   pointer: { x: number; y: number };
   onLoaded?: () => void;
   onError?: (reason: string) => void;
+  onOneShotFinished?: () => void;
 }) {
   const groupRef = useRef<Group>(null);
 
@@ -58,6 +60,7 @@ export function SovereignCharacter({
         actorDriven
         onLoaded={onLoaded}
         onError={onError}
+        onOneShotFinished={onOneShotFinished}
       />
     </group>
   );

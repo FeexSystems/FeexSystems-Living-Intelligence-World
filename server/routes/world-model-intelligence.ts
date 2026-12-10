@@ -15,9 +15,11 @@ import {
 import { interpretWorldRequestSchema } from '../lib/validations/world-intelligence';
 
 import { param } from '../lib/utils/route-params';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(resolveTenantKey);
 
 function sendError(res: Response, error: unknown, fallbackCode: string): Response {
   if (error instanceof WorldIntelligenceError) {

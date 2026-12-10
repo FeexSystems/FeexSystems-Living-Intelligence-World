@@ -68,7 +68,7 @@ export interface TelemetryStreamOptions {
   onStatus?: (status: TelemetryStreamStatus) => void;
   /** Called for transport errors and unparsable frames. */
   onError?: (error: Error) => void;
-  /** Max backoff delay in ms. Defaults to 15000. */
+  /** Max backoff delay in ms. Defaults to 30000 (Req 22: exponential to 30 s cap). */
   maxReconnectDelayMs?: number;
   /** Base backoff delay in ms. Defaults to 1000. */
   baseReconnectDelayMs?: number;
@@ -236,7 +236,7 @@ export function subscribeTelemetryStream(
     onFrame,
     onStatus,
     onError,
-    maxReconnectDelayMs = 15000,
+    maxReconnectDelayMs = 30000,
     baseReconnectDelayMs = 1000,
   } = options;
 
@@ -255,10 +255,11 @@ export function subscribeTelemetryStream(
   // A host that answers a WebSocket upgrade with a plain HTTP response (for
   // example static hosting with no WebSocket support) will never succeed, no
   // matter how many times we retry. Retrying such an endpoint forever burns
-  // bandwidth and floods the console. Retry transient failures as before, but
-  // give up after this many consecutive failures and report 'closed' so the
-  // consumer can fall back to its procedural feed.
-  const MAX_CONSECUTIVE_FAILURES = 4;
+  // bandwidth and floods the console. Retry transient failures with the
+  // 1 s → 30 s exponential backoff (enough attempts to actually reach the
+  // cap), then give up and report 'closed' so the consumer can fall back to
+  // its procedural feed. 8 failures ≈ 127 s of retry budget.
+  const MAX_CONSECUTIVE_FAILURES = 8;
   let consecutiveFailures = 0;
 
   const setStatus = (status: TelemetryStreamStatus) => {

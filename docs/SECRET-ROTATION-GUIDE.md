@@ -596,3 +596,34 @@ For questions or emergencies:
 - Security Team: security@feexsystems.codes
 - DevOps Team: devops@feexsystems.codes
 - On-Call: Contact via security@feexsystems.codes for immediate escalation
+
+---
+
+## Self-Hosted / Nomad Secret Variables (REQ-SEC-028/029)
+
+On the self-hosted deployment, secrets live in **Nomad Variables**, not
+Firebase/Cloud Secret Manager. Every `nomadVar` template uses
+`env = true` + `change_mode = "restart"`, so rotating a variable and
+re-running `nomad job run` (or letting the var watcher fire) restarts the
+task with the new value — there is no hot-reload; expect brief restarts.
+
+| Nomad Variable | Keys | Consumers | Notes |
+|---|---|---|---|
+| `feex/core/env` | `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` (or credentialed `REDIS_URL`), `JWT_SECRET`, `GITHUB_WEBHOOK_SECRET`, `WORLD_MODEL_EVIDENCE_SECRET`, `GPUSTACK_API_KEY`, `EDGE_SHARED_SECRET`, `AIRFLOW_*` (if shared), sandbox `FIRECRACKER_*` | `express-api`, `bullmq-workers` | Rotate `GPUSTACK_API_KEY` **together with `feex/gpu/env`** — see below. `EDGE_SHARED_SECRET` must match `feex/core/caddy`. |
+| `feex/core/caddy` | `EDGE_SHARED_SECRET`, `ACME_EMAIL`, `CADDY_RATELIMIT_*` budgets | `caddy-edge` | `EDGE_SHARED_SECRET` must equal the value in `feex/core/env`. |
+| `feex/core/redis` | `REDIS_PASSWORD` | `redis-cache` | Feeds `--requirepass`; the same password must appear in `feex/core/env` (`REDIS_PASSWORD`/`REDIS_URL`) or API/workers get `NOAUTH`. |
+| `feex/gpu/env` | `GPUSTACK_API_KEY`, model catalog, worker backends | `gpustack` task | **Must rotate in lockstep with `feex/core/env` `GPUSTACK_API_KEY`** — GPUStack enforces Bearer auth and Express sends the same key. Rotate GPUStack first, then core, within the same maintenance window. |
+| `feex/airflow/env` | `AIRFLOW__API__AUTH_BACKENDS`, `AIRFLOW__WEBSERVER__AUTHENTICATE`, `AIRFLOW__WEBSERVER__SECRET_KEY`, `AIRFLOW__WEBSERVER__FERNET_KEY` | `airflow-scheduler` | Webserver is cluster-internal (no Caddy route). Rotating `FERNET_KEY` requires `airflow connections`/variable re-encryption — plan downtime. |
+
+Procedure per variable:
+
+```bash
+# 1. Write the rotated KEY=VALUE payload
+nomad var put feex/core/env @new-env.txt
+# 2. Tasks restart automatically (change_mode = "restart").
+# 3. Verify: nomad alloc logs + /health/capabilities integrations block.
+```
+
+`GITHUB_WEBHOOK_SECRET` additionally requires updating the GitHub repo
+webhook settings (Settings → Webhooks → Secret) — the payload signature
+fails closed (401) until both sides match.

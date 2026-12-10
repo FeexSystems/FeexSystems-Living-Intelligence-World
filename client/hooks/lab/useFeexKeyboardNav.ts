@@ -5,7 +5,7 @@ import type { LabModeConfig, LabModeId } from "@/lib/lab/feex-lab-state";
 /**
  * useFeexKeyboardNav — HUD keyboard shortcuts.
  *
- * ArrowLeft/ArrowRight step the 01–12 timeline (handled globally by
+ * ArrowLeft/ArrowRight step the landing timeline (handled globally by
  * SceneController — pass `onStepChange` only if you own step scrolling).
  * Number keys 1–9 select the nine LAB_MODES in registry order; Escape
  * clears the active INTERACT cue.
@@ -40,7 +40,7 @@ export function useFeexKeyboardNav({
   onLabModeChange,
   onStepChange,
   currentStep,
-  totalSteps = 12,
+  totalSteps = 9,
   onClearInteract,
   enabled = true,
 }: UseFeexKeyboardNavOptions) {

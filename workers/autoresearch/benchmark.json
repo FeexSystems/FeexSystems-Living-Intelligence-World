@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "description": "Frozen ground-truth benchmark for the AutoResearch retrieval ratchet. Do not edit without a coordinated benchmark-version bump — scores are only comparable within a version.",
+  "queries": [
+    {
+      "id": "q-projects-overview",
+      "query": "list all world model projects",
+      "expectEntityType": "project",
+      "minResults": 1
+    },
+    {
+      "id": "q-github-ecosystem",
+      "query": "github repositories ecosystem",
+      "expectEntityType": "project",
+      "minResults": 1
+    },
+    {
+      "id": "q-postgres-tech",
+      "query": "postgresql technology usage",
+      "expectEntityType": "technology",
+      "minResults": 1
+    },
+    {
+      "id": "q-evidence-provenance",
+      "query": "evidence provenance commit sha",
+      "expectEntityType": "project",
+      "minResults": 1
+    },
+    {
+      "id": "q-navigator-grounding",
+      "query": "navigator grounded retrieval",
+      "expectEntityType": "project",
+      "minResults": 1
+    }
+  ]
+}

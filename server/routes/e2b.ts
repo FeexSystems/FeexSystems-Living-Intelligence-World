@@ -157,7 +157,7 @@ router.get("/jobs", async (req: Request, res: Response) => {
 });
 
 router.get("/jobs/:id", async (req: Request, res: Response) => {
-  const job = await e2bJobService.getJob(req.params.id, req.user!.id);
+  const job = await e2bJobService.getJob(req.params.id!, req.user!.id);
   if (!job) {
     res.status(404).json({ success: false, error: "job not found" });
     return;
@@ -167,7 +167,7 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
 
 router.post("/jobs/:id/cancel", async (req: Request, res: Response) => {
   try {
-    const job = await e2bJobService.cancelJob(req.params.id, req.user!.id);
+    const job = await e2bJobService.cancelJob(req.params.id!, req.user!.id);
     res.json({ success: true, job });
   } catch (err) {
     if (err instanceof E2BJobError) {

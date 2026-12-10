@@ -72,6 +72,9 @@ export interface AIRequestJob {
   input: any;
   parameters?: Record<string, any>;
   priority: 'low' | 'normal' | 'high';
+  /** Tenant key resolved at enqueue time (task 4.3) — workers rebind ALS. */
+  tenantKey?: string;
+  tenantKeySource?: 'team' | 'legacy-uid';
 }
 
 export interface AIServiceConfig {

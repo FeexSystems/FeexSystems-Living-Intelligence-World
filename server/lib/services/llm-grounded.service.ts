@@ -11,7 +11,7 @@
  * - Honest UI: always returns usedFallback flag for client badge display.
  */
 
-export type LlmProviderId = "gemini" | "openai" | "local" | "none";
+export type LlmProviderId = "gemini" | "openai" | "gpustack" | "local" | "none";
 
 export interface GroundedContext {
   query: string;
@@ -136,6 +136,7 @@ function templateAnswer(ctx: GroundedContext): GroundedAnswer {
 // ── Provider call helpers ────────────────────────────────────────────────────
 
 import { aiGateway } from "./ai-gateway.service";
+import { GPUStackProvider } from "../../ai/providers/gpustack";
 
 // ── Main export ──────────────────────────────────────────────────────────────
 
@@ -195,6 +196,8 @@ export async function getLlmProviderStatus(): Promise<{
   gemini: boolean;
   openai: boolean;
   anthropic: boolean;
+  gpustack: boolean;
+  gpustackModel?: string;
   local: boolean;
   localModel?: string;
   localBaseUrl: string;
@@ -202,14 +205,21 @@ export async function getLlmProviderStatus(): Promise<{
   geminiModel: string;
 }> {
   const local = await probeLocalLlm();
+  const gpustack = GPUStackProvider.fromEnv();
+  let gpustackModel: string | undefined;
+  if (gpustack) {
+    gpustackModel = (await gpustack.resolveModel("chat").catch(() => null)) ?? undefined;
+  }
   return {
     gemini: Boolean(process.env.GEMINI_API_KEY),
     openai: Boolean(process.env.OPENAI_API_KEY),
     anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+    gpustack: gpustack !== null,
     local: local.reachable,
     localModel: local.model,
     localBaseUrl: process.env.LOCAL_LLM_BASE_URL || "http://127.0.0.1:8081/v1",
     default: process.env.DEFAULT_AI_PROVIDER || "gemini",
     geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    ...(gpustackModel ? { gpustackModel } : {}),
   };
 }
