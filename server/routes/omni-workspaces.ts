@@ -8,6 +8,7 @@
  *   GET    /api/omni/workspaces/:id/tree           scoped file tree
  *   GET    /api/omni/workspaces/:id/files?path=    read one validated path
  *   PUT    /api/omni/workspaces/:id/files          bounded file write
+ *   PATCH  /api/omni/workspaces/:id/files          bounded patch (find/replace edits)
  *   POST   /api/omni/workspaces/:id/run            submit approved E2B
  *                                                 validation profile (202 + job)
  *
@@ -48,6 +49,24 @@ const createSchema = z
     baseSha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
     branch: z.string().min(1).max(200).optional(),
     idempotencyKey: z.string().min(1).max(128).optional(),
+  })
+  .strict();
+
+const patchSchema = z
+  .object({
+    path: z.string().min(1).max(512),
+    edits: z
+      .array(
+        z
+          .object({
+            oldText: z.string().min(1).max(64 * 1024),
+            newText: z.string().max(64 * 1024),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(20),
+    expectedSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   })
   .strict();
 
@@ -167,6 +186,26 @@ router.get("/:id/files", async (req: Request, res: Response) => {
     res.json({ success: true, file });
   } catch (err) {
     handleError(res, err, "file read failed");
+  }
+});
+
+router.patch("/:id/files", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = patchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: "invalid patch payload" });
+      return;
+    }
+    const result = await omniWorkspaceService.applyFilePatch(
+      req.params.id!,
+      req.user!.id,
+      parsed.data.path,
+      parsed.data.edits,
+      { expectedSha256: parsed.data.expectedSha256 }
+    );
+    res.json({ success: true, file: result });
+  } catch (err) {
+    handleError(res, err, "file patch failed");
   }
 });
 

@@ -234,4 +234,84 @@ describe("omniWorkspaceService.runValidation", () => {
       omniWorkspaceService.runValidation(ws.id, USER_A, "sandbox-smoke" as never)
     ).rejects.toMatchObject({ code: "INVALID_MODE" });
   });
+
+  it("propagates provider submission failures without auditing success", async () => {
+    mockSubmitValidation.mockRejectedValue(new Error("concurrency limit"));
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
+    ).rejects.toThrow("concurrency limit");
+  });
+});
+
+describe("omniWorkspaceService.applyFilePatch", () => {
+  beforeEach(async () => {
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+  });
+
+  it("applies unique-context edits and preserves mode", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "src/app.ts", "const a = 1;\nconst b = 2;\n");
+    const result = await omniWorkspaceService.applyFilePatch(ws.id, USER_A, "src/app.ts", [
+      { oldText: "const a = 1;", newText: "const a = 42;" },
+      { oldText: "const b = 2;", newText: "const b = a + 1;" },
+    ]);
+    expect(result.editsApplied).toBe(2);
+    const file = await omniWorkspaceService.readFile(ws.id, USER_A, "src/app.ts");
+    expect(file.content).toBe("const a = 42;\nconst b = a + 1;\n");
+    expect(file.mode).toBe("100644");
+    expect(file.sha256).toBe(result.sha256);
+  });
+
+  it("rejects ambiguous or missing context", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "x\nx\ny");
+    await expect(
+      omniWorkspaceService.applyFilePatch(ws.id, USER_A, "f.txt", [
+        { oldText: "x", newText: "z" },
+      ])
+    ).rejects.toMatchObject({ code: "INVALID_PATH" });
+    await expect(
+      omniWorkspaceService.applyFilePatch(ws.id, USER_A, "f.txt", [
+        { oldText: "not present", newText: "z" },
+      ])
+    ).rejects.toMatchObject({ code: "INVALID_PATH" });
+  });
+
+  it("honors expectedSha256 and bounds edit count", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "hello");
+    const { sha256 } = await omniWorkspaceService.readFile(ws.id, USER_A, "f.txt");
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "hello world");
+    await expect(
+      omniWorkspaceService.applyFilePatch(
+        ws.id,
+        USER_A,
+        "f.txt",
+        [{ oldText: "world", newText: "there" }],
+        { expectedSha256: sha256 }
+      )
+    ).rejects.toMatchObject({ code: "INVALID_PATH" });
+
+    const tooMany = Array.from({ length: 21 }, () => ({ oldText: "a", newText: "b" }));
+    await expect(
+      omniWorkspaceService.applyFilePatch(ws.id, USER_A, "f.txt", tooMany)
+    ).rejects.toMatchObject({ code: "INVALID_PATH" });
+  });
+
+  it("rejects patches against missing files and stopped workspaces", async () => {
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.applyFilePatch(ws.id, USER_A, "missing.txt", [
+        { oldText: "a", newText: "b" },
+      ])
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await omniWorkspaceService.stopWorkspace(ws.id, USER_A);
+    await expect(
+      omniWorkspaceService.applyFilePatch(ws.id, USER_A, "missing.txt", [
+        { oldText: "a", newText: "b" },
+      ])
+    ).rejects.toMatchObject({ code: "TERMINAL_STATE" });
+  });
 });

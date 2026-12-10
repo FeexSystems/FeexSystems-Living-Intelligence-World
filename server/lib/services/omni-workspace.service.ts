@@ -27,6 +27,8 @@ import type { OmniWorkspace } from "@prisma/client";
 
 export const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
 export const MAX_WORKSPACE_PATH_LENGTH = 512;
+export const MAX_PATCH_EDITS = 20;
+export const MAX_PATCH_SNIPPET_BYTES = 64 * 1024;
 
 const REPO_FULL_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const PINNED_SHA = /^[0-9a-f]{40}$/;
@@ -271,6 +273,76 @@ export const omniWorkspaceService = {
       updatedAt: file.updatedAt,
       workspaceStatus: ws.status,
     };
+  },
+
+  /**
+   * Bounded patch-write (spec G2.5): apply structured find/replace edits to
+   * an existing workspace file. Every `oldText` must match exactly once so
+   * patches are deterministic and reviewable; the result is re-validated
+   * against the file size ceiling. File mode is preserved.
+   */
+  async applyFilePatch(
+    workspaceId: string,
+    userId: string,
+    rawPath: string,
+    edits: { oldText: string; newText: string }[],
+    opts?: { expectedSha256?: string }
+  ): Promise<{ path: string; sha256: string; sizeBytes: number; editsApplied: number }> {
+    const ws = await requireOwnedWorkspace(workspaceId, userId);
+    if (ws.status === "STOPPED" || ws.status === "EXPIRED" || ws.status === "FAILED") {
+      throw new WorkspaceError(`workspace is ${ws.status.toLowerCase()}`, "TERMINAL_STATE");
+    }
+    const path = validateWorkspacePath(rawPath);
+    if (!Array.isArray(edits) || edits.length === 0 || edits.length > MAX_PATCH_EDITS) {
+      throw new WorkspaceError(`edits must contain 1..${MAX_PATCH_EDITS} entries`, "INVALID_PATH");
+    }
+    for (const e of edits) {
+      if (
+        typeof e?.oldText !== "string" ||
+        typeof e?.newText !== "string" ||
+        e.oldText.length === 0 ||
+        Buffer.byteLength(e.oldText, "utf8") > MAX_PATCH_SNIPPET_BYTES ||
+        Buffer.byteLength(e.newText, "utf8") > MAX_PATCH_SNIPPET_BYTES
+      ) {
+        throw new WorkspaceError("each edit needs non-empty oldText/newText within size bounds", "INVALID_PATH");
+      }
+    }
+
+    const existing = await prisma.omniWorkspaceFile.findUnique({
+      where: { workspaceId_path: { workspaceId, path } },
+    });
+    if (!existing) throw new WorkspaceError("file not found", "NOT_FOUND");
+    if (opts?.expectedSha256 && existing.sha256 !== opts.expectedSha256) {
+      throw new WorkspaceError("base content hash mismatch — file changed since read", "INVALID_PATH");
+    }
+
+    let content = existing.content;
+    for (const { oldText, newText } of edits) {
+      const first = content.indexOf(oldText);
+      if (first === -1 || content.indexOf(oldText, first + 1) !== -1) {
+        throw new WorkspaceError(
+          "patch context must match exactly once — ambiguous or stale edit",
+          "INVALID_PATH"
+        );
+      }
+      content = content.slice(0, first) + newText + content.slice(first + oldText.length);
+    }
+    const sizeBytes = Buffer.byteLength(content, "utf8");
+    if (sizeBytes > MAX_WORKSPACE_FILE_BYTES) {
+      throw new WorkspaceError(`patched file exceeds ${MAX_WORKSPACE_FILE_BYTES} bytes`, "FILE_TOO_LARGE");
+    }
+
+    const sha256 = sha256Hex(content);
+    const file = await prisma.omniWorkspaceFile.update({
+      where: { workspaceId_path: { workspaceId, path } },
+      data: { content, sha256, sizeBytes },
+    });
+    await auditWorkspace(ws, "workspace.file_patch_applied", {
+      path,
+      editsApplied: edits.length,
+      previousSha256: existing.sha256,
+    });
+    return { path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes, editsApplied: edits.length };
   },
 
   /**
