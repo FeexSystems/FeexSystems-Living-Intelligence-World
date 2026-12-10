@@ -10,7 +10,7 @@ This plan is designed for FEEX ORCHESTRATOR PRIME and the existing 28-agent rost
 Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role labels describe the task fit, not newly created agents.
 
 | Workstream | Suggested owner | Independent reviewer |
-|---|---|---|
+| --- | --- | --- |
 | Product/UX spec and visual QA | F1 Product Strategist | A1 Principal Systems Architect |
 | Repository and contract audit | A2 Repository Intelligence Auditor | A1 Principal Systems Architect |
 | Frontend workspace | B1 Frontend Systems Engineer | G2 Browser Automation Engineer |
@@ -63,10 +63,10 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 2 — Workspace service and isolated execution
 
-- [ ] G2.1 Inspect existing Prisma models, E2B job tables/routes and evidence/audit schema before proposing migrations.
+- [x] G2.1 Inspect existing Prisma models, E2B job tables/routes and evidence/audit schema before proposing migrations.
 - [ ] G2.2 Define provider-neutral workspace contract and implement initial E2B adapter using existing E2B services.
-- [ ] G2.3 Create workspace records with tenant/owner/project/repository/base SHA/provider/status and lifecycle timestamps.
-- [ ] G2.4 Implement authenticated workspace create/list/inspect/tree/read APIs with path traversal and symlink protection.
+- [x] G2.3 Create workspace records with tenant/owner/project/repository/base SHA/provider/status and lifecycle timestamps.
+- [x] G2.4 Implement authenticated workspace create/list/inspect/tree/read APIs with path traversal and symlink protection.
 - [ ] G2.5 Add explicit, bounded patch-write API for the isolated workspace; validate base SHA, file paths, sizes and file modes.
 - [ ] G2.6 Add approved named execution profiles for workspace-scoped validation; raw LLM shell strings are prohibited.
 - [ ] G2.7 Ensure each sandbox is scoped to one workspace/task, resource/time/output capped, egress constrained and cleaned up.
@@ -75,6 +75,8 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 - [ ] G2.10 Add workspace/job isolation, owner-scope and failure-recovery tests.
 
 **Candidate files:** existing server/lib/services/e2b-execution.service.ts, e2b-job.service.ts, server/routes/e2b.ts, new workspace service/routes, existing Prisma schema/migrations, audit/evidence services.
+
+**Gate 2 progress record (2026-12-10):** `db-store` provider implemented — `OmniWorkspace`/`OmniWorkspaceFile` models (migration `20261210000000_omni_workspaces`), `omniWorkspaceService` (owner-scoped CRUD, path validation, 256KB write cap, octal mode check, expectedSha256 conflict detection, audit-log events) and `/api/omni/workspaces` routes with auth + rate limiting. Still open: E2B adapter (G2.2), patch/diff write semantics with base-SHA validation (G2.5), execution profiles (G2.6–G2.9), isolation/recovery tests (G2.10). Verified locally: `prisma validate` clean, server `tsc` clean, 19 vitest cases green.
 
 **Exit:** one user can create a disposable workspace from a pinned revision, read/write only within that workspace, run approved validation, inspect persisted outputs and cancel safely. No sandbox receives production secrets.
 
@@ -142,6 +144,7 @@ Keep each PR narrow enough to review, with no dependency drift or lockfile hand-
 ## 4. Task register protocol
 
 Before implementation:
+
 - Read current .agents/feex-command/registers/tasks.json and evidence.json.
 - Compare each IN_PROGRESS item with current GitHub/CI state and mark only with source evidence.
 - Allocate unique T-NNNN identifiers only after reconciling the current register.
@@ -152,6 +155,7 @@ Before implementation:
 ## 5. Definition of done
 
 A gate is done only when:
+
 - code and contracts are reviewed;
 - required tests actually ran and logs/results are attached;
 - security acceptance checks pass;

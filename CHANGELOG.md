@@ -10,6 +10,9 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - OMNI Agentic IDE specification package under `.claude/specs/omni-agentic-ide/` (spec-only)
 - Dedicated `EvidencePanel` Omni visualizer with a traceable Evidence Fabric ledger
 - Contract-level component guard (`isOmniComponent`) for model-proposed UI directives
+- Persistent Omni IDE workspace shell at `/omni`: explorer panel, editor surface with dirty/save state, console dock (Terminal/Tests/Problems/Build/Output/Git Diff) and tabbed agent cockpit, backed by a Zustand workspace store (gate 1)
+- `OmniWorkspace` / `OmniWorkspaceFile` Prisma models with migration `20261210000000_omni_workspaces`
+- Authenticated workspace API under `/api/omni/workspaces` (create/list/inspect/tree/read/bounded-write/stop) with owner scoping, idempotent create, path-traversal protection and content-hash conflict detection
 
 ### Changed
 

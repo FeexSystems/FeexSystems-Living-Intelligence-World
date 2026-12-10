@@ -38,6 +38,7 @@ model User {
   errorLogs              ErrorLog[]
   userEvents             UserEvent[]
   executionJobs          ExecutionJob[]
+  omniWorkspaces         OmniWorkspace[]
 
   @@map("users")
 }
@@ -1766,4 +1767,51 @@ model ExecutionJob {
   @@index([userId, status])
   @@index([status])
   @@map("execution_jobs")
+}
+
+// OMNI Agentic IDE workspace (spec gate G2 / PR-2).
+// Provider-neutral workspace record: canonical project identity + pinned
+// revision + lifecycle. File contents live in OmniWorkspaceFile until a
+// sandbox-backed adapter materializes them (Gate 2/3).
+// See .claude/specs/omni-agentic-ide/ARCHITECTURE.md §5.
+model OmniWorkspace {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  tenantId       String?   @map("tenant_id")
+  projectId      String?   @map("project_id")
+  repoFullName   String    @map("repo_full_name")
+  baseSha        String?   @map("base_sha")
+  branch         String?
+  provider       String    @default("db-store")
+  providerRef    String?   @map("provider_ref")
+  status         String    @default("READY")
+  idempotencyKey String?   @map("idempotency_key")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  stoppedAt      DateTime? @map("stopped_at")
+
+  user  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files OmniWorkspaceFile[]
+
+  @@index([userId, status])
+  @@index([projectId])
+  @@map("omni_workspaces")
+}
+
+model OmniWorkspaceFile {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  path        String
+  content     String   @db.Text
+  sha256      String
+  sizeBytes   Int      @map("size_bytes")
+  mode        String   @default("100644")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, path])
+  @@index([workspaceId])
+  @@map("omni_workspace_files")
 }

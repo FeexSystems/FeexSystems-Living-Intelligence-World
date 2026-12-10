@@ -34,6 +34,7 @@ import worldIntelligenceRoutes from "./routes/world-model-intelligence";
 import roboticsRoutes from "./routes/robotics";
 import worldModelTelemetryStreamRoutes from "./routes/world-model-telemetry-stream";
 import omniCommandRoutes from "./routes/omni-command";
+import omniWorkspaceRoutes from "./routes/omni-workspaces";
 import marketingRoutes from "./routes/marketing";
 import marketingTelemetryRoutes from "./routes/marketing-telemetry";
 import marketingIntelligenceRoutes from "./routes/marketing-intelligence";
@@ -90,9 +91,9 @@ validateEnv();
 
 export function createServer(): express.Application {
   const app = express();
-  
+
   app.use(compression());
-  
+
   // Lazy infrastructure initialization for Firebase Functions (Invariant #3)
   app.use((_req, _res, next) => {
     const isFirebaseFunction = process.env.FUNCTIONS_EMULATOR === "true" || !!process.env.FUNCTION_TARGET;
@@ -103,7 +104,7 @@ export function createServer(): express.Application {
     }
     next();
   });
-  
+
   // Security middleware
   //
   // CSP is environment-specific. Production receives the full, explicit policy
@@ -199,9 +200,10 @@ export function createServer(): express.Application {
   app.use("/api/admin", adminRoutes);
 
   app.use("/api/world-model", worldModelRoutes);
-app.use("/api/robotics", roboticsRoutes);
+  app.use("/api/robotics", roboticsRoutes);
   app.use("/api/world-model/intelligence", worldIntelligenceRoutes);
   app.use("/api/world-model/omni-command", omniCommandRoutes);
+  app.use("/api/omni/workspaces", omniWorkspaceRoutes);
   // Canonical WorldModelEvent SSE telemetry stream for the Feex Sovereign Engine HUD.
   // Mounted as a dedicated sub-router so it is reachable without auth and never
   // blocked by the blanket marketing middleware (same pattern as /omni-command).
@@ -219,7 +221,7 @@ app.use("/api/robotics", roboticsRoutes);
   app.use("/api/rental", rentalRoutes);
   app.use("/api/farm", farmRoutes);
   app.use("/api/knowledge", knowledgeRoutes);
-app.use("/api/mcp", mcpRoutes);
+  app.use("/api/mcp", mcpRoutes);
   app.use("/api/errors", errorReportingRoutes);
 
   // API documentation — available in dev always, in prod only if ENABLE_DOCS=true
@@ -276,7 +278,7 @@ let isInfrastructureInitialized = false;
 export async function initializeInfrastructure() {
   if (isInfrastructureInitialized) return;
   isInfrastructureInitialized = true;
-  
+
   logger.info("Initializing infrastructure...");
   requireValidEnv();
   try {

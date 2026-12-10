@@ -1,0 +1,167 @@
+/**
+ * OMNI Agentic IDE — workspace HTTP surface (spec gate G2 / PR-2).
+ *
+ *   POST   /api/omni/workspaces                    create workspace
+ *   GET    /api/omni/workspaces                    list caller's workspaces
+ *   GET    /api/omni/workspaces/:id                inspect workspace
+ *   POST   /api/omni/workspaces/:id/stop           stop workspace
+ *   GET    /api/omni/workspaces/:id/tree           scoped file tree
+ *   GET    /api/omni/workspaces/:id/files?path=    read one validated path
+ *   PUT    /api/omni/workspaces/:id/files          bounded file write
+ *
+ * All routes require auth; every lookup is owner-scoped. Paths are
+ * validated server-side (no traversal/absolute/backslash escapes).
+ */
+
+import { Router, Request, Response } from "express";
+import rateLimit from "express-rate-limit";
+import { z } from "zod";
+import { authMiddleware } from "../lib/middleware/auth.middleware";
+import {
+  omniWorkspaceService,
+  WorkspaceError,
+} from "../lib/services/omni-workspace.service";
+
+const router = Router();
+
+router.use(authMiddleware);
+
+const workspaceRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  handler: (_req, res) => {
+    res.status(429).json({ success: false, error: "workspace rate limit exceeded" });
+  },
+});
+
+const createSchema = z
+  .object({
+    projectId: z.string().min(1).max(128).optional(),
+    repoFullName: z.string().min(3).max(220),
+    baseSha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
+    branch: z.string().min(1).max(200).optional(),
+    idempotencyKey: z.string().min(1).max(128).optional(),
+  })
+  .strict();
+
+const writeFileSchema = z
+  .object({
+    path: z.string().min(1).max(512),
+    content: z.string().max(512 * 1024), // route-level ceiling; service enforces 256KB
+    mode: z.string().regex(/^[0-7]{6}$/).optional(),
+    expectedSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  })
+  .strict();
+
+function errorStatus(err: WorkspaceError): number {
+  switch (err.code) {
+    case "NOT_FOUND":
+      return 404;
+    case "FORBIDDEN":
+      return 403;
+    case "TERMINAL_STATE":
+      return 409;
+    case "FILE_TOO_LARGE":
+      return 413;
+    default:
+      return 400;
+  }
+}
+
+function handleError(res: Response, err: unknown, fallback: string) {
+  if (err instanceof WorkspaceError) {
+    res.status(errorStatus(err)).json({ success: false, error: err.message, code: err.code });
+    return;
+  }
+  console.error(`[omni-workspaces] ${fallback}:`, err);
+  res.status(500).json({ success: false, error: fallback });
+}
+
+router.post("/", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = createSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: "invalid workspace payload" });
+      return;
+    }
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: req.user!.id,
+      tenantId: (req.user as { tenantId?: string }).tenantId,
+      ...parsed.data,
+    });
+    res.status(201).json({ success: true, workspace: ws });
+  } catch (err) {
+    handleError(res, err, "workspace creation failed");
+  }
+});
+
+router.get("/", async (req: Request, res: Response) => {
+  try {
+    const workspaces = await omniWorkspaceService.listWorkspaces(req.user!.id);
+    res.json({ success: true, workspaces });
+  } catch (err) {
+    handleError(res, err, "workspace listing failed");
+  }
+});
+
+router.get("/:id", async (req: Request, res: Response) => {
+  try {
+    const workspace = await omniWorkspaceService.getWorkspace(req.params.id!, req.user!.id);
+    res.json({ success: true, workspace });
+  } catch (err) {
+    handleError(res, err, "workspace lookup failed");
+  }
+});
+
+router.post("/:id/stop", async (req: Request, res: Response) => {
+  try {
+    const workspace = await omniWorkspaceService.stopWorkspace(req.params.id!, req.user!.id);
+    res.json({ success: true, workspace });
+  } catch (err) {
+    handleError(res, err, "workspace stop failed");
+  }
+});
+
+router.get("/:id/tree", async (req: Request, res: Response) => {
+  try {
+    const tree = await omniWorkspaceService.tree(req.params.id!, req.user!.id);
+    res.json({ success: true, tree });
+  } catch (err) {
+    handleError(res, err, "workspace tree failed");
+  }
+});
+
+router.get("/:id/files", async (req: Request, res: Response) => {
+  try {
+    const rawPath = String(req.query.path ?? "");
+    const file = await omniWorkspaceService.readFile(req.params.id!, req.user!.id, rawPath);
+    res.json({ success: true, file });
+  } catch (err) {
+    handleError(res, err, "file read failed");
+  }
+});
+
+router.put("/:id/files", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = writeFileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: "invalid file payload" });
+      return;
+    }
+    const result = await omniWorkspaceService.writeFile(
+      req.params.id!,
+      req.user!.id,
+      parsed.data.path,
+      parsed.data.content,
+      { mode: parsed.data.mode, expectedSha256: parsed.data.expectedSha256 }
+    );
+    res.json({ success: true, file: result });
+  } catch (err) {
+    handleError(res, err, "file write failed");
+  }
+});
+
+export default router;
