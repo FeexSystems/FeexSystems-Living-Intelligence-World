@@ -1,5 +1,8 @@
 # OMNI Agentic IDE — Product and Design Specification
 
+**Status:** draft  
+**Updated:** 2026-12-10  
+
 ## 1. Product definition
 
 **Product name:** FEEX OMNI — Agentic IDE Playground.  

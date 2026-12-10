@@ -2,6 +2,8 @@
 /// This file has been enhanced to support dynamic plugin and connector agent routing
 import { analyticsAgentService } from "./analytics-agent.service";
 import { mcpToolRegistry } from "./mcp-tool-registry.service";
+import { retrieveWorldHybrid } from "./hybrid-retrieval.service";
+import { enrichNavigatorResult } from "./navigator-enrichment.service";
 import type { A2AAgentInfo, A2AAgentDiscovery, A2ASendMessageRequest, A2ASendMessageResponse } from "../../../shared/a2a-protocol";
 
 const KNOWN_AGENTS: A2AAgentInfo[] = [
@@ -154,11 +156,16 @@ class A2AMeshService {
 
       switch (targetAgent.type) {
         case "grounded-qna": {
-          const result = await fetch(
-            `/api/world-model/navigator?q=${encodeURIComponent(request.payload.query || "")}`
-          );
-          const data = await result.json();
-          payload = { ...payload, response: data };
+          // Call the retrieval services directly — a relative fetch() has no
+          // base URL in Node and previously always threw.
+          const q = String(request.payload.query || "").trim();
+          if (!q) {
+            payload = { ...payload, error: "payload.query is required" };
+            break;
+          }
+          const result = await retrieveWorldHybrid(q);
+          const enriched = await enrichNavigatorResult(result as any, {});
+          payload = { ...payload, response: enriched };
           break;
         }
         case "analytics": {
@@ -176,9 +183,19 @@ class A2AMeshService {
           break;
         }
         case "execution": {
-          if (request.payload.command) {
-            payload = { ...payload, status: "received", command: request.payload.command };
-          }
+          // No executor is bound to this agent in the A2A mesh. A command
+          // payload is recorded as an accepted proposal only — it is never
+          // executed here, and echoing it back is not proof of execution.
+          // Real execution flows through the Omni command / E2B job services.
+          payload = {
+            ...payload,
+            execution: {
+              status: "accepted",
+              executed: false,
+              reason:
+                "Command recorded as a proposal. The omni agent has no bound executor in the A2A mesh; nothing was run.",
+            },
+          };
           break;
         }
         case "plugin": {
@@ -227,7 +244,7 @@ class A2AMeshService {
     }
   }
 
-/** Find a plugin agent by ID */
+  /** Find a plugin agent by ID */
   private async findPluginAgent(agentId: string): Promise<A2AAgentInfo | undefined> {
     const plugins = mcpToolRegistry.getAllPlugins();
     for (const plugin of plugins) {

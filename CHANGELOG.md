@@ -5,17 +5,30 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 ## [unreleased]
 
 ### Added
+
 - Initial CHANGELOG creation for the FeexSystems repository
+- OMNI Agentic IDE specification package under `.claude/specs/omni-agentic-ide/` (spec-only)
+- Dedicated `EvidencePanel` Omni visualizer with a traceable Evidence Fabric ledger
+- Contract-level component guard (`isOmniComponent`) for model-proposed UI directives
 
 ### Changed
-- 
+
+- Omni contract: `CommandCenterShell` added to `OmniComponentSchema` (was selectable by the director but rejected by validation)
+- Omni service: model-proposed components are validated against the contract enum before use; invalid directives fall back to the heuristic with a trace entry
+- Omni service: contract validation failures now return a typed `CONTRACT_VALIDATION_FAILED` partial response with an `ErrorStage` directive instead of emitting an invalid payload
+- MCP tool registry: catalog-only tools (`get_metrics`, `graph_traverse`) are explicitly marked `implemented: false` and rejected at invocation; built-in tool arguments are validated and clamped; invocations are bounded by a 10s timeout
+- A2A mesh: `grounded-qna` now calls retrieval services directly (the relative `fetch()` always threw in Node); `execution` agent responses report `accepted`/`executed: false` instead of echoing commands as if run
 
 ### Fixed
--
+
+- MCP tool dispatcher passed the tool *name* to the handler switch (which expects handler ids), so every built-in tool silently returned `{ handler }`; now dispatches on `tool.handler`
+- Omni `MetricsDashboard` no longer emits randomized values labelled `LIVE`; data points are real measured process RSS samples and the summary states their provenance
+- Metrics dashboard UI: removed fabricated "2.4M EVENTS/SEC" counter and "SOC 2 TYPE II AUDITED" label; service health cards now show `UNKNOWN` instead of defaulting to healthy when `/health` data is absent
 
 ## [2.0.0] - 2026-09-14
 
 ### Added
+
 - Full OpenAPI 3.0 specification (`docs/openapi.3.0.yaml`) with 50+ endpoints
 - Swagger UI at `GET /api/docs`
 - API Quick Reference (`docs/API_QUICK_REFERENCE.md`)
@@ -30,10 +43,12 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - WebGL dpr clamping `[1, 2]` for high-DPI display protection
 
 ### Changed
+
 - Infrastructure initialization: database and Redis connections are non-blocking
 - Authentication: legacy JWT endpoints removed; Firebase Auth is the single source of truth
 - World Model: evidence verification gate added before anchoring commit SHAs
 
 ### Fixed
+
 - Removed guaranteed-session fallback that minted hard-coded SUPER_ADMIN user on auth failure
 - Fixed mock auth flow to require backend reachability for Google login in development

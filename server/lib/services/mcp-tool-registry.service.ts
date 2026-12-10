@@ -19,10 +19,11 @@ const BUILTIN_TOOLS: MCPToolDefinition[] = [
   },
   {
     name: "get_metrics",
-    description: "Calculate analytics metrics",
+    description: "Calculate analytics metrics (catalog-only: no metrics backend bound yet)",
     inputSchema: { metricId: "string", range: "string?" },
     outputSchema: { metricId: "string", value: "number", label: "string" },
     handler: "getMetrics",
+    implemented: false,
   },
   {
     name: "list_agents",
@@ -40,12 +41,58 @@ const BUILTIN_TOOLS: MCPToolDefinition[] = [
   },
   {
     name: "graph_traverse",
-    description: "Traverse graph relationships from a node",
+    description: "Traverse graph relationships from a node (catalog-only: traversal backend not bound yet)",
     inputSchema: { nodeId: "string", depth: "number?" },
     outputSchema: { nodes: "array", edges: "array" },
     handler: "graphTraverse",
+    implemented: false,
   },
 ];
+
+/** Hard ceiling for any single built-in tool invocation. */
+const TOOL_TIMEOUT_MS = 10_000;
+
+/**
+ * Per-tool argument validation. Returns a normalized args object or an
+ * error string. Unknown/extra keys are dropped so handlers only ever see
+ * declared inputs.
+ */
+function validateToolArgs(
+  toolName: string,
+  args: Record<string, any>
+): { ok: true; args: Record<string, any> } | { ok: false; error: string } {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  switch (toolName) {
+    case "query_world_model": {
+      const query = str(args.query);
+      if (!query) return { ok: false, error: "arguments.query must be a non-empty string" };
+      const limit = Number(args.limit);
+      return {
+        ok: true,
+        args: { query: query.slice(0, 500), limit: Number.isFinite(limit) ? Math.max(1, Math.min(50, Math.floor(limit))) : 10 },
+      };
+    }
+    case "get_evidence": {
+      const entityId = str(args.entityId);
+      if (!entityId) return { ok: false, error: "arguments.entityId must be a non-empty string" };
+      const type = str(args.type);
+      return { ok: true, args: { entityId: entityId.slice(0, 200), ...(type ? { type: type.slice(0, 100) } : {}) } };
+    }
+    case "list_agents": {
+      const tier = str(args.tier);
+      return { ok: true, args: tier ? { tier: tier.slice(0, 50) } : {} };
+    }
+    case "run_agent": {
+      const agentId = str(args.agentId);
+      const query = str(args.query);
+      if (!agentId) return { ok: false, error: "arguments.agentId must be a non-empty string" };
+      if (!query) return { ok: false, error: "arguments.query must be a non-empty string" };
+      return { ok: true, args: { agentId: agentId.slice(0, 200), query: query.slice(0, 2000) } };
+    }
+    default:
+      return { ok: true, args: {} };
+  }
+}
 
 /** Registry of MCP tools and connectors */
 export class MCPToolRegistryService {
@@ -121,8 +168,33 @@ export class MCPToolRegistryService {
       };
     }
 
+    // Discovery is not permission: catalog-only tools cannot execute.
+    if (tool.implemented === false) {
+      return {
+        toolName: request.toolName,
+        success: false,
+        error: `Tool "${request.toolName}" is catalog-only and has no executable handler`,
+        latencyMs: Date.now() - startTime,
+      };
+    }
+
+    const validated = validateToolArgs(request.toolName, request.arguments || {});
+    if (!validated.ok) {
+      return {
+        toolName: request.toolName,
+        success: false,
+        error: validated.error,
+        latencyMs: Date.now() - startTime,
+      };
+    }
+
     try {
-      const result = await this.executeHandler(request.toolName, request.arguments || {});
+      const result = await Promise.race([
+        this.executeHandler(tool.handler, validated.args),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`Tool "${request.toolName}" timed out after ${TOOL_TIMEOUT_MS}ms`)), TOOL_TIMEOUT_MS)
+        ),
+      ]);
       return {
         toolName: request.toolName,
         success: true,
@@ -172,10 +244,8 @@ export class MCPToolRegistryService {
           LIMIT 20`;
         return { evidence: Array.isArray(evidence) ? evidence : [], entityId };
       }
-      case "getMetrics": {
-        const metricId = args.metricId || "";
-        return { metricId, value: 0, label: `Metric ${metricId}` };
-      }
+      // get_metrics and graph_traverse are catalog-only (implemented:false)
+      // and are rejected in invokeTool before reaching this dispatcher.
       case "listAgents": {
         const agents = await analyticsAgentService.listAgents(args.tier as any);
         return { agents, count: agents.length };
@@ -187,10 +257,6 @@ export class MCPToolRegistryService {
           tier: "OUT_OF_BOX",
         });
         return { agentId: args.agentId, response: result.answer, confidence: result.confidence };
-      }
-      case "graphTraverse": {
-        const nodeId = args.nodeId || "";
-        return { nodes: [], edges: [], fromNode: nodeId };
       }
       default:
         return { handler };

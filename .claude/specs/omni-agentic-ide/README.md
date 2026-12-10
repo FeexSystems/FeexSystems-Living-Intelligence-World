@@ -1,7 +1,10 @@
 # OMNI — Agentic IDE Playground
 
+**Status:** in-progress  
+**Updated:** 2026-12-10  
+
 **Specification:** v1.0  
-**Status:** Proposed implementation baseline; spec-only delivery  
+**Baseline:** Proposed implementation baseline; spec-only delivery  
 **Product:** FEEX WORLD / FeexSystems Living Intelligence World  
 **Canonical repository:** FeexSystems/FeexSystems-Living-Intelligence-World
 
@@ -26,12 +29,15 @@ This specification extends existing repository architecture. It does not authori
 The following AI-generated concept images establish the intended visual direction. They are design references, not screenshots of the live application, production telemetry, or authoritative component specifications.
 
 ### Primary workspace
+
 ![FEEX OMNI Agentic IDE workspace](./assets/omni-ide-workspace.webp)
 
 ### Agent cockpit and task execution
+
 ![Omni agent cockpit](./assets/omni-agent-cockpit.webp)
 
 ### Ecosystem-oriented development environment
+
 ![FEEX OMNI ecosystem overview](./assets/omni-ide-ecosystem-overview.webp)
 
 ## Core invariants

@@ -1,5 +1,8 @@
 # OMNI Agentic IDE — Technical Architecture
 
+**Status:** draft  
+**Updated:** 2026-12-10  
+
 ## 1. Repository baseline (observed)
 
 The following existing implementation is the baseline for this specification:

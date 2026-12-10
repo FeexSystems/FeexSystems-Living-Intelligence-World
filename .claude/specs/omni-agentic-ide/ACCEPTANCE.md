@@ -1,5 +1,8 @@
 # OMNI Agentic IDE — Acceptance and Verification Plan
 
+**Status:** draft  
+**Updated:** 2026-12-10  
+
 ## 1. Acceptance matrix
 
 | ID | Scenario | Required observation / evidence |

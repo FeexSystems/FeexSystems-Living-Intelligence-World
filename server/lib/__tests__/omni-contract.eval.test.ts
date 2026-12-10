@@ -12,6 +12,7 @@ const COMPONENTS: OmniComponent[] = [
   "MetricsDashboard",
   "CodeViewer",
   "EvidencePanel",
+  "CommandCenterShell",
   "EmptyStage",
   "ErrorStage",
 ];
@@ -46,7 +47,9 @@ describe("Omni Orchestration Contract eval", () => {
                     ? { title: "t", content: "c" }
                     : component === "ErrorStage"
                       ? { message: "err" }
-                      : {},
+                      : component === "CommandCenterShell"
+                        ? { shell: "WORLD" }
+                        : {},
         },
         context: {},
         suggestions: [],
@@ -55,6 +58,13 @@ describe("Omni Orchestration Contract eval", () => {
       const v = validateOmniResponse(response);
       expect(v.success, component).toBe(true);
     }
+  });
+
+  it("rejects a component outside the contract enum", () => {
+    const bad = createEmptyStageResponse("bad-1");
+    (bad.ui_directive as { component: string }).component = "NotAComponent";
+    const v = validateOmniResponse(bad);
+    expect(v.success).toBe(false);
   });
 
   it("rejects empty query requests", () => {

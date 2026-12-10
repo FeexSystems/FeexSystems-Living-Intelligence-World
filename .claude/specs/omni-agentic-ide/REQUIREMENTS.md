@@ -1,5 +1,8 @@
 # OMNI Agentic IDE — Requirements Specification
 
+**Status:** draft  
+**Updated:** 2026-12-10  
+
 ## 1. Scope
 
 Transform the existing /omni command Stage into a persistent, repository-aware Agentic IDE for the entire FeexSystems ecosystem. Deliver a staged system using the current React/TypeScript frontend, Express backend, PostgreSQL/Prisma, World Model retrieval, FEEX ORCHESTRATOR PRIME, A2A/MCP boundaries, existing E2B Execution Fabric and Evidence Fabric.

@@ -6,6 +6,12 @@ export interface MCPToolDefinition {
   inputSchema: Record<string, any>;
   outputSchema: Record<string, any>;
   handler: string;
+  /**
+   * Whether the tool has a real server-side handler. Catalog-only entries
+   * (implemented === false) are discoverable but not executable; discovery
+   * is not permission.
+   */
+  implemented?: boolean;
 }
 
 export interface MCPToolRequest {

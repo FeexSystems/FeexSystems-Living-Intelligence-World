@@ -1,5 +1,8 @@
 # OMNI Agentic IDE — Implementation Tasks and Delivery Gates
 
+**Status:** in-progress  
+**Updated:** 2026-12-10  
+
 ## 1. Execution governance
 
 This plan is designed for FEEX ORCHESTRATOR PRIME and the existing 28-agent roster. PRIME coordinates but does not edit product code. Assign one owner and a different reviewer to every consequential task. Owned paths must not overlap during parallel work. Reconcile the existing task/evidence registers with current GitHub state before adding or reusing task IDs; existing register items are not silently reset.
@@ -25,13 +28,13 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 **Goal:** establish a safe, accurate baseline before introducing IDE autonomy.
 
-- [ ] G0.1 Re-audit current main imports, routes, Omni components, assets, server configuration, Prisma models, execution routes, tests and CI.
-- [ ] G0.2 Resolve the CommandCenterShell mismatch across OmniComponent, Zod enum, director response enum and component registry.
-- [ ] G0.3 Make response validation a real enforcement boundary: reject/normalize invalid model output; validate every directive and return a typed safe error/partial result.
-- [ ] G0.4 Reconcile EvidencePanel intent/rendering and implement a distinct evidence surface or explicitly revise the contract.
-- [ ] G0.5 Replace random buildMetricsProps() proxy values labelled LIVE with measured provider/health data or honest UNAVAILABLE/SIMULATED state.
-- [ ] G0.6 Review every MCP built-in tool for real implementation, input schema validation, authorization, timeout and evidence; disable or accurately label placeholders.
-- [ ] G0.7 Repair A2A execution semantics: distinguish accepted, queued, running and completed; do not echo a command as proof of execution.
+- [x] G0.1 Re-audit current main imports, routes, Omni components, assets, server configuration, Prisma models, execution routes, tests and CI.
+- [x] G0.2 Resolve the CommandCenterShell mismatch across OmniComponent, Zod enum, director response enum and component registry.
+- [x] G0.3 Make response validation a real enforcement boundary: reject/normalize invalid model output; validate every directive and return a typed safe error/partial result.
+- [x] G0.4 Reconcile EvidencePanel intent/rendering and implement a distinct evidence surface or explicitly revise the contract.
+- [x] G0.5 Replace random buildMetricsProps() proxy values labelled LIVE with measured provider/health data or honest UNAVAILABLE/SIMULATED state.
+- [x] G0.6 Review every MCP built-in tool for real implementation, input schema validation, authorization, timeout and evidence; disable or accurately label placeholders.
+- [x] G0.7 Repair A2A execution semantics: distinguish accepted, queued, running and completed; do not echo a command as proof of execution.
 - [ ] G0.8 Add contract/director/route/UI regression tests and test deep-link compatibility.
 - [ ] G0.9 Record baseline branch SHA, required CI contexts, failures and release blockers.
 
