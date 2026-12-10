@@ -35,12 +35,14 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 - [x] G0.5 Replace random buildMetricsProps() proxy values labelled LIVE with measured provider/health data or honest UNAVAILABLE/SIMULATED state.
 - [x] G0.6 Review every MCP built-in tool for real implementation, input schema validation, authorization, timeout and evidence; disable or accurately label placeholders.
 - [x] G0.7 Repair A2A execution semantics: distinguish accepted, queued, running and completed; do not echo a command as proof of execution.
-- [ ] G0.8 Add contract/director/route/UI regression tests and test deep-link compatibility.
-- [ ] G0.9 Record baseline branch SHA, required CI contexts, failures and release blockers.
+- [x] G0.8 Add contract/director/route/UI regression tests and test deep-link compatibility.
+- [x] G0.9 Record baseline branch SHA, required CI contexts, failures and release blockers.
 
 **Candidate files:** shared/orchestration.ts, shared/orchestration-schema.ts, server/lib/services/omni-command.service.ts, server/routes/omni-command.ts, server/lib/services/a2a-mesh.service.ts, server/lib/services/mcp-tool-registry.service.ts, client/components/omni/ComponentRegistry.ts, existing Omni tests and docs.
 
 **Exit:** all allowed directives validate; actual telemetry semantics are honest; execution events are unambiguous; baseline test/CI evidence is attached.
+
+**Gate 0 baseline record (2026-12-10):** base `bcd663d` (PR #154 head; main `783cf2d`); implementation branch `feat/omni-agentic-ide-gate0`. Verified locally: `npm run typecheck` clean, `npm run build` clean, targeted vitest suites green (omni-command schema/eval/service, mcp-tool-registry, a2a-mesh, OmniCommandPage deep-link). Pre-existing `tsc -p server/tsconfig.json` errors remain in untouched `e2b-execution.service.ts`/`routes/e2b.ts` (strict-null `string | undefined`), unrelated to this gate. CI: `.github/workflows/dagger-build.yml` requires `DAGGER_CLOUD_TOKEN`/`NPM_TOKEN`/`WORLD_MODEL_EVIDENCE_SECRET` — environment-bound, not run locally. Playwright E2E not run (browser binaries).
 
 ### Gate 1 — Persistent IDE workspace shell
 
