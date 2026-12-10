@@ -43,7 +43,14 @@ const REPO_ID = z
 /** Pinned commit only — Phase 3 does not resolve branches/tags. */
 const PINNED_SHA = z.string().regex(/^[0-9a-f]{40}$/);
 
-const repoParams = z.object({ repo: REPO_ID, ref: PINNED_SHA }).strict();
+const repoParams = z
+  .object({
+    repo: REPO_ID,
+    ref: PINNED_SHA,
+    /** Optional back-reference to the OmniWorkspace that submitted the run. */
+    workspaceId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
 
 /**
  * Shallow pinned checkout. GitHub allows fetching a reachable SHA directly;
@@ -64,13 +71,13 @@ function pinnedCheckout(repo: string, ref: string): string {
 }
 
 const REPO_READ_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
+  `${pinnedCheckout(p.repo!, p.ref!)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
 
 const REPO_TEST_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
+  `${pinnedCheckout(p.repo!, p.ref!)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
 
 const REPO_BUILD_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
+  `${pinnedCheckout(p.repo!, p.ref!)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
 
 /**
  * Allowlisted command profiles. Phase 1 shipped `sandbox-smoke`; Phase 3 adds
@@ -192,7 +199,7 @@ export class E2BNotConfiguredError extends Error {
 }
 
 export class E2BExecutionService {
-  constructor(private readonly sandboxFactory: SandboxFactory = defaultSandboxFactory) {}
+  constructor(private readonly sandboxFactory: SandboxFactory = defaultSandboxFactory) { }
 
   /** Non-secret configuration diagnostic — never creates a sandbox. */
   getConfigStatus(): { configured: boolean; profiles: string[] } {

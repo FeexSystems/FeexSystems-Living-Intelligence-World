@@ -1,5 +1,6 @@
 /** @vitest-environment node */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { ExecutionJob } from "@prisma/client";
 import { prismaMock } from "../../../test/prisma-mock";
 import {
   omniWorkspaceService,
@@ -7,6 +8,24 @@ import {
   WorkspaceError,
   MAX_WORKSPACE_FILE_BYTES,
 } from "../omni-workspace.service";
+import { getWorkspaceExecutionProvider } from "../omni-workspace-execution";
+
+vi.mock("../omni-workspace-execution", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../omni-workspace-execution")>();
+  return { ...actual, getWorkspaceExecutionProvider: vi.fn() };
+});
+
+const mockGetProvider = vi.mocked(getWorkspaceExecutionProvider);
+const mockIsConfigured = vi.fn(() => true);
+const mockSubmitValidation = vi.fn();
+
+function installProvider() {
+  mockGetProvider.mockReturnValue({
+    id: "e2b",
+    isConfigured: mockIsConfigured,
+    submitValidation: mockSubmitValidation,
+  });
+}
 
 const USER_A = "user-a";
 const USER_B = "user-b";
@@ -144,5 +163,75 @@ describe("omniWorkspaceService", () => {
     await expect(
       omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "x")
     ).rejects.toMatchObject({ code: "TERMINAL_STATE" });
+  });
+});
+
+describe("omniWorkspaceService.runValidation", () => {
+  beforeEach(async () => {
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+    mockIsConfigured.mockReset().mockReturnValue(true);
+    mockSubmitValidation.mockReset().mockResolvedValue({
+      id: "job-1",
+      status: "QUEUED",
+      profile: "repo-test",
+    } as ExecutionJob);
+    installProvider();
+  });
+
+  it("submits an approved profile bound to the workspace revision", async () => {
+    const ws = await makeWorkspace();
+    const result = await omniWorkspaceService.runValidation(ws.id, USER_A, "repo-test", "idem-1");
+    expect(result).toEqual({ jobId: "job-1", status: "QUEUED", profile: "repo-test" });
+    expect(mockSubmitValidation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER_A,
+        profile: "repo-test",
+        idempotencyKey: "idem-1",
+        workspace: expect.objectContaining({ id: ws.id, repoFullName: ws.repoFullName }),
+      })
+    );
+  });
+
+  it("rejects non-owners without leaking existence", async () => {
+    const ws = await makeWorkspace(USER_A);
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_B, "repo-read")
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(mockSubmitValidation).not.toHaveBeenCalled();
+  });
+
+  it("rejects stopped workspaces", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.stopWorkspace(ws.id, USER_A);
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
+    ).rejects.toMatchObject({ code: "TERMINAL_STATE" });
+  });
+
+  it("rejects workspaces without a pinned base revision", async () => {
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: USER_A,
+      repoFullName: "FeexSystems/x",
+    });
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
+    ).rejects.toMatchObject({ code: "UNPINNED_REVISION" });
+  });
+
+  it("fails closed when the execution provider is not configured", async () => {
+    mockIsConfigured.mockReturnValue(false);
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
+    ).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
+    expect(mockSubmitValidation).not.toHaveBeenCalled();
+  });
+
+  it("rejects profiles outside the workspace allowlist", async () => {
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "sandbox-smoke" as never)
+    ).rejects.toMatchObject({ code: "INVALID_MODE" });
   });
 });

@@ -18,6 +18,11 @@
 import { createHash } from "crypto";
 import { prisma } from "../database";
 import { writeAuditLog } from "./audit-log.service";
+import {
+  getWorkspaceExecutionProvider,
+  WORKSPACE_RUN_PROFILES,
+  type WorkspaceRunProfile,
+} from "./omni-workspace-execution";
 import type { OmniWorkspace } from "@prisma/client";
 
 export const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
@@ -40,6 +45,8 @@ export class WorkspaceError extends Error {
       | "FILE_TOO_LARGE"
       | "INVALID_MODE"
       | "TERMINAL_STATE"
+      | "PROVIDER_UNAVAILABLE"
+      | "UNPINNED_REVISION"
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -309,6 +316,54 @@ export const omniWorkspaceService = {
     });
     await auditWorkspace(ws, "workspace.file_written", { path, sizeBytes });
     return { path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes };
+  },
+
+  /**
+   * Submit an approved validation profile against the workspace's pinned
+   * revision through the configured execution provider (E2B fabric).
+   * Repo/ref are derived server-side from the owned workspace record —
+   * callers can never point a sandbox at an arbitrary repo or ref.
+   */
+  async runValidation(
+    workspaceId: string,
+    userId: string,
+    profile: WorkspaceRunProfile,
+    idempotencyKey?: string
+  ): Promise<{ jobId: string; status: string; profile: string }> {
+    const ws = await requireOwnedWorkspace(workspaceId, userId);
+    if (ws.status === "STOPPED" || ws.status === "EXPIRED" || ws.status === "FAILED") {
+      throw new WorkspaceError(`workspace is ${ws.status.toLowerCase()}`, "TERMINAL_STATE");
+    }
+    if (!REPO_FULL_NAME.test(ws.repoFullName)) {
+      throw new WorkspaceError("workspace is not bound to a valid repository", "INVALID_REPO");
+    }
+    if (!ws.baseSha || !PINNED_SHA.test(ws.baseSha)) {
+      throw new WorkspaceError(
+        "workspace has no pinned base revision — cannot scope execution",
+        "UNPINNED_REVISION"
+      );
+    }
+    if (!WORKSPACE_RUN_PROFILES.includes(profile)) {
+      throw new WorkspaceError(`profile '${profile}' is not allowed for workspaces`, "INVALID_MODE");
+    }
+
+    const provider = getWorkspaceExecutionProvider();
+    if (!provider.isConfigured()) {
+      throw new WorkspaceError("execution provider is not configured", "PROVIDER_UNAVAILABLE");
+    }
+
+    const job = await provider.submitValidation({
+      workspace: ws,
+      userId,
+      profile,
+      idempotencyKey,
+    });
+    await auditWorkspace(ws, "workspace.validation_submitted", {
+      jobId: job.id,
+      profile,
+      executionJobStatus: job.status,
+    });
+    return { jobId: job.id, status: job.status, profile: job.profile };
   },
 
   async stopWorkspace(workspaceId: string, userId: string) {

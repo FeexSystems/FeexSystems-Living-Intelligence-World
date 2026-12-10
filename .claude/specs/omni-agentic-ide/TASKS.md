@@ -64,11 +64,11 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 ### Gate 2 — Workspace service and isolated execution
 
 - [x] G2.1 Inspect existing Prisma models, E2B job tables/routes and evidence/audit schema before proposing migrations.
-- [ ] G2.2 Define provider-neutral workspace contract and implement initial E2B adapter using existing E2B services.
+- [x] G2.2 Define provider-neutral workspace contract and implement initial E2B adapter using existing E2B services.
 - [x] G2.3 Create workspace records with tenant/owner/project/repository/base SHA/provider/status and lifecycle timestamps.
 - [x] G2.4 Implement authenticated workspace create/list/inspect/tree/read APIs with path traversal and symlink protection.
 - [ ] G2.5 Add explicit, bounded patch-write API for the isolated workspace; validate base SHA, file paths, sizes and file modes.
-- [ ] G2.6 Add approved named execution profiles for workspace-scoped validation; raw LLM shell strings are prohibited.
+- [x] G2.6 Add approved named execution profiles for workspace-scoped validation; raw LLM shell strings are prohibited.
 - [ ] G2.7 Ensure each sandbox is scoped to one workspace/task, resource/time/output capped, egress constrained and cleaned up.
 - [ ] G2.8 Move execution from in-process fire-and-forget to durable queue/worker with leases, idempotency, cancellation and reconciliation before production parallelism.
 - [ ] G2.9 Add per-user/per-tenant concurrency and budget policy; retain current one-active-job safety limit until new queue is proven.
@@ -76,7 +76,7 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 **Candidate files:** existing server/lib/services/e2b-execution.service.ts, e2b-job.service.ts, server/routes/e2b.ts, new workspace service/routes, existing Prisma schema/migrations, audit/evidence services.
 
-**Gate 2 progress record (2026-12-10):** `db-store` provider implemented — `OmniWorkspace`/`OmniWorkspaceFile` models (migration `20261210000000_omni_workspaces`), `omniWorkspaceService` (owner-scoped CRUD, path validation, 256KB write cap, octal mode check, expectedSha256 conflict detection, audit-log events) and `/api/omni/workspaces` routes with auth + rate limiting. Still open: E2B adapter (G2.2), patch/diff write semantics with base-SHA validation (G2.5), execution profiles (G2.6–G2.9), isolation/recovery tests (G2.10). Verified locally: `prisma validate` clean, server `tsc` clean, 19 vitest cases green.
+**Gate 2 progress record (2026-12-10):** `db-store` provider implemented — `OmniWorkspace`/`OmniWorkspaceFile` models (migration `20261210000000_omni_workspaces`), `omniWorkspaceService` (owner-scoped CRUD, path validation, 256KB write cap, octal mode check, expectedSha256 conflict detection, audit-log events) and `/api/omni/workspaces` routes with auth + rate limiting. E2B adapter slice landed: `omni-workspace-execution.ts` provider boundary + `POST /api/omni/workspaces/:id/run` submitting allowlisted `repo-read|repo-test|repo-build` profiles through `e2bJobService` (durable `ExecutionJob`, idempotency, per-user concurrency cap, cancel); repo/ref derived server-side from the pinned workspace record, `workspaceId` echoed into job params. Also fixed the five pre-existing strict-null errors in `e2b-execution.service.ts`/`routes/e2b.ts` — `tsc -p server/tsconfig.json` is now fully clean. Still open: patch/diff write semantics with base-SHA validation (G2.5), persistent sandbox scoping/egress (G2.7), durable queue leases (G2.8), budgets (G2.9), isolation/recovery tests (G2.10). Verified locally: `prisma validate` clean, server `tsc` clean, 28 vitest cases green.
 
 **Exit:** one user can create a disposable workspace from a pinned revision, read/write only within that workspace, run approved validation, inspect persisted outputs and cancel safely. No sandbox receives production secrets.
 

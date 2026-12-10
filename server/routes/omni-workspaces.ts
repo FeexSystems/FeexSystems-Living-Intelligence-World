@@ -8,6 +8,8 @@
  *   GET    /api/omni/workspaces/:id/tree           scoped file tree
  *   GET    /api/omni/workspaces/:id/files?path=    read one validated path
  *   PUT    /api/omni/workspaces/:id/files          bounded file write
+ *   POST   /api/omni/workspaces/:id/run            submit approved E2B
+ *                                                 validation profile (202 + job)
  *
  * All routes require auth; every lookup is owner-scoped. Paths are
  * validated server-side (no traversal/absolute/backslash escapes).
@@ -21,6 +23,8 @@ import {
   omniWorkspaceService,
   WorkspaceError,
 } from "../lib/services/omni-workspace.service";
+import { E2BJobError } from "../lib/services/e2b-job.service";
+import { WORKSPACE_RUN_PROFILES } from "../lib/services/omni-workspace-execution";
 
 const router = Router();
 
@@ -47,6 +51,13 @@ const createSchema = z
   })
   .strict();
 
+const runSchema = z
+  .object({
+    profile: z.enum(WORKSPACE_RUN_PROFILES),
+    idempotencyKey: z.string().min(1).max(128).optional(),
+  })
+  .strict();
+
 const writeFileSchema = z
   .object({
     path: z.string().min(1).max(512),
@@ -66,8 +77,23 @@ function errorStatus(err: WorkspaceError): number {
       return 409;
     case "FILE_TOO_LARGE":
       return 413;
+    case "PROVIDER_UNAVAILABLE":
+      return 503;
     default:
       return 400;
+  }
+}
+
+function jobErrorStatus(err: E2BJobError): number {
+  switch (err.code) {
+    case "UNKNOWN_PROFILE":
+    case "INVALID_PARAMS":
+      return 400;
+    case "CONCURRENCY_LIMIT":
+    case "ALREADY_TERMINAL":
+      return 409;
+    case "NOT_FOUND":
+      return 404;
   }
 }
 
@@ -141,6 +167,32 @@ router.get("/:id/files", async (req: Request, res: Response) => {
     res.json({ success: true, file });
   } catch (err) {
     handleError(res, err, "file read failed");
+  }
+});
+
+router.post("/:id/run", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = runSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: `profile must be one of: ${WORKSPACE_RUN_PROFILES.join(", ")}`,
+      });
+      return;
+    }
+    const result = await omniWorkspaceService.runValidation(
+      req.params.id!,
+      req.user!.id,
+      parsed.data.profile,
+      parsed.data.idempotencyKey
+    );
+    res.status(202).json({ success: true, ...result });
+  } catch (err) {
+    if (err instanceof E2BJobError) {
+      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      return;
+    }
+    handleError(res, err, "workspace validation submission failed");
   }
 });
 
