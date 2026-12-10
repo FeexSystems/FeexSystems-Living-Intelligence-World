@@ -1,0 +1,157 @@
+# OMNI Agentic IDE — Implementation Tasks and Delivery Gates
+
+## 1. Execution governance
+
+This plan is designed for FEEX ORCHESTRATOR PRIME and the existing 28-agent roster. PRIME coordinates but does not edit product code. Assign one owner and a different reviewer to every consequential task. Owned paths must not overlap during parallel work. Reconcile the existing task/evidence registers with current GitHub state before adding or reusing task IDs; existing register items are not silently reset.
+
+Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role labels describe the task fit, not newly created agents.
+
+| Workstream | Suggested owner | Independent reviewer |
+|---|---|---|
+| Product/UX spec and visual QA | F1 Product Strategist | A1 Principal Systems Architect |
+| Repository and contract audit | A2 Repository Intelligence Auditor | A1 Principal Systems Architect |
+| Frontend workspace | B1 Frontend Systems Engineer | G2 Browser Automation Engineer |
+| Backend contracts/services/data | B2 World Model Engineer | A2 Repository Intelligence Auditor |
+| Security policy and threat model | E1 Application Security Engineer | E4 Defensive Security Tester |
+| Execution infrastructure/queue | E2 Infrastructure Engineer | E1 Application Security Engineer |
+| Telemetry and event observability | E3 Observability Engineer | G1 Test Architect |
+| Test strategy and acceptance | G1 Test Architect | G4 Release Manager |
+| E2E and visual behavior | G2 Browser Automation Engineer | B1 Frontend Systems Engineer |
+| Release readiness | G4 Release Manager | A2 Repository Intelligence Auditor |
+
+## 2. Gate sequence
+
+### Gate 0 — Baseline integrity and Omni contract repair
+
+**Goal:** establish a safe, accurate baseline before introducing IDE autonomy.
+
+- [ ] G0.1 Re-audit current main imports, routes, Omni components, assets, server configuration, Prisma models, execution routes, tests and CI.
+- [ ] G0.2 Resolve the CommandCenterShell mismatch across OmniComponent, Zod enum, director response enum and component registry.
+- [ ] G0.3 Make response validation a real enforcement boundary: reject/normalize invalid model output; validate every directive and return a typed safe error/partial result.
+- [ ] G0.4 Reconcile EvidencePanel intent/rendering and implement a distinct evidence surface or explicitly revise the contract.
+- [ ] G0.5 Replace random buildMetricsProps() proxy values labelled LIVE with measured provider/health data or honest UNAVAILABLE/SIMULATED state.
+- [ ] G0.6 Review every MCP built-in tool for real implementation, input schema validation, authorization, timeout and evidence; disable or accurately label placeholders.
+- [ ] G0.7 Repair A2A execution semantics: distinguish accepted, queued, running and completed; do not echo a command as proof of execution.
+- [ ] G0.8 Add contract/director/route/UI regression tests and test deep-link compatibility.
+- [ ] G0.9 Record baseline branch SHA, required CI contexts, failures and release blockers.
+
+**Candidate files:** shared/orchestration.ts, shared/orchestration-schema.ts, server/lib/services/omni-command.service.ts, server/routes/omni-command.ts, server/lib/services/a2a-mesh.service.ts, server/lib/services/mcp-tool-registry.service.ts, client/components/omni/ComponentRegistry.ts, existing Omni tests and docs.
+
+**Exit:** all allowed directives validate; actual telemetry semantics are honest; execution events are unambiguous; baseline test/CI evidence is attached.
+
+### Gate 1 — Persistent IDE workspace shell
+
+- [ ] G1.1 Create persistent OmniWorkspaceShell mounted at /omni without removing existing Stage visualizers.
+- [ ] G1.2 Add project/repository/branch/SHA/executor/session header populated by canonical project/workspace APIs.
+- [ ] G1.3 Implement explorer, file search, open tabs and source-control outline.
+- [ ] G1.4 Integrate a real editable code editor only after package/version/license/accessibility review; inspect existing installed dependencies first.
+- [ ] G1.5 Implement persistent editor buffers, dirty state, save state and read-only mode.
+- [ ] G1.6 Add bottom console dock: Terminal, Tests, Problems, Build, Output and Git Diff panels.
+- [ ] G1.7 Convert Omni Agent cockpit into persistent conversation/plan/agents/activity/approvals/evidence tabs.
+- [ ] G1.8 Extend Zustand state (or split stores) for active workspace, selected file, tabs, buffers, panel layout and task state.
+- [ ] G1.9 Preserve /omni?q=..., voice navigation and current command response behavior.
+- [ ] G1.10 Implement loading/empty/error/disconnected/permission-denied states and responsive collapse.
+
+**Candidate files:** client/pages/OmniCommand.tsx, client/components/omni/Stage.tsx, client/components/omni/ComponentRegistry.ts, new client/components/omni/workspace/**, new client/components/omni/editor/**, client/stores/omniStore.ts.
+
+**Exit:** Playwright can switch project/workspace, open/edit/save a scoped mock file, switch panels without losing editor/task state, and still open graph/evidence visualizers.
+
+### Gate 2 — Workspace service and isolated execution
+
+- [ ] G2.1 Inspect existing Prisma models, E2B job tables/routes and evidence/audit schema before proposing migrations.
+- [ ] G2.2 Define provider-neutral workspace contract and implement initial E2B adapter using existing E2B services.
+- [ ] G2.3 Create workspace records with tenant/owner/project/repository/base SHA/provider/status and lifecycle timestamps.
+- [ ] G2.4 Implement authenticated workspace create/list/inspect/tree/read APIs with path traversal and symlink protection.
+- [ ] G2.5 Add explicit, bounded patch-write API for the isolated workspace; validate base SHA, file paths, sizes and file modes.
+- [ ] G2.6 Add approved named execution profiles for workspace-scoped validation; raw LLM shell strings are prohibited.
+- [ ] G2.7 Ensure each sandbox is scoped to one workspace/task, resource/time/output capped, egress constrained and cleaned up.
+- [ ] G2.8 Move execution from in-process fire-and-forget to durable queue/worker with leases, idempotency, cancellation and reconciliation before production parallelism.
+- [ ] G2.9 Add per-user/per-tenant concurrency and budget policy; retain current one-active-job safety limit until new queue is proven.
+- [ ] G2.10 Add workspace/job isolation, owner-scope and failure-recovery tests.
+
+**Candidate files:** existing server/lib/services/e2b-execution.service.ts, e2b-job.service.ts, server/routes/e2b.ts, new workspace service/routes, existing Prisma schema/migrations, audit/evidence services.
+
+**Exit:** one user can create a disposable workspace from a pinned revision, read/write only within that workspace, run approved validation, inspect persisted outputs and cancel safely. No sandbox receives production secrets.
+
+### Gate 3 — Agentic coding loop
+
+- [ ] G3.1 Extend Omni orchestration into a typed TaskPlan with acceptance criteria and required permission requests.
+- [ ] G3.2 Connect plans to PRIME and actual registered agents/owned paths.
+- [ ] G3.3 Implement repository context bundles from canonical World Model + workspace source + selected files.
+- [ ] G3.4 Implement typed coding tools: list/read/search, write patch, git diff/status, run profile, tests/build and diagnostics.
+- [ ] G3.5 Add bounded patch application and diff review before marking work accepted.
+- [ ] G3.6 Implement retry, checkpoint, cancel, task recovery and idempotent tool semantics.
+- [ ] G3.7 Add independent review assignment and conflict detection.
+- [ ] G3.8 Persist task and workspace events before SSE publication; support reconnect/replay.
+- [ ] G3.9 Add tests for successful edit, invalid patch, failing test, provider outage, cancellation and retry.
+
+**Exit:** a natural-language coding task can produce a plan, perform one bounded edit in isolation, run tests, display exact diff and logs, receive independent review, and await human acceptance.
+
+### Gate 4 — Governed multi-agent collaboration
+
+- [ ] G4.1 Map functional roles to actual PRIME roster agents; add agents only through reviewed registry change.
+- [ ] G4.2 Add task assignment, file ownership, dependencies, reviewer separation and handoff contracts.
+- [ ] G4.3 Enable parallel agents only across isolated workspaces or disjoint owned paths.
+- [ ] G4.4 Add concurrency budget, queue leases and conflict arbitration.
+- [ ] G4.5 Display agent status, owned paths, outputs and evidence in cockpit.
+- [ ] G4.6 Test simultaneous work, overlap rejection, agent failure and review separation.
+
+**Exit:** independent work can run concurrently without shared mutable workspace collisions or self-approval.
+
+### Gate 5 — MCP and skills ecosystem
+
+- [ ] G5.1 Audit MCP routes for authentication, tenant/owner checks, durable registration and audited mutations.
+- [ ] G5.2 Separate tool catalog, skill catalog, connector configuration and executable runtime.
+- [ ] G5.3 Give each tool a strict input/output schema, permission scopes, rate/time/output ceilings and risk class.
+- [ ] G5.4 Retain external skills/plugins as catalog-only until exact paths, licenses, dependencies and runtime security are reviewed.
+- [ ] G5.5 Add explicit connector grants, secret broker and egress allowlist; no secret values in prompts.
+- [ ] G5.6 Surface tool provenance, capabilities and approval controls in IDE.
+
+**Exit:** tool discovery does not imply permission; every connected action is tenant-scoped and auditable.
+
+### Gate 6 — Ecosystem-wide developer platform
+
+- [ ] G6.1 Build project switcher and workspace creation around canonical World Model project records.
+- [ ] G6.2 Add project-specific policies, agent roster mapping, skills and environment templates without duplicating canonical identity.
+- [ ] G6.3 Add project dependency graph, cross-project change impact and evidence navigation.
+- [ ] G6.4 Add preview URLs and browser verification for supported web projects.
+- [ ] G6.5 Add server-side scoped branch/PR generation after explicit approval.
+- [ ] G6.6 Keep merge/deploy separate and gated by existing CI/release controls.
+- [ ] G6.7 Add ecosystem-wide integration and regression matrix.
+
+**Exit:** Omni can select any authorized FEEXSYSTEMS project, provision an isolated workspace, orchestrate governed changes and present evidence-backed PRs while respecting project-specific access and release policy.
+
+## 3. PR sequence
+
+1. PR-0: contract correctness, honest telemetry, MCP/A2A behavior and regression tests.
+2. PR-1: persistent UI shell and reference design implementation with mock/read-only workspace adapter.
+3. PR-2: persisted workspace API and scoped read operations.
+4. PR-3: isolated patch writing and E2B workspace execution.
+5. PR-4: task plan, tool execution loop and evidence stream.
+6. PR-5: independent review, checkpoint/recovery and guarded PR creation.
+7. PR-6: PRIME multi-agent delegation and concurrency.
+8. PR-7: ecosystem-wide project/workspace integration.
+
+Keep each PR narrow enough to review, with no dependency drift or lockfile hand-editing. Do not merge a later gate around a failed prerequisite gate.
+
+## 4. Task register protocol
+
+Before implementation:
+- Read current .agents/feex-command/registers/tasks.json and evidence.json.
+- Compare each IN_PROGRESS item with current GitHub/CI state and mark only with source evidence.
+- Allocate unique T-NNNN identifiers only after reconciling the current register.
+- Each assignment must include one assignee, a different reviewer, gate, dependencies, non-overlapping owned paths and runnable acceptance checks.
+- Evidence claims include repo, branch, commit SHA, file path and actual command/test output.
+- PRIME consolidates results but does not take over implementation work.
+
+## 5. Definition of done
+
+A gate is done only when:
+- code and contracts are reviewed;
+- required tests actually ran and logs/results are attached;
+- security acceptance checks pass;
+- behavior works in the running browser or isolated executor when applicable;
+- evidence and docs are updated;
+- an independent reviewer has accepted the work;
+- CI checks for that PR are observed to terminal state;
+- no hidden failures are represented as success.
