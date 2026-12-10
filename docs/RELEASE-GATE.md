@@ -67,7 +67,7 @@ review on real GPU; step 10 sign-off remains a human gate).
   white/55 labels (intentional de-emphasis) — explains low pixel
   luminance; not a blank render.
 - **LAB_MODES pills** — 12 aria-labeled controls: OVERVIEW, HUMANOID, 7
-  zone pills ("LAB <ZONE> — <name>"), Mute/Stop/Mic utilities.
+  zone pills (`LAB ZONE — name` pattern), Mute/Stop/Mic utilities.
 - **Scene render** — zone-active hero frame: mean luminance 65.9, σ 69,
   91 color buckets, 7.8% bright pixels → character/scene visibly rendered.
   Early frame near-black = GLB still loading (P1.5 overlay path).
