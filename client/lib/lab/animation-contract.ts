@@ -91,6 +91,10 @@ export const SORL_ONE_SHOT: ReadonlySet<SorlAnimation> = new Set([
   "Point",
   "PickUp",
   "Place",
+  // P2.10: zone-inspection beats (OBSERVE/INSPECT/ARRIVED) are glances —
+  // they play once and return to the mode base rather than pinning the
+  // actor in Inspect forever.
+  "Inspect",
 ]);
 
 /** Base states the machine returns to after a one-shot or interaction. */

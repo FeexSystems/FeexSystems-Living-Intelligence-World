@@ -8,9 +8,9 @@ import {
   getWorldDomains,
   getWorlds,
   getWorldDomain,
-} from "../world/WorldModel";
-import { RelationshipGraph } from "../world/RelationshipGraph";
-import { WorldInspector } from "../world/WorldInspector";
+  RelationshipGraph,
+  WorldInspector,
+} from "../world";
 import { HoverPlayVideo } from "../components/HoverPlayVideo";
 import { useMotionPaused } from "../components/useMotionPaused";
 import {

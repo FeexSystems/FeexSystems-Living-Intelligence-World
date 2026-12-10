@@ -54,15 +54,10 @@ vi.mock("@/landing/scenes/UILoopsScene", () => ({
 vi.mock("@/landing/scenes/SectionArchitectOrigin", () => ({
   SectionArchitectOrigin: () => <section data-testid="scene-architect" />,
 }));
-vi.mock("@/landing/scenes/NoirPrimitivesScene", () => ({
-  NoirPrimitivesScene: () => <section data-testid="scene-fx-primitives" />,
-}));
-vi.mock("@/landing/scenes/NoirWebGLScene", () => ({
-  NoirWebGLScene: () => <section data-testid="scene-fx-webgl" />,
-}));
-vi.mock("@/landing/scenes/NoirCapabilitiesScene", () => ({
-  NoirCapabilitiesScene: () => <section data-testid="scene-fx-capabilities" />,
-}));
+// P2 IA consolidation (Req 26): the fx-* scenes are retired — their content
+// is re-homed into the consolidated Pipeline/FAQ sections rendered after the
+// last scene. The scene files stay in the repo for rollback but are no
+// longer mounted by the landing.
 
 function renderLanding() {
   return render(
@@ -85,9 +80,6 @@ describe("Landing Page (Index.tsx) Verification", () => {
       "scene-convergence",
       "scene-ui-loops",
       "scene-architect",
-      "scene-fx-primitives",
-      "scene-fx-webgl",
-      "scene-fx-capabilities",
     ];
 
     const manager = screen.getByTestId("scrollytelling-manager");
@@ -96,6 +88,23 @@ describe("Landing Page (Index.tsx) Verification", () => {
     ).map((node) => node.getAttribute("data-testid"));
 
     expect(rendered).toEqual(sceneOrder);
+  });
+
+  it("renders the consolidated pipeline and FAQ sections after the scenes", () => {
+    renderLanding();
+
+    // Req 26: retired fx-* content is re-homed, not discarded.
+    expect(screen.getByTestId("landing-section-pipeline")).toBeInTheDocument();
+    expect(screen.getByTestId("landing-section-faq")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("scene-fx-primitives"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("scene-fx-webgl"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("scene-fx-capabilities"),
+    ).not.toBeInTheDocument();
   });
 
   it("mounts the ambient navigation and soundscape surfaces", () => {

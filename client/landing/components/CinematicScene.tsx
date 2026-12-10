@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { SCENE_ASSETS } from '../registry/landingAssets';
+import { ACTIVE_SCENE_ASSETS } from '../registry/landingAssets';
 import { SceneVisibilityContext } from '../effects/SceneVisibilityContext';
 
 export interface CinematicSceneProps {
@@ -41,7 +41,7 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
   const [visible, setVisible] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const poster = posterSrc ?? SCENE_ASSETS.find((scene) => scene.id === id)?.posterSrc;
+  const poster = posterSrc ?? ACTIVE_SCENE_ASSETS.find((scene) => scene.id === id)?.posterSrc;
   const allowVideo = typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
     <section
       ref={sectionRef}
       id={id}
-      aria-label={`Scene ${SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1} of ${SCENE_ASSETS.length}: ${title}`}
+      aria-label={`Scene ${ACTIVE_SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1} of ${ACTIVE_SCENE_ASSETS.length}: ${title}`}
       className="relative h-screen w-full snap-start snap-always flex items-center justify-center overflow-hidden bg-black"
     >
       <SceneVisibilityContext.Provider value={{ near: nearby, visible }}>
@@ -164,7 +164,7 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
       {/* tabIndex=0: scrollable scene content must be keyboard-focusable (axe scrollable-region-focusable). */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe requires scrollable regions to be focusable; a plain scroll container is the correct element here */}
       <div tabIndex={0} className="relative z-10 w-full max-w-[1500px] px-5 pb-28 pt-24 text-white flex-col justify-end h-full overflow-y-auto sm:px-8 lg:pr-56">
-        <span className="mb-4 font-mono text-[10px] tracking-[.24em] text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">WORLD MODEL / {String(SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1).padStart(2, '0')}</span>
+        <span className="mb-4 font-mono text-[10px] tracking-[.24em] text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">WORLD MODEL / {String(ACTIVE_SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1).padStart(2, '0')}</span>
         {titleNode ? (
           <div role="heading" aria-level={2} aria-label={title} className="text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-none tracking-tight mb-4 uppercase">
             {titleNode}

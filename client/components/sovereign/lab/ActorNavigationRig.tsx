@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { labActor, stopActor } from "../../../lib/lab/actor-runtime";
+import { labActor, stopActor, emitActorEvent } from "../../../lib/lab/actor-runtime";
 import { findLabPath, yawToward } from "../../../lib/lab/lab-navigation";
 
 /**
@@ -189,6 +189,9 @@ export function ActorNavigationRig() {
     actor.pathIndex = 0;
     actor.pathPending = false;
     actor.arrivalCount += 1;
+    // P2.9: semantic arrival beat — the animation machine records it and
+    // the runtime raises the one-shot arrival-inspect clip.
+    emitActorEvent({ type: "ARRIVED" });
     if (dest) {
       // Explicit facing (e.g. toward equipment) wins; otherwise face
       // along the final travel direction.

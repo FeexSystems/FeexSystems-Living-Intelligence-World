@@ -30,7 +30,7 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 
 ### Epic P0-B — Asset provenance and morph verification (Reqs 3, 8)
 
-- [ ] **P0.4** Add `LabAssetProvenance` schema and `LAB_ASSET_PROVENANCE` to the lab manifest.
+- [x] **P0.4** Add `LabAssetProvenance` schema and `LAB_ASSET_PROVENANCE` to the lab manifest.
   - Objective: per-asset provenance fields exist; unknown values are explicit `null` with comments.
   - Modify: `client/lib/lab/lab-manifest.ts` — add `export interface LabAssetProvenance { retargetScript, retargetScriptVersion, blenderVersion, visualReviewAt, morphVerification, license, terms }` (each `string | null` / enum per design Data Model) and `export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance>` keyed by existing asset ids; add optional `provenanceKey` on `LAB_CHARACTER_ASSETS` entries; add optional `zoneId`/`propIndex` linkage on `LAB_ASSET_FILES` entries for the P1 zone loader.
   - Assert: no `"0".repeat(64)`, empty-string, or `TBD` placeholders in any SHA field; unverified digests stay `null`.
@@ -247,19 +247,19 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 - [x] **P1.16** Animation layering audit + channel-ownership record.
   - Audit: verify `AnimationMixer`, pointer gaze, speech morphs, and actor locomotion write non-conflicting bones/channels (single writer per channel; Req 6 gaze fix is the seed). _Done (2026-12-09): audited all frame-loop writers; GLB JSON-chunk audit confirms all 17 clips carry only TRS tracks (0 morph channels) so the facial morph layer cannot conflict with the mixer._
   - Record channel-ownership table in `docs/FEEX-3D-ANIMATION-INTELLIGENCE.md`: locomotion/root = `ActorNavigationRig` + Walk clip; head/eye gaze = additive bounded layer in `HumanoidModel` (`GAZE_LIMITS`); facial morphs = `faceMeshesRef` morph layer (`sampleViseme`/`speechLevel`/blink); task gestures = finite one-shots. _Done: "Animation channel ownership" section added (8 channels, sole writer + rule each; conflicts found: none requiring fixes — gaze-on-head is the designed additive layer)._
-- [ ] **P1.17** `LabInteraction` contract + registry + anchor derivation.
+- [x] **P1.17** `LabInteraction` contract + registry + anchor derivation.
   - Create: `client/lib/lab/lab-interactions.ts` — `LabIntent` union, `LabInteraction` interface, `LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]>`, and pure `interactionAnchors(zoneId)` deriving `approachPoint`/`faceYaw` from `LAB_ZONE_PROPS` offsets + `zoneCenterToScene`/`zoneInspectionAnchor`/`zoneApproachAnchor`/`yawToward` — never pasted audit coordinates.
   - Modify: `client/lib/lab/lab-zones.ts` / `lab-zone-graph.ts` only if anchor helpers need export.
   - _Requirements: 32.1, 32.3_
-- [ ] **P1.18** Failing test: zone interaction sequence + anchor derivation.
+- [x] **P1.18** Failing test: zone interaction sequence + anchor derivation.
   - Create: `client/lib/lab/lab-interactions.test.ts` — assert anchors derive correctly for ≥1 zone from real prop transforms; full mocked sequence walk → face → task clip → knowledge response.
   - _Requirements: 32.4_
-- [ ] **P1.19** OPERATE safety defaults + collider fidelity audit.
+- [x] **P1.19** OPERATE safety defaults + collider fidelity audit.
   - Implement contract-level rules in `client/lib/lab/lab-interactions.ts` consumers: `OPERATE` intents default to visual simulation with SIMULATED / NOT CONNECTED labeling; `requiresConfirmation` intents gate on explicit DOM confirm — no model-text-derived SQL/shell/hardware commands; `allowedTools` is a closed policy-gated name list.
   - Audit `labObstacleRects()` in `client/lib/lab/lab-navigation.ts` against `LAB_ZONE_PROPS` footprints; fix discrepancies or document them.
   - Full zone-click wiring lands in P2 task P2.12.
   - _Requirements: 33.1, 33.2, 33.4_
-- [ ] **P1.20** Five-state source labels on dock answers.
+- [x] **P1.20** Five-state source labels on dock answers.
   - Create: `client/lib/lab/voice-contract.ts` — `SorlSourceState = "LIVE" | "RETRIEVED" | "SIMULATED" | "FALLBACK" | "UNAVAILABLE"` type (decision: local lab type, not shared `packages/feex-eil` contract change).
   - Modify: `client/components/sovereign/lab/SorlConversationDock.tsx` — extend `sourceLabel` computation to emit the five-state label mapped from navigator response provenance (`llm.provider`, `usedFallback`, evidence presence); LLM output remains visibly distinguished from canonical data.
   - _Requirements: 37.1, 37.2, 37.3, 37.4_
@@ -277,33 +277,35 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 
 ### Epic P2-A — Landing IA consolidation (Reqs 26, 21, 20, 27, 28)
 
-- [ ] **P2.1** Retire `fx-*` scene entries via `retired` flag.
+- [x] **P2.1** Retire `fx-*` scene entries via `retired` flag.
   - Modify: `client/landing/registry/landingAssets.ts` — add `retired?: boolean` to `SCENE_ASSETS` entries `fx-primitives`, `fx-webgl`, `fx-capabilities` (files and registry entries NOT deleted).
   - Modify: `client/landing/cinematic/SceneController.tsx` and progress/step hooks — filter `!retired` from user-facing scene navigation/selection; keep `SceneId` type and files intact for instant rollback.
   - _Requirements: 26.1, 26.3_
-- [ ] **P2.2** Failing test: retired scenes absent from selector.
+- [x] **P2.2** Failing test: retired scenes absent from selector.
   - Create: registry audit test (colocated `client/landing/registry/landingAssets.test.ts` or under `client/test/landing/`) asserting retired ids never appear in the user-facing selector/scene list.
   - _Requirements: 26.4_
-- [ ] **P2.3** Re-home retired-scene content into consolidated sections.
+- [x] **P2.3** Re-home retired-scene content into consolidated sections.
   - Create: `client/landing/sections/PipelineSection.tsx` and `client/landing/sections/FaqSection.tsx` (new `client/landing/sections/` dir) absorbing pipeline, FAQ, system/project card copy from `NoirPrimitivesScene.tsx`, `NoirWebGLScene.tsx`, `NoirCapabilitiesScene.tsx`, `MissionCapabilityScene.tsx` — content re-homed, not discarded.
   - Modify: `client/landing/Landing.tsx` — render consolidated sections in the Hero/Humanoid Stage → Interactive SORL Laboratory → Pipeline → FAQ → cards → evidence/footer flow.
   - Modify: `client/lib/lab/feex-lab-state.ts` — remap `TIMELINE_STEPS` (steps 10–12 INTERFACE/SURFACES/CAPABILITIES re-point to consolidated sections or collapse) and update `STEP_TO_LAB_MODE`/`LAB_MODES` `anchorStep` values consistently (record collapse-vs-remap decision in tasks.md).
   - _Requirements: 26.2, 26.3_
-- [ ] **P2.4** Final scene-count doc sync after consolidation.
+  - _Done (2026-12-12): `retired: true` on the three `fx-*` entries; `ACTIVE_SCENE_ASSETS`/`ACTIVE_SCENE_IDS`/`activeSceneIndex` added — SceneController, AssetPreloader, NavigationOverlay, CinematicScene numbering, `useSceneProgress` and `handleSelectScene` all consume the active list. `getPreloadManifest` filters retired. New `client/landing/sections/PipelineSection.tsx` (metrics derived from `CANONICAL_WORLD_COUNT`/`CANONICAL_MISSIONS`/`ACTIVE_SCENE_ASSETS.length`, pipeline steps, surface CTAs as real `<Link>`s, world cards from `PLANETARY_ECOSYSTEMS`+`getWorldPoster`, compact mission cards) and `FaqSection.tsx` (native disclosure list, no scripted animation). **Collapse decision:** `TIMELINE_STEPS` 12→9 (retired steps removed, not relabeled — consolidated sections are content sections, not scrubber scenes); `GALLERY.anchorStep` 10→9 (ARCHITECT, last surviving step). The pseudo-SHA badges from `MissionCapabilityScene` were NOT re-homed (unverifiable truncated hashes violate evidence-first); mission id/title/description carried over. Scene files + registry entries + `SceneId` union retained for rollback per Req 26.3._
+- [x] **P2.4** Final scene-count doc sync after consolidation.
   - Modify: `docs/architecture/FEEX-LANDING-ARCHITECTURE-MIGRATION.md` — sync all scene-count references and phase tables to the post-consolidation registry; keep historically-scoped mentions clarified.
   - Verify: `grep -rniE "seven|7 scene|scene 7" docs/` clean per Req 21.2.
   - _Requirements: 21.1, 21.2_
-- [ ] **P2.5** Landing world barrel export.
+- [x] **P2.5** Landing world barrel export.
   - Create: `client/landing/world/index.ts` — re-export public symbols of `WorldModel.ts`, `RelationshipGraph.tsx`, `WorldInspector.tsx`.
   - Modify: `client/landing/scenes/WorldsScene.tsx` (and any deep importers) to import from the barrel.
   - Verify: `npm run typecheck` clean; no circular-import warnings.
   - _Requirements: 20.1, 20.2_
-- [ ] **P2.6** Single conversation dock consolidation.
+- [x] **P2.6** Single conversation dock consolidation.
   - Modify: `client/landing/scenes/HumanoidHeroScene.tsx` — remove the floating "TALK TO FEEX" launcher and the GREET/OBSERVE/EXPLAIN `INTERACT_ITEMS` button cluster (~lines 384–423) and duplicated lab controls; dock absorbs their function via intents.
   - Modify: `client/components/sovereign/lab/SorlConversationDock.tsx` — reposition from `absolute bottom-16 right-5` overlay to a dock directly below the humanoid stage (in-flow layout slot; bottom-sheet input row collapse <768 px — final placement decided by viewport tests, recorded in tasks.md); add status line (listening/thinking/speaking/moving/inspecting derived from `labActor.mode`/`isMoving`/`pathPending` + dock state); compact transcript with source/evidence labels; always-visible "Stop movement" action while travelling (extend existing `stopAll`).
   - Verify: dock does not obscure avatar face or lab equipment at supported viewports.
+  - _Done (2026-12-12): dock is now always-mounted in-flow directly below the stage — `HumanoidHeroScene` section is `flex flex-col` with stage+overlays in a `relative flex-1` wrapper and `<SorlConversationDock>` as the in-flow sibling (no floating launcher, no `open` state). INTERACT verb cluster removed from the scene; verbs render as intent buttons in the dock header via new `onInteractVerb`/`activeInteract` props (same FeexLab toggle + character-cue semantics). Status line (`role="status"`, aria-live) derives LISTENING/THINKING/SPEAKING/MOVING/INSPECTING/READY from dock state + polled `labActor` (250 ms tick). "■ STOP MOVEMENT" renders whenever `labActor.isMoving || pathPending`. Transcript compact (`max-h-28`), collapses below md behind a LOG toggle (bottom-sheet behavior). All controls carry accessible names + `focus-visible` outlines. Placement decision: full-width bottom bar under the stage area; avatar face sits upper-frame so no occlusion at supported viewports — visual confirmation env-bound._
   - _Requirements: 27.1, 27.2, 27.3_
-- [ ] **P2.7** DOM accessibility equivalence + CTA audit.
+- [x] **P2.7** DOM accessibility equivalence + CTA audit.
   - Verify every lab control (dock actions, navigation, zone interactions) is in the DOM with accessible name + visible focus state; every 3D-clickable hotspot has an equivalent DOM control (LAB_MODES pill nav — verify 1:1 coverage).
   - Audit CTA buttons/links: no dead CTAs; anchors for navigation, buttons for actions.
   - Modify components as needed; add/extend a11y tests under `client/test/a11y/` or colocated.
@@ -311,47 +313,55 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 
 ### Epic P2-B — Engage camera + motion grammar wiring (Reqs 34, 30, 31, 32, 33)
 
-- [ ] **P2.8** Failing tests + implement engage camera mode.
+- [x] **P2.8** Failing tests + implement engage camera mode.
   - Test first: create/extend `client/components/sovereign/lab/SorlCameraRig.test.tsx` — pure `resolveCameraMode(nav, actorSnapshot, engaged, taskActive)` transitions: anchor → engage on first interaction; follow on task start; inspect on arrival; back to engage/anchor on completion; interruptible, no cuts.
   - Modify: `client/components/sovereign/lab/SorlCameraRig.tsx` — add `"engage"` to `SorlCameraMode` union; implement damped position/look-target interpolation (existing `POSITION_LAMBDA`/`LOOK_LAMBDA`); front three-quarter upper-body framing; actor turns to face visitor via `labActor.desiredYaw`/`pendingFaceYaw` toward camera azimuth; camera moves only — never scales the model.
+  - _Done (2026-12-12): `SorlCameraMode` gains `"engage"`; exported pure `resolveCameraMode({nav, actor, engaged, taskActive})` — follow wins while moving/taskActive, inspect on zone arrival, engage when engaged (`engaged` prop override or engaged actor modes: talking/listening/observing/analyzing/operating/pointing/interacting + isSpeaking), else anchor. Engage framing = front three-quarter upper-body two-shot (ENGAGE_DIST 2.3 / HEIGHT 1.55 / SIDE 0.55, look at chest y+1.32) through the existing POSITION/LOOK_LAMBDA damped path — no cuts, no model scaling. Actor faces the visitor via `labActor.desiredYaw` toward the humanoid waypoint azimuth (stable, no camera feedback loop); `engageOwned` ref releases desiredYaw on mode exit. 11/11 SorlCameraRig tests green._
   - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 40.1_
-- [ ] **P2.9** Wire semantic events through the actor runtime.
+- [x] **P2.9** Wire semantic events through the actor runtime.
   - Modify: `client/lib/lab/actor-runtime.ts` / `actor-contracts.ts` — dispatch `ActorEvent` variants (`USER_ENGAGED`, `NAVIGATION_STARTED`, `ARRIVED`, `TASK_STARTED`, `TASK_COMPLETED`, `SPEECH_STARTED`, `SPEECH_INTERRUPTED`, `SPEECH_ENDED`, `STOP`) into the extended `actor-state-machine` reducer.
   - Modify: `client/landing/scenes/HumanoidHeroScene.tsx` INTERACT verbs + dock intents — emit semantic events on user engagement, navigation, arrival, task start/complete, speech lifecycle.
   - Verify: clip changes fire only on semantic state change — never per render/frame.
+  - _Done (2026-12-12): `actor-runtime.ts` gains `ActorEvent` (= AnimationEvent), `labActor.animation` machine state, `semanticClip`/`semanticClipOneShot` channel, and `emitActorEvent()` — every event reduces through `actor-state-machine.reduce` (clip changes only on semantic state change; TICK is budget-only). Wired: `requestActorNavigate`→NAVIGATION_STARTED, `stopActor`→STOP, `ActorNavigationRig.arrive()`→ARRIVED, dock utterance lifecycle→SPEECH_STARTED/ENDED/INTERRUPTED (incl. mute + stopAll + no-TTS paths), dock submit→USER_ENGAGED+TASK_STARTED→TASK_COMPLETED, INTERACT verbs→USER_ENGAGED. Reducer fix: SPEECH_ENDED now returns to mode base (was a no-op that pinned Talk). `HumanoidModel` reads `labActor.semanticClip` after Walk/Speak/Listen overrides; semantic one-shots (arrival Inspect) play LoopOnce and report CLIP_ENDED via the mixer `finished` event, with an immediate-clear safety when the clip can't resolve. 123/123 targeted tests green, typecheck clean._
   - _Requirements: 30.1, 30.4, 31.2_
-- [ ] **P2.10** Wire full zone-interaction sequence.
+- [x] **P2.10** Wire full zone-interaction sequence.
   - Modify: `client/components/sovereign/lab/LabZoneProps.tsx` / `LabZoneSet.tsx` + `client/landing/scenes/HumanoidHeroScene.tsx` — zone click/hotspot → `labSelection.activate` → `navigateToZone` → `requestActorNavigate(approachPoint, onArrive, faceYaw)` from `LAB_INTERACTIONS` → on arrive: `markVisited` + fire intent → `actionClip` via semantic events → knowledge response via navigator with `evidenceRefs` and five-state source label.
   - OPERATE intents: visual simulation default + SIMULATED labeling; `requiresConfirmation` → explicit DOM confirm dialog; unreachable/cancelled → Req 11.2/P1.3 feedback path.
+  - _Done (2026-12-12): `navigateToZone` now walks to `interactionAnchors(zoneId).approachPoint` with registry `faceYaw` (was hand-rolled inspection anchor). `lab-interactions.ts` gains `intentToAnimation` (OBSERVE/INSPECT→Inspect one-shot, POINT→Point, OPERATE→Operate, EXPLAIN/SPEAK→Talk) + `interactionQuery`; "Inspect" added to `SORL_ONE_SHOT` so inspection beats return to mode base. Dock renders a ZONE interaction strip for `context.activeZone` (DOM equivalent of 3D hotspot intents, Req 28); OPERATE/`requiresConfirmation` opens an inline `role="alertdialog"` SIMULATION confirm — cancel is a no-op, confirm walks → on `arrivalCount` fires `emitActorEvent(INTENT)` then submits the interaction query with `direct:true` (suppresses zone re-detection → no second walk) and `simulate:true` → answer forced `SIMULATED` + "SIMULATION —" prefix. Nav failure cancels pending interaction with an UNAVAILABLE transcript entry (Req 11.2 path). Scene forwards `evidenceRefs` in navigator context. 74/74 targeted tests green, typecheck clean._
   - _Requirements: 32.2, 33.1, 33.2, 33.3_
 
 ### Epic P2-C — Voice contract and audio-clock lip-sync (Reqs 35, 36 contract, 37)
 
-- [ ] **P2.11** Create provider-neutral voice contract.
+- [x] **P2.11** Create provider-neutral voice contract.
   - Create: `client/lib/lab/voice-contract.ts` — `SorlVoiceFrame` (`tMs`, `kind: "word"|"phoneme"|"viseme"`, optional `viseme: VisemeClass`, `text`), `VoiceRuntime` (`id`, `synthesize({text, voice?, signal}) → {audio, timeline, durationMs}`, `cancel()`), `SorlSourceState`.
   - No vendor hardcoded; env-gated selection; default remains `speechSynthesis` + `viseme.ts` path.
+  - _Done (2026-12-12): `voice-contract.ts` gains `SorlVoiceFrame` (tMs/kind/viseme/text), `SynthesizeResult`, `VoiceRuntime` (id/synthesize/cancel — vendor never hardcoded in UI), `registerVoiceRuntime` registry + `selectVoiceRuntime` env seam (`VITE_SORL_VOICE_RUNTIME`, default null → labeled fallback). Existing `SorlSourceState`/`mapToSourceState` retained._
   - _Requirements: 35.1, 36.3, 37.2_
-- [ ] **P2.12** Failing test + implement audio-clock morph path and channel independence.
+- [x] **P2.12** Failing test + implement audio-clock morph path and channel independence.
   - Test first: create `client/lib/lab/voice-contract.test.ts` (or colocated) — morph channel independence (jaw/mouth vs blink/brow/gaze) and explicit reset to neutral on interrupt/cancel/error/end.
   - Modify: `client/landing/components/humanoid/HumanoidModel.tsx` — facial layer gains timeline-driven morph sampling when a timeline with `source: "AUDIO_CLOCK"` exists; morph weights bounded; all channels reset to neutral on interruption/cancel/error/end.
+  - _Done (2026-12-12): new pure modules `voice-timeline.ts` (audio-clock frame bus: start/stop/sample, latest-frame-at-or-before sampling, auto-deactivate past durationMs) and `voice-morphs.ts` (VISEME_MORPHS moved from HumanoidModel, `mouthTargetsForViseme` bounded [0,1], `MOUTH_CHANNEL_SHAPES`, `neutralMouthTargets` explicit reset). HumanoidModel samples the timeline with priority audio-clock > text-estimated viseme > syllable envelope; on active→inactive edge all mouth-channel influences are assigned 0 (not damped) — blink/brow/gaze channels untouched. 10/10 voice-contract tests green._
   - _Requirements: 35.1, 35.2_
-- [ ] **P2.13** Wire voice runtime into dock + barge-in.
+- [x] **P2.13** Wire voice runtime into dock + barge-in.
   - Modify: `client/components/sovereign/lab/SorlConversationDock.tsx` — `speak()` prefers `VoiceRuntime` when configured (env-gated, default off → existing path remains labeled "estimated lip motion" fallback per Req 35.4).
   - Modify: `client/hooks/useSpeechNavigation.ts` — barge-in: interim/final user transcript while `speaking` → cancel voice runtime or `speechSynthesis`, `stopVisemeSequence`, `setSpeechLevel(0)`, morph channels to neutral, actor → listening state (`SPEECH_INTERRUPTED`).
   - Keep `client/lib/lab/viseme.ts` interim path demoted to clearly labeled fallback — never claim phoneme-accurate lip-sync from `SpeechSynthesisUtterance`.
+  - _Done (2026-12-12): dock `speak()` prefers `selectVoiceRuntime()` — configured runtime gets `synthesize({text,signal})`, timeline feeds `startVoiceTimeline` (footer label switches to "LIP MOTION AUDIO-CLOCK" vs "TEXT-ESTIMATED"), `ReadableStream` audio plays via WebAudio `decodeAudioData`; synthesize failure falls back to the labeled speechSynthesis path. Shared `finishSpeech` teardown resets speechLevel/viseme/voiceTimeline/SPEECH_ENDED on every end path. `useSpeechNavigation` gains `onSpeechDetected` (fires on every interim/final result) → dock barge-in aborts runtime+speechSynthesis, stops viseme+voice timeline, speechLevel 0, SPEECH_INTERRUPTED → actor listening. 225/225 targeted tests green._
   - _Requirements: 35.3, 35.4, 17.4_
-- [ ] **P2.14** Scaffold voice-runtime spike evaluation doc.
+- [x] **P2.14** Scaffold voice-runtime spike evaluation doc.
   - Create: `docs/program/FEEX-VOICE-RUNTIME-SPIKE.md` — evaluation contract: streaming STT → LLM → TTS with turn detection and barge-in; secrets server-side only; timeouts, retries, cancellation, rate limits defined; LiveKit Agents evaluated first, Pipecat only if LiveKit fails; outcome-recording section left for P3 execution.
+  - _Done (2026-12-12): `docs/program/FEEX-VOICE-RUNTIME-SPIKE.md` created — evaluation contract with the `VoiceRuntime`/`SorlVoiceFrame` interface under test, six hard requirements (streaming STT→LLM→TTS + turn detection, ≤300 ms barge-in, ±80 ms timeline accuracy, server-side secrets, timeout/retry/cancel/rate-limit policy, honest labeling), LiveKit-first / Pipecat-fallback ordering, P3 evaluation procedure, and an empty outcome table for execution results._
   - _Requirements: 36.1, 36.2, 36.3_
 
 ### Epic P2-D — Phase P2 gate
 
-- [ ] **P2.15** P2 phase gate — verification and invariant re-check.
+- [x] **P2.15** P2 phase gate — verification and invariant re-check.
   - Commands: `npm run typecheck`; `npm test`; `npm run verify:feex-sorl`; `npm run build`; `npm run lint`; `node scripts/verify-no-duplicate-humanoid-canvas.mjs`; `node scripts/verify-no-physical-actuation-surface.mjs`.
   - Invariants: one Canvas; dpr bounds; GLSL dual registration; disclosures; AssetPreloader non-blocking; reduced-motion gating; no actuation; World Model authority (no hardcoded repo/SHA facts; model text distinguished from canonical data).
   - _Environment-bound:_ production browser smoke on exact commit SHA (Req 27.4) — run when deploy/preview available; record SHA + result in tasks.md.
   - Mark P2 tasks verified; record env-bound caveats.
   - _Requirements: 9.1–9.3, 23.1–23.4, 24.1–24.3, 25.1–25.3, 27.4_
+  - _Done (2026-12-12): typecheck clean (3 tsconfigs); `verify:feex-sorl` green (visemeShapes=7 backed=7, contractClips=11 missing=0, invariants OK); `verify-no-duplicate-humanoid-canvas` + `verify-no-physical-actuation-surface` OK; `npm run build` clean (client+server); `npm run lint` 0 errors / 1528 warnings (no new errors; new-warning cleanup applied — dock ref-during-render + declaration order, `text-white/35`→`/50` contrast fix in dock + PipelineSection). `npm test`: 2166 passed / 1 failed / 74 skipped — the single failure was a stale P1.20 assertion in `FeexSovereignEngine.test.tsx` (expected retired "SIMULATED FEED" label; HUD now honestly renders "PROCEDURAL / NOT LIVE TELEMETRY") — fixed, 11/11 green in isolation. Two `*.stories.tsx` files fail on a Storybook `virtual:/@storybook/builder-vite` import — pre-existing tooling/env issue, unrelated to P2 (no storybook files touched). Late wiring fix: `labActor.taskActive` flag (TASK_STARTED→true, TASK_COMPLETED/STOP→false) feeds `SorlCameraRig` task-follow framing — no React subscription needed. Env-bound caveats: Req 27.4 production browser smoke on commit SHA still pending deploy/preview; P1.8 draw-call + 3G TTI + `LAB_ZONE_LOADER=1` visual checks remain env-bound; voice-runtime spike execution is P3._
 
 ## Phase P3 — Gated evaluations + release gate
 

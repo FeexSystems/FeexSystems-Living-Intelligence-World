@@ -9,15 +9,17 @@ import { LAB_ZONES, zoneCenterToScene, type LabZoneId } from "../../../lib/lab/l
 /**
  * SorlCameraRig — spec §5 camera controller.
  *
- * One Canvas, three modes derived from actor + navigation state:
+ * One Canvas, four modes derived from actor + navigation + engagement state:
  *   anchor   — parked on the active node's camera preset (LAB_WAYPOINTS)
+ *   engage   — front three-quarter upper-body two-shot while the visitor is
+ *              engaged (conversation/inspection), Req 34
  *   follow   — chase camera behind the moving actor
  *   inspect  — closer two-shot of actor + zone equipment on arrival
  *
  * All transitions are exponential damped — the camera never teleports.
  */
 
-export type SorlCameraMode = "anchor" | "follow" | "inspect";
+export type SorlCameraMode = "anchor" | "engage" | "follow" | "inspect";
 
 const _desired = new THREE.Vector3();
 const _look = new THREE.Vector3();
@@ -30,27 +32,93 @@ const FOLLOW_DIST = 4.6;
 const FOLLOW_HEIGHT = 2.5;
 const INSPECT_DIST = 3.4;
 const INSPECT_HEIGHT = 1.9;
+// Req 34 engage framing: front three-quarter upper-body two-shot. The
+// camera sits off the actor's front-right at chest height and looks at the
+// upper body — never scales or dollies through the model.
+const ENGAGE_DIST = 2.3;
+const ENGAGE_HEIGHT = 1.55;
+const ENGAGE_SIDE = 0.55;
+const ENGAGE_LOOK_Y = 1.32;
 const POSITION_LAMBDA = 4.5;
 const LOOK_LAMBDA = 6.0;
 
-function resolveMode(nav: LabNavigation): SorlCameraMode {
-  const actor = labActor;
+/** Actor modes that count as visitor engagement for the engage camera. */
+const ENGAGED_MODES = new Set([
+  "talking",
+  "listening",
+  "observing",
+  "analyzing",
+  "operating",
+  "pointing",
+  "interacting",
+]);
+
+export interface CameraModeInput {
+  nav: LabNavigation;
+  actor: {
+    isMoving: boolean;
+    pathPending: boolean;
+    isSpeaking: boolean;
+    mode: string;
+  };
+  /** Explicit engagement override (semantic USER_ENGAGED wiring, P2.9). */
+  engaged?: boolean;
+  /** A semantic task is in flight — camera prefers follow/inspect framing. */
+  taskActive?: boolean;
+}
+
+/**
+ * Pure mode resolver (Req 34.1): anchor → engage on first interaction →
+ * follow on task start/movement → inspect on arrival → engage/anchor on
+ * completion. Priority: movement always wins (follow), then arrival
+ * inspection, then engagement, then the parked anchor.
+ */
+export function resolveCameraMode({
+  nav,
+  actor,
+  engaged,
+  taskActive,
+}: CameraModeInput): SorlCameraMode {
   const target = nav.state.targetZone;
   const isZone = !!target && (LAB_ZONE_IDS as readonly string[]).includes(target);
   if (actor.isMoving || actor.pathPending) return "follow";
+  if (taskActive) return "follow";
   if (isZone && nav.state.phase !== "traveling") return "inspect";
+  const isEngaged =
+    engaged ?? (actor.isSpeaking || ENGAGED_MODES.has(actor.mode));
+  if (isEngaged) return "engage";
   return "anchor";
 }
 
-export function SorlCameraRig({ nav }: { nav: LabNavigation }) {
+export function SorlCameraRig({
+  nav,
+  engaged,
+  taskActive,
+}: {
+  nav: LabNavigation;
+  engaged?: boolean;
+  taskActive?: boolean;
+}) {
   const camera = useThree((s) => s.camera);
   const modeRef = useRef<SorlCameraMode>("anchor");
   const initialized = useRef(false);
+  const engageOwned = useRef(false);
 
   useFrame((_, delta) => {
     const actor = labActor;
-    const mode = resolveMode(nav);
+    const mode = resolveCameraMode({
+      nav,
+      actor,
+      engaged,
+      taskActive: taskActive ?? actor.taskActive,
+    });
     modeRef.current = mode;
+    // Release the engage facing request when the mode exits so a stale
+    // desiredYaw can't keep steering the actor after disengagement.
+    if (mode !== "engage" && engageOwned.current) {
+      engageOwned.current = false;
+      if (!actor.isMoving) actor.desiredYaw = null;
+    }
 
     if (mode === "anchor") {
       // Camera preset = the active node's registered waypoint. Zones use
@@ -69,7 +137,31 @@ export function SorlCameraRig({ nav }: { nav: LabNavigation }) {
       const fx = Math.sin(actor.yaw);
       const fz = Math.cos(actor.yaw);
 
-      if (mode === "follow") {
+      if (mode === "engage") {
+        // Req 34.2 — front three-quarter upper-body two-shot. The actor
+        // turns to face the visitor; the visitor side is the humanoid
+        // hero waypoint (the parked conversation viewpoint), so the
+        // azimuth is stable and never feedback-loops through the camera.
+        const wp = LAB_WAYPOINTS.humanoid.position;
+        const az = Math.atan2(wp[0] - px, wp[2] - pz);
+        const yawToCam = Math.atan2(Math.sin(az), Math.cos(az));
+        // desiredYaw is the damped post-arrival facing channel — the
+        // actor eases toward the visitor without teleporting.
+        labActor.desiredYaw = yawToCam;
+        engageOwned.current = true;
+        const fx2 = Math.sin(yawToCam);
+        const fz2 = Math.cos(yawToCam);
+        // Right vector of the facing direction for the three-quarter offset.
+        const rx = fz2;
+        const rz = -fx2;
+        _desired.set(
+          px + fx2 * ENGAGE_DIST + rx * ENGAGE_SIDE,
+          actor.position.y + ENGAGE_HEIGHT,
+          pz + fz2 * ENGAGE_DIST + rz * ENGAGE_SIDE,
+        );
+        _actorHead.set(px, actor.position.y + ENGAGE_LOOK_Y, pz);
+        _look.copy(_actorHead);
+      } else if (mode === "follow") {
         _desired.set(
           px - fx * FOLLOW_DIST,
           actor.position.y + FOLLOW_HEIGHT,

@@ -176,18 +176,22 @@ function collectMorphNames(gltf, bin) {
 // ---------------------------------------------------------------------------
 
 const HUMANOID_MODEL_TSX = "client/landing/components/humanoid/HumanoidModel.tsx";
+// P2.12: VISEME_MORPHS moved to the pure mouth-channel contract module.
+const VOICE_MORPHS_TS = "client/lib/lab/voice-morphs.ts";
 const FINGER_JOINT_RE = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
 const FINGER_SIDES = ["Left", "Right"];
 const FINGER_CHAINS = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
 
-/** ARKit shape names referenced by VISEME_MORPHS (single source: the tsx). */
+/** ARKit shape names referenced by VISEME_MORPHS (single source: the
+ *  voice-morphs contract module; HumanoidModel consumes it). */
 function requiredVisemeShapes() {
-  if (!existsSync(HUMANOID_MODEL_TSX)) {
-    throw new Error(`cannot read ${HUMANOID_MODEL_TSX} — run from repo root`);
+  const path = existsSync(VOICE_MORPHS_TS) ? VOICE_MORPHS_TS : HUMANOID_MODEL_TSX;
+  if (!existsSync(path)) {
+    throw new Error(`cannot read ${path} — run from repo root`);
   }
-  const src = readFileSync(HUMANOID_MODEL_TSX, "utf8");
+  const src = readFileSync(path, "utf8");
   const block = src.match(/VISEME_MORPHS[^=]*=\s*\{([\s\S]*?)\n\};/);
-  if (!block) throw new Error("VISEME_MORPHS block not found in HumanoidModel.tsx");
+  if (!block) throw new Error(`VISEME_MORPHS block not found in ${path}`);
   const shapes = new Set();
   for (const cls of block[1].matchAll(/^\s*\w+:\s*\{([^}]*)\}/gm)) {
     for (const m of cls[1].matchAll(/(\w+):\s*[\d.]+/g)) shapes.add(m[1]);

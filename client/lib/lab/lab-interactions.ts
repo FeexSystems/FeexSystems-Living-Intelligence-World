@@ -8,7 +8,7 @@
 
 import { zoneCenterToScene, type LabZoneId } from "./lab-zones";
 import { zoneInspectionAnchor, zoneApproachAnchor, yawToward } from "./lab-navigation";
-import { LAB_ZONE_PROPS } from "./lab-manifest";
+import type { SorlAnimation } from "./animation-contract";
 
 export type LabIntent =
   | { type: "OBSERVE"; zoneId: LabZoneId }
@@ -133,4 +133,42 @@ export function requiresConfirmation(intent: LabIntent): boolean {
   if (intent.type !== "OPERATE") return false;
   // OPERATE intents always require confirmation per Req 33
   return true;
+}
+
+/**
+ * P2.10 — map a LabIntent onto the semantic animation the actor plays on
+ * arrival. Discrete beats resolve to one-shots (Inspect/Point); sustained
+ * intents (Operate simulation, Explain→talk) hold until TASK_COMPLETED /
+ * SPEECH_ENDED clears the semantic channel.
+ */
+export function intentToAnimation(intent: LabIntent): SorlAnimation {
+  switch (intent.type) {
+    case "OBSERVE":
+    case "INSPECT":
+      return "Inspect";
+    case "POINT":
+      return "Point";
+    case "OPERATE":
+      return "Operate";
+    case "EXPLAIN":
+      return "Talk";
+    case "SPEAK":
+      return "Talk";
+    case "STOP":
+      return "Idle";
+  }
+}
+
+/** Navigator query for an interaction — label + zone context, honest
+ *  about simulation for OPERATE intents (SIMULATED label applied dock-side). */
+export function interactionQuery(
+  interaction: LabInteraction,
+  zoneId: LabZoneId,
+): string {
+  const zoneName = zoneId.replace(/-/g, " ");
+  const topic =
+    interaction.intent.type === "EXPLAIN" && interaction.intent.topic
+      ? ` ${interaction.intent.topic}`
+      : "";
+  return `${interaction.label}${topic} — ${zoneName} zone`;
 }

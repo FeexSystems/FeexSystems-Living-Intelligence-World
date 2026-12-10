@@ -190,6 +190,9 @@ export function reduce(
     case "SPEECH_INTERRUPTED":
       return reduceIntent(state, "Listen");
     case "SPEECH_ENDED":
-      return reduceClipEnded(state, mode);
+      // Speech over → return to the current mode's base clip (talking
+      // resolves through the mode channel; the machine itself just
+      // records that the utterance ended).
+      return reduceModeChange(state, mode);
   }
 }

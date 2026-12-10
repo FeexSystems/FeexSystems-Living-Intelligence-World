@@ -76,12 +76,13 @@ describe("character-failure isolation (P1.10)", () => {
       })
     ).toBeEnabled();
 
-    // INTERACT prompts remain mounted (disabled while the model is down —
-    // they are character-coupled by design, but they must not unmount).
+    // INTERACT prompts remain mounted inside the dock (disabled while the
+    // model is down — they are character-coupled by design, but they must
+    // not unmount). P2.6: verbs moved from the scene overlay into the dock.
     expect(screen.getByRole("button", { name: "GREET" })).toBeInTheDocument();
 
     // The conversation dock stays mounted — the Navigator is a DOM surface
     // independent of the 3D character.
-    expect(screen.getByTestId("sorl-dock-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("sorl-conversation-dock")).toBeInTheDocument();
   });
 });

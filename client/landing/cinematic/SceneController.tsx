@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { SCENE_ASSETS, type SceneId } from "../registry/landingAssets";
+import { ACTIVE_SCENE_ASSETS, type SceneId } from "../registry/landingAssets";
 import { motionStyle } from "../motion/MotionSystem";
 import { useFeexLab } from "../feex-lab/FeexLabContext";
 import { STEP_TO_LAB_MODE } from "@/lib/lab/feex-lab-state";
@@ -14,7 +14,7 @@ import { STEP_TO_LAB_MODE } from "@/lib/lab/feex-lab-state";
  * It knows nothing about world data, evidence, or the World Model — scene state
  * here is presentation state, exactly as the migration contract requires.
  *
- * The rail is derived from `SCENE_ASSETS`, so the controller cannot drift out of
+ * The rail is derived from `ACTIVE_SCENE_ASSETS`, so the controller cannot drift out of
  * sync with the scenes that actually render.
  */
 
@@ -36,8 +36,8 @@ export function SceneController({
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       event.preventDefault();
-      const next = Math.max(0, Math.min(SCENE_ASSETS.length - 1, activeIndex + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)));
-      if (next !== activeIndex) onSelectScene(SCENE_ASSETS[next].id, next);
+      const next = Math.max(0, Math.min(ACTIVE_SCENE_ASSETS.length - 1, activeIndex + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)));
+      if (next !== activeIndex) onSelectScene(ACTIVE_SCENE_ASSETS[next].id, next);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -48,7 +48,7 @@ export function SceneController({
   // landing provider, otherwise the scroll-derived prop (isolated tests).
   const stepIndex = feex?.state.stepIndex ?? activeIndex + 1;
   const stepTitle =
-    feex?.currentStepMeta.title ?? SCENE_ASSETS[activeIndex]?.label ?? "";
+    feex?.currentStepMeta.title ?? ACTIVE_SCENE_ASSETS[activeIndex]?.label ?? "";
   const outOfSync =
     feex !== null &&
     feex.state.syncMode === "freeform" &&
@@ -59,7 +59,7 @@ export function SceneController({
     const anchorStep = feex.currentLabConfig.anchorStep;
     feex.rawDispatch({ type: "SET_SYNC_MODE", syncMode: "guided" });
     feex.rawDispatch({ type: "SET_STEP", stepIndex: anchorStep });
-    const scene = SCENE_ASSETS[anchorStep - 1];
+    const scene = ACTIVE_SCENE_ASSETS[anchorStep - 1];
     if (scene) onSelectScene(scene.id, anchorStep - 1);
   };
 
@@ -76,7 +76,7 @@ export function SceneController({
       <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] tracking-widest text-white/70">
         <span>
           {String(stepIndex).padStart(2, "0")} /{" "}
-          {String(SCENE_ASSETS.length).padStart(2, "0")}{" "}
+          {String(ACTIVE_SCENE_ASSETS.length).padStart(2, "0")}{" "}
           <span className="text-white/50">— {stepTitle}</span>
         </span>
         <span className="flex items-center gap-2">
@@ -89,48 +89,48 @@ export function SceneController({
               SYNC ({feex?.state.activeLabMode})
             </button>
           )}
-          <span className="md:hidden">{SCENE_ASSETS[activeIndex]?.label}</span>
+          <span className="md:hidden">{ACTIVE_SCENE_ASSETS[activeIndex]?.label}</span>
         </span>
       </div>
-      <div className="h-px bg-white/20" aria-hidden="true"><div className="h-px bg-white transition-[width] motion-reduce:transition-none" style={{ width: `${(activeIndex + 1) / SCENE_ASSETS.length * 100}%` }} /></div>
+      <div className="h-px bg-white/20" aria-hidden="true"><div className="h-px bg-white transition-[width] motion-reduce:transition-none" style={{ width: `${(activeIndex + 1) / ACTIVE_SCENE_ASSETS.length * 100}%` }} /></div>
       <div
         className="flex gap-1 overflow-x-auto md:flex-col md:gap-0"
         role="group"
         aria-label="Scene scrubber"
       >
-      {SCENE_ASSETS.map((scene, index) => {
-        const isActive = index === activeIndex;
-        return (
-          <button
-            key={scene.id}
-            type="button"
-            data-testid={`scene-controller-item-${scene.id}`}
-            aria-current={isActive ? "step" : undefined}
-            aria-label={`${String(index + 1).padStart(2, '0')} — ${scene.label} — Scene ${index + 1} of ${SCENE_ASSETS.length}`}
-            onClick={() => onSelectScene(scene.id, index)}
-            className="group flex min-h-6 shrink-0 items-center gap-2 px-1 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white md:w-full"
-          >
-            <span
-              className={cn(
-                "font-mono text-[9px] uppercase tracking-[.15em] transition-opacity motion-reduce:transition-none",
-                                 isActive ? "text-white" : "text-white/55 group-hover:text-white"
-              )}
-              style={motionStyle("overlay")}
+        {ACTIVE_SCENE_ASSETS.map((scene, index) => {
+          const isActive = index === activeIndex;
+          return (
+            <button
+              key={scene.id}
+              type="button"
+              data-testid={`scene-controller-item-${scene.id}`}
+              aria-current={isActive ? "step" : undefined}
+              aria-label={`${String(index + 1).padStart(2, '0')} — ${scene.label} — Scene ${index + 1} of ${ACTIVE_SCENE_ASSETS.length}`}
+              onClick={() => onSelectScene(scene.id, index)}
+              className="group flex min-h-6 shrink-0 items-center gap-2 px-1 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white md:w-full"
             >
-              {String(index + 1).padStart(2, '0')} <span className="hidden md:inline">— {scene.label}</span>
-            </span>
-            <span
-              className={cn(
-                "block rounded-full transition-all",
-                isActive
-                  ? "h-[2px] w-8 bg-white"
-                  : "h-[2px] w-4 bg-white/25 group-hover:w-6 group-hover:bg-white/50"
-              )}
-              style={motionStyle("overlay", ["width", "background-color"])}
-            />
-          </button>
-        );
-      })}
+              <span
+                className={cn(
+                  "font-mono text-[9px] uppercase tracking-[.15em] transition-opacity motion-reduce:transition-none",
+                  isActive ? "text-white" : "text-white/55 group-hover:text-white"
+                )}
+                style={motionStyle("overlay")}
+              >
+                {String(index + 1).padStart(2, '0')} <span className="hidden md:inline">— {scene.label}</span>
+              </span>
+              <span
+                className={cn(
+                  "block rounded-full transition-all",
+                  isActive
+                    ? "h-[2px] w-8 bg-white"
+                    : "h-[2px] w-4 bg-white/25 group-hover:w-6 group-hover:bg-white/50"
+                )}
+                style={motionStyle("overlay", ["width", "background-color"])}
+              />
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

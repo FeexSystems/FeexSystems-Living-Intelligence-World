@@ -5,10 +5,16 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import * as THREE from "three";
 import { resolveMorphIndices, type ArkitShapeName } from "@/components/arkitMorphMapper";
 import { getSpeechLevel } from "@/lib/lab/speechLevel";
-import { labActor } from "@/lib/lab/actor-runtime";
+import { labActor, emitActorEvent } from "@/lib/lab/actor-runtime";
 import { applyGazeFrame, createGazeState } from "@/lib/lab/humanoid-gaze";
 import { applyClipTransition } from "@/lib/lab/clip-transition";
-import { sampleViseme, type VisemeClass } from "@/lib/lab/viseme";
+import { sampleViseme } from "@/lib/lab/viseme";
+import { sampleVoiceTimeline } from "@/lib/lab/voice-timeline";
+import {
+  VISEME_MORPHS,
+  mouthTargetsForViseme,
+  MOUTH_CHANNEL_SHAPES,
+} from "@/lib/lab/voice-morphs";
 import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
@@ -72,23 +78,12 @@ interface FaceMesh {
 }
 
 /**
- * Spec §7.3 viseme set → ARKit morph weights. Each class drives a small
- * blend of mouth shapes; `jawOpen` carries the vowel openness. Values are
- * multiplied by the sequencer's per-segment weight before damping.
+ * Spec §7.3 viseme → ARKit morph weights now live in
+ * `client/lib/lab/voice-morphs.ts` (P2.12) so the audio-clock timeline,
+ * the text-estimated sequence and the neutral reset share one bounded
+ * mouth-channel contract. VISEME_MORPHS is re-exported here for the
+ * text-estimated path below.
  */
-const VISEME_MORPHS: Record<VisemeClass, Partial<Record<ArkitShapeName, number>>> = {
-  AA: { jawOpen: 0.85 },
-  E: { mouthStretchLeft: 0.7, mouthStretchRight: 0.7, jawOpen: 0.2 },
-  I: { mouthStretchLeft: 0.55, mouthStretchRight: 0.55, jawOpen: 0.12 },
-  O: { mouthPucker: 0.85, jawOpen: 0.3 },
-  U: { mouthPucker: 0.9, mouthFunnel: 0.55, jawOpen: 0.12 },
-  PP: { mouthPressLeft: 0.8, mouthPressRight: 0.8, jawOpen: 0.04 },
-  FF: { mouthPucker: 0.35, mouthPressLeft: 0.3, mouthPressRight: 0.3, jawOpen: 0.1 },
-  SS: { mouthStretchLeft: 0.6, mouthStretchRight: 0.6, mouthFunnel: 0.25, jawOpen: 0.06 },
-  CH: { mouthPucker: 0.4, jawOpen: 0.3 },
-  NN: { jawOpen: 0.12, mouthPressLeft: 0.3, mouthPressRight: 0.3 },
-  REST: {},
-};
 
 // The shipped character GLB is Draco-compressed. A single module-level
 // DRACOLoader is shared across mounts: each instance spawns a Draco WASM
@@ -147,6 +142,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
   const glyphMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const faceMeshesRef = useRef<FaceMesh[]>([]);
   const speechLevelRef = useRef(0);
+  const voiceWasActiveRef = useRef(false);
   const blinkRef = useRef({ nextAt: 1.6, startedAt: -1 });
   const gazeOffset = useRef({ yaw: 0, pitch: 0 });
   const gazeStatesRef = useRef(createGazeState());
@@ -240,6 +236,18 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     const handleFinished = (e: { action: THREE.AnimationAction }) => {
       const current = currentClip.current;
       const s = stateRef.current;
+      // P2.9: a semantic one-shot (arrival inspect, gesture) reports
+      // completion back through the actor event channel.
+      if (
+        actorDriven &&
+        labActor.semanticClipOneShot &&
+        labActor.semanticClip !== null &&
+        current === labActor.semanticClip &&
+        e.action === actionsRef.current.get(current)
+      ) {
+        emitActorEvent({ type: "CLIP_ENDED" });
+        return;
+      }
       if (
         current !== null &&
         ONE_SHOT_STATES.has(s) &&
@@ -306,10 +314,24 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
           ? "Speak"
           : labActor.mode === "listening"
             ? "Listen"
-            : null
+            : // P2.9: semantic clip channel — discrete beats (arrival
+            // inspect) and sustained intents (task think) set by
+            // emitActorEvent. Null when no semantic clip is active.
+            labActor.semanticClip
       : null;
     const requested = actorClip ?? clip;
     const resolved = requested && actionsRef.current.has(requested) ? requested : requested ? "Idle" : null;
+    // P2.9 safety: a semantic one-shot whose clip can't resolve (missing
+    // from the GLB → Idle fallback) would never emit `finished` — clear
+    // the channel immediately instead of pinning a stale request.
+    if (
+      actorDriven &&
+      labActor.semanticClipOneShot &&
+      labActor.semanticClip !== null &&
+      resolved !== labActor.semanticClip
+    ) {
+      emitActorEvent({ type: "CLIP_ENDED" });
+    }
     if (
       import.meta.env?.DEV &&
       requested &&
@@ -332,6 +354,9 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       const oneShot =
         resolved !== null &&
         (oneShotClip ||
+          (actorDriven &&
+            labActor.semanticClipOneShot &&
+            resolved === labActor.semanticClip) ||
           (ONE_SHOT_STATES.has(state) &&
             resolved === HUMANOID_STATE_CLIPS[state]));
       applyClipTransition({
@@ -439,12 +464,38 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     let jawTarget = lvl * (0.12 + 0.88 * syllable);
     let smileTarget = lvl * 0.12;
 
+    // P2.12 — audio-clock timeline (Req 35.1) takes priority over the
+    // text-estimated viseme sequence and the synthetic syllable envelope.
+    // It writes ONLY mouth-channel shapes; blink/brow/gaze stay independent.
+    const voiceSample = sampleVoiceTimeline();
+    // Explicit neutral reset on timeline end/cancel/error (Req 35.2):
+    // assignment, not damp — a barge-in can't leave a half-open jaw.
+    const resetMouthChannel = (fm: FaceMesh) => {
+      const influences = fm.mesh.morphTargetInfluences;
+      if (!influences) return;
+      for (const shape of MOUTH_CHANNEL_SHAPES) {
+        const idx = fm.indices[shape];
+        if (idx !== undefined) influences[idx] = 0;
+      }
+    };
+    if (voiceWasActiveRef.current && !voiceSample) {
+      for (const fm of faceMeshesRef.current) resetMouthChannel(fm);
+    }
+    voiceWasActiveRef.current = voiceSample !== null;
+
     // Text-estimated viseme sequence (spec §7.3). When the dock's TTS
     // utterance is live, the sequencer owns the mouth shapes; otherwise
     // the synthetic syllable envelope above remains the fallback.
-    const vis = sampleViseme(performance.now());
+    const vis = voiceSample ? null : sampleViseme(performance.now());
     const visemeTargets: Partial<Record<ArkitShapeName, number>> = {};
-    if (vis && vis.weight > 0.01) {
+    if (voiceSample) {
+      Object.assign(
+        visemeTargets,
+        mouthTargetsForViseme(voiceSample.viseme, voiceSample.weight),
+      );
+      jawTarget = visemeTargets.jawOpen ?? 0;
+      smileTarget = Math.min(smileTarget, 0.15);
+    } else if (vis && vis.weight > 0.01) {
       const map = VISEME_MORPHS[vis.cls];
       for (const shape of Object.keys(map) as ArkitShapeName[]) {
         visemeTargets[shape] = (map[shape] ?? 0) * vis.weight;
@@ -477,7 +528,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
         drive(fm, shape, visemeTargets[shape] ?? 0);
       }
       // Decay viseme-only shapes back to neutral once the sequence ends.
-      if (!vis || vis.weight <= 0.01) {
+      if ((!vis || vis.weight <= 0.01) && !voiceSample) {
         for (const shape of [
           "mouthPucker",
           "mouthFunnel",

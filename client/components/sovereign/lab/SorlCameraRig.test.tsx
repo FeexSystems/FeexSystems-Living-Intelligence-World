@@ -28,7 +28,7 @@ vi.mock("@react-three/fiber", () => ({
     sel({ camera: h.camera }),
 }));
 
-import { SorlCameraRig } from "./SorlCameraRig";
+import { SorlCameraRig, resolveCameraMode } from "./SorlCameraRig";
 
 const DT = 1 / 60;
 
@@ -65,6 +65,9 @@ beforeEach(() => {
   h.frameCb = null;
   labActor.isMoving = false;
   labActor.pathPending = false;
+  labActor.isSpeaking = false;
+  labActor.mode = "idle";
+  labActor.desiredYaw = null;
   labActor.position.set(0, 0, 5);
   labActor.yaw = 0;
 });
@@ -143,5 +146,96 @@ describe("SorlCameraRig", () => {
     const dFollow = h.camera.position.distanceTo(followDesired);
     expect(dAnchor).toBeLessThan(dFollow);
     expect(dAnchor).toBeGreaterThan(0.001); // and it did start moving
+  });
+
+  it("engage mode frames a front three-quarter upper-body two-shot", () => {
+    labActor.position.set(0, 0, 5);
+    render(<SorlCameraRig nav={makeNav(null)} engaged />);
+    stepFrames(2); // frame 2 populates userData.lookTarget
+
+    // Visitor side = humanoid waypoint (0, 1.7, 3.2) → actor faces -z,
+    // camera sits front-right at chest height.
+    expect(h.camera.position.x).toBeCloseTo(-0.55, 3);
+    expect(h.camera.position.y).toBeCloseTo(1.55, 3);
+    expect(h.camera.position.z).toBeCloseTo(2.7, 3);
+    const lt = lookTarget(h.camera);
+    expect(lt.x).toBeCloseTo(0, 4);
+    expect(lt.y).toBeCloseTo(1.32, 4);
+    expect(lt.z).toBeCloseTo(5, 4);
+    // Actor was asked to face the visitor via the damped facing channel.
+    expect(labActor.desiredYaw).not.toBeNull();
+  });
+
+  it("engage mode releases the facing request when disengaged", () => {
+    const nav = makeNav(null);
+    const { rerender } = render(<SorlCameraRig nav={nav} engaged />);
+    stepFrames(1);
+    expect(labActor.desiredYaw).not.toBeNull();
+
+    labActor.desiredYaw = 1.2; // simulate the rig's request persisting
+    rerender(<SorlCameraRig nav={nav} engaged={false} />);
+    stepFrames(1);
+    expect(labActor.desiredYaw).toBeNull();
+  });
+});
+
+describe("resolveCameraMode", () => {
+  const actor = {
+    isMoving: false,
+    pathPending: false,
+    isSpeaking: false,
+    mode: "idle",
+  };
+
+  it("anchor when idle and unengaged", () => {
+    expect(
+      resolveCameraMode({ nav: makeNav(null), actor }),
+    ).toBe("anchor");
+  });
+
+  it("engage on explicit engagement or engaged actor modes", () => {
+    expect(
+      resolveCameraMode({ nav: makeNav(null), actor, engaged: true }),
+    ).toBe("engage");
+    expect(
+      resolveCameraMode({
+        nav: makeNav(null),
+        actor: { ...actor, mode: "talking" },
+      }),
+    ).toBe("engage");
+    expect(
+      resolveCameraMode({
+        nav: makeNav(null),
+        actor: { ...actor, isSpeaking: true },
+      }),
+    ).toBe("engage");
+  });
+
+  it("follow wins over engage while moving or on task", () => {
+    expect(
+      resolveCameraMode({
+        nav: makeNav(null),
+        actor: { ...actor, isMoving: true },
+        engaged: true,
+      }),
+    ).toBe("follow");
+    expect(
+      resolveCameraMode({
+        nav: makeNav(null),
+        actor,
+        engaged: true,
+        taskActive: true,
+      }),
+    ).toBe("follow");
+  });
+
+  it("inspect on zone arrival beats engage", () => {
+    expect(
+      resolveCameraMode({
+        nav: makeNav("robotics-sim", "arrived"),
+        actor,
+        engaged: true,
+      }),
+    ).toBe("inspect");
   });
 });

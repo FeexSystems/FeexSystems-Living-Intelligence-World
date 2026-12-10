@@ -79,9 +79,9 @@ describe("Scene 01 — lab dock accessible names", () => {
     vi.stubGlobal(
       "IntersectionObserver",
       class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe() { }
+        unobserve() { }
+        disconnect() { }
         takeRecords() {
           return [];
         }
@@ -136,9 +136,11 @@ describe("Scene 01 — lab dock accessible names", () => {
       </MemoryRouter>
     );
 
+    // P2.6: the verb moved into the SORL dock; its title now carries the
+    // registry cue text describing the inspection intent.
     const observe = screen.getByRole("button", { name: /observe/i });
     expect(observe).toHaveTextContent(/INSPECT/i);
-    expect(observe).toHaveAttribute("title", expect.stringMatching(/no dedicated Observe clip/i));
+    expect(observe).toHaveAttribute("title", expect.stringMatching(/inspection/i));
   });
 });
 

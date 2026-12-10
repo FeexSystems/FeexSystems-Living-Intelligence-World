@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import {
   SCENE_ASSETS,
   SCENE_IDS,
+  ACTIVE_SCENE_IDS,
   getSceneAsset,
   getPreloadManifest,
 } from "@/landing/registry/landingAssets";
@@ -82,22 +83,27 @@ describe("landingAsset registry", () => {
 });
 
 describe("SceneController", () => {
-  it("renders one rail item per registered scene", () => {
+  it("renders one rail item per active (non-retired) scene", () => {
     render(
       <MemoryRouter>
-        <SceneController activeIndex={0} onSelectScene={() => {}} />
+        <SceneController activeIndex={0} onSelectScene={() => { }} />
       </MemoryRouter>
     );
 
-    for (const id of SCENE_IDS) {
+    // P2 IA consolidation: retired fx-* entries stay in SCENE_IDS for
+    // rollback but never reach the user-facing rail.
+    for (const id of ACTIVE_SCENE_IDS) {
       expect(screen.getByTestId(`scene-controller-item-${id}`)).toBeInTheDocument();
+    }
+    for (const id of ["fx-primitives", "fx-webgl", "fx-capabilities"] as const) {
+      expect(screen.queryByTestId(`scene-controller-item-${id}`)).not.toBeInTheDocument();
     }
   });
 
   it("marks only the active scene as current", () => {
     render(
       <MemoryRouter>
-        <SceneController activeIndex={4} onSelectScene={() => {}} />
+        <SceneController activeIndex={4} onSelectScene={() => { }} />
       </MemoryRouter>
     );
 
