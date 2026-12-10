@@ -47,6 +47,12 @@ describe("OmniCommandPage deep links", () => {
 
   it("runs /omni?q=... once and renders the streamed result", async () => {
     const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/api/world-model/projects")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: { projects: [] } }),
+        } as Response);
+      }
       if (String(url).includes("/stream")) {
         // Force the JSON fallback path: stream endpoint unavailable.
         return Promise.resolve({ ok: false, body: null } as Response);
@@ -68,7 +74,9 @@ describe("OmniCommandPage deep links", () => {
       expect(screen.getByTestId("stage").textContent).toContain("VISUALIZE_ARCHITECTURE");
     });
 
-    const jsonCall = fetchMock.mock.calls.find(([u]) => !String(u).includes("/stream"));
+    const jsonCall = fetchMock.mock.calls.find(([u]) =>
+      String(u).includes("/api/world-model/omni-command") && !String(u).includes("/stream")
+    );
     expect(jsonCall).toBeDefined();
     const body = JSON.parse((jsonCall![1] as RequestInit).body as string);
     expect(body.query).toBe("show architecture");
@@ -85,7 +93,11 @@ describe("OmniCommandPage deep links", () => {
     );
 
     await waitFor(() => expect(screen.getByTestId("stage")).toBeInTheDocument());
-    expect(fetchMock).not.toHaveBeenCalled();
+    // The workspace header may fetch project metadata, but no Omni command
+    // may be submitted without a q param.
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).includes("/api/world-model/omni-command"))
+    ).toBe(false);
     expect(screen.getByTestId("stage").textContent).toBe("empty");
   });
 });

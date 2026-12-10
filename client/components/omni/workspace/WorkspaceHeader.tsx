@@ -1,0 +1,162 @@
+import { useEffect, useState } from "react";
+import { Box, GitBranch, Cpu, HardDrive, RefreshCw } from "lucide-react";
+import { useOmniWorkspaceStore, type WorldModelProjectRef } from "./workspaceStore";
+
+interface ProjectRecord {
+  id?: string;
+  name?: string;
+  repository?: string;
+  owner?: string;
+  url?: string;
+  description?: string;
+}
+
+/**
+ * Workspace header — project identity comes from canonical World Model
+ * records (GET /api/world-model/projects). Branch/SHA/executor reflect the
+ * current preview adapter honestly: no workspace is bound until Gate 2.
+ */
+export function WorkspaceHeader() {
+  const {
+    project,
+    projects,
+    projectsStatus,
+    projectsError,
+    selectProject,
+    setProjects,
+    executor,
+    workspaceStatus,
+    baseSha,
+    branch,
+  } = useOmniWorkspaceStore();
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setProjects([], "loading");
+    (async () => {
+      try {
+        const res = await fetch("/api/world-model/projects");
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
+        const list: WorldModelProjectRef[] = (json.data?.projects ?? json.projects ?? [])
+          .filter((p: ProjectRecord) => p?.id && p?.name)
+          .map((p: ProjectRecord) => ({
+            id: String(p.id),
+            name: String(p.name),
+            repository: p.repository,
+            owner: p.owner,
+            url: p.url,
+            description: p.description,
+          }));
+        setProjects(list, "ready");
+        // Keep an existing selection if it still exists; otherwise select none.
+        const current = useOmniWorkspaceStore.getState().project;
+        if (current && !list.some((p) => p.id === current.id)) {
+          selectProject(null);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setProjects(
+          [],
+          "error",
+          err instanceof Error ? err.message : "Failed to load World Model projects"
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  const statusLabel =
+    workspaceStatus === "unavailable"
+      ? "NO WORKSPACE"
+      : workspaceStatus.toUpperCase();
+
+  return (
+    <header className="h-12 shrink-0 flex items-center gap-3 px-3 border-b border-white/10 bg-[#0a0a0a]/90 backdrop-blur font-mono text-xs">
+      <div className="flex items-center gap-2 text-white/90 shrink-0">
+        <Box size={14} className="text-white" />
+        <span className="font-bold tracking-widest hidden sm:inline">FEEX OMNI</span>
+        <span className="text-white/30 hidden md:inline">// AGENTIC IDE</span>
+      </div>
+
+      <div className="h-5 w-px bg-white/10" />
+
+      {/* Canonical project selector */}
+      <label className="flex items-center gap-2 min-w-0">
+        <span className="text-white/40 uppercase tracking-wider hidden lg:inline">Project</span>
+        <select
+          aria-label="Select World Model project"
+          className="bg-black/60 border border-white/15 rounded-[8px] px-2 py-1 text-white/90 max-w-[220px] truncate focus:outline-none focus:border-white/40"
+          value={project?.id ?? ""}
+          onChange={(e) => {
+            const next = projects.find((p) => p.id === e.target.value) ?? null;
+            selectProject(next);
+          }}
+          disabled={projectsStatus !== "ready"}
+        >
+          <option value="">
+            {projectsStatus === "loading"
+              ? "Loading World Model…"
+              : projectsStatus === "error"
+                ? "World Model unavailable"
+                : "Select project…"}
+          </option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {project && (
+        <>
+          <span className="text-white/30 hidden xl:inline truncate max-w-[180px]">
+            {project.repository ?? project.name}
+          </span>
+          <span className="hidden md:flex items-center gap-1 text-white/40">
+            <GitBranch size={11} />
+            {branch ?? "—"}
+          </span>
+          <span className="hidden md:inline text-white/40" title="Pinned base SHA">
+            @{baseSha ? baseSha.slice(0, 8) : "——"}
+          </span>
+        </>
+      )}
+
+      <div className="flex-1" />
+
+      {projectsStatus === "error" && (
+        <button
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="flex items-center gap-1 text-amber-300/90 hover:text-amber-200 border border-amber-400/20 rounded-[8px] px-2 py-1"
+          aria-label="Retry loading projects"
+        >
+          <RefreshCw size={11} /> RETRY
+        </button>
+      )}
+
+      <span className="hidden sm:flex items-center gap-1 text-white/50">
+        <Cpu size={11} />
+        {executor === "e2b-sandbox" ? "E2B" : "LOCAL-READONLY"}
+      </span>
+      <span className="hidden sm:flex items-center gap-1 text-white/50">
+        <HardDrive size={11} />
+        {statusLabel}
+        {executor === "local-readonly" && (
+          <span className="text-white/30">· SIMULATED</span>
+        )}
+      </span>
+      {projectsError && (
+        <span className="text-red-300/80 truncate max-w-[200px]" title={projectsError}>
+          {projectsError}
+        </span>
+      )}
+    </header>
+  );
+}

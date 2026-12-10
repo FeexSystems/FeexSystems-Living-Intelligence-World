@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Stage } from "@/components/omni/Stage";
+import { OmniWorkspaceShell } from "@/components/omni/workspace/OmniWorkspaceShell";
 import { OmniCommandBar } from "@/components/omni/OmniCommandBar";
-import { ReasoningTrace } from "@/components/omni/ReasoningTrace";
 import { useOmniStore } from "@/stores/omniStore";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import "lucide-react";
@@ -177,11 +176,11 @@ export default function OmniCommandPage() {
     payload?.suggestions?.length
       ? payload.suggestions
       : [
-          "Show me the backend architecture",
-          "Which projects use PostgreSQL?",
-          "Run a health check on the platform",
-          "Show evidence for the knowledge graph",
-        ];
+        "Show me the backend architecture",
+        "Which projects use PostgreSQL?",
+        "Run a health check on the platform",
+        "Show evidence for the knowledge graph",
+      ];
 
   const displayTrace =
     liveTrace.length > 0 ? liveTrace : payload?.reasoning_trace ?? [];
@@ -194,9 +193,8 @@ export default function OmniCommandPage() {
       {/* Global Technical Header */}
       <FullWidthNav />
 
-      <div className="flex-1 relative w-full h-full pt-20 pb-40">
-        <Stage payload={payload} />
-        <ReasoningTrace steps={displayTrace} isProcessing={isProcessing} />
+      <div className="flex-1 relative w-full h-full pt-20 pb-40 flex flex-col min-h-0">
+        <OmniWorkspaceShell payload={payload} isProcessing={isProcessing} trace={displayTrace} />
       </div>
 
       <OmniCommandBar onSubmit={execute} suggestions={suggestions} />

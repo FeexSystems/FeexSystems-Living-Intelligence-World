@@ -46,16 +46,16 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 1 — Persistent IDE workspace shell
 
-- [ ] G1.1 Create persistent OmniWorkspaceShell mounted at /omni without removing existing Stage visualizers.
-- [ ] G1.2 Add project/repository/branch/SHA/executor/session header populated by canonical project/workspace APIs.
-- [ ] G1.3 Implement explorer, file search, open tabs and source-control outline.
-- [ ] G1.4 Integrate a real editable code editor only after package/version/license/accessibility review; inspect existing installed dependencies first.
-- [ ] G1.5 Implement persistent editor buffers, dirty state, save state and read-only mode.
-- [ ] G1.6 Add bottom console dock: Terminal, Tests, Problems, Build, Output and Git Diff panels.
-- [ ] G1.7 Convert Omni Agent cockpit into persistent conversation/plan/agents/activity/approvals/evidence tabs.
-- [ ] G1.8 Extend Zustand state (or split stores) for active workspace, selected file, tabs, buffers, panel layout and task state.
-- [ ] G1.9 Preserve /omni?q=..., voice navigation and current command response behavior.
-- [ ] G1.10 Implement loading/empty/error/disconnected/permission-denied states and responsive collapse.
+- [x] G1.1 Create persistent OmniWorkspaceShell mounted at /omni without removing existing Stage visualizers.
+- [x] G1.2 Add project/repository/branch/SHA/executor/session header populated by canonical project/workspace APIs.
+- [x] G1.3 Implement explorer, file search, open tabs and source-control outline.
+- [x] G1.4 Integrate a real editable code editor only after package/version/license/accessibility review; inspect existing installed dependencies first.
+- [x] G1.5 Implement persistent editor buffers, dirty state, save state and read-only mode.
+- [x] G1.6 Add bottom console dock: Terminal, Tests, Problems, Build, Output and Git Diff panels.
+- [x] G1.7 Convert Omni Agent cockpit into persistent conversation/plan/agents/activity/approvals/evidence tabs.
+- [x] G1.8 Extend Zustand state (or split stores) for active workspace, selected file, tabs, buffers, panel layout and task state.
+- [x] G1.9 Preserve /omni?q=..., voice navigation and current command response behavior.
+- [x] G1.10 Implement loading/empty/error/disconnected/permission-denied states and responsive collapse.
 
 **Candidate files:** client/pages/OmniCommand.tsx, client/components/omni/Stage.tsx, client/components/omni/ComponentRegistry.ts, new client/components/omni/workspace/**, new client/components/omni/editor/**, client/stores/omniStore.ts.
 
