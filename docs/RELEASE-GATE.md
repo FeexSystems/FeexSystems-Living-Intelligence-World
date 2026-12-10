@@ -1,0 +1,42 @@
+# Release Gate — Ordered Verification Chain
+
+**Spec:** `.claude/specs/feex-experience-surface-audit/` (Req 41)
+**Recorded:** 2026-12-09
+**Status:** contract — execution is P3 task P3.9; human sign-off is a human gate
+
+A release candidate is only eligible for promotion when **every step below is
+green on the same commit SHA**. CI checks out the exact commit; record
+`git rev-parse HEAD` at the start of the run and confirm it is unchanged at
+sign-off.
+
+## Ordered chain
+
+| # | Step | Command / check | Blocks on |
+|---|------|-----------------|-----------|
+| 1 | Clean install | `npm ci` | — |
+| 2 | Typecheck | `npm run typecheck` | 0 errors |
+| 3 | Unit tests | `npm test` (Vitest) | all green |
+| 4 | GLB verification | `npm run verify:feex-sorl` (manifest, inventory, sha256, provenance, clips `--sorl`, invariants) | all sub-scripts exit 0 |
+| 5 | Manifest/provenance | covered by step 4 (`verify:feex-sorl:provenance`, `verify:feex-sorl:sha256`) | digests match bytes; provenance fields valid |
+| 6 | Production build | `npm run build` | clean `dist/spa` + `dist/server` |
+| 7 | Playwright smoke | `npx playwright test` (E2E matrix — viewport coverage per Req 40) | green on exact SHA |
+| 8 | Accessibility | a11y suites + keyboard/focus pass | no regressions |
+| 9 | Performance audit | `docs/program/FEEX-SORL-PERF-BUDGET.md` targets (60 FPS desktop / 30 FPS mobile floor, draw calls, TTI) | measured within budget |
+| 10 | Visual review | in-product review of hero/lab zones/character | human reviewer sign-off |
+| 11 | License gates | `docs/FEEX-3D-ANIMATION-INTELLIGENCE.md` §8a rows marked PENDING/CONDITIONAL resolved | owner confirmation |
+| 12 | Human sign-off | project owner records approval against the exact SHA | recorded in tasks.md / release notes |
+
+## Rules
+
+- **Same SHA everywhere.** Any commit after step 1 invalidates steps 2–12;
+  re-run the chain. Do not cherry-pick "the tests passed earlier" across a
+  code change.
+- **Environment-bound steps are labeled, not skipped.** Steps requiring live
+  infra (Playwright browsers, Lighthouse, deployed env) are marked
+  environment-bound in the run record when they cannot execute locally.
+- **Honest labels preserved.** SIMULATED / PROCEDURAL / NOT LIVE TELEMETRY /
+  TEXT-ESTIMATED disclosures must be intact at sign-off
+  (`scripts/verify-no-physical-actuation-surface.mjs` +
+  `scripts/verify-no-duplicate-humanoid-canvas.mjs` stay green).
+- **Optional automation:** `scripts/release-gate.mjs` may assert
+  `git rev-parse HEAD` stability across steps; the doc above is the contract.

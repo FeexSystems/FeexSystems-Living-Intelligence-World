@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { labActor } from "../../../lib/lab/actor-runtime";
+import { labActor, stopActor } from "../../../lib/lab/actor-runtime";
 import { findLabPath, yawToward } from "../../../lib/lab/lab-navigation";
 
 /**
@@ -18,17 +18,99 @@ const ARRIVE_DIST = 0.15;
 const YAW_DAMP = 7;
 const FACE_DAMP = 4;
 
+/** Req 11.2 — bounded navigation: 15 s total path-execution budget, stuck
+ *  detection at ≤0.05 u of horizontal travel over 3 consecutive ~1 s ticks,
+ *  exactly one re-path, then an honest ROUTE UNREACHABLE stop. */
+const NAV_TIMEOUT_S = 15;
+const STUCK_TICK_S = 1;
+const STUCK_DELTA = 0.05;
+const STUCK_TICKS = 3;
+
 const _dir = new THREE.Vector3();
 
 export function ActorNavigationRig() {
   const pathRequestId = useRef(0);
   const pathInFlight = useRef(false);
+  // Watchdog state — reset whenever a new destination is requested.
+  const lastDestRef = useRef<typeof labActor.destination>(null);
+  const repathUsed = useRef(false);
+  const navElapsed = useRef(0);
+  const stuckTimer = useRef(0);
+  const stuckAnchor = useRef<{ x: number; z: number } | null>(null);
+  const stuckTicks = useRef(0);
 
   useFrame((_, delta) => {
     const actor = labActor;
     const group = actor.group;
 
     if (!group) return;
+
+    // --- navigation watchdog (Req 11.2) ---
+    // Runs only while a navigation is actually in progress (path pending or
+    // actor moving) so a completed walk never trips the timeout.
+    const navigating =
+      actor.destination !== null && (actor.pathPending || actor.isMoving);
+    if (actor.destination !== lastDestRef.current) {
+      lastDestRef.current = actor.destination;
+      repathUsed.current = false;
+      navElapsed.current = 0;
+      stuckTimer.current = 0;
+      stuckTicks.current = 0;
+      stuckAnchor.current = null;
+    }
+
+    const failNavigation = () => {
+      if (!repathUsed.current) {
+        // Exactly one re-path through the normal findLabPath pipeline.
+        repathUsed.current = true;
+        navElapsed.current = 0;
+        stuckTimer.current = 0;
+        stuckTicks.current = 0;
+        stuckAnchor.current = null;
+        pathRequestId.current += 1; // invalidate any in-flight result
+        pathInFlight.current = false;
+        actor.path = [];
+        actor.pathIndex = 0;
+        actor.pathPending = actor.destination !== null;
+        return;
+      }
+      // Second failure — stop cleanly and report honestly. arrivalCount is
+      // NOT incremented, so deferred speak-on-arrival never fires.
+      actor.lastNavError = "ROUTE UNREACHABLE";
+      actor.navErrorCount += 1;
+      actor.onArrive = null;
+      actor.pendingFaceYaw = null;
+      stopActor();
+    };
+
+    if (navigating) {
+      navElapsed.current += delta;
+      if (navElapsed.current >= NAV_TIMEOUT_S) {
+        failNavigation();
+      } else if (
+        actor.isMoving &&
+        !actor.pathPending &&
+        actor.path.length > 0
+      ) {
+        // Anchor at eligibility start so each ~1 s tick measures a full
+        // 1 s window of travel — three consecutive still ticks ⇒ stuck.
+        if (!stuckAnchor.current) {
+          stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
+        }
+        stuckTimer.current += delta;
+        if (stuckTimer.current >= STUCK_TICK_S) {
+          stuckTimer.current = 0;
+          const moved = Math.hypot(
+            actor.position.x - stuckAnchor.current.x,
+            actor.position.z - stuckAnchor.current.z,
+          );
+          if (moved <= STUCK_DELTA) stuckTicks.current += 1;
+          else stuckTicks.current = 0;
+          stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
+          if (stuckTicks.current >= STUCK_TICKS) failNavigation();
+        }
+      }
+    }
 
     // Kick off path computation when a destination is pending. This lives in
     // useFrame — NOT an effect — because labActor is a mutable singleton:

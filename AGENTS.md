@@ -4,7 +4,7 @@
 
 ## Tech Stack
 
-- **Frontend**: React 18 + React Router 7 + TypeScript + Vite + TailwindCSS 3 + Three.js (@react-three/fiber & @react-three/drei) + Lucide Icons + Radix UI
+- **Frontend**: React 19 + React Router 7 + TypeScript + Vite + TailwindCSS 4 + Three.js (@react-three/fiber & @react-three/drei) + Lucide Icons + Radix UI
 - **Backend**: Express 5 server integrated with Vite dev server
 - **Database**: PostgreSQL 15+ via Prisma ORM
 - **Cache**: Redis (ioredis) + Bull queue

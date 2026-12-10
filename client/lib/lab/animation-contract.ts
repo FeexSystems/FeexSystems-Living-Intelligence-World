@@ -13,22 +13,35 @@
 
 export type SorlAnimation =
   | "Idle"
+  | "Breath" // ALIAS: Idle (no dedicated breath clip)
+  | "WeightShift" // ALIAS: Idle (no dedicated weight-shift clip)
   | "Walk"
   | "Run"
   | "TurnLeft"
   | "TurnRight"
+  | "Aware" // ALIAS: Listen (no dedicated aware clip)
   | "Listen"
-  | "Talk"
-  | "Greet"
-  | "Point"
   | "Think"
+  | "Acknowledge" // ALIAS: Greet (no dedicated acknowledge clip)
+  | "Explain"
+  | "Talk" // maps to "Speak" clip
+  | "Speak" // ALIAS: Talk (explicit speak state)
+  | "Unavailable"
   | "Inspect"
+  | "Point"
   | "Operate"
+  | "Reach" // ALIAS: Inspect (no dedicated reach clip)
+  | "ObserveScreen" // ALIAS: Inspect (no dedicated observe-screen clip)
+  | "ReturnToIdle" // ALIAS: Idle (no dedicated return clip)
+  | "Greet"
+  | "Nod" // ALIAS: Greet (no dedicated nod clip)
+  | "HeadShake" // ALIAS: Greet (no dedicated head-shake clip)
+  | "Stop"
+  | "Recover" // ALIAS: Idle (no dedicated recover clip)
+  | "Neutral" // ALIAS: Idle (no dedicated neutral clip)
   | "Type"
   | "PickUp"
-  | "Place"
-  | "Explain"
-  | "Unavailable";
+  | "Place";
 
 /**
  * Semantic state → GLB clip name. States without a dedicated authored
@@ -37,26 +50,39 @@ export type SorlAnimation =
  */
 export const SORL_ANIMATION_CLIPS: Record<SorlAnimation, string> = {
   Idle: "Idle",
+  Breath: "Idle", // ALIAS
+  WeightShift: "Idle", // ALIAS
   Walk: "Walk",
   Run: "Run",
   // No dedicated turn clips shipped yet — turn-in-place uses Idle;
   // locomotion turning is handled by the actor yaw controller.
   TurnLeft: "Idle",
   TurnRight: "Idle",
+  Aware: "Listen", // ALIAS
   Listen: "Listen",
-  Talk: "Speak",
-  Greet: "Acknowledge",
-  Point: "Point",
   Think: "Think",
+  Acknowledge: "Acknowledge", // ALIAS: Greet maps here
+  Explain: "Explain",
+  Talk: "Speak",
+  Speak: "Speak", // ALIAS: Talk
+  Unavailable: "Unavailable",
   Inspect: "Inspect",
+  Point: "Point",
   // No dedicated operate/type/pickup/place clips yet — these map to the
   // closest authored clip until the Quaternius UAL retarget lands.
   Operate: "Inspect",
+  Reach: "Inspect", // ALIAS
+  ObserveScreen: "Inspect", // ALIAS
+  ReturnToIdle: "Idle", // ALIAS
+  Greet: "Acknowledge",
+  Nod: "Acknowledge", // ALIAS
+  HeadShake: "Acknowledge", // ALIAS
+  Stop: "Idle", // ALIAS: stop returns to idle
+  Recover: "Idle", // ALIAS
+  Neutral: "Idle", // ALIAS
   Type: "Inspect",
   PickUp: "Inspect",
   Place: "Inspect",
-  Explain: "Explain",
-  Unavailable: "Unavailable",
 };
 
 /** States that play once then return to a base state. */
@@ -70,10 +96,19 @@ export const SORL_ONE_SHOT: ReadonlySet<SorlAnimation> = new Set([
 /** Base states the machine returns to after a one-shot or interaction. */
 export const SORL_BASE_STATES: ReadonlySet<SorlAnimation> = new Set([
   "Idle",
+  "Breath",
+  "WeightShift",
   "Walk",
+  "Aware",
   "Listen",
+  "Think",
   "Talk",
+  "Speak",
   "Inspect",
   "Operate",
+  "Reach",
+  "ObserveScreen",
+  "ReturnToIdle",
   "Explain",
+  "Neutral",
 ]);

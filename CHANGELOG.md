@@ -48,6 +48,8 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `omniStore` consolidated into `client/store/`; zowe configs and dead `CoreSystemsScene.tsx` removed
 
 ### Fixed
+- Landing (Scene 01 LAB dock + SORL dock): resolved WCAG 2.5.3 “Label in Name” violations — the nine LAB mode buttons and the “TALK TO FEEX” toggle had accessible names that did not contain their visible text. Accessible names now lead with the visible label (e.g. `LAB COMMAND — Sovereign Command Centre`), and the serial badge / live-telemetry dot render via CSS pseudo-elements so they no longer pollute the visible-text scan. Live axe audit: 10 violations → 0
+- `POST /api/devops/webhooks/:provider` was 401'd after the Phase 2.14 tenant middleware mounted `authMiddleware` router-wide; git-provider webhook callbacks are HMAC-signature-authenticated and are now registered before the auth guard
 - Sentry `tracesSampleRate`/`profilesSampleRate` were hardcoded to 1.0 in production; now env-configurable with a 0.2 production default
 
 ## [2.0.0] - 2026-09-14

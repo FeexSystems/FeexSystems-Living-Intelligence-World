@@ -33,3 +33,6 @@ session-start visibility; keep the two in sync.
 - [ ] No commit is created while any locally-verifiable DoD item is failing.
 - [ ] Phase-final commits additionally satisfy the phase-gate rules in
       `docs/ENGINEERING-PROCESS-GATES.md`.
+- [ ] Production promotion additionally runs the ordered release-gate chain
+      in `docs/RELEASE-GATE.md` — every step green on the same commit SHA,
+      ending in recorded human sign-off.

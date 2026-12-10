@@ -7,6 +7,15 @@
 **Scope:** landing experience only  
 **Non-scope:** Sovereign `/world` runtime, backend services, telemetry infrastructure, unrelated application surfaces
 
+> **Scene-count note (synced 2026-12-09, spec feex-experience-surface-audit Req 21):**
+> this document was written against the original **seven-scene contract**
+> (HERO, GALAXY, SYSTEMS, WORLDS, MISSIONS, CONVERGENCE, UI LOOPS). The
+> canonical registry `client/landing/registry/landingAssets.ts` `SCENE_ASSETS`
+> now defines **12 scenes**: `humanoid-hero`, `hero`, `galaxy`, `systems`,
+> `worlds`, `missions`, `convergence`, `ui-loops`, `architect-origin`,
+> `fx-primitives`, `fx-webgl`, `fx-capabilities`. All "seven-scene" references
+> below describe the original contract scope; the registry is authoritative.
+
 ## Objective
 
 Replace the current monolithic landing composition with a seven-scene cinematic landing architecture while preserving application routing, the canonical World Model boundary, existing production dependencies, and the ability to prove every migration step.
@@ -421,7 +430,7 @@ DashboardLayout and others. The barrel was therefore preserved and pruned to the
 
 **Note on `CinematicVideo` and `FullscreenScrollSlider`:** both are named in the
 Phase B migration list, so they were intentionally moved into the boundary even
-though the current seven scenes do not consume them. They are staged primitives,
+though the current scenes do not consume them. They are staged primitives,
 not accidents — which is precisely why they must not be deleted by an automated
 sweep.
 

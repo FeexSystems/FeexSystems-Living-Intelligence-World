@@ -49,6 +49,66 @@ if (hasDom) {
     value: MockIntersectionObserver,
   });
 
+  // P1.11: Global speechSynthesis mock for SORL voice tests
+  class MockSpeechSynthesisUtterance {
+    text: string;
+    lang = "en-US";
+    voice: any = null;
+    volume = 1;
+    rate = 1;
+    pitch = 1;
+    onstart: (() => void) | null = null;
+    onend: (() => void) | null = null;
+    onboundary: ((event: any) => void) | null = null;
+    onerror: ((event: any) => void) | null = null;
+
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+
+  class MockSpeechSynthesis {
+    private _voices: any[] = [];
+    speaking = false;
+    pending = false;
+    paused = false;
+
+    speak(utterance: MockSpeechSynthesisUtterance) {
+      this.speaking = true;
+      // Simulate async speech lifecycle
+      setTimeout(() => {
+        utterance.onstart?.();
+        setTimeout(() => {
+          utterance.onend?.();
+          this.speaking = false;
+        }, 100);
+      }, 10);
+    }
+
+    cancel() {
+      this.speaking = false;
+      this.pending = false;
+    }
+
+    pause() { this.paused = true; }
+    resume() { this.paused = false; }
+
+    getVoices() { return this._voices; }
+    addVoice(voice: any) { this._voices.push(voice); }
+  }
+
+  Object.defineProperty(window, 'speechSynthesis', {
+    writable: true,
+    configurable: true,
+    value: new MockSpeechSynthesis(),
+  });
+
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+    writable: true,
+    configurable: true,
+    value: MockSpeechSynthesisUtterance,
+  });
+
   // Mock ResizeObserver
   class MockResizeObserver {
     observe = vi.fn();

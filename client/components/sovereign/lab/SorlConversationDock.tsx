@@ -7,7 +7,7 @@ import { labActor, stopActor } from "@/lib/lab/actor-runtime";
 import { useSpeechNavigation } from "@/hooks/useSpeechNavigation";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { getLabZone } from "@/lib/lab/lab-zones";
-import type { DataSourceLabel } from "../../../../packages/feex-eil/contracts/agent-state";
+import { mapToSourceState, type SorlSourceState } from "../../../lib/lab/voice-contract";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -27,7 +27,7 @@ import type { DataSourceLabel } from "../../../../packages/feex-eil/contracts/ag
 interface DockMessage {
   role: "user" | "sorl";
   text: string;
-  sourceLabel?: DataSourceLabel;
+  sourceLabel?: SorlSourceState;
 }
 
 interface SorlConversationDockProps {
@@ -68,6 +68,66 @@ export function detectZoneIntent(text: string): LabZoneId | null {
   return null;
 }
 
+/**
+ * Navigator uplink resilience (Req 11): each attempt gets a 10 s timeout;
+ * failures retry at most twice (500 ms → 1000 ms) and ONLY on network
+ * errors, timeouts, or 5xx — never on 4xx or normalized contract errors.
+ * `userSignal` is the dock-level abort (stopAll / unmount); it cancels the
+ * in-flight attempt and suppresses further retries.
+ */
+const NAVIGATOR_TIMEOUT_MS = 10_000;
+const NAVIGATOR_RETRY_DELAYS_MS = [500, 1_000] as const;
+
+class NavigatorUplinkError extends Error {
+  constructor() {
+    super("Navigator uplink failed after retries");
+    this.name = "NavigatorUplinkError";
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function fetchNavigator(
+  body: string,
+  userSignal: AbortSignal,
+): Promise<Response> {
+  for (let attempt = 0; attempt <= NAVIGATOR_RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(NAVIGATOR_RETRY_DELAYS_MS[attempt - 1]);
+    if (userSignal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const attemptController = new AbortController();
+    const onUserAbort = () => attemptController.abort();
+    userSignal.addEventListener("abort", onUserAbort, { once: true });
+    const timeoutId = window.setTimeout(() => {
+      attemptController.abort(
+        new DOMException("Navigator request timed out", "TimeoutError"),
+      );
+    }, NAVIGATOR_TIMEOUT_MS);
+    try {
+      const response = await fetch("/api/world-model/navigator", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: attemptController.signal,
+      });
+      if (response.status >= 500 && response.status <= 599) {
+        continue; // retryable server error
+      }
+      return response;
+    } catch (error) {
+      if (userSignal.aborted) throw error;
+      // network failure or per-attempt timeout → retryable; loop continues
+    } finally {
+      window.clearTimeout(timeoutId);
+      userSignal.removeEventListener("abort", onUserAbort);
+    }
+  }
+  throw new NavigatorUplinkError();
+}
+
 export function SorlConversationDock({
   reducedMotion = false,
   onZoneIntent,
@@ -78,12 +138,15 @@ export function SorlConversationDock({
   const [messages, setMessages] = useState<DockMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [navError, setNavError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeakRef = useRef<string | null>(null);
   const safetyTimerRef = useRef<number | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
   const arrivalSeenRef = useRef(labActor.arrivalCount);
+  const navErrorSeenRef = useRef(labActor.navErrorCount);
   const submitRef = useRef<(text: string) => void>(() => {});
 
   const speech = useSpeechNavigation({
@@ -125,12 +188,30 @@ export function SorlConversationDock({
       );
       if (voice) utterance.voice = voice;
 
+      let speechStartedAt = 0;
+      let boundaryUsed = false;
       utterance.onstart = () => {
         setSpeaking(true);
         labActor.isSpeaking = true;
         labActor.mode = "talking";
         setSpeechLevel(1);
-        startVisemeSequence(clean, performance.now());
+        speechStartedAt = performance.now();
+        // Start on the labeled estimate immediately so lip motion begins with
+        // speech; the first boundary event refines it to a measured duration.
+        startVisemeSequence(clean, speechStartedAt);
+      };
+      // Req 17: prefer measured timing — the first onboundary charIndex gives
+      // a real speaking-rate sample; rescale the sequence to the projected
+      // total duration anchored at speech start.
+      utterance.onboundary = (event) => {
+        if (boundaryUsed || !event.charIndex || speechStartedAt === 0) return;
+        boundaryUsed = true;
+        const elapsed = performance.now() - speechStartedAt;
+        if (elapsed < 50) return;
+        const projectedMs = (elapsed / event.charIndex) * clean.length;
+        if (projectedMs > 500 && projectedMs < 120_000) {
+          startVisemeSequence(clean, speechStartedAt, projectedMs);
+        }
       };
       const finish = () => {
         if (safetyTimerRef.current !== null) {
@@ -176,6 +257,8 @@ export function SorlConversationDock({
       window.speechSynthesis?.cancel();
       setSpeechLevel(0);
       stopVisemeSequence();
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
     },
     [],
   );
@@ -183,6 +266,12 @@ export function SorlConversationDock({
   // Speak-on-arrival: when a zone walk completes, fire the deferred answer.
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (labActor.navErrorCount !== navErrorSeenRef.current) {
+        // Req 11.2: a failed route cancels the deferred speak — the actor
+        // never arrived, so the answer must not fire on a later arrival.
+        navErrorSeenRef.current = labActor.navErrorCount;
+        pendingSpeakRef.current = null;
+      }
       if (labActor.arrivalCount !== arrivalSeenRef.current) {
         arrivalSeenRef.current = labActor.arrivalCount;
         const pending = pendingSpeakRef.current;
@@ -201,16 +290,18 @@ export function SorlConversationDock({
       if (!text || loading || disabled) return;
       setInput("");
       speech.stop();
+      setNavError(null);
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
       setLoading(true);
       labActor.mode = "listening";
 
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+
       let answer: DockMessage;
       try {
-        const response = await fetch("/api/world-model/navigator", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const response = await fetchNavigator(
+          JSON.stringify({
             query: text,
             hybrid: true,
             ...(context ? { context } : {}),
@@ -219,7 +310,8 @@ export function SorlConversationDock({
               text: m.text,
             })),
           }),
-        });
+          controller.signal,
+        );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const normalized = normalizeNavigatorResponse(await response.json());
         if (normalized.kind !== "success" || !normalized.data) {
@@ -234,11 +326,12 @@ export function SorlConversationDock({
         const usedFallback = llm.usedFallback === true || llm.provider === "none";
         const hasProvenance =
           typeof llm.provider === "string" && llm.provider !== "" && llm.provider !== "none";
-        const sourceLabel: DataSourceLabel = usedFallback
-          ? "FALLBACK"
-          : hasProvenance
-            ? "LIVE"
-            : "UNAVAILABLE";
+        // Req 37: five-state label — LIVE/RETRIEVED/SIMULATED/FALLBACK/UNAVAILABLE
+        const sourceLabel: SorlSourceState = mapToSourceState({
+          provider: typeof llm.provider === "string" ? llm.provider : undefined,
+          usedFallback,
+          hasEvidence: hasProvenance,
+        });
 
         const explanation =
           typeof data.explanation === "string" && data.explanation.trim()
@@ -247,12 +340,21 @@ export function SorlConversationDock({
               ? data.summary
               : "No matching World Model entities retrieved for this query.";
         answer = { role: "sorl", text: explanation.slice(0, 600), sourceLabel };
-      } catch {
+      } catch (error) {
+        if (error instanceof NavigatorUplinkError) {
+          setNavError("NAVIGATOR UPLINK FAILED — RETRIES EXHAUSTED");
+        }
         answer = {
           role: "sorl",
-          text: "Navigator uplink failed. No analysis was performed — retry or check backend availability.",
-          sourceLabel: "ERROR",
+          text: controller.signal.aborted
+            ? "Request cancelled."
+            : "Navigator uplink failed. No analysis was performed — retry or check backend availability.",
+          sourceLabel: "UNAVAILABLE" as SorlSourceState,
         };
+      } finally {
+        if (fetchAbortRef.current === controller) {
+          fetchAbortRef.current = null;
+        }
       }
 
       setMessages((prev) => [...prev.slice(-7), answer]);
@@ -286,6 +388,8 @@ export function SorlConversationDock({
     window.speechSynthesis?.cancel();
     setSpeechLevel(0);
     stopVisemeSequence();
+    fetchAbortRef.current?.abort();
+    fetchAbortRef.current = null;
     pendingSpeakRef.current = null;
     setSpeaking(false);
     labActor.isSpeaking = false;
@@ -308,7 +412,7 @@ export function SorlConversationDock({
         type="button"
         onClick={toggleOpen}
         disabled={disabled}
-        aria-label="Open SORL conversation dock"
+        aria-label="TALK TO FEEX — open SORL conversation dock"
         data-testid="sorl-dock-toggle"
         className="absolute bottom-16 right-5 z-20 flex items-center gap-2 border border-white/25 bg-black/70 px-4 py-2 font-mono text-[10px] tracking-[0.22em] text-white/80 backdrop-blur-md transition hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 sm:right-8"
       >
@@ -399,6 +503,14 @@ export function SorlConversationDock({
           </div>
         ))}
         {loading && <p className="text-[10px] tracking-widest text-white/45">NAVIGATOR UPLINK…</p>}
+        {navError && (
+          <p
+            role="alert"
+            className="border border-red-400/40 bg-red-500/10 px-2 py-1 text-[9px] tracking-[0.2em] text-red-200"
+          >
+            {navError}
+          </p>
+        )}
         {speaking && (
           <p className="text-[9px] tracking-[0.2em] text-white/45">
             SPEAKING · LIP MOTION TEXT-ESTIMATED

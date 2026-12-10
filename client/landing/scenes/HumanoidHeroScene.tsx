@@ -94,6 +94,19 @@ export function HumanoidHeroScene() {
     [],
   );
 
+  // Req 11.2: surface nav-rig failures (timeout/stuck → ROUTE UNREACHABLE)
+  // through the same transient cue channel as LAB/INTERACT switches.
+  const navErrorSeenRef = useRef(labActor.navErrorCount);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (labActor.navErrorCount !== navErrorSeenRef.current) {
+        navErrorSeenRef.current = labActor.navErrorCount;
+        flashCue("ROUTE UNREACHABLE");
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [flashCue]);
+
   const handleModelLoaded = useCallback(() => setModelStatus("ready"), []);
   const handleModelError = useCallback((reason: string) => {
     setModelStatus("error");
@@ -323,8 +336,12 @@ export function HumanoidHeroScene() {
                 : null;
               const visited =
                 zoneState != null && zoneState.status !== "unvisited";
+              // WCAG 2.5.3 (Label in Name): the accessible name MUST contain
+              // the visible button text (`mode.label`). Putting the label first
+              // keeps the scoped "LAB" prefix while ensuring voice-control
+              // users can say the text they see ("COMMAND", "OVERVIEW", …).
               const accessibleName = isZone
-                ? `LAB ${getLabZone(nodeId as LabZoneId).name}${visited ? " — visited" : ""}`
+                ? `LAB ${mode.label} — ${getLabZone(nodeId as LabZoneId).name}${visited ? " — visited" : ""}`
                 : `LAB ${mode.label}`;
               return (
                 <button
@@ -347,22 +364,25 @@ export function HumanoidHeroScene() {
                     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
                   )}
                 >
+                  {mode.label}
+                  {/* Serial number and live dot are rendered as CSS
+                      pseudo-elements (data-attr driven) rather than DOM text.
+                      axe's 2.5.3 visible-text scan includes otherwised
+                      aria-hidden text, so a real text node here would read
+                      "1OVERVIEW" and never be contained in the accessible name.
+                      Keeping them out of the DOM text leaves visible text ===
+                      `mode.label`, which the name already contains. */}
                   <span
                     aria-hidden="true"
-                    className="mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border border-white/20 text-[8px] leading-none text-white/45"
-                  >
-                    {modeIndex + 1}
-                  </span>
-                  {mode.label}
+                    data-serial={modeIndex + 1}
+                    className="mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border border-white/20 text-[8px] leading-none text-white/45 before:content-[attr(data-serial)]"
+                  />
                   {mode.hasLiveIndicator ? (
                     <span
-                      className="text-white/60"
+                      aria-hidden="true"
                       title="Live telemetry indicator"
-                      aria-label="live telemetry"
-                    >
-                      {" "}
-                      •
-                    </span>
+                      className="ml-1 text-white/60 before:content-['•']"
+                    />
                   ) : null}
                 </button>
               );

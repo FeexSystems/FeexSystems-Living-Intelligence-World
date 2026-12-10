@@ -74,7 +74,8 @@ export const CONTRACT_JOINTS = [
 ] as const;
 
 /**
- * Finger joints (30 per hand × 2 = 60 of the 73 joints) have NO contract
+ * Finger joints (20 per hand × 2 = 40 of the 73 joints — verified against the
+ * shipped GLB by verify-feex-humanoid-clips.mjs --sorl) have NO contract
  * equivalent — the contract hands are mitts. Options at retarget:
  *   a) keep fingers in a high-fidelity variant rig (beyond contract scope),
  *   b) let finger joints follow the hand rigidly (delete or freeze).

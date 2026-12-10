@@ -45,10 +45,19 @@ export function InteractionLinesBackground({
     );
     observer.observe(container);
 
+    // CSS-pixel layout size — drawing coordinates stay in CSS pixels; the
+    // backing store is scaled by DPR (capped at 2) via ctx transform.
+    let cssWidth = 0;
+    let cssHeight = 0;
+
     const handleResize = () => {
       const rect = container.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cssWidth = rect.width;
+      cssHeight = rect.height;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     handleResize();
     window.addEventListener("resize", handleResize);
@@ -76,10 +85,10 @@ export function InteractionLinesBackground({
       }
 
       time += 0.015;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-      const width = canvas.width;
-      const height = canvas.height;
+      const width = cssWidth;
+      const height = cssHeight;
       const spacing = width / (lineCount + 1);
       const mouse = mouseRef.current;
 

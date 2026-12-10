@@ -36,6 +36,11 @@ export interface LabActorRuntime extends ActorRuntimeState {
   desiredYaw: number | null;
   /** Facing requested with the current navigation (wins over travel dir). */
   pendingFaceYaw: number | null;
+  /** Last navigation failure reason ("ROUTE UNREACHABLE"), or null. */
+  lastNavError: string | null;
+  /** Monotonic nav-failure counter — DOM polls this cheaply (like
+   *  arrivalCount) to surface the cue without React re-renders. */
+  navErrorCount: number;
 }
 
 export const labActor: LabActorRuntime = {
@@ -55,6 +60,8 @@ export const labActor: LabActorRuntime = {
   arrivalCount: 0,
   desiredYaw: null,
   pendingFaceYaw: null,
+  lastNavError: null,
+  navErrorCount: 0,
   ...ACTOR_IDLE_STATE,
 };
 
@@ -72,6 +79,7 @@ export function requestActorNavigate(
   labActor.isMoving = true;
   labActor.desiredYaw = null;
   labActor.pendingFaceYaw = faceYaw ?? null;
+  labActor.lastNavError = null;
   labActor.targetZone = null;
   labActor.targetAsset = null;
   labActor.currentIntent = null;

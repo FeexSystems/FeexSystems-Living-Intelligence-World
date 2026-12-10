@@ -22,6 +22,7 @@ import {
 import { generateSoloNavMeshData } from "@recast-navigation/generators";
 import { LAB_ZONES, zoneCenterToScene, type LabZoneId } from "./lab-zones";
 import { LAB_ZONE_PROPS } from "./lab-manifest";
+import { resetLabPathCache } from "./nav-path-cache";
 
 export interface WalkRect {
   /** [xmin, xmax, zmin, zmax] in scene units (meters). */
@@ -278,6 +279,8 @@ export function resetNavCache(): void {
   effectiveRects = null;
   obstacleRects = null;
   navMeshPromise = null;
+  // Obstacle/geometry changes invalidate cached patrol paths too (Req 15).
+  resetLabPathCache();
 }
 
 function rectsToGeometry(): { positions: number[]; indices: number[] } {

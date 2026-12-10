@@ -6,6 +6,7 @@ import {
   zoneInspectionAnchor,
   zoneApproachAnchor,
 } from "../../../lib/lab/lab-navigation";
+import { getCachedLabPath } from "../../../lib/lab/nav-path-cache";
 import { LAB_ZONE_IDS } from "../../../lib/lab/lab-zone-graph";
 import { LAB_HUMANOID_STAGING } from "../../../lib/lab/lab-zones";
 import { FEEX_NOIR } from "../../../landing/config/noir";
@@ -30,6 +31,8 @@ const ARRIVE_DIST = 0.2;
 const DWELL_S = [2.5, 5.5] as const;
 
 interface Drone {
+  /** Stable id — keys the nav-path TTL cache per agent (Req 15). */
+  id: string;
   group: THREE.Group | null;
   position: THREE.Vector3;
   yaw: number;
@@ -54,6 +57,7 @@ function stagingPosition(i: number): THREE.Vector3 {
 
 function makeDrone(i: number): Drone {
   return {
+    id: `drone-${i}`,
     group: null,
     position: stagingPosition(i),
     yaw: 0,
@@ -74,6 +78,10 @@ const drones: Drone[] = Array.from({ length: DRONE_COUNT }, (_, i) =>
   makeDrone(i),
 );
 
+/** Exported for tests — module-level patrol state (frame callbacks need
+ *  stable identities across renders, same pattern as labActor). */
+export const labPatrolDrones = drones;
+
 const _dir = new THREE.Vector3();
 
 function pickTarget(drone: Drone): void {
@@ -88,15 +96,19 @@ function pickTarget(drone: Drone): void {
     drone.position.z,
   ];
   drone.pathPending = true;
-  void findLabPath(from, target).then((path) => {
-    // Navmesh paths are ground-plane (y=0); carry the drone's own altitude
-    // so segments never read as altitude changes.
-    drone.path = path.map(
-      (p) => [p[0], drone.altitude, p[2]] as [number, number, number],
-    );
-    drone.pathIndex = 0;
-    drone.pathPending = false;
-  });
+  // Req 15: TTL-cached — repeat queries for the same agent+target inside
+  // 500 ms share one navmesh computation instead of re-pathing.
+  void getCachedLabPath(drone.id, target, () => findLabPath(from, target)).then(
+    (path) => {
+      // Navmesh paths are ground-plane (y=0); carry the drone's own altitude
+      // so segments never read as altitude changes.
+      drone.path = path.map(
+        (p) => [p[0], drone.altitude, p[2]] as [number, number, number],
+      );
+      drone.pathIndex = 0;
+      drone.pathPending = false;
+    },
+  );
 }
 
 function angleDelta(a: number, b: number): number {

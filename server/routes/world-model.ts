@@ -865,29 +865,8 @@ router.post(
   }, { fallbackMessage: "Sync timestamp update failed" })
 );
 
-router.post(
-  "/sync/github-pinned",
-  hardQueryRateLimiter,
-  ...requireAdmin,
-  asyncHandler(async (_req, res) => {
-    const result = await syncPinnedProjects();
-    res.json({ success: true, data: result });
-  }, { fallbackMessage: "GitHub sync failed" })
-);
-
-router.post(
-  "/evidence/verify",
-  hardQueryRateLimiter,
-  ...requireAdmin,
-  asyncHandler(async (req, res) => {
-    const repository = String(req.body?.repository || "").trim();
-    const commitSha = String(req.body?.commitSha || "").trim();
-    if (!repository || !commitSha) {
-      return res.status(400).json({ success: false, error: "repository and commitSha are required" });
-    }
-    const result = await verifyRepositoryCommit(repository, commitSha);
-    res.json({ success: true, data: result });
-  }, { status: 400, fallbackMessage: "Commit verification failed" })
-);
+// NOTE: the `/sync/github-pinned` (line ~338) and `/evidence/verify` (line ~416)
+// routes above are the canonical registrations. Duplicate copies previously
+// existed here but were unreachable (Express matches the first registration).
 
 export default router;

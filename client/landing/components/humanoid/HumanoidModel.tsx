@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { resolveMorphIndices, type ArkitShapeName } from "@/components/arkitMorphMapper";
 import { getSpeechLevel } from "@/lib/lab/speechLevel";
 import { labActor } from "@/lib/lab/actor-runtime";
+import { applyGazeFrame, createGazeState } from "@/lib/lab/humanoid-gaze";
+import { applyClipTransition } from "@/lib/lab/clip-transition";
 import { sampleViseme, type VisemeClass } from "@/lib/lab/viseme";
 import {
   GAZE_LIMITS,
@@ -49,6 +51,13 @@ interface HumanoidModelProps {
   /** Fired when a one-shot clip (welcome/explain) completes its loop —
    *  the state machine returns to idle on this event, not a fixed timer. */
   onOneShotFinished?: () => void;
+  /**
+   * P1.15: force the incoming clip through the deterministic one-shot
+   * transition (hard stop → reset → full-weight play, LoopOnce). The actor
+   * state machine sets this while a semantic one-shot (Greet/Point/etc.)
+   * is in flight so gesture clips never crossfade into each other.
+   */
+  oneShotClip?: boolean;
 }
 
 interface LoadedGltf {
@@ -126,7 +135,7 @@ function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => 
   return gltf;
 }
 
-function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onError, onOneShotFinished }: HumanoidModelProps) {
+function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onError, onOneShotFinished, oneShotClip = false }: HumanoidModelProps) {
   const gltf = useGltfImperative(onLoaded, onError);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const stateRef = useRef(state);
@@ -140,6 +149,9 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
   const speechLevelRef = useRef(0);
   const blinkRef = useRef({ nextAt: 1.6, startedAt: -1 });
   const gazeOffset = useRef({ yaw: 0, pitch: 0 });
+  const gazeStatesRef = useRef(createGazeState());
+  const clipRotationNodesRef = useRef<Map<THREE.AnimationClip, Set<string>>>(new Map());
+  const animatedNodesRef = useRef<Set<string>>(new Set());
   const currentClip = useRef<string | null>(null);
   const warnedClips = useRef<Set<string>>(new Set());
   // Anti-flicker locomotion state (ported from the crashcat/spark demo's
@@ -174,6 +186,22 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     }
     actionsRef.current = actions;
 
+    // Index which nodes each clip's rotation tracks write, so the gaze pass
+    // can tell mixer-animated bones (base = current euler) from unanimated
+    // ones (base = current euler minus last applied offset).
+    const rotationNodes = new Map<THREE.AnimationClip, Set<string>>();
+    for (const clipDef of gltf.animations) {
+      const nodes = new Set<string>();
+      for (const track of clipDef.tracks) {
+        const parsed = THREE.PropertyBinding.parseTrackName(track.name);
+        if (parsed.propertyName === "quaternion" || parsed.propertyName === "rotation") {
+          nodes.add(parsed.nodeName);
+        }
+      }
+      rotationNodes.set(clipDef, nodes);
+    }
+    clipRotationNodesRef.current = rotationNodes;
+
     const bones: THREE.Object3D[] = [];
     const glyphMats: THREE.MeshStandardMaterial[] = [];
     const faceMeshes: FaceMesh[] = [];
@@ -200,6 +228,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       }
     });
     headBonesRef.current = bones;
+    gazeStatesRef.current = createGazeState();
     glyphMatsRef.current = glyphMats;
     faceMeshesRef.current = faceMeshes;
     currentClip.current = null;
@@ -298,16 +327,21 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       // report completion via the mixer `finished` event; everything else
       // loops. When the mapped clip is missing the resolved fallback is
       // "Idle" — not a one-shot — so the state timer still returns to idle.
+      // `oneShotClip` lets the actor state machine flag semantic one-shots
+      // (P1.15) that arrive as plain clip names rather than HumanoidStates.
       const oneShot =
         resolved !== null &&
-        ONE_SHOT_STATES.has(state) &&
-        resolved === HUMANOID_STATE_CLIPS[state];
-      if (prev && next !== prev) prev.fadeOut(0.25);
-      if (next) {
-        next.reset().fadeIn(0.25).play();
-        next.loop = oneShot ? THREE.LoopOnce : THREE.LoopRepeat;
-        next.clampWhenFinished = oneShot;
-      } else {
+        (oneShotClip ||
+          (ONE_SHOT_STATES.has(state) &&
+            resolved === HUMANOID_STATE_CLIPS[state]));
+      applyClipTransition({
+        previous: prev ?? null,
+        next: next ?? null,
+        oneShot,
+        loopOnce: THREE.LoopOnce,
+        loopRepeat: THREE.LoopRepeat,
+      });
+      if (!next) {
         actionsRef.current.forEach((action) => action.fadeOut(0.25));
       }
       currentClip.current = resolved;
@@ -335,10 +369,25 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       GAZE_LIMITS.damping,
       delta
     );
-    for (const bone of headBonesRef.current) {
-      bone.rotation.y += gazeOffset.current.yaw;
-      bone.rotation.x += gazeOffset.current.pitch;
+    // Gaze is snapshot-then-overwrite, never `+=` — bones the mixer did not
+    // rewrite this frame still carry last frame's offset in `rotation`, so
+    // accumulating would compound every frame (spec Req 6 / P0.11).
+    const animatedNodes = animatedNodesRef.current;
+    animatedNodes.clear();
+    for (const action of actionsRef.current.values()) {
+      if (!action.isRunning() || action.getEffectiveWeight() <= 0) continue;
+      const nodes = clipRotationNodesRef.current.get(action.getClip());
+      if (nodes) for (const n of nodes) animatedNodes.add(n);
     }
+    applyGazeFrame(
+      headBonesRef.current,
+      gazeStatesRef.current,
+      gazeOffset.current.yaw,
+      gazeOffset.current.pitch,
+      (bone) =>
+        (bone.name !== undefined && animatedNodes.has(bone.name)) ||
+        (bone.uuid !== undefined && animatedNodes.has(bone.uuid))
+    );
 
     // Glyph "presence" pulse — the synthetic expression system. Slow sine
     // (~0.35 Hz, well under photosensitive thresholds); boosted while a

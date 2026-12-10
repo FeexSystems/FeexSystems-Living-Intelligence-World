@@ -203,7 +203,7 @@ function parseAssetFiles(source) {
   const section = block(source, "export const LAB_ASSET_FILES", "\n};");
   const out = [];
   const re =
-    /"([a-z0-9-]+)":\s*\{\s*src:\s*"(\/models\/[^"]+\.glb)",\s*targetSize:\s*([\d.]+)\s*\}/g;
+    /"([a-z0-9-]+)":\s*\{\s*src:\s*"(\/models\/[^"]+\.glb)",\s*targetSize:\s*([\d.]+)[^}]*\}/g;
   for (const m of section.matchAll(re)) {
     out.push({ id: m[1], src: m[2], targetSize: Number(m[3]) });
   }

@@ -24,6 +24,7 @@ import { LabPatrolAgents } from "@/components/sovereign/lab/LabPatrolAgents";
 import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
+import { useHumanoidDpr } from "./humanoid-dpr";
 
 /**
  * HumanoidStage
@@ -76,6 +77,44 @@ function CameraTarget() {
       HUMANOID_CAMERA.target[2]
     );
   }, [camera]);
+  return null;
+}
+
+/**
+ * DrawCallProfiler — Req 13 instrumentation. Active only with `?profile=1`;
+ * logs renderer.info.render.calls/triangles ~every 2 s tagged with the
+ * active lab zone so per-zone steady-state draw calls can be recorded
+ * (see docs/program/FEEX-SORL-PERF-BUDGET.md §Profiling procedure).
+ */
+const PROFILE_ENABLED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("profile");
+
+function DrawCallProfiler({
+  activeZoneId,
+}: {
+  activeZoneId?: LabZoneId | null;
+}) {
+  const gl = useThree((state) => state.gl);
+  const lastLog = useRef(0);
+  const zoneRef = useRef(activeZoneId ?? null);
+  zoneRef.current = activeZoneId ?? null;
+  useFrame(() => {
+    if (!PROFILE_ENABLED) return;
+    const now = performance.now();
+    if (now - lastLog.current < 2000) return;
+    lastLog.current = now;
+    const info = gl.info.render;
+    // eslint-disable-next-line no-console
+    console.info(
+      "[sorl-profile]",
+      JSON.stringify({
+        zone: zoneRef.current ?? "none",
+        calls: info.calls,
+        triangles: info.triangles,
+      }),
+    );
+  });
   return null;
 }
 
@@ -137,6 +176,7 @@ function StageContent({
           />
           <ActorNavigationRig />
           <SorlCameraRig nav={lab.nav} />
+          <DrawCallProfiler activeZoneId={lab.activeZoneId ?? null} />
           <LabAtmosphere />
           <LabPhysicsErrorBoundary>
             <LabPhysicsProps />
@@ -165,6 +205,8 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
   const [failed, setFailed] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(false);
   const pointer = useRef({ x: 0, y: 0 });
+  // Req 12: adaptive DPR — 1.5 cap below 768 px, 2 above; never >2.
+  const dpr = useHumanoidDpr();
 
   const handleError = (reason: string) => {
     setFailed(reason);
@@ -194,10 +236,31 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
       className="absolute inset-0"
       aria-hidden="true"
     >
+      {/* Req 14: labeled loading overlay while the character GLB resolves.
+          The Canvas stays mounted (Suspense inside still owns the 3D
+          fallback); this DOM layer gives the operator an honest status
+          instead of a silent void. Removed when onLoaded fires. */}
+      {!modelReady && (
+        <div
+          data-testid="character-loading"
+          className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-4"
+        >
+          <div
+            aria-hidden="true"
+            className="flex flex-col items-center gap-2 opacity-60"
+          >
+            <div className="h-10 w-10 rounded-full border border-white/30" />
+            <div className="h-24 w-14 rounded-t-full border border-white/30" />
+          </div>
+          <p className="font-mono text-[10px] tracking-[0.3em] text-white/60">
+            LOADING CHARACTER // SORL MODEL
+          </p>
+        </div>
+      )}
       <HumanoidErrorBoundary onError={handleError}>
         <Canvas
           frameloop={frameloop}
-          dpr={[1, 2]}
+          dpr={dpr}
           gl={{
             antialias: true,
             alpha: true,

@@ -157,3 +157,6 @@ workers/autoresearch/results/
 # Shadow canary candidate configs + active.json pointer (ephemeral, runner-written)
 workers/autoresearch/shadow/*
 !workers/autoresearch/shadow/README.md
+
+# Stray local diagnostics (e.g. redirected `tsc` output) — never source
+/*.txt

@@ -20,9 +20,19 @@
  * `MORPH_ALIASES` accepts the ARKit equivalents permitted by
  * FEEX-SORL-CHARACTER-CONTRACT §4 for the 12 channels. `--strict-names`
  * requires exact contract casing instead.
+ *
+ * `--sorl` additionally runs the FEEX-SORL asset checks (spec
+ * feex-experience-surface-audit P0.7, Req 8.1):
+ *   - every ARKit shape referenced by VISEME_MORPHS in
+ *     client/landing/components/humanoid/HumanoidModel.tsx must be backed
+ *     by real morph-target data in this GLB;
+ *   - the finger-joint set must equal the expected 40 bones
+ *     (Left/Right × Thumb/Index/Middle/Ring/Pinky × 1-4, per
+ *     FINGER_JOINT_PATTERN in client/lib/lab/avatarsdk-persona-map.ts);
+ *   - PIPELINE_ARKIT_ORDER deltas (extra/missing channels) are reported.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const REQUIRED_CLIPS = [
   "Idle", "Aware", "Listen", "Think", "Acknowledge", "Explain",
@@ -161,13 +171,129 @@ function collectMorphNames(gltf, bin) {
   return { backed, unbacked };
 }
 
+// ---------------------------------------------------------------------------
+// --sorl checks (P0.7 / Req 8.1)
+// ---------------------------------------------------------------------------
+
+const HUMANOID_MODEL_TSX = "client/landing/components/humanoid/HumanoidModel.tsx";
+const FINGER_JOINT_RE = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
+const FINGER_SIDES = ["Left", "Right"];
+const FINGER_CHAINS = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+
+/** ARKit shape names referenced by VISEME_MORPHS (single source: the tsx). */
+function requiredVisemeShapes() {
+  if (!existsSync(HUMANOID_MODEL_TSX)) {
+    throw new Error(`cannot read ${HUMANOID_MODEL_TSX} — run from repo root`);
+  }
+  const src = readFileSync(HUMANOID_MODEL_TSX, "utf8");
+  const block = src.match(/VISEME_MORPHS[^=]*=\s*\{([\s\S]*?)\n\};/);
+  if (!block) throw new Error("VISEME_MORPHS block not found in HumanoidModel.tsx");
+  const shapes = new Set();
+  for (const cls of block[1].matchAll(/^\s*\w+:\s*\{([^}]*)\}/gm)) {
+    for (const m of cls[1].matchAll(/(\w+):\s*[\d.]+/g)) shapes.add(m[1]);
+  }
+  return shapes;
+}
+
+function expectedFingerJoints() {
+  const expected = new Set();
+  for (const side of FINGER_SIDES) {
+    for (const chain of FINGER_CHAINS) {
+      for (let i = 1; i <= 4; i += 1) expected.add(`${side}Hand${chain}${i}`);
+    }
+  }
+  return expected;
+}
+
+const ANIMATION_CONTRACT_TS = "client/lib/lab/animation-contract.ts";
+
+/**
+ * Clip names referenced by SORL_ANIMATION_CLIPS (P1.14 / Req 29.3): every
+ * mapped value — including alias targets — must exist in the GLB, or the
+ * semantic state silently falls back to Idle at runtime.
+ */
+function requiredContractClips() {
+  if (!existsSync(ANIMATION_CONTRACT_TS)) {
+    throw new Error(`cannot read ${ANIMATION_CONTRACT_TS} — run from repo root`);
+  }
+  const src = readFileSync(ANIMATION_CONTRACT_TS, "utf8");
+  const block = src.match(/SORL_ANIMATION_CLIPS[^=]*=\s*\{([\s\S]*?)\n\};/);
+  if (!block) throw new Error("SORL_ANIMATION_CLIPS block not found in animation-contract.ts");
+  const clips = new Set();
+  for (const m of block[1].matchAll(/^\s*\w+:\s*"([^"]+)"/gm)) clips.add(m[1]);
+  return clips;
+}
+
+function checkSorlContract(gltf, backed) {
+  const errors = [];
+  const info = [];
+
+  // 1) Viseme-driven morph shapes must be backed by real target data.
+  const visemeShapes = requiredVisemeShapes();
+  const missingVisemes = [...visemeShapes].filter((s) => !backed.has(s));
+  if (missingVisemes.length) {
+    errors.push(`viseme morphs missing target data: ${missingVisemes.join(", ")}`);
+  }
+  info.push(`visemeShapes=${visemeShapes.size} backed=${visemeShapes.size - missingVisemes.length}`);
+
+  // 2) Finger bones: exact expected set per FINGER_JOINT_PATTERN.
+  const jointNames = new Set();
+  for (const skin of gltf.skins ?? []) {
+    for (const j of skin.joints ?? []) {
+      const name = gltf.nodes?.[j]?.name;
+      if (name) jointNames.add(name);
+    }
+  }
+  const fingerActual = new Set([...jointNames].filter((n) => FINGER_JOINT_RE.test(n)));
+  const fingerExpected = expectedFingerJoints();
+  const fingerMissing = [...fingerExpected].filter((n) => !fingerActual.has(n));
+  const fingerExtra = [...fingerActual].filter((n) => !fingerExpected.has(n));
+  if (fingerMissing.length || fingerExtra.length) {
+    errors.push(
+      `finger joints mismatch: missing=[${fingerMissing.join(",")}] extra=[${fingerExtra.join(",")}]`
+    );
+  }
+  info.push(`fingerJoints=${fingerActual.size}/${fingerExpected.size}`);
+
+  // 3) PIPELINE_ARKIT_ORDER deltas — report only (contract permits deltas).
+  const pipelineOrder = [
+    "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
+    "cheekPuff", "cheekSquintLeft", "cheekSquintRight", "eyeBlinkLeft", "eyeBlinkRight",
+    "eyeLookDownLeft", "eyeLookDownRight", "eyeLookInLeft", "eyeLookInRight", "eyeLookOutLeft",
+    "eyeLookOutRight", "eyeLookUpLeft", "eyeLookUpRight", "eyeSquintLeft", "eyeSquintRight",
+    "jawForward", "jawLeft", "jawOpen", "jawRight", "mouthClose", "mouthDimpleLeft",
+    "mouthDimpleRight", "mouthFrownLeft", "mouthFrownRight", "mouthFunnel", "mouthLeft",
+    "mouthLowerDownLeft", "mouthLowerDownRight", "mouthPressLeft", "mouthPressRight",
+    "mouthPucker", "mouthRight", "mouthRollLower", "mouthRollUpper", "mouthShrugLower",
+    "mouthShrugUpper", "mouthSmileLeft", "mouthSmileRight", "mouthStretchLeft", "mouthStretchRight",
+    "mouthUpperUpLeft", "mouthUpperUpRight", "noseSneerLeft", "noseSquintRight", "tongueOut",
+  ];
+  const extra = [...backed].filter((n) => !pipelineOrder.includes(n));
+  const absent = pipelineOrder.filter((n) => !backed.has(n));
+  info.push(`arkitExtra=[${extra.join(",")}] arkitAbsent=[${absent.join(",")}]`);
+
+  // 4) Every SORL_ANIMATION_CLIPS target must be a real GLB clip (P1.14).
+  const clipNames = new Set((gltf.animations ?? []).map((a) => a.name));
+  const contractClips = requiredContractClips();
+  const missingContract = [...contractClips].filter((c) => !clipNames.has(c));
+  if (missingContract.length) {
+    errors.push(
+      `contract clips missing from GLB (semantic states would fall back to Idle): ${missingContract.join(", ")}`
+    );
+  }
+  info.push(`contractClips=${contractClips.size} missing=${missingContract.length}`);
+
+  return { errors, info };
+}
+
 function main() {
   const file = process.argv[2];
   // The contract (§4) permits ARKit equivalents for the 12 channels, so alias
   // resolution is the default. --strict-names demands exact contract casing.
   const strictNames = process.argv.includes("--strict-names");
+  const sorlChecks = process.argv.includes("--sorl");
   if (!file) {
-    console.error("usage: node verify-feex-humanoid-clips.mjs <file.glb> [--strict-names]");
+    console.error("usage: node verify-feex-humanoid-clips.mjs <file.glb> [--strict-names] [--sorl]");
     process.exit(2);
   }
 
@@ -205,12 +331,18 @@ function main() {
   if (missingMorphs.length) {
     errors.push(
       `missing morph targets: ${missingMorphs.join(", ")}` +
-        (strictNames ? " (exact contract casing required)" : "")
+      (strictNames ? " (exact contract casing required)" : "")
     );
   }
 
   const skins = (gltf.skins ?? []).length;
   if (skins === 0) errors.push("no skins (rigid mesh?)");
+
+  if (sorlChecks) {
+    const { errors: sorlErrors, info } = checkSorlContract(gltf, backed);
+    errors.push(...sorlErrors);
+    for (const line of info) console.log(`INFO: ${line}`);
+  }
 
   console.log(`INFO: clips=${clipNames.size} morphs=${backed.size} declared=${backed.size + unbacked.length} skins=${skins}`);
   for (const w of warnings) console.warn(`WARN: ${w}`);

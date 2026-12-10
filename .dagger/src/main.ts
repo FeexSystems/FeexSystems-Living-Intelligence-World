@@ -38,6 +38,7 @@ export class FeexBuild {
       .withWorkdir("/src")
       .withExec(["npm", "ci", "--ignore-scripts"])
       .withExec(["npm", "run", "typecheck"])
+      .withExec(["npm", "run", "verify:feex-sorl"])
       .withExec(["npm", "run", "test:unit"]);
     const out = await ctr.stdout();
     return `validate OK\n${out.slice(-2000)}`;

@@ -38,8 +38,11 @@ interface VisemeSegment {
   endMs: number;
 }
 
-/** Nominal characters-per-second for the TTS voice used by the dock. */
-const CHARS_PER_SECOND = 13;
+/** Nominal characters-per-second for the TTS voice used by the dock.
+ *  ESTIMATE ONLY — derived from the configured utterance rate, not measured
+ *  audio. Callers that have a measured utterance duration must pass it via
+ *  `durationMs` instead of relying on this constant (Req 17). */
+export const ESTIMATED_CHARS_PER_SECOND = 13;
 const CONSONANT_MS = 55;
 const PAUSE_MS = 140;
 const EDGE_BLEND_MS = 30;
@@ -72,7 +75,11 @@ let active = false;
  * Begin a viseme sequence for `text`. Call when TTS actually starts
  * (utterance.onstart) so the timeline aligns with audible speech.
  */
-export function startVisemeSequence(text: string, nowMs: number): void {
+export function startVisemeSequence(
+  text: string,
+  nowMs: number,
+  durationMs?: number,
+): void {
   const clean = text.replace(/[*_#`]/g, "");
   const chars = Array.from(clean);
 
@@ -94,8 +101,10 @@ export function startVisemeSequence(text: string, nowMs: number): void {
     cursor += duration;
   }
 
-  // Normalise: stretch/shrink the timeline to match estimated speech length.
-  const speechMs = (chars.length / CHARS_PER_SECOND) * 1000;
+  // Normalise: stretch/shrink the timeline to match the speech length —
+  // a measured utterance duration when provided, else the labeled
+  // chars-per-second ESTIMATE.
+  const speechMs = durationMs ?? (chars.length / ESTIMATED_CHARS_PER_SECOND) * 1000;
   const builtMs = cursor;
   const k = builtMs > 0 ? speechMs / builtMs : 1;
   segments = built.map((s) => ({

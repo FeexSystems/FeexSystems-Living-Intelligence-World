@@ -106,8 +106,9 @@ describe("Scene 01 — lab dock accessible names", () => {
     const commandButtons = screen.getAllByRole("button", { name: /command/i });
     expect(commandButtons).toHaveLength(1);
 
-    // The lab dock exposes the zone with a scoped, explicit name.
-    const zone = screen.getByRole("button", { name: /^LAB Sovereign Command Centre$/ });
+    // The lab dock exposes the zone with a scoped, explicit name that ALSO
+    // contains the visible label ("COMMAND") — WCAG 2.5.3 Label in Name.
+    const zone = screen.getByRole("button", { name: /^LAB COMMAND — Sovereign Command Centre$/ });
     expect(zone).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -121,6 +122,10 @@ describe("Scene 01 — lab dock accessible names", () => {
 
     expect(screen.getByRole("button", { name: "LAB OVERVIEW" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "LAB HUMANOID" })).toBeInTheDocument();
+    // Zone modes must carry both the visible label and the zone title.
+    expect(
+      screen.getByRole("button", { name: /^LAB BAY — Humanoid Research Bay$/ })
+    ).toBeInTheDocument();
   });
 
   it("labels OBSERVE as an inspection intent that holds Idle", async () => {

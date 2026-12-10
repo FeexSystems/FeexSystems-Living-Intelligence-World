@@ -35,7 +35,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const PRIVATE_KEY_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 const SECRET_ASSIGN_RE =
-  /(password|passwd|secret|api[_-]?key|token|credential)(\s*[:=]\s*)(["']?)([A-Za-z0-9/+_\-]{12,})/i;
+  /(password|passwd|secret|api[_-]?key|token|credential)(\s*[:=]\s*)(["']?)([A-Za-z0-9/+_-]{12,})/i;
 const PREFIXED_KEY_RE = /=(sk-|ghp_|AIza|-----BEGIN)/;
 const SECRET_FILE_READ_RE =
   /(readFileSync|readFile|createReadStream|createReadStreamSync)\s*\([^)]*(secret|credential|\.pem|\.key|id_rsa|id_ed25519)/i;
