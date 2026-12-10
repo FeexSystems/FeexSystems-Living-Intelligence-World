@@ -1,6 +1,6 @@
 # FEEX Voice Runtime Spike — Evaluation Contract
 
-**Status:** scaffolded (P2.14) — evaluation pending P3 execution
+**Status:** scaffolded (P2.14) — evaluation attempted P3.2, **env-blocked**
 **Spec:** `.claude/specs/feex-experience-surface-audit/` Reqs 35–37
 **Contract module:** `client/lib/lab/voice-contract.ts`
 
@@ -39,7 +39,7 @@ and all mouth channels reset to neutral on interrupt/cancel/error/end.
 ## Hard requirements (gate — any failure disqualifies)
 
 | # | Requirement | How verified |
-|---|-------------|--------------|
+| --- | ------------- | -------------- |
 | R1 | Streaming STT → LLM → TTS pipeline with turn detection | End-to-end scripted conversation in dev harness |
 | R2 | Barge-in: user speech interrupts agent speech mid-utterance | Interim transcript during TTS → `cancel()` honored ≤300 ms, morphs neutral |
 | R3 | Timed viseme/word timeline at audio-clock accuracy | `SorlVoiceFrame[]` timestamps vs. actual audio playback position (±80 ms) |
@@ -69,13 +69,31 @@ and all mouth channels reset to neutral on interrupt/cancel/error/end.
 4. Decision rule: first candidate passing all six requirements wins;
    ties break on operational simplicity (fewer moving parts server-side).
 
-## Outcome (to be completed in P3)
+## Outcome (P3.2 — env-blocked, 2026-12-12)
+
+The spike could not be executed in this environment: both candidates
+require live services and credentials that are not available locally —
+LiveKit Agents needs a LiveKit server + STT/LLM/TTS provider keys
+(server-side secrets per R4), and Pipecat needs the same class of
+infrastructure. No local harness exists for either pipeline, and the
+`VoiceRuntime` contract's `synthesize()` path is exercised only by the
+provider-neutral unit tests (`client/lib/lab/voice-contract.test.ts`,
+10/10 green at commit `2fa0ed1`).
+
+Per the task's env-bound clause, the spike is recorded as **env-blocked**
+rather than failed: the evaluation contract stands, the adapter seam
+(`registerVoiceRuntime` + `VITE_SORL_VOICE_RUNTIME`) is in place, and the
+labeled `speechSynthesis` fallback remains the shipping default (Req 35.4).
 
 | Candidate | R1 | R2 | R3 | R4 | R5 | R6 | Decision |
 |-----------|----|----|----|----|----|----|----------|
-| LiveKit Agents | — | — | — | — | — | — | pending |
-| Pipecat | — | — | — | — | — | — | pending |
+| LiveKit Agents | — | — | — | — | — | — | **env-blocked** — not evaluated |
+| Pipecat | — | — | — | — | — | — | not reached (LiveKit first per contract) |
 
-**Selected runtime:** _pending_
+**Selected runtime:** none — `speechSynthesis` + `viseme.ts` remains the
+only runtime (labeled TEXT-ESTIMATED)
 **Fallback retained:** `speechSynthesis` + `viseme.ts` (labeled TEXT-ESTIMATED)
-**Evidence:** _link spike session logs / commit SHA when executed_
+**Evidence:** env-blocked record in
+`.claude/specs/feex-experience-surface-audit/tasks.md` P3.2; contract tests
+green at `2fa0ed1`. Re-run this procedure when LiveKit/Pipecat credentials
+or a local harness are provisioned.

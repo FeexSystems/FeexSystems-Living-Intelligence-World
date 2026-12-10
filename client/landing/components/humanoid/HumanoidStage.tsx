@@ -105,15 +105,16 @@ function DrawCallProfiler({
     if (now - lastLog.current < 2000) return;
     lastLog.current = now;
     const info = gl.info.render;
+    const payload = JSON.stringify({
+      zone: zoneRef.current ?? "none",
+      calls: info.calls,
+      triangles: info.triangles,
+    });
     // eslint-disable-next-line no-console
-    console.info(
-      "[sorl-profile]",
-      JSON.stringify({
-        zone: zoneRef.current ?? "none",
-        calls: info.calls,
-        triangles: info.triangles,
-      }),
-    );
+    console.info("[sorl-profile]", payload);
+    // Machine-readable mirror for automated profiling (Playwright/P3.4).
+    (window as unknown as { __sorlProfile?: unknown }).__sorlProfile =
+      JSON.parse(payload);
   });
   return null;
 }

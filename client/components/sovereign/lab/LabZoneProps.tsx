@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useGLTF } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three-stdlib";
 import * as THREE from "three";
 import {
   LAB_ASSET_FILES,
@@ -52,7 +53,13 @@ if (!LAB_ZONE_LOADER) {
 
 // Zone-loader path fetches via a standalone GLTFLoader (no suspense); the
 // resulting GLTFs live in the zone-asset-loader session cache.
+// Zone GLBs are EXT_meshopt_compression — the decoder is mandatory or
+// GLTFLoader.parse throws. (The default useGLTF path gets this via drei;
+// this standalone loader must set it explicitly.)
 const zoneGltfLoader = new GLTFLoader();
+zoneGltfLoader.setMeshoptDecoder(
+  typeof MeshoptDecoder === "function" ? MeshoptDecoder() : MeshoptDecoder,
+);
 const loadZoneGltf = (url: string) => zoneGltfLoader.loadAsync(url);
 
 const tintCache = new Map<string, THREE.Material>();

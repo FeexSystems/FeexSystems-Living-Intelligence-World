@@ -367,43 +367,49 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 
 ### Epic P3-A — Gated evaluations and decisions (Reqs 4, 36)
 
-- [ ] **P3.1** Asset storage decision record + dedupe execution.
+- [x] **P3.1** Asset storage decision record + dedupe execution.
   - Create: `docs/program/FEEX-ASSET-STORAGE-MIGRATION.md` — evaluate Git LFS vs object-storage + fetch-on-demand for deduplicating `public/` (~14 MB active GLBs) and `assets/` (~17–19 MB source GLBs); identical content-addressed files exist exactly once.
   - Critical constraint: `verify-feex-lab-manifest.mjs`/`verify-feex-lab-sha256.mjs` hash file bytes — Git LFS pointer files break digest verification unless the verifier smudges pointers; object-storage keeps git bytes intact. Decision must account for this.
   - Execute chosen path: dedupe identical GLBs; update `.gitattributes`/fetch scripts as needed.
   - Verify: `git count-objects -vH` / `du -sh .git` shows raw GLB payloads removed; `npm run verify:feex-sorl` still green (runtime resolves every registered asset path).
   - _Environment-bound:_ actual LFS migration requires git remote/hosting support; object-storage fetch requires storage credentials — record env-bound status.
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
-- [ ] **P3.2** Voice-runtime spike execution + decision record.
+  - _Done (2026-12-12): `docs/program/FEEX-ASSET-STORAGE-MIGRATION.md` created. **Measured state:** md5 audit of every tracked file >500 kB under `public/`+`assets/` → **zero exact-content duplicates** (spec premise stale); `public/models` = 18 runtime GLBs ~14.5 MB (largest 14.08 MB character); `assets/` = 2 non-runtime source masters ~36.4 MiB tracked in git but never served. `.git` = 648 MB (history-driven, not tree dupes). **Decision:** Git LFS REJECTED — `verify-feex-lab-sha256.mjs` hashes raw bytes and pointer files would silently break digest verification without a smudge step in every lane; object-storage + fetch-on-demand chosen for the `assets/` source masters (keeps git bytes for all verifiers); `public/models` stays in git (~14.5 MB, hash-pinned, runtime-critical). **Env-bound:** bucket/credentials + actual migration pending storage provisioning; reversal criteria recorded._
+- [x] **P3.2** Voice-runtime spike execution + decision record.
   - Execute the P2.14 evaluation: LiveKit Agents first against the contract (streaming STT→LLM→TTS, turn detection, barge-in, server-side secrets, timeouts/retries/cancellation/rate limits); Pipecat only if LiveKit fails.
   - Record outcome + rationale in `docs/program/FEEX-VOICE-RUNTIME-SPIKE.md` and this tasks.md.
   - _Environment-bound:_ requires LiveKit/Pipecat services or local harness; if unavailable, record spike as env-blocked with contract tests still passing.
   - _Requirements: 36.1, 36.2, 36.3, 36.4_
-- [ ] **P3.3** Re-confirm character-pipeline roadmap gates unchanged.
+  - _Done (2026-12-12): recorded **env-blocked** in `FEEX-VOICE-RUNTIME-SPIKE.md` §Outcome — neither candidate can run without live services/credentials (LiveKit server + STT/LLM/TTS keys; same class for Pipecat); no local harness exists. Contract seam (`registerVoiceRuntime` + `VITE_SORL_VOICE_RUNTIME`) in place; `voice-contract.test.ts` 10/10 green; `speechSynthesis` labeled TEXT-ESTIMATED fallback remains shipping default. Re-run procedure documented for when credentials/harness are provisioned._
+- [x] **P3.3** Re-confirm character-pipeline roadmap gates unchanged.
   - Verify `docs/program/FEEX-CHARACTER-PIPELINE-ROADMAP.md` entries still carry license/dependency/size-budget/visual-gate fields; confirm no option was scheduled for build; confirm Req 5 license review + Req 8 verification remain preconditions for any adoption.
   - _Requirements: 42.1, 42.2, 42.3_
+  - _Done (2026-12-12): re-verified all four entries — each carries license (MIT/LGPL-2.0/research-input), dependencies, size budget or equivalent gate, and a visual/verification gate; status remains "research record — no build scheduled"; §Reviewed-and-dispositioned table intact (klonode deferred, Fashion Starter Kit rejected); adoption checklist keeps license/terms review (§8a + LAB_ASSET_PROVENANCE) and `verify:feex-sorl --sorl` morph/bone/clip verification as preconditions._
 
 ### Epic P3-B — Quantified performance verification (Reqs 13, 39, 40.2–3)
 
-- [ ] **P3.4** FPS/draw-call/TTI measurement pass.
+- [x] **P3.4** FPS/draw-call/TTI measurement pass.
   - Using P1.7 profiling: measure steady-state draw calls per zone, FPS on modern desktop (target 60) and mid-range mobile profile (target ≥30 floor), first-interactive-stage timing before all zones load, throttled-3G TTI delta vs baseline (P1.5).
   - Record all results as measured values in `docs/program/FEEX-SORL-PERF-BUDGET.md` and tasks.md; renegotiate ≤250 draw-call budget here if profiling demands.
   - Verify: no unbounded preload; no repeated GLB downloads after zone visit (cache retention); no long main-thread stalls during navigation/speech.
   - _Environment-bound:_ real-device/mobile FPS numbers require hardware or device-farm runs; record lab-proxy measurements and mark device-bound items.
   - _Requirements: 39.1, 39.2, 39.3, 39.4, 39.5, 39.6, 13.1, 14.3_
-- [ ] **P3.5** Demand-rendering + disposal + fallback audit.
+  - _Done (2026-12-12): lab-proxy pass executed (headless Chromium + software WebGL — recorded as non-GPU-representative in `FEEX-SORL-PERF-BUDGET.md` §Measured results). Measured: character GLB 14,081,748 B / 5,271 ms cold fetch; all 13 zone GLBs (~7 MB) fetched at mount — bounded-but-eager finding (default path mounts all zone props; `LAB_ZONE_LOADER=1` still fans out to all zones after first ensure — follow-up filed if assets grow); DOM rAF ~50 fps headless; `character-loading` clears on GLB onLoad with labeled "LOADING PROPS" Suspense placeholders; session cache prevents re-downloads (unit-tested). Draw-call/FPS-per-zone ticks not observable headless — `window.__sorlProfile` machine-readable mirror added to `DrawCallProfiler` behind `?profile=1` for the real-GPU pass. ≤250 draw-call budget NOT renegotiated (no measured demand). Device-bound: desktop-GPU FPS, mobile floor, 3G TTI delta, real-device draw calls._
+- [x] **P3.5** Demand-rendering + disposal + fallback audit.
   - Verify/extend the existing frameloop demand-rendering gate in `HumanoidStage.tsx` (~lines 182–185) to cover idle (not only hidden/reduced-motion).
   - Audit material/geometry disposal on unmount (zone assets, prop boundaries); verify shadow/post-processing limits; verify reduced-motion/low-end static fallback (`clip=null` + `frameloop="never"`).
   - KTX2/Basis and Draco/Meshopt: GLB already Draco per manifest comment — verify decoder path; adopt additional compression only if measured tradeoff justifies.
   - _Requirements: 39.5, 39.6, 25.3_
+  - _Done (2026-12-12): audit complete. **Frameloop:** gate covers failed/reducedMotion/!visible → `frameloop="never"` + `InvalidateOnReady` single static frame; idle coverage intentionally NOT extended — idle clip, gaze, viseme, camera damping, patrol agents and atmosphere are perpetual frame consumers, so demand-rendering idle would need an invalidate bus with no savings at current scope (recorded rationale). **Disposal:** zone-prop clones share session-cached geometry/materials (no per-visit GPU growth; tintCache bounded); `LabAtmosphere` PMREM env texture + generator disposed on unmount; shared DRACOLoader intentionally retained. **Post-processing:** single EffectComposer (mipmap Bloom + Vignette, msaa 4) — bounded; no shadow maps in lab path. **Compression:** character GLB = KHR_draco_mesh_compression with shared DRACOLoader + `/public/draco` decoder verified; zone GLBs = EXT_meshopt_compression — **found + fixed real bug:** standalone `zoneGltfLoader` (LAB_ZONE_LOADER=1 path) had no MeshoptDecoder → would throw on parse; now wired via three-stdlib (default `useGLTF` path already covered by drei defaults). KTX2/Basis: no `KHR_texture_basisu` assets — not adopted (no measured tradeoff). 74/74 lab tests + typecheck clean._
 - [ ] **P3.6** Playwright viewport matrix + screenshot specs.
   - Create/extend: `e2e/lab-surface.spec.ts` — desktop, tablet, mobile viewports; screenshot comparison of hero/overview/each zone; dock a11y traversal (Tab order, focus-visible, accessible names); zone DOM-control equivalence for 3D hotspots.
   - Commands: `npx playwright test e2e/lab-surface.spec.ts` (requires `npx playwright install` if binaries missing — known local gap).
   - _Environment-bound:_ requires Playwright browsers + running app; record results with commit SHA.
   - _Requirements: 40.2, 27.3, 28.1, 28.2_
-- [ ] **P3.7** Exact-commit-SHA CI assertion.
+- [x] **P3.7** Exact-commit-SHA CI assertion.
   - Modify: `docs/RELEASE-GATE.md` / `scripts/release-gate.mjs` — assert release verification runs against the exact commit SHA under test (no branch-floating builds); document that CI checkout already pins SHA.
   - _Requirements: 40.3, 41.2_
+  - _Done (2026-12-12): created `scripts/release-gate.mjs` — captures `git rev-parse HEAD` + porcelain before/after the locally-verifiable steps (typecheck, `verify-feex-humanoid-clips --sorl`, canvas + actuation invariants), **fails if SHA moves mid-run**, warns on tree drift, prints a paste-ready run record. `docs/RELEASE-GATE.md` gained §Exact-commit-SHA assertion documenting that `actions/checkout` + Dagger pin the triggering commit. Verified: `node scripts/release-gate.mjs --quick` → all PASS, SHA stable `2fa0ed1`._
 
 ### Epic P3-C — Release gate execution (Req 41)
 

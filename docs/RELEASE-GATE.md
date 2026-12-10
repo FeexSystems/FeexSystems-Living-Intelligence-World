@@ -12,7 +12,7 @@ sign-off.
 ## Ordered chain
 
 | # | Step | Command / check | Blocks on |
-|---|------|-----------------|-----------|
+| --- | ------ | ----------------- | ----------- |
 | 1 | Clean install | `npm ci` | — |
 | 2 | Typecheck | `npm run typecheck` | 0 errors |
 | 3 | Unit tests | `npm test` (Vitest) | all green |
@@ -38,5 +38,18 @@ sign-off.
   TEXT-ESTIMATED disclosures must be intact at sign-off
   (`scripts/verify-no-physical-actuation-surface.mjs` +
   `scripts/verify-no-duplicate-humanoid-canvas.mjs` stay green).
-- **Optional automation:** `scripts/release-gate.mjs` may assert
+- **Optional automation:** `scripts/release-gate.mjs` asserts
   `git rev-parse HEAD` stability across steps; the doc above is the contract.
+
+## Exact-commit-SHA assertion (P3.7)
+
+- **CI pins the SHA.** `actions/checkout` checks out the triggering commit —
+  verification never runs against a moving branch tip. The Dagger module
+  (`.dagger/`) receives the same pinned context.
+- **Local/pre-deploy runs** use `node scripts/release-gate.mjs`: it captures
+  `git rev-parse HEAD` + `git status --porcelain` before and after the
+  locally-verifiable steps (typecheck, GLB clip verification, canvas and
+  actuation invariants) and **fails if the SHA moved mid-run**. Working-tree
+  drift is reported as a warning — the recorded SHA is what was tested.
+- The script prints a run-record block; paste it into the execution log
+  below (or tasks.md) alongside the env-bound steps run separately.

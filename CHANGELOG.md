@@ -5,6 +5,8 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 ## [unreleased]
 
 ### Added
+
+- FEEX-SORL experience surface audit P2+P3 (spec `.claude/specs/feex-experience-surface-audit/`): retired `fx-*` landing scenes behind a registry flag with consolidated Pipeline/FAQ sections; single in-flow SORL conversation dock with status line, intents, stop-movement and collapsible transcript; "engage" camera mode (damped front three-quarter two-shot); semantic actor events (`USER_ENGAGED`/`NAVIGATION_STARTED`/`ARRIVED`/`TASK_*`/`SPEECH_*`) driving a deterministic animation state machine; full zone-interaction sequence with OPERATE simulation confirm dialog; provider-neutral `VoiceRuntime` contract + env-gated selection, audio-clock viseme timeline independent of the text-estimated fallback, and voice barge-in; voice-runtime spike evaluation doc; asset-storage decision record; `scripts/release-gate.mjs` exact-commit-SHA assertion; `e2e/lab-surface.spec.ts` viewport/a11y spec; `window.__sorlProfile` profiler mirror behind `?profile=1`
 - AutoResearch flywheel (spec `.claude/specs/autoresearch-flywheel/`): `retrieval_config.ts` schema v2 (`recencyDecayHalfLifeDays`, deterministic `reranker`), runner-owned `guardrails.json` + `search_space.json` (pre-commit/CODEOWNERS-guarded), seeded random/grid candidate search, `best_score.json` v2 Pareto frontier, shadow canary via `GET /api/world-model/navigator/shadow` + `shadow/active.json`, A/B promotion rule with auto-rollback, append-only history v2 with per-case attribution, extended Evidence Fabric payload, and Airflow DAG params (`candidates_per_iteration`, `strategy`, `seed`)
 - Initial CHANGELOG creation for the FeexSystems repository
 - `client/features/holokai/` — canonical home for the HoloKai context, robotic core, and world/mission registries (moved out of root `src/`)
@@ -36,6 +38,7 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - Build-attestation evidence endpoint now accepts `autoresearch` ratchet records (`autoresearch-ratchet` evidence rows + `autoresearch_ratchet` events)
 
 ### Changed
+
 - World Selection Router uses `useNavigate()` so React Router state and the back button work
 - HumanoidModel shares one preloaded DRACOLoader across mounts (no per-mount WASM worker leak)
 - Lab hooks (`useLabNavigation`, `useLabSelection`, `useLabState`) return memoized objects; `HumanoidStage` is `React.memo` — HUD cue ticks skip scene reconciliation
@@ -48,13 +51,18 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - `omniStore` consolidated into `client/store/`; zowe configs and dead `CoreSystemsScene.tsx` removed
 
 ### Fixed
+
 - Landing (Scene 01 LAB dock + SORL dock): resolved WCAG 2.5.3 “Label in Name” violations — the nine LAB mode buttons and the “TALK TO FEEX” toggle had accessible names that did not contain their visible text. Accessible names now lead with the visible label (e.g. `LAB COMMAND — Sovereign Command Centre`), and the serial badge / live-telemetry dot render via CSS pseudo-elements so they no longer pollute the visible-text scan. Live axe audit: 10 violations → 0
 - `POST /api/devops/webhooks/:provider` was 401'd after the Phase 2.14 tenant middleware mounted `authMiddleware` router-wide; git-provider webhook callbacks are HMAC-signature-authenticated and are now registered before the auth guard
 - Sentry `tracesSampleRate`/`profilesSampleRate` were hardcoded to 1.0 in production; now env-configurable with a 0.2 production default
+- Zone-prop GLBs are `EXT_meshopt_compression`; the `LAB_ZONE_LOADER=1` standalone `GLTFLoader` had no `MeshoptDecoder` and would throw on parse — decoder now wired (default `useGLTF` path was already covered by drei defaults)
+- `SorlCameraRig` task-follow framing now driven by `labActor.taskActive` (set on `TASK_STARTED`/`TASK_COMPLETED`/`STOP`) instead of an unwired prop
+- Stale `FeexSovereignEngine` test assertion updated for the P1.20 honest telemetry label (`PROCEDURAL / NOT LIVE TELEMETRY`)
 
 ## [2.0.0] - 2026-09-14
 
 ### Added
+
 - Full OpenAPI 3.0 specification (`docs/openapi.3.0.yaml`) with 50+ endpoints
 - Swagger UI at `GET /api/docs`
 - API Quick Reference (`docs/API_QUICK_REFERENCE.md`)
@@ -69,10 +77,12 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - WebGL dpr clamping `[1, 2]` for high-DPI display protection
 
 ### Changed
+
 - Infrastructure initialization: database and Redis connections are non-blocking
 - Authentication: legacy JWT endpoints removed; Firebase Auth is the single source of truth
 - World Model: evidence verification gate added before anchoring commit SHAs
 
 ### Fixed
+
 - Removed guaranteed-session fallback that minted hard-coded SUPER_ADMIN user on auth failure
 - Fixed mock auth flow to require backend reachability for Google login in development
