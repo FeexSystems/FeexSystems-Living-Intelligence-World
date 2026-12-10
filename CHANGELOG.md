@@ -13,7 +13,7 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - Persistent Omni IDE workspace shell at `/omni`: explorer panel, editor surface with dirty/save state, console dock (Terminal/Tests/Problems/Build/Output/Git Diff) and tabbed agent cockpit, backed by a Zustand workspace store (gate 1)
 - `OmniWorkspace` / `OmniWorkspaceFile` Prisma models with migration `20261210000000_omni_workspaces`
 - Authenticated workspace API under `/api/omni/workspaces` (create/list/inspect/tree/read/bounded-write/patch/stop/run) with owner scoping, idempotent create, path-traversal protection, content-hash conflict detection and bounded find/replace patching (`PATCH /:id/files`, unique-context edits, optimistic concurrency via `expectedSha256`)
-- `POST /api/omni/workspaces/:id/run` submits allowlisted E2B validation profiles (`repo-read`, `repo-test`, `repo-build`) bound to the workspace's pinned repo/SHA via the existing durable `ExecutionJob` fabric; repo/ref are derived server-side and `workspaceId` is recorded on the job
+- `POST /api/omni/workspaces/:id/run` submits allowlisted E2B validation profiles (`repo-read`, `repo-test`, `repo-build`) bound to the workspace's pinned repo/SHA via the existing durable `ExecutionJob` fabric; repo/ref are derived server-side and `workspaceId` is recorded on the job; per-user daily run budget (50/day, `BUDGET_EXCEEDED` → 429) enforced on top of the existing one-active-job concurrency cap
 
 ### Changed
 

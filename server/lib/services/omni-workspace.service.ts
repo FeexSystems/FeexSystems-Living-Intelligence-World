@@ -29,6 +29,8 @@ export const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
 export const MAX_WORKSPACE_PATH_LENGTH = 512;
 export const MAX_PATCH_EDITS = 20;
 export const MAX_PATCH_SNIPPET_BYTES = 64 * 1024;
+/** Per-user daily ceiling on workspace validation submissions (spec G2.9). */
+export const MAX_WORKSPACE_RUNS_PER_DAY = 50;
 
 const REPO_FULL_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const PINNED_SHA = /^[0-9a-f]{40}$/;
@@ -49,6 +51,7 @@ export class WorkspaceError extends Error {
       | "TERMINAL_STATE"
       | "PROVIDER_UNAVAILABLE"
       | "UNPINNED_REVISION"
+      | "BUDGET_EXCEEDED"
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -422,6 +425,20 @@ export const omniWorkspaceService = {
     const provider = getWorkspaceExecutionProvider();
     if (!provider.isConfigured()) {
       throw new WorkspaceError("execution provider is not configured", "PROVIDER_UNAVAILABLE");
+    }
+
+    // Per-user daily budget across all execution jobs (spec G2.9). The
+    // one-active-job concurrency cap stays enforced inside e2bJobService.
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const runsToday = await prisma.executionJob.count({
+      where: { userId, createdAt: { gte: dayStart } },
+    });
+    if (runsToday >= MAX_WORKSPACE_RUNS_PER_DAY) {
+      throw new WorkspaceError(
+        `daily workspace run budget exhausted (${MAX_WORKSPACE_RUNS_PER_DAY}/day)`,
+        "BUDGET_EXCEEDED"
+      );
     }
 
     const job = await provider.submitValidation({

@@ -98,6 +98,8 @@ function errorStatus(err: WorkspaceError): number {
       return 413;
     case "PROVIDER_UNAVAILABLE":
       return 503;
+    case "BUDGET_EXCEEDED":
+      return 429;
     default:
       return 400;
   }

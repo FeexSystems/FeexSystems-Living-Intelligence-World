@@ -242,6 +242,27 @@ describe("omniWorkspaceService.runValidation", () => {
       omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
     ).rejects.toThrow("concurrency limit");
   });
+
+  it("enforces the per-user daily run budget", async () => {
+    const ws = await makeWorkspace();
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    for (let i = 0; i < 50; i++) {
+      await prismaMock.executionJob.create({
+        data: {
+          userId: USER_A,
+          profile: "repo-read",
+          params: { workspaceId: ws.id },
+          status: "SUCCEEDED",
+          createdAt: dayStart,
+        },
+      });
+    }
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read")
+    ).rejects.toMatchObject({ code: "BUDGET_EXCEEDED" });
+    expect(mockSubmitValidation).not.toHaveBeenCalled();
+  });
 });
 
 describe("omniWorkspaceService.applyFilePatch", () => {
