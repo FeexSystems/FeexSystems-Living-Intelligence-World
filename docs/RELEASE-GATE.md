@@ -51,6 +51,33 @@ Env-bound at this SHA: real-GPU FPS/draw calls (P3.4), production browser
 smoke Req 27.4, deployed-env Playwright/a11y, human visual review (step 10),
 license-gate owner confirmation (step 11).
 
+### Local visual-review evidence (step 10 pre-check, 2026-12-12)
+
+Captured via Playwright against `npm run dev` on the release SHA (headless
+Chromium, SwiftShader software GL — **not** a substitute for human eyeball
+review on real GPU; step 10 sign-off remains a human gate).
+
+- **Layout** — stage `1920×925` top, dock in-flow below (`y=925, h=155`,
+  `display:block`, opacity chain 1.0); no overlay. Mobile (375px)
+  horizontal overflow = 0px.
+- **Dock content (DOM-verified)** — "SORL // READY" status, GREET /
+  OBSERVE·INSPECT / EXPLAIN intents, text input, 8 buttons all with
+  accessible names, honest provenance line "VISeme ESTIMATED FROM TEXT ·
+  BAY ACTOR · READ-ONLY WORLD MODEL". Intent buttons render as 9px mono
+  white/55 labels (intentional de-emphasis) — explains low pixel
+  luminance; not a blank render.
+- **LAB_MODES pills** — 12 aria-labeled controls: OVERVIEW, HUMANOID, 7
+  zone pills ("LAB <ZONE> — <name>"), Mute/Stop/Mic utilities.
+- **Scene render** — zone-active hero frame: mean luminance 65.9, σ 69,
+  91 color buckets, 7.8% bright pixels → character/scene visibly rendered.
+  Early frame near-black = GLB still loading (P1.5 overlay path).
+- **WebGL** — canvas `1920×925`, ANGLE/Vulkan SwiftShader (headless
+  software rasterizer).
+- **Console** — no page errors; one 404 resource (non-blocking).
+
+Pixel-stat analysis + DOM/computed-style evidence only — PNG visual
+inspection by a human is still required for step 10.
+
 ## Exact-commit-SHA assertion (P3.7)
 
 - **CI pins the SHA.** `actions/checkout` checks out the triggering commit —
