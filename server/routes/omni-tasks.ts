@@ -6,6 +6,8 @@
  *   GET    /api/omni/tasks/:id                 inspect task + plan
  *   GET    /api/omni/tasks/:id/patches         patch artifacts (diffs) for review
  *   GET    /api/omni/tasks/:id/events?after=   replayable event log
+ *   GET    /api/omni/tasks/:id/stream?after=   SSE stream of persisted events
+ *                                             (replay + live tail; id = sequence)
  *   POST   /api/omni/tasks/:id/approve         approve plan → execute steps → REVIEW
  *   POST   /api/omni/tasks/:id/reject          reject pending approval
  *   POST   /api/omni/tasks/:id/accept          accept reviewed work
@@ -143,6 +145,89 @@ router.get("/:id/events", async (req: Request, res: Response) => {
   } catch (err) {
     handleError(res, err, "event listing failed");
   }
+});
+
+const STREAM_MAX_DURATION_MS = 10 * 60 * 1000;
+const STREAM_POLL_MS = 1000;
+const STREAM_IDLE_POLL_LIMIT = 3;
+const TERMINAL_STATUSES = new Set(["ACCEPTED", "REJECTED", "FAILED", "CANCELLED"]);
+
+/**
+ * SSE tail of the persisted OmniWorkspaceEvent log (spec G3.8). Events are
+ * the source of truth — the stream only publishes what was already durably
+ * written, so reconnects replay exactly-once via `after` / Last-Event-ID.
+ */
+router.get("/:id/stream", async (req: Request, res: Response) => {
+  try {
+    // Owner check up front; 404 for non-owners (IDOR-safe).
+    await omniTaskService.getTask(req.params.id!, req.user!.id);
+  } catch (err) {
+    handleError(res, err, "task stream failed");
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  const lastEventId = req.headers["last-event-id"];
+  let lastSeq = Math.max(
+    0,
+    parseInt(String(req.query.after ?? lastEventId ?? "0"), 10) || 0
+  );
+  const deadline = Date.now() + STREAM_MAX_DURATION_MS;
+  let idlePolls = 0;
+  let closed = false;
+
+  const finish = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(timer);
+    res.end();
+  };
+
+  const poll = async () => {
+    if (closed || Date.now() > deadline) {
+      finish();
+      return;
+    }
+    try {
+      const events = await omniTaskService.listEvents(
+        req.params.id!,
+        req.user!.id,
+        lastSeq,
+        500
+      );
+      for (const e of events) {
+        if (closed) return;
+        res.write(
+          `id: ${e.sequence}\nevent: ${e.type}\ndata: ${JSON.stringify({
+            sequence: e.sequence,
+            type: e.type,
+            payload: e.payload,
+            taskId: e.taskId,
+            createdAt: e.createdAt,
+          })}\n\n`
+        );
+        lastSeq = e.sequence;
+      }
+
+      const task = await omniTaskService.getTask(req.params.id!, req.user!.id);
+      if (events.length === 0) idlePolls++;
+      else idlePolls = 0;
+      if (TERMINAL_STATUSES.has(task.status) && idlePolls >= STREAM_IDLE_POLL_LIMIT) {
+        finish();
+      }
+    } catch {
+      finish();
+    }
+  };
+
+  const timer = setInterval(() => void poll(), STREAM_POLL_MS);
+  timer.unref?.();
+  req.on("close", finish);
+  await poll(); // immediate replay of persisted backlog
 });
 
 for (const action of ["approve", "reject", "accept", "cancel"] as const) {

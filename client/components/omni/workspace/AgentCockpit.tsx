@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   MessageSquare,
   ListChecks,
@@ -6,10 +7,15 @@ import {
   ShieldCheck,
   FileSearch,
   CircleDot,
+  Play,
+  XCircle,
+  CheckCircle2,
+  Square,
 } from "lucide-react";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import { useOmniWorkspaceStore, type CockpitTab } from "./workspaceStore";
 import { useOmniStore } from "@/stores/omniStore";
+import { omniTaskApi, type OmniTaskRecord, type OmniTaskStatus } from "@/lib/omni-workspace-api";
 
 const TABS: { id: CockpitTab; label: string; icon: typeof MessageSquare }[] = [
   { id: "conversation", label: "Conversation", icon: MessageSquare },
@@ -23,6 +29,150 @@ const TABS: { id: CockpitTab; label: string; icon: typeof MessageSquare }[] = [
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <p className="text-[11px] text-white/40 leading-relaxed px-1">{children}</p>
+  );
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  PLANNED: "text-sky-300/90",
+  AWAITING_APPROVAL: "text-amber-300/90",
+  RUNNING: "text-emerald-300/90",
+  PAUSED: "text-white/60",
+  REVIEW: "text-violet-300/90",
+  ACCEPTED: "text-emerald-300",
+  REJECTED: "text-red-300/80",
+  FAILED: "text-red-300",
+  CANCELLED: "text-white/40",
+};
+
+function statusLabel(s: OmniTaskStatus): string {
+  return s.replace(/_/g, " ");
+}
+
+function TaskRow({
+  task,
+  selected,
+  onSelect,
+}: {
+  task: OmniTaskRecord;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      onClick={onSelect}
+      className={`w-full text-left rounded-[10px] border p-2 ${selected ? "border-white/40 bg-white/5" : "border-white/10 bg-black/40 hover:border-white/25"
+        }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-white/40">
+          {task.planSource === "model" ? "MODEL" : "HEURISTIC"} · {task.plan.steps.length} steps
+        </span>
+        <span className={`text-[9px] font-mono uppercase ${STATUS_STYLE[task.status] ?? "text-white/50"}`}>
+          {statusLabel(task.status)}
+        </span>
+      </div>
+      <div className="text-[11px] text-white/85 leading-snug mt-1 line-clamp-2">{task.goal}</div>
+    </button>
+  );
+}
+
+function TaskActionButtons({ task }: { task: OmniTaskRecord }) {
+  const runTaskAction = useOmniWorkspaceStore((s) => s.runTaskAction);
+  const [busy, setBusy] = useState(false);
+  const act = (action: "approve" | "reject" | "accept" | "cancel") => {
+    setBusy(true);
+    void runTaskAction(task.id, action).finally(() => setBusy(false));
+  };
+  const btn =
+    "flex items-center gap-1 text-[9px] font-mono uppercase tracking-wider border rounded-[6px] px-1.5 py-1 disabled:opacity-40";
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-2">
+      {(task.status === "AWAITING_APPROVAL" || task.status === "PLANNED") && (
+        <>
+          <button
+            disabled={busy}
+            onClick={() => act("approve")}
+            className={`${btn} text-emerald-300 border-emerald-400/30 hover:bg-emerald-400/10`}
+          >
+            <Play size={9} /> Approve & run
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => act("reject")}
+            className={`${btn} text-red-300/90 border-red-400/30 hover:bg-red-400/10`}
+          >
+            <XCircle size={9} /> Reject
+          </button>
+        </>
+      )}
+      {task.status === "REVIEW" && (
+        <button
+          disabled={busy}
+          onClick={() => act("accept")}
+          className={`${btn} text-violet-300 border-violet-400/30 hover:bg-violet-400/10`}
+        >
+          <CheckCircle2 size={9} /> Accept
+        </button>
+      )}
+      {!["ACCEPTED", "REJECTED", "FAILED", "CANCELLED"].includes(task.status) && (
+        <button
+          disabled={busy}
+          onClick={() => act("cancel")}
+          className={`${btn} text-white/60 border-white/20 hover:bg-white/10`}
+        >
+          <Square size={9} /> Cancel
+        </button>
+      )}
+    </div>
+  );
+}
+
+function NewTaskForm() {
+  const workspace = useOmniWorkspaceStore((s) => s.workspace);
+  const refreshTasks = useOmniWorkspaceStore((s) => s.refreshTasks);
+  const [goal, setGoal] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!workspace) return null;
+  const submit = async () => {
+    if (goal.trim().length < 3 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await omniTaskApi.createTask({ workspaceId: workspace.id, goal: goal.trim() });
+      setGoal("");
+      await refreshTasks();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "task creation failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-[10px] border border-white/10 bg-black/40 p-2 space-y-1.5">
+      <div className="text-[9px] uppercase tracking-widest text-white/40">New coding task</div>
+      <div className="flex gap-1.5">
+        <input
+          value={goal}
+          onChange={(e) => setGoal(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submit();
+          }}
+          placeholder="Describe the change…"
+          className="flex-1 bg-black/60 border border-white/15 rounded-[8px] px-2 py-1.5 text-[11px] text-white/90 placeholder:text-white/25 focus:outline-none focus:border-white/40"
+        />
+        <button
+          onClick={() => void submit()}
+          disabled={busy || goal.trim().length < 3}
+          className="text-[9px] font-mono uppercase tracking-wider border border-white/25 rounded-[8px] px-2 text-white/80 hover:bg-white/10 disabled:opacity-40"
+        >
+          Plan
+        </button>
+      </div>
+      {error && <div className="text-[10px] text-red-300/80">{error}</div>}
+    </div>
   );
 }
 
@@ -41,8 +191,38 @@ export function AgentCockpit({
   isProcessing: boolean;
   trace: ReasoningStep[];
 }) {
-  const { cockpitTab, setCockpitTab } = useOmniWorkspaceStore();
+  const {
+    cockpitTab,
+    setCockpitTab,
+    workspace,
+    tasks,
+    tasksStatus,
+    tasksError,
+    selectedTaskId,
+    selectTask,
+    refreshTasks,
+    taskEvents,
+    taskEventsStatus,
+    taskPatches,
+    refreshTaskEvents,
+  } = useOmniWorkspaceStore();
   const { command, history } = useOmniStore();
+
+  // Poll task list while a workspace is bound; poll the selected task's
+  // event log only while the activity tab is visible.
+  useEffect(() => {
+    if (!workspace) return;
+    void refreshTasks();
+    const t = setInterval(() => void refreshTasks(), 5000);
+    return () => clearInterval(t);
+  }, [workspace, refreshTasks]);
+
+  useEffect(() => {
+    if (cockpitTab !== "activity" || !selectedTaskId) return;
+    void refreshTaskEvents();
+    const t = setInterval(() => void refreshTaskEvents(), 3000);
+    return () => clearInterval(t);
+  }, [cockpitTab, selectedTaskId, refreshTaskEvents]);
 
   return (
     <aside
@@ -59,11 +239,10 @@ export function AgentCockpit({
               role="tab"
               aria-selected={selected}
               onClick={() => setCockpitTab(t.id)}
-              className={`flex items-center gap-1 px-2.5 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 ${
-                selected
-                  ? "border-white/60 text-white"
-                  : "border-transparent text-white/40 hover:text-white/70"
-              }`}
+              className={`flex items-center gap-1 px-2.5 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 ${selected
+                ? "border-white/60 text-white"
+                : "border-transparent text-white/40 hover:text-white/70"
+                }`}
             >
               <Icon size={10} />
               {t.label}
@@ -121,11 +300,56 @@ export function AgentCockpit({
         )}
 
         {cockpitTab === "plan" && (
-          <EmptyNote>
-            No task plan yet. Structured TaskPlans with acceptance criteria and
-            agent assignments arrive with the Gate 3 agentic loop — Omni does
-            not fabricate steps.
-          </EmptyNote>
+          <>
+            <NewTaskForm />
+            {!workspace ? (
+              <EmptyNote>
+                Provision a workspace from the header to create coding tasks.
+              </EmptyNote>
+            ) : tasksStatus === "loading" && tasks.length === 0 ? (
+              <EmptyNote>Loading tasks…</EmptyNote>
+            ) : tasksStatus === "error" ? (
+              <EmptyNote>Tasks unavailable{tasksError ? `: ${tasksError}` : ""}.</EmptyNote>
+            ) : tasks.length === 0 ? (
+              <EmptyNote>No tasks yet — describe a change above to generate a plan.</EmptyNote>
+            ) : (
+              <div className="space-y-2">
+                {tasks.map((t) => (
+                  <div key={t.id}>
+                    <TaskRow
+                      task={t}
+                      selected={selectedTaskId === t.id}
+                      onSelect={() => selectTask(selectedTaskId === t.id ? null : t.id)}
+                    />
+                    {selectedTaskId === t.id && (
+                      <div className="mt-1.5 rounded-[10px] border border-white/10 bg-black/50 p-2">
+                        <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">
+                          Plan · {t.plan.source}
+                        </div>
+                        <ol className="space-y-1">
+                          {t.plan.steps.map((s, i) => (
+                            <li key={s.id} className="text-[10px] text-white/70 flex gap-1.5">
+                              <span className="text-white/30 font-mono">{i + 1}.</span>
+                              <span className="font-mono text-white/85">{s.tool}</span>
+                              {s.requiresApproval && (
+                                <span className="text-amber-300/70">(approval)</span>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                        {t.plan.acceptanceCriteria.length > 0 && (
+                          <div className="mt-1.5 text-[9px] text-white/40">
+                            acceptance: {t.plan.acceptanceCriteria.join("; ")}
+                          </div>
+                        )}
+                        <TaskActionButtons task={t} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {cockpitTab === "agents" && (
@@ -142,7 +366,7 @@ export function AgentCockpit({
                 <CircleDot size={10} className="text-white animate-pulse" /> STREAMING TRACE
               </div>
             )}
-            {trace.length === 0 ? (
+            {trace.length === 0 && !selectedTaskId ? (
               <EmptyNote>No reasoning steps recorded for this session.</EmptyNote>
             ) : (
               <ol className="space-y-1.5">
@@ -157,14 +381,84 @@ export function AgentCockpit({
                 ))}
               </ol>
             )}
+
+            {selectedTaskId && (
+              <div className="pt-2 border-t border-white/10">
+                <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1.5">
+                  Task events {taskEventsStatus === "loading" ? "· syncing…" : ""}
+                </div>
+                {taskEvents.length === 0 ? (
+                  <EmptyNote>No events recorded for this task yet.</EmptyNote>
+                ) : (
+                  <ol className="space-y-1.5">
+                    {taskEvents.slice(-40).map((e) => (
+                      <li key={e.id} className="rounded-[10px] border border-white/10 bg-black/40 p-2">
+                        <div className="flex items-center justify-between text-[9px] font-mono text-white/40 mb-0.5">
+                          <span className="uppercase">{e.type}</span>
+                          <span>#{e.sequence}</span>
+                        </div>
+                        <div className="text-[10px] text-white/60 font-mono truncate">
+                          {JSON.stringify(e.payload).slice(0, 160)}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {taskPatches.length > 0 && (
+                  <div className="pt-2">
+                    <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1.5">
+                      Patch artifacts ({taskPatches.length})
+                    </div>
+                    {taskPatches.map((p) => (
+                      <details
+                        key={p.id}
+                        className="rounded-[10px] border border-white/10 bg-black/40 p-2 mb-1.5"
+                      >
+                        <summary className="text-[10px] font-mono text-white/70 cursor-pointer">
+                          {p.path} <span className="text-white/30">({p.status})</span>
+                        </summary>
+                        <pre className="mt-1.5 text-[9px] font-mono text-white/60 whitespace-pre-wrap overflow-x-auto max-h-48 overflow-y-auto">
+                          {p.diffText || "(no textual diff)"}
+                        </pre>
+                      </details>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
 
         {cockpitTab === "approvals" && (
-          <EmptyNote>
-            No pending approvals. Branch, PR, merge and deploy actions require
-            explicit human approval with a scope preview (spec §approval policy).
-          </EmptyNote>
+          <>
+            {!workspace ? (
+              <EmptyNote>No workspace bound — approvals appear once tasks exist.</EmptyNote>
+            ) : tasks.filter((t) => t.status === "AWAITING_APPROVAL" || t.status === "PLANNED")
+              .length === 0 ? (
+              <EmptyNote>
+                No pending approvals. Privileged plan steps (writes, patches,
+                sandbox runs) require explicit approval here before execution.
+              </EmptyNote>
+            ) : (
+              <div className="space-y-2">
+                {tasks
+                  .filter((t) => t.status === "AWAITING_APPROVAL" || t.status === "PLANNED")
+                  .map((t) => (
+                    <div
+                      key={t.id}
+                      className="rounded-[10px] border border-amber-400/20 bg-amber-400/5 p-2"
+                    >
+                      <div className="text-[10px] text-white/80">{t.goal}</div>
+                      <div className="text-[9px] text-white/40 mt-0.5">
+                        {t.plan.steps.filter((s) => s.requiresApproval).length} privileged step(s) ·{" "}
+                        {t.plan.source}
+                      </div>
+                      <TaskActionButtons task={t} />
+                    </div>
+                  ))}
+              </div>
+            )}
+          </>
         )}
 
         {cockpitTab === "evidence" && (

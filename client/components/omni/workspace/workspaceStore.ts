@@ -1,4 +1,12 @@
 import { create } from "zustand";
+import {
+  omniTaskApi,
+  omniWorkspaceApi,
+  type OmniPatchArtifact,
+  type OmniTaskEvent,
+  type OmniTaskRecord,
+  type OmniWorkspaceRecord,
+} from "@/lib/omni-workspace-api";
 
 export type WorkspaceExecutor = "local-readonly" | "e2b-sandbox" | "unavailable";
 export type WorkspaceStatus =
@@ -41,11 +49,21 @@ interface OmniWorkspaceState {
   projectsStatus: "idle" | "loading" | "ready" | "error";
   projectsError: string | null;
 
-  // Workspace lifecycle — preview adapter only until Gate 2 workspace API
+  // Workspace lifecycle — real record once provisioned via /api/omni/workspaces
   executor: WorkspaceExecutor;
   workspaceStatus: WorkspaceStatus;
+  workspace: OmniWorkspaceRecord | null;
   baseSha: string | null;
   branch: string | null;
+
+  // Coding tasks (Gate 3) bound to the active workspace
+  tasks: OmniTaskRecord[];
+  tasksStatus: "idle" | "loading" | "ready" | "error";
+  tasksError: string | null;
+  selectedTaskId: string | null;
+  taskEvents: OmniTaskEvent[];
+  taskEventsStatus: "idle" | "loading" | "ready" | "error";
+  taskPatches: OmniPatchArtifact[];
 
   // Explorer
   explorerQuery: string;
@@ -65,6 +83,13 @@ interface OmniWorkspaceState {
 
   setProjects: (projects: WorldModelProjectRef[], status: OmniWorkspaceState["projectsStatus"], error?: string | null) => void;
   selectProject: (project: WorldModelProjectRef | null) => void;
+  provisionWorkspace: (input: { repoFullName: string; projectId?: string }) => Promise<void>;
+  clearWorkspace: () => void;
+  refreshTasks: () => Promise<void>;
+  selectTask: (taskId: string | null) => void;
+  refreshTaskEvents: () => Promise<void>;
+  refreshTaskPatches: () => Promise<void>;
+  runTaskAction: (taskId: string, action: "approve" | "reject" | "accept" | "cancel") => Promise<void>;
   setExplorerQuery: (q: string) => void;
   toggleDir: (path: string) => void;
   openFile: (path: string) => void;
@@ -82,7 +107,7 @@ interface OmniWorkspaceState {
   resetWorkspacePanels: () => void;
 }
 
-export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set) => ({
+export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set, get) => ({
   project: null,
   projects: [],
   projectsStatus: "idle",
@@ -90,8 +115,17 @@ export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set) => ({
 
   executor: "local-readonly",
   workspaceStatus: "unavailable",
+  workspace: null,
   baseSha: null,
   branch: null,
+
+  tasks: [],
+  tasksStatus: "idle",
+  tasksError: null,
+  selectedTaskId: null,
+  taskEvents: [],
+  taskEventsStatus: "idle",
+  taskPatches: [],
 
   explorerQuery: "",
   expandedDirs: {},
@@ -110,16 +144,135 @@ export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set) => ({
     set({ projects, projectsStatus: status, projectsError: error }),
 
   selectProject: (project) =>
-    set({
+    set((s) => ({
       project,
       // A project switch invalidates preview buffers — the simulated adapter
-      // only models one workspace at a time.
+      // only models one workspace at a time. A different project also drops
+      // any provisioned workspace binding (workspaces are repo-scoped).
       openTabs: [],
       activeTab: "stage",
       buffers: {},
       expandedDirs: {},
       explorerQuery: "",
+      workspace: s.project?.id === project?.id ? s.workspace : null,
+      workspaceStatus: s.project?.id === project?.id ? s.workspaceStatus : "unavailable",
+      executor: s.project?.id === project?.id ? s.executor : "local-readonly",
+      baseSha: s.project?.id === project?.id ? s.baseSha : null,
+      branch: s.project?.id === project?.id ? s.branch : null,
+      tasks: [],
+      tasksStatus: "idle",
+      tasksError: null,
+      selectedTaskId: null,
+      taskEvents: [],
+      taskEventsStatus: "idle",
+      taskPatches: [],
+    })),
+
+  provisionWorkspace: async ({ repoFullName, projectId }) => {
+    set({ workspaceStatus: "creating" });
+    try {
+      const ws = await omniWorkspaceApi.createWorkspace({
+        repoFullName,
+        projectId,
+        idempotencyKey: `ui-${projectId ?? repoFullName}`,
+      });
+      set({
+        workspace: ws,
+        workspaceStatus: ws.status === "READY" ? "ready" : "failed",
+        executor: "e2b-sandbox",
+        baseSha: ws.baseSha ?? null,
+        branch: ws.branch ?? null,
+      });
+      await get().refreshTasks();
+    } catch (err) {
+      set({
+        workspaceStatus: "failed",
+        tasksError: err instanceof Error ? err.message : "workspace provisioning failed",
+      });
+    }
+  },
+
+  clearWorkspace: () =>
+    set({
+      workspace: null,
+      workspaceStatus: "unavailable",
+      executor: "local-readonly",
+      baseSha: null,
+      branch: null,
+      tasks: [],
+      tasksStatus: "idle",
+      tasksError: null,
+      selectedTaskId: null,
+      taskEvents: [],
+      taskEventsStatus: "idle",
+      taskPatches: [],
     }),
+
+  refreshTasks: async () => {
+    const ws = get().workspace;
+    if (!ws) {
+      set({ tasks: [], tasksStatus: "idle" });
+      return;
+    }
+    set({ tasksStatus: "loading", tasksError: null });
+    try {
+      const tasks = await omniTaskApi.listTasks(ws.id);
+      set({ tasks, tasksStatus: "ready" });
+    } catch (err) {
+      set({
+        tasksStatus: "error",
+        tasksError: err instanceof Error ? err.message : "failed to load tasks",
+      });
+    }
+  },
+
+  selectTask: (taskId) => {
+    set({ selectedTaskId: taskId, taskEvents: [], taskEventsStatus: "idle", taskPatches: [] });
+    if (taskId) {
+      void get().refreshTaskEvents();
+      void get().refreshTaskPatches();
+    }
+  },
+
+  refreshTaskEvents: async () => {
+    const { selectedTaskId } = get();
+    if (!selectedTaskId) return;
+    set({ taskEventsStatus: "loading" });
+    try {
+      const events = await omniTaskApi.listEvents(selectedTaskId);
+      set({ taskEvents: events, taskEventsStatus: "ready" });
+    } catch {
+      set({ taskEventsStatus: "error" });
+    }
+  },
+
+  refreshTaskPatches: async () => {
+    const { selectedTaskId } = get();
+    if (!selectedTaskId) return;
+    try {
+      const patches = await omniTaskApi.listPatches(selectedTaskId);
+      set({ taskPatches: patches });
+    } catch {
+      // Patch listing is best-effort for the review surface.
+    }
+  },
+
+  runTaskAction: async (taskId, action) => {
+    const fn =
+      action === "approve"
+        ? omniTaskApi.approveTask
+        : action === "reject"
+          ? omniTaskApi.rejectTask
+          : action === "accept"
+            ? omniTaskApi.acceptTask
+            : omniTaskApi.cancelTask;
+    await fn(taskId);
+    await get().refreshTasks();
+    if (get().selectedTaskId === taskId) {
+      await get().refreshTaskEvents();
+      await get().refreshTaskPatches();
+    }
+  },
 
   setExplorerQuery: (explorerQuery) => set({ explorerQuery }),
 

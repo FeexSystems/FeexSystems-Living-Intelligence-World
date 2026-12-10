@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
-import { Box, GitBranch, Cpu, HardDrive, RefreshCw } from "lucide-react";
+import { Box, GitBranch, Cpu, HardDrive, RefreshCw, Rocket } from "lucide-react";
 import { useOmniWorkspaceStore, type WorldModelProjectRef } from "./workspaceStore";
+
+/** Normalize a World Model repository reference to `owner/repo`. */
+function toRepoFullName(repository?: string): string | null {
+  if (!repository) return null;
+  const gh = repository.match(/github\.com[/:]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/);
+  if (gh) return gh[1]!;
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return repository;
+  return null;
+}
 
 interface ProjectRecord {
   id?: string;
@@ -26,8 +35,11 @@ export function WorkspaceHeader() {
     setProjects,
     executor,
     workspaceStatus,
+    workspace,
+    provisionWorkspace,
     baseSha,
     branch,
+    tasksError,
   } = useOmniWorkspaceStore();
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -129,6 +141,31 @@ export function WorkspaceHeader() {
         </>
       )}
 
+      {project && !workspace && (
+        <button
+          onClick={() => {
+            const repo = toRepoFullName(project.repository);
+            if (repo) void provisionWorkspace({ repoFullName: repo, projectId: project.id });
+          }}
+          disabled={!toRepoFullName(project.repository) || workspaceStatus === "creating"}
+          title={
+            toRepoFullName(project.repository)
+              ? "Create a persisted workspace for this repository"
+              : "Project has no owner/repo reference to provision a workspace"
+          }
+          className="flex items-center gap-1 text-emerald-300/90 hover:text-emerald-200 border border-emerald-400/20 rounded-[8px] px-2 py-1 disabled:opacity-40"
+        >
+          <Rocket size={11} />
+          {workspaceStatus === "creating" ? "PROVISIONING…" : "PROVISION"}
+        </button>
+      )}
+
+      {project && workspace && (
+        <span className="text-white/40 hidden lg:inline truncate max-w-[180px]" title={workspace.repoFullName}>
+          {workspace.repoFullName}
+        </span>
+      )}
+
       <div className="flex-1" />
 
       {projectsStatus === "error" && (
@@ -155,6 +192,11 @@ export function WorkspaceHeader() {
       {projectsError && (
         <span className="text-red-300/80 truncate max-w-[200px]" title={projectsError}>
           {projectsError}
+        </span>
+      )}
+      {tasksError && (
+        <span className="text-red-300/80 truncate max-w-[200px]" title={tasksError}>
+          {tasksError}
         </span>
       )}
     </header>
