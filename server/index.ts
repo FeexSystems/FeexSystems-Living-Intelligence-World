@@ -35,6 +35,7 @@ import roboticsRoutes from "./routes/robotics";
 import worldModelTelemetryStreamRoutes from "./routes/world-model-telemetry-stream";
 import omniCommandRoutes from "./routes/omni-command";
 import omniWorkspaceRoutes from "./routes/omni-workspaces";
+import omniTaskRoutes from "./routes/omni-tasks";
 import marketingRoutes from "./routes/marketing";
 import marketingTelemetryRoutes from "./routes/marketing-telemetry";
 import marketingIntelligenceRoutes from "./routes/marketing-intelligence";
@@ -204,6 +205,7 @@ export function createServer(): express.Application {
   app.use("/api/world-model/intelligence", worldIntelligenceRoutes);
   app.use("/api/world-model/omni-command", omniCommandRoutes);
   app.use("/api/omni/workspaces", omniWorkspaceRoutes);
+  app.use("/api/omni/tasks", omniTaskRoutes);
   // Canonical WorldModelEvent SSE telemetry stream for the Feex Sovereign Engine HUD.
   // Mounted as a dedicated sub-router so it is reachable without auth and never
   // blocked by the blanket marketing middleware (same pattern as /omni-command).

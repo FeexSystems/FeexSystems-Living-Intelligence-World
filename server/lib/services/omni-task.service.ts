@@ -1,0 +1,658 @@
+/**
+ * OMNI Agentic IDE — task service (spec gate G3).
+ *
+ * Durable coding tasks bound to a workspace: typed plan → human approval →
+ * step-wise execution through allowlisted coding tools → review → acceptance.
+ *
+ * Invariants:
+ *  - Plans and tool calls are data (shared/omni-tasks.ts); no raw shell
+ *    strings or arbitrary commands ever reach the workspace or E2B fabric.
+ *  - Every state transition and step outcome is persisted as an
+ *    OmniWorkspaceEvent before the API responds (replayable source of truth).
+ *  - Mutating steps produce OmniPatchArtifact rows with unified diffs so a
+ *    reviewer sees exactly what changed before acceptance.
+ *  - One active (RUNNING) task per workspace; reviewer role is always
+ *    distinct from the assignee role.
+ */
+
+import { createHash } from "crypto";
+import { prisma } from "../database";
+import { writeAuditLog } from "./audit-log.service";
+import { omniWorkspaceService } from "./omni-workspace.service";
+import { unifiedDiff } from "./omni-diff";
+import { aiGateway } from "./ai-gateway.service";
+import {
+  OmniTaskPlanSchema,
+  PRIVILEGED_TASK_TOOLS,
+  type OmniTaskPlan,
+  type TaskPlanStep,
+} from "../../../shared/omni-tasks";
+import type { OmniTask, OmniWorkspaceEvent } from "@prisma/client";
+
+const MAX_ACTIVE_TASKS_PER_WORKSPACE = 1;
+const MAX_SEARCH_RESULTS = 50;
+const MAX_SEARCH_FILES = 200;
+
+export class TaskError extends Error {
+  constructor(
+    message: string,
+    readonly code:
+      | "NOT_FOUND"
+      | "INVALID_TRANSITION"
+      | "PLAN_INVALID"
+      | "STEP_FAILED"
+      | "CONFLICT"
+      | "FORBIDDEN"
+  ) {
+    super(message);
+    this.name = "TaskError";
+  }
+}
+
+const TERMINAL_TASK_STATUSES: ReadonlySet<string> = new Set([
+  "ACCEPTED",
+  "REJECTED",
+  "FAILED",
+  "CANCELLED",
+]);
+
+function toTaskApiShape(task: OmniTask) {
+  return {
+    id: task.id,
+    workspaceId: task.workspaceId,
+    goal: task.goal,
+    plan: task.plan,
+    planVersion: task.planVersion,
+    planSource: task.planSource,
+    status: task.status,
+    assignedRole: task.assignedRole ?? undefined,
+    reviewerRole: task.reviewerRole ?? undefined,
+    error: task.error ?? undefined,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    startedAt: task.startedAt ?? undefined,
+    finishedAt: task.finishedAt ?? undefined,
+  };
+}
+
+// ── Planning ──────────────────────────────────────────────────────────────
+
+const PLANNER_SYSTEM = `You are the FEEXSYSTEMS Omni coding-task planner.
+Given a goal and workspace context, produce a JSON task plan. Rules:
+- steps may ONLY use these tools: workspace.list_files, workspace.read_file,
+  workspace.search, workspace.write_file, workspace.apply_patch, workspace.run_profile.
+- Prefer the smallest plan that satisfies the goal; inspection steps first.
+- apply_patch/write_file/run_profile steps are privileged — a human approves them.
+- args must be JSON objects with string values where the tool requires them.
+Respond with ONLY the JSON object matching the schema.`;
+
+function heuristicPlan(goal: string): OmniTaskPlan {
+  // Honest fallback when no model provider is reachable: an inspection-only
+  // plan. It cannot fabricate edits — privileged steps require real intent
+  // that only a model (or a human-authored plan) can supply.
+  const keywords = goal
+    .toLowerCase()
+    .split(/[^a-z0-9_.\-/]+/)
+    .filter((w) => w.length > 2)
+    .slice(0, 5);
+  const steps: TaskPlanStep[] = [
+    {
+      id: "s1",
+      tool: "workspace.list_files",
+      args: {},
+      rationale: "Inspect workspace contents before planning edits",
+    },
+  ];
+  if (keywords.length > 0) {
+    steps.push({
+      id: "s2",
+      tool: "workspace.search",
+      args: { query: keywords[0]! },
+      rationale: "Locate files relevant to the goal",
+    });
+  }
+  return {
+    version: 1,
+    goal,
+    steps,
+    acceptanceCriteria: [`Goal addressed: ${goal}`],
+    permissionRequests: [],
+    source: "heuristic",
+  };
+}
+
+async function buildPlan(goal: string, workspaceId: string): Promise<OmniTaskPlan> {
+  const user = JSON.stringify({
+    goal,
+    workspaceId,
+    allowedTools: [
+      "workspace.list_files",
+      "workspace.read_file",
+      "workspace.search",
+      "workspace.write_file",
+      "workspace.apply_patch",
+      "workspace.run_profile",
+    ],
+  });
+  try {
+    const out = await aiGateway.generateObject<unknown>(PLANNER_SYSTEM, user, {
+      temperature: 0.2,
+      maxTokens: 2000,
+    });
+    if (out?.object) {
+      const parsed = OmniTaskPlanSchema.safeParse(out.object);
+      if (parsed.success) {
+        // Re-check tool allowlist and privileged flags defensively.
+        const plan = parsed.data;
+        for (const s of plan.steps) {
+          if (PRIVILEGED_TASK_TOOLS.has(s.tool)) s.requiresApproval = true;
+        }
+        return { ...plan, source: "model" };
+      }
+    }
+  } catch {
+    // Provider failure → honest heuristic fallback below.
+  }
+  return heuristicPlan(goal);
+}
+
+// ── Events ────────────────────────────────────────────────────────────────
+
+async function nextSequence(workspaceId: string): Promise<number> {
+  const agg = await prisma.omniWorkspaceEvent.aggregate({
+    where: { workspaceId },
+    _max: { sequence: true },
+  });
+  // Real Prisma returns null on empty sets; prismock returns -Infinity.
+  const max = agg._max.sequence;
+  return (typeof max === "number" && Number.isFinite(max) ? max : 0) + 1;
+}
+
+async function appendEvent(input: {
+  workspaceId: string;
+  taskId?: string;
+  type: string;
+  payload?: Record<string, unknown>;
+}): Promise<OmniWorkspaceEvent> {
+  // Sequence is per-workspace; the unique index is the backstop against
+  // concurrent appends — retry once on conflict.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await prisma.omniWorkspaceEvent.create({
+        data: {
+          workspaceId: input.workspaceId,
+          taskId: input.taskId,
+          sequence: await nextSequence(input.workspaceId),
+          type: input.type,
+          payload: (input.payload ?? {}) as object,
+        },
+      });
+    } catch (err) {
+      if (attempt === 1) throw err;
+    }
+  }
+  throw new Error("unreachable");
+}
+
+async function auditTask(task: OmniTask, action: string, extra?: Record<string, unknown>) {
+  await writeAuditLog({
+    tenantId: task.tenantId ?? task.userId,
+    actorId: task.userId,
+    resourceType: "OmniTask",
+    resourceId: task.id,
+    action,
+    metadata: {
+      workspaceId: task.workspaceId,
+      status: task.status,
+      planSource: task.planSource,
+      ...extra,
+    },
+  });
+}
+
+// ── Typed coding tools ────────────────────────────────────────────────────
+
+interface ToolContext {
+  task: OmniTask;
+  userId: string;
+}
+
+async function runTool(ctx: ToolContext, step: TaskPlanStep): Promise<unknown> {
+  const wsId = ctx.task.workspaceId;
+  const uid = ctx.userId;
+  switch (step.tool) {
+    case "workspace.list_files": {
+      const files = await omniWorkspaceService.listFiles(wsId, uid);
+      return { files: files.slice(0, 500), count: files.length };
+    }
+    case "workspace.read_file": {
+      const path = String(step.args.path ?? "");
+      const file = await omniWorkspaceService.readFile(wsId, uid, path);
+      return { path: file.path, content: file.content, sha256: file.sha256, sizeBytes: file.sizeBytes };
+    }
+    case "workspace.search": {
+      const query = String(step.args.query ?? "").toLowerCase();
+      if (!query) throw new TaskError("search requires a non-empty query", "STEP_FAILED");
+      const files = await omniWorkspaceService.listFiles(wsId, uid);
+      const matches: { path: string; line: number; text: string }[] = [];
+      for (const f of files.slice(0, MAX_SEARCH_FILES)) {
+        if (matches.length >= MAX_SEARCH_RESULTS) break;
+        const file = await omniWorkspaceService.readFile(wsId, uid, f.path);
+        const lines = file.content.split("\n");
+        lines.forEach((text, idx) => {
+          if (matches.length < MAX_SEARCH_RESULTS && text.toLowerCase().includes(query)) {
+            matches.push({ path: f.path, line: idx + 1, text: text.slice(0, 300) });
+          }
+        });
+      }
+      return { query: step.args.query, matches, truncated: files.length > MAX_SEARCH_FILES };
+    }
+    case "workspace.write_file": {
+      const path = String(step.args.path ?? "");
+      const content = String(step.args.content ?? "");
+      // Capture pre-write content for the review diff when the file exists.
+      let before: string | null = null;
+      try {
+        before = (await omniWorkspaceService.readFile(wsId, uid, path)).content;
+      } catch {
+        before = null;
+      }
+      const result = await omniWorkspaceService.writeFile(wsId, uid, path, content);
+      const after = content;
+      await recordPatchArtifact(ctx, {
+        path,
+        baseSha256: before === null ? "" : sha256Of(before),
+        resultSha256: result.sha256,
+        beforeContent: before ?? "",
+        afterContent: after,
+        edits: [],
+        kind: "write",
+      });
+      return result;
+    }
+    case "workspace.apply_patch": {
+      const path = String(step.args.path ?? "");
+      const edits = step.args.edits;
+      if (!Array.isArray(edits)) {
+        throw new TaskError("apply_patch requires an edits array", "STEP_FAILED");
+      }
+      const before = await omniWorkspaceService.readFile(wsId, uid, path);
+      const result = await omniWorkspaceService.applyFilePatch(
+        wsId,
+        uid,
+        path,
+        edits as { oldText: string; newText: string }[],
+        { expectedSha256: typeof step.args.expectedSha256 === "string" ? step.args.expectedSha256 : undefined }
+      );
+      const after = await omniWorkspaceService.readFile(wsId, uid, path);
+      await recordPatchArtifact(ctx, {
+        path,
+        baseSha256: before.sha256,
+        resultSha256: result.sha256,
+        beforeContent: before.content,
+        afterContent: after.content,
+        edits: edits as unknown[],
+        kind: "patch",
+      });
+      return { ...result, editsApplied: (result as { editsApplied?: number }).editsApplied };
+    }
+    case "workspace.run_profile": {
+      const profile = String(step.args.profile ?? "");
+      const allowed = ["repo-read", "repo-test", "repo-build"] as const;
+      if (!allowed.includes(profile as (typeof allowed)[number])) {
+        throw new TaskError(`profile '${profile}' is not allowed for workspace tasks`, "STEP_FAILED");
+      }
+      const result = await omniWorkspaceService.runValidation(
+        wsId,
+        uid,
+        profile as "repo-read" | "repo-test" | "repo-build",
+        typeof step.args.idempotencyKey === "string" ? step.args.idempotencyKey : undefined
+      );
+      return result;
+    }
+    default:
+      throw new TaskError(`unknown tool '${String(step.tool)}'`, "STEP_FAILED");
+  }
+}
+
+function sha256Of(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+async function recordPatchArtifact(
+  ctx: ToolContext,
+  input: {
+    path: string;
+    baseSha256: string;
+    resultSha256: string;
+    beforeContent: string;
+    afterContent: string;
+    edits: unknown[];
+    kind: "write" | "patch";
+  }
+) {
+  // Idempotent replay: an identical artifact for this task+path+hashes exists.
+  const existing = await prisma.omniPatchArtifact.findFirst({
+    where: {
+      taskId: ctx.task.id,
+      path: input.path,
+      baseSha256: input.baseSha256,
+      resultSha256: input.resultSha256,
+    },
+  });
+  if (existing) return existing;
+
+  // Conflict detection (G3.7 slice): another task on this workspace already
+  // produced a pending patch against the same base hash for this path.
+  if (input.kind === "patch" && input.baseSha256) {
+    const conflict = await prisma.omniPatchArtifact.findFirst({
+      where: {
+        workspaceId: ctx.task.workspaceId,
+        path: input.path,
+        baseSha256: input.baseSha256,
+        taskId: { not: ctx.task.id },
+      },
+    });
+    if (conflict) {
+      throw new TaskError(
+        `patch conflicts with artifact ${conflict.id} on ${input.path} — resolve before retrying`,
+        "CONFLICT"
+      );
+    }
+  }
+
+  const diffText = unifiedDiff(input.path, input.beforeContent, input.afterContent) ?? "";
+  return prisma.omniPatchArtifact.create({
+    data: {
+      workspaceId: ctx.task.workspaceId,
+      taskId: ctx.task.id,
+      path: input.path,
+      baseSha256: input.baseSha256,
+      resultSha256: input.resultSha256,
+      diffText,
+      edits: input.edits as object,
+      status: "APPLIED",
+    },
+  });
+}
+
+// ── Service ───────────────────────────────────────────────────────────────
+
+export const omniTaskService = {
+  async createTask(input: {
+    userId: string;
+    tenantId?: string;
+    workspaceId: string;
+    goal: string;
+    idempotencyKey?: string;
+  }): Promise<OmniTask> {
+    if (input.idempotencyKey) {
+      const existing = await prisma.omniTask.findFirst({
+        where: { userId: input.userId, idempotencyKey: input.idempotencyKey },
+      });
+      if (existing) return existing;
+    }
+
+    // Ownership + liveness via the workspace service (IDOR-safe NOT_FOUND).
+    const ws = await omniWorkspaceService.getWorkspace(input.workspaceId, input.userId);
+    if (["STOPPED", "EXPIRED", "FAILED"].includes(ws.status)) {
+      throw new TaskError(`workspace is ${ws.status.toLowerCase()}`, "INVALID_TRANSITION");
+    }
+
+    const plan = await buildPlan(input.goal, input.workspaceId);
+    const hasPrivileged = plan.steps.some(
+      (s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool)
+    );
+
+    let task: OmniTask;
+    try {
+      task = await prisma.omniTask.create({
+        data: {
+          workspaceId: input.workspaceId,
+          userId: input.userId,
+          tenantId: input.tenantId,
+          goal: input.goal,
+          plan: plan as unknown as object,
+          planSource: plan.source,
+          status: hasPrivileged ? "AWAITING_APPROVAL" : "PLANNED",
+          assignedRole: "omni-coding-agent",
+          reviewerRole: "omni-review-agent",
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+    } catch (err) {
+      if (input.idempotencyKey && typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "P2002") {
+        const existing = await prisma.omniTask.findFirst({
+          where: { userId: input.userId, idempotencyKey: input.idempotencyKey },
+        });
+        if (existing) return existing;
+      }
+      throw err;
+    }
+
+    await appendEvent({
+      workspaceId: input.workspaceId,
+      taskId: task.id,
+      type: "task.created",
+      payload: { goal: input.goal, planSource: plan.source },
+    });
+    await appendEvent({
+      workspaceId: input.workspaceId,
+      taskId: task.id,
+      type: "plan.created",
+      payload: { version: plan.version, steps: plan.steps.length, source: plan.source },
+    });
+    if (hasPrivileged) {
+      await appendEvent({
+        workspaceId: input.workspaceId,
+        taskId: task.id,
+        type: "approval.requested",
+        payload: { reason: "plan contains privileged tools" },
+      });
+    }
+    await auditTask(task, "omni.task.created", { steps: plan.steps.length });
+    return task;
+  },
+
+  async getTask(taskId: string, userId: string) {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    return toTaskApiShape(task);
+  },
+
+  async listTasks(userId: string, workspaceId?: string, limit = 20) {
+    const tasks = await prisma.omniTask.findMany({
+      where: { userId, ...(workspaceId ? { workspaceId } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(limit, 50),
+    });
+    return tasks.map(toTaskApiShape);
+  },
+
+  async listPatches(taskId: string, userId: string) {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    return prisma.omniPatchArtifact.findMany({
+      where: { taskId: task.id },
+      orderBy: { createdAt: "asc" },
+    });
+  },
+
+  async listEvents(taskId: string, userId: string, afterSequence = 0, limit = 200) {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    return prisma.omniWorkspaceEvent.findMany({
+      where: { taskId: task.id, sequence: { gt: afterSequence } },
+      orderBy: { sequence: "asc" },
+      take: Math.min(limit, 500),
+    });
+  },
+
+  async approveTask(taskId: string, userId: string): Promise<OmniTask> {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (task.status !== "AWAITING_APPROVAL" && task.status !== "PLANNED") {
+      throw new TaskError(`task is ${task.status.toLowerCase()} — cannot approve`, "INVALID_TRANSITION");
+    }
+
+    // One active task per workspace (G4 parallel work is a later gate).
+    const active = await prisma.omniTask.count({
+      where: { workspaceId: task.workspaceId, status: "RUNNING", id: { not: task.id } },
+    });
+    if (active >= MAX_ACTIVE_TASKS_PER_WORKSPACE) {
+      throw new TaskError("another task is already running on this workspace", "CONFLICT");
+    }
+
+    const plan = OmniTaskPlanSchema.parse(task.plan);
+    const running = await prisma.omniTask.update({
+      where: { id: task.id },
+      data: { status: "RUNNING", startedAt: new Date() },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "approval.granted",
+      payload: { approver: userId },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "task.started",
+      payload: { steps: plan.steps.length },
+    });
+
+    const ctx: ToolContext = { task: running, userId };
+    try {
+      for (const step of plan.steps) {
+        await appendEvent({
+          workspaceId: task.workspaceId,
+          taskId: task.id,
+          type: "step.started",
+          payload: { stepId: step.id, tool: step.tool },
+        });
+        try {
+          const result = await runTool(ctx, step);
+          await appendEvent({
+            workspaceId: task.workspaceId,
+            taskId: task.id,
+            type: "step.completed",
+            payload: { stepId: step.id, tool: step.tool, result: summarize(result) },
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message.slice(0, 500) : "step failed";
+          await appendEvent({
+            workspaceId: task.workspaceId,
+            taskId: task.id,
+            type: "step.failed",
+            payload: { stepId: step.id, tool: step.tool, error: message },
+          });
+          throw err;
+        }
+      }
+    } catch (err) {
+      const failed = await prisma.omniTask.update({
+        where: { id: task.id },
+        data: {
+          status: "FAILED",
+          error: err instanceof Error ? err.message.slice(0, 500) : "task failed",
+          finishedAt: new Date(),
+        },
+      });
+      await appendEvent({
+        workspaceId: task.workspaceId,
+        taskId: task.id,
+        type: "task.failed",
+        payload: { error: failed.error },
+      });
+      await auditTask(failed, "omni.task.failed");
+      return failed;
+    }
+
+    const review = await prisma.omniTask.update({
+      where: { id: task.id },
+      data: { status: "REVIEW", finishedAt: new Date() },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "review.requested",
+      payload: { reviewerRole: review.reviewerRole },
+    });
+    await auditTask(review, "omni.task.review_requested");
+    return review;
+  },
+
+  async rejectApproval(taskId: string, userId: string): Promise<OmniTask> {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (task.status !== "AWAITING_APPROVAL" && task.status !== "PLANNED") {
+      throw new TaskError(`task is ${task.status.toLowerCase()} — cannot reject`, "INVALID_TRANSITION");
+    }
+    const updated = await prisma.omniTask.update({
+      where: { id: task.id },
+      data: { status: "REJECTED", finishedAt: new Date() },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "approval.rejected",
+      payload: { approver: userId },
+    });
+    await auditTask(updated, "omni.task.rejected");
+    return updated;
+  },
+
+  async acceptTask(taskId: string, userId: string): Promise<OmniTask> {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (task.status !== "REVIEW") {
+      throw new TaskError(`task is ${task.status.toLowerCase()} — not awaiting review`, "INVALID_TRANSITION");
+    }
+    const updated = await prisma.omniTask.update({
+      where: { id: task.id },
+      data: { status: "ACCEPTED" },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "task.accepted",
+      payload: { acceptedBy: userId, reviewerRole: task.reviewerRole },
+    });
+    await auditTask(updated, "omni.task.accepted");
+    return updated;
+  },
+
+  async cancelTask(taskId: string, userId: string): Promise<OmniTask> {
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (TERMINAL_TASK_STATUSES.has(task.status)) {
+      throw new TaskError(`task already ${task.status.toLowerCase()}`, "INVALID_TRANSITION");
+    }
+    const updated = await prisma.omniTask.update({
+      where: { id: task.id },
+      data: { status: "CANCELLED", finishedAt: new Date() },
+    });
+    await appendEvent({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      type: "task.cancelled",
+      payload: { cancelledBy: userId },
+    });
+    await auditTask(updated, "omni.task.cancelled");
+    return updated;
+  },
+};
+
+function summarize(result: unknown): unknown {
+  if (result === null || result === undefined) return null;
+  if (typeof result !== "object") return result;
+  const r = result as Record<string, unknown>;
+  // Keep event payloads small: prefer identifiers over bulk content.
+  const out: Record<string, unknown> = {};
+  for (const key of ["path", "sha256", "sizeBytes", "jobId", "status", "profile", "editsApplied", "count"]) {
+    if (key in r) out[key] = r[key];
+  }
+  if ("files" in r && Array.isArray(r.files)) out.fileCount = (r.files as unknown[]).length;
+  if ("matches" in r && Array.isArray(r.matches)) out.matchCount = (r.matches as unknown[]).length;
+  return Object.keys(out).length > 0 ? out : { ok: true };
+}

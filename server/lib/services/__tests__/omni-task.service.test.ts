@@ -1,0 +1,279 @@
+/** @vitest-environment node */
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { OmniTaskPlan } from "../../../../shared/omni-tasks";
+import { prismaMock } from "../../../test/prisma-mock";
+import { omniWorkspaceService } from "../omni-workspace.service";
+import { omniTaskService, TaskError } from "../omni-task.service";
+import { aiGateway } from "../ai-gateway.service";
+
+vi.mock("../ai-gateway.service", () => ({
+  aiGateway: { generateObject: vi.fn() },
+}));
+
+vi.mock("../omni-workspace-execution", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../omni-workspace-execution")>();
+  return {
+    ...actual,
+    getWorkspaceExecutionProvider: vi.fn(() => ({
+      id: "e2b",
+      isConfigured: () => false, // provider outage by default in tests
+      submitValidation: vi.fn(),
+    })),
+  };
+});
+
+const mockGenerateObject = vi.mocked(aiGateway.generateObject);
+
+const USER_A = "user-a";
+const USER_B = "user-b";
+const SHA = "b".repeat(40);
+
+async function makeWorkspace(userId = USER_A) {
+  return omniWorkspaceService.createWorkspace({
+    userId,
+    repoFullName: "FeexSystems/FeexSystems-Living-Intelligence-World",
+    baseSha: SHA,
+  });
+}
+
+function modelPlan(steps: OmniTaskPlan["steps"]): OmniTaskPlan {
+  return {
+    version: 1,
+    goal: "test goal",
+    steps,
+    acceptanceCriteria: ["done"],
+    permissionRequests: [],
+    source: "model",
+  };
+}
+
+describe("omniTaskService", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGenerateObject.mockResolvedValue(null); // heuristic path by default
+    await prismaMock.omniWorkspaceEvent.deleteMany({});
+    await prismaMock.omniPatchArtifact.deleteMany({});
+    await prismaMock.omniTask.deleteMany({});
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+  });
+
+  it("creates a heuristic plan task and records events", async () => {
+    const ws = await makeWorkspace();
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "inspect the repo layout",
+    });
+    expect(task.status).toBe("PLANNED"); // heuristic plan has no privileged steps
+    expect(task.planSource).toBe("heuristic");
+    const plan = task.plan as OmniTaskPlan;
+    expect(plan.steps[0]!.tool).toBe("workspace.list_files");
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    const types = events.map((e) => e.type);
+    expect(types).toEqual(
+      expect.arrayContaining(["task.created", "plan.created"])
+    );
+  });
+
+  it("uses a model plan when the gateway returns a valid one", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        { id: "s1", tool: "workspace.list_files", args: {} },
+        {
+          id: "s2",
+          tool: "workspace.apply_patch",
+          args: { path: "README.md", edits: [{ oldText: "a", newText: "b" }] },
+        },
+      ]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "update readme",
+    });
+    expect(task.planSource).toBe("model");
+    expect(task.status).toBe("AWAITING_APPROVAL"); // privileged step → approval gate
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    expect(events.map((e) => e.type)).toContain("approval.requested");
+  });
+
+  it("falls back to heuristic when the model plan is invalid", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: { steps: [{ tool: "rm -rf /" }] },
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "anything",
+    });
+    expect(task.planSource).toBe("heuristic");
+  });
+
+  it("is idempotent on idempotencyKey", async () => {
+    const ws = await makeWorkspace();
+    const input = {
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "same goal",
+      idempotencyKey: "task-key-1",
+    };
+    const a = await omniTaskService.createTask(input);
+    const b = await omniTaskService.createTask(input);
+    expect(b.id).toBe(a.id);
+  });
+
+  it("scopes task access to the owner", async () => {
+    const ws = await makeWorkspace(USER_A);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "private goal",
+    });
+    await expect(omniTaskService.getTask(task.id, USER_B)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("executes a full edit→review→accept lifecycle with a patch artifact", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "src/app.ts", "const x = 1;\n");
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.apply_patch",
+          args: {
+            path: "src/app.ts",
+            edits: [{ oldText: "const x = 1;", newText: "const x = 42;" }],
+          },
+        },
+        { id: "s2", tool: "workspace.run_profile", args: { profile: "repo-read" } },
+      ]),
+    } as never);
+
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "bump x",
+    });
+    expect(task.status).toBe("AWAITING_APPROVAL");
+
+    const review = await omniTaskService.approveTask(task.id, USER_A);
+    expect(review.status).toBe("FAILED"); // run_profile fails: provider unconfigured
+
+    // File edit DID apply before the failing step — patches are recorded.
+    const file = await omniWorkspaceService.readFile(ws.id, USER_A, "src/app.ts");
+    expect(file.content).toBe("const x = 42;\n");
+
+    const patches = await omniTaskService.listPatches(task.id, USER_A);
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.diffText).toContain("-const x = 1;");
+    expect(patches[0]!.diffText).toContain("+const x = 42;");
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    const types = events.map((e) => e.type);
+    expect(types).toEqual(
+      expect.arrayContaining(["step.started", "step.completed", "step.failed", "task.failed"])
+    );
+  });
+
+  it("completes a read-only plan to REVIEW and ACCEPTED", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "notes.txt", "hello world\n");
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        { id: "s1", tool: "workspace.list_files", args: {} },
+        { id: "s2", tool: "workspace.search", args: { query: "hello" } },
+      ]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "find hello",
+    });
+    expect(task.status).toBe("PLANNED"); // no privileged steps
+
+    const review = await omniTaskService.approveTask(task.id, USER_A);
+    expect(review.status).toBe("REVIEW");
+    const accepted = await omniTaskService.acceptTask(task.id, USER_A);
+    expect(accepted.status).toBe("ACCEPTED");
+  });
+
+  it("fails the task on an invalid patch without touching the file", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "original\n");
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.apply_patch",
+          args: { path: "f.txt", edits: [{ oldText: "does-not-exist", newText: "x" }] },
+        },
+      ]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "bad patch",
+    });
+    const failed = await omniTaskService.approveTask(task.id, USER_A);
+    expect(failed.status).toBe("FAILED");
+    const file = await omniWorkspaceService.readFile(ws.id, USER_A, "f.txt");
+    expect(file.content).toBe("original\n");
+    expect(await omniTaskService.listPatches(task.id, USER_A)).toHaveLength(0);
+  });
+
+  it("rejects approval, enforces transitions and cancels", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([{ id: "s1", tool: "workspace.write_file", args: { path: "a.txt", content: "x" } }]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "write file",
+    });
+    expect(task.status).toBe("AWAITING_APPROVAL");
+
+    const rejected = await omniTaskService.rejectApproval(task.id, USER_A);
+    expect(rejected.status).toBe("REJECTED");
+    await expect(omniTaskService.approveTask(task.id, USER_A)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+    });
+
+    const task2 = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "another",
+      idempotencyKey: "k2",
+    });
+    const cancelled = await omniTaskService.cancelTask(task2.id, USER_A);
+    expect(cancelled.status).toBe("CANCELLED");
+    await expect(omniTaskService.acceptTask(task2.id, USER_A)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+    });
+  });
+
+  it("blocks a second RUNNING task on the same workspace", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]),
+    } as never);
+    const t1 = await omniTaskService.createTask({ userId: USER_A, workspaceId: ws.id, goal: "g1" });
+    const t2 = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "g2",
+      idempotencyKey: "g2",
+    });
+    // Simulate t1 mid-flight.
+    await prismaMock.omniTask.update({ where: { id: t1.id }, data: { status: "RUNNING" } });
+    await expect(omniTaskService.approveTask(t2.id, USER_A)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+});

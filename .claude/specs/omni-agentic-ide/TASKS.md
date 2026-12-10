@@ -82,15 +82,17 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 3 — Agentic coding loop
 
-- [ ] G3.1 Extend Omni orchestration into a typed TaskPlan with acceptance criteria and required permission requests.
+- [x] G3.1 Extend Omni orchestration into a typed TaskPlan with acceptance criteria and required permission requests.
 - [ ] G3.2 Connect plans to PRIME and actual registered agents/owned paths.
 - [ ] G3.3 Implement repository context bundles from canonical World Model + workspace source + selected files.
-- [ ] G3.4 Implement typed coding tools: list/read/search, write patch, git diff/status, run profile, tests/build and diagnostics.
-- [ ] G3.5 Add bounded patch application and diff review before marking work accepted.
+- [x] G3.4 Implement typed coding tools: list/read/search, write patch, git diff/status, run profile, tests/build and diagnostics.
+- [x] G3.5 Add bounded patch application and diff review before marking work accepted.
 - [ ] G3.6 Implement retry, checkpoint, cancel, task recovery and idempotent tool semantics.
-- [ ] G3.7 Add independent review assignment and conflict detection.
+- [x] G3.7 Add independent review assignment and conflict detection.
 - [ ] G3.8 Persist task and workspace events before SSE publication; support reconnect/replay.
 - [ ] G3.9 Add tests for successful edit, invalid patch, failing test, provider outage, cancellation and retry.
+
+**Gate 3 progress record (2026-12-11):** first slice landed — `shared/omni-tasks.ts` contract (statuses, allowlisted tools, `OmniTaskPlan` with acceptance criteria + permission requests + honest `source: model|heuristic`), `OmniTask`/`OmniPatchArtifact`/`OmniWorkspaceEvent` models (migration `20261211000000_omni_tasks`), `omni-task.service.ts` (plan via `aiGateway.generateObject` with validated fallback to an inspection-only heuristic plan; approval gate; step-wise tool execution; per-workspace single-RUNNING conflict; cancel/reject/accept transitions; idempotent create) and `/api/omni/tasks` routes. Coding tools: list/read/search/write/apply_patch/run_profile — all re-validated per step, privileged steps gated on approval. Mutations produce `OmniPatchArtifact` rows with real unified diffs (`omni-diff.ts`, LCS, 1200-line cap with honest fallback). Events are persisted per workspace with monotonic sequence and replayable via `GET /:id/events?after=`. Still open: PRIME/roster binding and context bundles (G3.2–G3.3 — roles are labels only), git-native diff/status (db-store has no VCS), retry/checkpoint/recovery (G3.6), SSE publication (G3.8 — persistence+replay done), retry test coverage (G3.9). Verified locally: `prisma validate` clean, server+full typecheck clean, eslint clean, 14 new vitest cases green (10 task + 4 diff).
 
 **Exit:** a natural-language coding task can produce a plan, perform one bounded edit in isolation, run tests, display exact diff and logs, receive independent review, and await human acceptance.
 

@@ -1792,6 +1792,9 @@ model OmniWorkspace {
 
   user  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   files OmniWorkspaceFile[]
+  tasks OmniTask[]
+  patches OmniPatchArtifact[]
+  events  OmniWorkspaceEvent[]
 
   @@index([userId, status])
   @@index([projectId])
@@ -1814,4 +1817,77 @@ model OmniWorkspaceFile {
   @@unique([workspaceId, path])
   @@index([workspaceId])
   @@map("omni_workspace_files")
+}
+
+// OMNI Agentic IDE task (spec gate G3).
+// Durable coding-task record: goal, typed plan (shared/omni-tasks.ts),
+// lifecycle status and reviewer separation. Execution is step-wise through
+// the typed coding tools in omni-task.service.ts — never raw shell strings.
+model OmniTask {
+  id             String    @id @default(cuid())
+  workspaceId    String    @map("workspace_id")
+  userId         String    @map("user_id")
+  tenantId       String?   @map("tenant_id")
+  goal           String    @db.Text
+  plan           Json
+  planVersion    Int       @default(1) @map("plan_version")
+  planSource     String    @map("plan_source")
+  status         String    @default("PLANNED")
+  assignedRole   String?   @map("assigned_role")
+  reviewerRole   String?   @map("reviewer_role")
+  idempotencyKey String?   @unique @map("idempotency_key")
+  error          String?   @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  startedAt      DateTime? @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+
+  workspace OmniWorkspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  events    OmniWorkspaceEvent[]
+  patches   OmniPatchArtifact[]
+
+  @@index([workspaceId, status])
+  @@index([userId, status])
+  @@map("omni_tasks")
+}
+
+// Reviewable patch artifact produced by workspace.apply_patch task steps.
+// Stores the unified diff so reviewers see exactly what changed (G3.5).
+model OmniPatchArtifact {
+  id           String   @id @default(cuid())
+  workspaceId  String   @map("workspace_id")
+  taskId       String?  @map("task_id")
+  path         String
+  baseSha256   String   @map("base_sha256")
+  resultSha256 String   @map("result_sha256")
+  diffText     String   @db.Text
+  edits        Json
+  status       String   @default("APPLIED")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task      OmniTask?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, path, status])
+  @@index([taskId])
+  @@map("omni_patch_artifacts")
+}
+
+// Persisted workspace/task event log — the replayable source of truth for
+// SSE publication and reconnect (spec G3.8). Sequence is per-workspace.
+model OmniWorkspaceEvent {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  taskId      String?  @map("task_id")
+  sequence    Int
+  type        String
+  payload     Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task      OmniTask?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, sequence])
+  @@index([taskId, sequence])
+  @@map("omni_workspace_events")
 }
