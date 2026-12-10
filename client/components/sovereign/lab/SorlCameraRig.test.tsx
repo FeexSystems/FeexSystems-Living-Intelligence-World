@@ -68,6 +68,10 @@ beforeEach(() => {
   labActor.isSpeaking = false;
   labActor.mode = "idle";
   labActor.desiredYaw = null;
+  labActor.path = [];
+  labActor.destination = null;
+  labActor.targetZone = null;
+  labActor.taskActive = false;
   labActor.position.set(0, 0, 5);
   labActor.yaw = 0;
 });
@@ -92,23 +96,51 @@ describe("SorlCameraRig", () => {
     expect(h.camera.position.z).toBeCloseTo(wp.position[2], 5);
   });
 
-  it("follow mode chases behind the moving actor with a heading-biased look", () => {
+  it("follow mode frames the whole travel corridor, not a close chase", () => {
+    h.camera.fov = 35; // stage-authored FOV so travel widening is observable
     labActor.isMoving = true;
     labActor.position.set(2, 0, -3);
-    labActor.yaw = 0; // forward = +z
+    labActor.yaw = 0;
+    // Journey: actor at z=-3 walking a path ending at z=-8.
+    labActor.path = [
+      [2, 0, -4],
+      [2, 0, -6],
+      [2, 0, -8],
+    ];
+    labActor.destination = [2, 0, -8];
     render(<SorlCameraRig nav={makeNav(null)} />);
 
-    // First frame initializes at the follow pose directly; the second
-    // frame populates userData.lookTarget via the damped look-at path.
+    // First frame snaps to the wide desired pose; second populates lookTarget.
     stepFrames(2);
-    // Desired: behind actor (pz - FOLLOW_DIST), raised, looking ahead.
+    // Corridor mid = (2, -5.5); span 5 → clamped to TRAVEL_MIN_DIST 14.
     expect(h.camera.position.x).toBeCloseTo(2, 4);
-    expect(h.camera.position.y).toBeCloseTo(2.5, 4);
-    expect(h.camera.position.z).toBeCloseTo(-3 - 4.6, 4);
+    expect(h.camera.position.y).toBeCloseTo(1 + 14 * 0.45, 4);
+    expect(h.camera.position.z).toBeCloseTo(-5.5 + 14 * 0.92, 4);
     const lt = lookTarget(h.camera);
     expect(lt.x).toBeCloseTo(2, 4);
-    expect(lt.y).toBeCloseTo(1.35, 4);
-    expect(lt.z).toBeCloseTo(-3 + 0.8, 4);
+    expect(lt.y).toBeCloseTo(1, 4);
+    expect(lt.z).toBeCloseTo(-5.5, 4);
+
+    // FOV widens toward TRAVEL_FOV (46) while travelling — damped, so a
+    // handful of frames only moves partway.
+    stepFrames(80);
+    expect(h.camera.fov).toBeGreaterThan(45);
+    expect(h.camera.fov).toBeLessThanOrEqual(46.01);
+  });
+
+  it("follow mode restores the base FOV after the actor stops", () => {
+    h.camera.fov = 35;
+    labActor.isMoving = true;
+    labActor.position.set(2, 0, -3);
+    render(<SorlCameraRig nav={makeNav(null)} />);
+    stepFrames(80);
+    expect(h.camera.fov).toBeGreaterThan(45);
+
+    labActor.isMoving = false;
+    labActor.path = [];
+    labActor.destination = null;
+    stepFrames(80);
+    expect(h.camera.fov).toBeCloseTo(35, 1);
   });
 
   it("inspect mode frames the actor↔zone midpoint after arrival", () => {
@@ -139,9 +171,10 @@ describe("SorlCameraRig", () => {
     labActor.yaw = 0;
 
     // One frame later the camera must still be far closer to the anchor
-    // pose than to the follow desired pose — exponential damp, no cut.
+    // pose than to the travel desired pose — exponential damp, no cut.
+    // Point journey (no path/destination) → span floor → MIN_DIST framing.
     stepFrames(1);
-    const followDesired = new THREE.Vector3(2, 2.5, -7.6);
+    const followDesired = new THREE.Vector3(2, 1 + 14 * 0.45, -3 + 14 * 0.92);
     const dAnchor = h.camera.position.distanceTo(anchorPos);
     const dFollow = h.camera.position.distanceTo(followDesired);
     expect(dAnchor).toBeLessThan(dFollow);

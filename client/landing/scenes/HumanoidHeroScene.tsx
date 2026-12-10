@@ -53,9 +53,12 @@ import {
 
 type ModelStatus = "loading" | "ready" | "error";
 
-/** Dark-glass scrim backing for HUD clusters (spec §3 — contrast). */
+/** Dark-glass scrim backing for HUD clusters (spec §3 — contrast).
+ *  Translucent + blurred so the character, floor grid and props stay
+ *  visible behind the cards; text-shadow keeps labels legible over
+ *  moving 3D geometry. */
 const SCRIM =
-  "border border-white/10 bg-[rgba(10,12,16,0.65)] backdrop-blur-[8px]";
+  "border border-white/15 bg-[rgba(10,15,23,0.38)] backdrop-blur-[10px] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]";
 
 const STATE_LABELS: Record<HumanoidState, string> = {
   idle: "IDLE",
@@ -289,7 +292,7 @@ export function HumanoidHeroScene() {
         {/* Legibility gradient behind the content zones only. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/70 via-black/20 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/55 via-black/15 to-transparent"
         />
 
         {/* ── Left zone: identity, headline, actions ─────────────────────── */}
@@ -426,7 +429,7 @@ export function HumanoidHeroScene() {
         {/* ── Right zone: contextual world inspector ────────────────────── */}
         <aside
           aria-label="Humanoid world inspector"
-          className="absolute right-5 top-1/2 z-10 hidden w-64 -translate-y-1/2 border border-white/10 bg-black/55 p-5 backdrop-blur-md xl:right-8 xl:block 2xl:w-72"
+          className="absolute right-5 top-1/2 z-10 hidden w-64 -translate-y-1/2 border border-white/15 bg-[rgba(10,15,23,0.38)] p-5 backdrop-blur-[10px] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] xl:right-8 xl:block 2xl:w-72"
         >
           <p className="font-mono text-[9px] tracking-[0.3em] text-white/50">
             WORLD INSPECTOR
@@ -523,7 +526,7 @@ export function HumanoidHeroScene() {
         </aside>
 
         {/* ── Bottom status strip ────────────────────────────────────────── */}
-        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between px-5 pb-6 font-mono text-[9px] tracking-[0.25em] text-white/45 sm:px-8">
+        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between px-5 pb-6 font-mono text-[9px] tracking-[0.25em] text-white/45 [text-shadow:0_1px_3px_rgba(0,0,0,0.8)] sm:px-8">
           <span>
             FEEX SOVEREIGN <span className="text-white/50">/</span>{" "}
             {STATE_LABELS[humanoid.state]}

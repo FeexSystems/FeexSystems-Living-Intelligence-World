@@ -96,6 +96,7 @@ function DrawCallProfiler({
   activeZoneId?: LabZoneId | null;
 }) {
   const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
   const lastLog = useRef(0);
   const zoneRef = useRef(activeZoneId ?? null);
   zoneRef.current = activeZoneId ?? null;
@@ -113,8 +114,13 @@ function DrawCallProfiler({
     // eslint-disable-next-line no-console
     console.info("[sorl-profile]", payload);
     // Machine-readable mirror for automated profiling (Playwright/P3.4).
-    (window as unknown as { __sorlProfile?: unknown }).__sorlProfile =
-      JSON.parse(payload);
+    const w = window as unknown as { __sorlProfile?: unknown; __sorlCamera?: unknown };
+    w.__sorlProfile = JSON.parse(payload);
+    const p = camera as THREE.PerspectiveCamera;
+    w.__sorlCamera = {
+      position: [p.position.x, p.position.y, p.position.z],
+      fov: p.fov,
+    };
   });
   return null;
 }

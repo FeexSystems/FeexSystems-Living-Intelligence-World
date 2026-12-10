@@ -13,7 +13,9 @@ import { LAB_ZONES, zoneCenterToScene, type LabZoneId } from "../../../lib/lab/l
  *   anchor   — parked on the active node's camera preset (LAB_WAYPOINTS)
  *   engage   — front three-quarter upper-body two-shot while the visitor is
  *              engaged (conversation/inspection), Req 34
- *   follow   — chase camera behind the moving actor
+ *   follow   — wide end-to-end establishing shot framing the whole travel
+ *              corridor (actor → navmesh path → destination) while the
+ *              actor moves; never a close chase cam
  *   inspect  — closer two-shot of actor + zone equipment on arrival
  *
  * All transitions are exponential damped — the camera never teleports.
@@ -28,8 +30,18 @@ const _zoneCenter = new THREE.Vector3();
 const _mid = new THREE.Vector3();
 const _actorPos = new THREE.Vector3();
 
-const FOLLOW_DIST = 4.6;
-const FOLLOW_HEIGHT = 2.5;
+// Travel (follow) framing: a wide, slightly elevated establishing shot on
+// the visitor (+z) side that keeps the start point, full path and end point
+// of the journey inside the viewport at once. Distance derives from the
+// path's ground-plane span so short hops stay readable and cross-lab walks
+// keep generous margin — the actor stays small in frame, never a close-up.
+const TRAVEL_FOV = 46;
+const TRAVEL_MIN_DIST = 14;
+const TRAVEL_MAX_DIST = 44;
+const TRAVEL_ELEVATION = 0.45;
+const TRAVEL_BACK = 0.92;
+const TRAVEL_LOOK_Y = 1.0;
+const TRAVEL_MIN_SPAN = 4;
 const INSPECT_DIST = 3.4;
 const INSPECT_HEIGHT = 1.9;
 // Req 34 engage framing: front three-quarter upper-body two-shot. The
@@ -103,6 +115,9 @@ export function SorlCameraRig({
   const modeRef = useRef<SorlCameraMode>("anchor");
   const initialized = useRef(false);
   const engageOwned = useRef(false);
+  // FOV widening while travelling: captured once from the stage camera so
+  // non-travel modes always restore the authored framing exactly.
+  const baseFov = useRef<number | null>(null);
 
   useFrame((_, delta) => {
     const actor = labActor;
@@ -162,16 +177,36 @@ export function SorlCameraRig({
         _actorHead.set(px, actor.position.y + ENGAGE_LOOK_Y, pz);
         _look.copy(_actorHead);
       } else if (mode === "follow") {
-        _desired.set(
-          px - fx * FOLLOW_DIST,
-          actor.position.y + FOLLOW_HEIGHT,
-          pz - fz * FOLLOW_DIST,
+        // End-to-end corridor framing: bounds over the actor's ground
+        // position, the computed navmesh path and the pending destination.
+        // While pathPending the path array is still empty — the destination
+        // alone still gives a sensible corridor.
+        let minX = px;
+        let maxX = px;
+        let minZ = pz;
+        let maxZ = pz;
+        const include = (x: number, z: number) => {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        };
+        for (const p of actor.path) include(p[0], p[2]);
+        if (actor.destination) include(actor.destination[0], actor.destination[2]);
+        const midX = (minX + maxX) / 2;
+        const midZ = (minZ + maxZ) / 2;
+        const span = Math.max(maxX - minX, maxZ - minZ, TRAVEL_MIN_SPAN);
+        const dist = THREE.MathUtils.clamp(
+          ((span * 0.5) / Math.tan(THREE.MathUtils.degToRad(TRAVEL_FOV) * 0.5)) * 1.3,
+          TRAVEL_MIN_DIST,
+          TRAVEL_MAX_DIST,
         );
-        _actorHead.set(px, actor.position.y + 1.35, pz);
-        _look.copy(_actorHead);
-        // Bias the look slightly ahead of the actor's heading.
-        _look.x += fx * 0.8;
-        _look.z += fz * 0.8;
+        _desired.set(
+          midX,
+          TRAVEL_LOOK_Y + dist * TRAVEL_ELEVATION,
+          midZ + dist * TRAVEL_BACK,
+        );
+        _look.set(midX, TRAVEL_LOOK_Y, midZ);
       } else {
         // inspect — frame actor + zone equipment midpoint
         const zoneId = nav.state.targetZone as LabZoneId | null;
@@ -200,6 +235,20 @@ export function SorlCameraRig({
 
     const posLerp = 1 - Math.exp(-POSITION_LAMBDA * delta);
     const lookLerp = 1 - Math.exp(-LOOK_LAMBDA * delta);
+    const persp = camera as THREE.PerspectiveCamera;
+    baseFov.current ??= persp.fov;
+    // Travel frames wider so the full corridor fits; every other mode
+    // restores the authored FOV. Never narrows below the base framing.
+    const targetFov =
+      mode === "follow" ? Math.max(baseFov.current, TRAVEL_FOV) : baseFov.current;
+    if (Math.abs(persp.fov - targetFov) > 0.05) {
+      // useFrame owns the camera — mutating fov here is the same pattern as
+      // the position/lookAt lerps below (react-hooks/immutability is a
+      // render-scope rule that doesn't apply to the frame loop).
+      // eslint-disable-next-line react-hooks/immutability
+      persp.fov = THREE.MathUtils.lerp(persp.fov, targetFov, posLerp);
+      persp.updateProjectionMatrix();
+    }
     if (!initialized.current) {
       initialized.current = true;
       camera.position.copy(_desired);
