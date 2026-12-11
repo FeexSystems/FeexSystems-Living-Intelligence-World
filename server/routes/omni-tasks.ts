@@ -44,6 +44,7 @@ const createSchema = z
     workspaceId: z.string().min(1).max(64),
     goal: z.string().min(3).max(2000),
     idempotencyKey: z.string().min(1).max(128).optional(),
+    dependsOnTaskIds: z.array(z.string().min(1).max(64)).max(10).optional(),
   })
   .strict();
 

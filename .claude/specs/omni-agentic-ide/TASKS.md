@@ -98,12 +98,14 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 4 — Governed multi-agent collaboration
 
-- [ ] G4.1 Map functional roles to actual PRIME roster agents; add agents only through reviewed registry change.
-- [ ] G4.2 Add task assignment, file ownership, dependencies, reviewer separation and handoff contracts.
-- [ ] G4.3 Enable parallel agents only across isolated workspaces or disjoint owned paths.
+- [x] G4.1 Map functional roles to actual PRIME roster agents; add agents only through reviewed registry change.
+- [x] G4.2 Add task assignment, file ownership, dependencies, reviewer separation and handoff contracts.
+- [x] G4.3 Enable parallel agents only across isolated workspaces or disjoint owned paths.
 - [ ] G4.4 Add concurrency budget, queue leases and conflict arbitration.
-- [ ] G4.5 Display agent status, owned paths, outputs and evidence in cockpit.
-- [ ] G4.6 Test simultaneous work, overlap rejection, agent failure and review separation.
+- [x] G4.5 Display agent status, owned paths, outputs and evidence in cockpit.
+- [x] G4.6 Test simultaneous work, overlap rejection, agent failure and review separation.
+
+**Gate 4 progress record (2026-12-13):** G4.1 satisfied by the G3.2 roster binding — steps carry registered `agentId`s from `.agents/feex-command/agents.registry.json`, which only changes through reviewed git history. G4.2: `dependsOnTaskIds` on task create (validated owner-scoped, acyclic by construction), `BLOCKED` status, `task.blocked`/`task.unblocked`/`task.dependency_failed` events, and `settleDependents()` releases dependents to PLANNED/AWAITING_APPROVAL only when ALL deps are ACCEPTED or fails them when any dep ends REJECTED/FAILED/CANCELLED — invoked on every terminal transition (accept, reject, cancel, execute-failure, orphan reconciliation). Write-path ownership: `taskWritePaths()` derives each plan's mutation set (`write_file`/`apply_patch` paths; `run_profile` = workspace-wide `*`); `assertCanStart()` arbitrates at approve/retry — overlaps → CONFLICT naming the blocking task, disjoint/read-only → allowed. G4.4 partial: per-user concurrency budget (3 RUNNING across workspaces → CONFLICT) + conflict arbitration landed; **queue leases remain open** — execution is still synchronous in-process, so true simultaneous RUNNING awaits the durable Bull queue (G2.8). G4.5: cockpit Agents tab aggregates roster bindings (agent → steps, owned paths, task states); plan steps show `[agentId]` + path; task rows show assigned/reviewer roles and dep count; BLOCKED status styled. G4.6: tests cover disjoint-vs-overlap arbitration, run_profile wildcard conflict, read-only concurrency, budget exhaustion, dep unblock-on-accept, dep-fail propagation, plus existing agent-failure and reviewer-separation coverage. Honest caveat: with synchronous execution, concurrent RUNNING states are only observable mid-flight; arbitration is correct for the async executor when it lands. Verified locally: `prisma validate` clean, server+full typecheck clean, eslint clean, 21 task-service vitest cases green.
 
 **Exit:** independent work can run concurrently without shared mutable workspace collisions or self-approval.
 

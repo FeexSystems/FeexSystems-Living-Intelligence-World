@@ -341,23 +341,163 @@ describe("omniTaskService", () => {
     expect(orphan?.error).toContain("orphaned");
   });
 
-  it("blocks a second RUNNING task on the same workspace", async () => {
+  it("arbitrates parallel tasks by write-path ownership (G4.3)", async () => {
+    const ws = await makeWorkspace();
+    let currentPlan: OmniTaskPlan = modelPlan([]);
+    mockGenerateObject.mockImplementation(() =>
+      Promise.resolve({ object: currentPlan } as never)
+    );
+
+    const patchStep = (path: string, id: string) => ({
+      id,
+      tool: "workspace.apply_patch" as const,
+      args: { path, edits: [{ oldText: "x", newText: "y" }] },
+    });
+
+    // Occupant: a RUNNING task mutating a.txt.
+    currentPlan = modelPlan([patchStep("a.txt", "s1")]);
+    const occupant = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "occupant",
+    });
+    await prismaMock.omniTask.update({
+      where: { id: occupant.id },
+      data: { status: "RUNNING" },
+    });
+
+    // Overlapping write path → CONFLICT.
+    currentPlan = modelPlan([patchStep("a.txt", "s1")]);
+    const overlap = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "overlap",
+      idempotencyKey: "overlap",
+    });
+    await expect(omniTaskService.approveTask(overlap.id, USER_A)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+
+    // Read-only plan → no write-set → allowed alongside the occupant.
+    currentPlan = modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]);
+    const reader = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "reader",
+      idempotencyKey: "reader",
+    });
+    const done = await omniTaskService.approveTask(reader.id, USER_A);
+    expect(done.status).toBe("REVIEW");
+
+    // run_profile occupies the whole workspace → conflicts with occupant.
+    currentPlan = modelPlan([
+      { id: "s1", tool: "workspace.run_profile", args: { profile: "repo-test" } },
+    ]);
+    const validator = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "validator",
+      idempotencyKey: "validator",
+    });
+    await expect(omniTaskService.approveTask(validator.id, USER_A)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+
+  it("enforces the per-user concurrency budget (G4.4)", async () => {
     const ws = await makeWorkspace();
     mockGenerateObject.mockResolvedValue({
       object: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]),
     } as never);
-    const t1 = await omniTaskService.createTask({ userId: USER_A, workspaceId: ws.id, goal: "g1" });
-    const t2 = await omniTaskService.createTask({
+    // Three RUNNING tasks exhaust the budget of 3.
+    for (let i = 0; i < 3; i++) {
+      const t = await omniTaskService.createTask({
+        userId: USER_A,
+        workspaceId: ws.id,
+        goal: `busy ${i}`,
+        idempotencyKey: `busy-${i}`,
+      });
+      await prismaMock.omniTask.update({ where: { id: t.id }, data: { status: "RUNNING" } });
+    }
+    const fourth = await omniTaskService.createTask({
       userId: USER_A,
       workspaceId: ws.id,
-      goal: "g2",
-      idempotencyKey: "g2",
+      goal: "fourth",
+      idempotencyKey: "fourth",
     });
-    // Simulate t1 mid-flight.
-    await prismaMock.omniTask.update({ where: { id: t1.id }, data: { status: "RUNNING" } });
-    await expect(omniTaskService.approveTask(t2.id, USER_A)).rejects.toMatchObject({
+    await expect(omniTaskService.approveTask(fourth.id, USER_A)).rejects.toMatchObject({
       code: "CONFLICT",
     });
+  });
+
+  it("blocks dependents until dependencies are accepted (G4.2)", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]),
+    } as never);
+
+    const dep = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "dependency",
+    });
+    const blocked = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "dependent",
+      dependsOnTaskIds: [dep.id],
+    });
+    expect(blocked.status).toBe("BLOCKED");
+    await expect(omniTaskService.approveTask(blocked.id, USER_A)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+    });
+
+    // Accept the dependency → dependent unblocks to PLANNED (read-only plan).
+    await omniTaskService.approveTask(dep.id, USER_A);
+    await omniTaskService.acceptTask(dep.id, USER_A);
+    const unblocked = await omniTaskService.getTask(blocked.id, USER_A);
+    expect(unblocked.status).toBe("PLANNED");
+    const done = await omniTaskService.approveTask(blocked.id, USER_A);
+    expect(done.status).toBe("REVIEW");
+
+    const events = await omniTaskService.listEvents(blocked.id, USER_A);
+    expect(events.map((e) => e.type)).toEqual(
+      expect.arrayContaining(["task.blocked", "task.unblocked"])
+    );
+  });
+
+  it("fails a dependent when its dependency fails (G4.2)", async () => {
+    const ws = await makeWorkspace();
+    // Dependency plan fails at run_profile (provider off in tests).
+    mockGenerateObject.mockResolvedValueOnce({
+      object: modelPlan([
+        { id: "s1", tool: "workspace.run_profile", args: { profile: "repo-test" } },
+      ]),
+    } as never);
+    const failing = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "will fail",
+    });
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]),
+    } as never);
+    const dependent = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "depends on failure",
+      dependsOnTaskIds: [failing.id],
+    });
+    expect(dependent.status).toBe("BLOCKED");
+
+    const failed = await omniTaskService.approveTask(failing.id, USER_A);
+    expect(failed.status).toBe("FAILED");
+
+    const settled = await omniTaskService.getTask(dependent.id, USER_A);
+    expect(settled.status).toBe("FAILED");
+    expect(settled.error).toContain("dependency");
+    const events = await omniTaskService.listEvents(dependent.id, USER_A);
+    expect(events.map((e) => e.type)).toContain("task.dependency_failed");
   });
 
   it("binds plan steps to roster agents and persists a context bundle", async () => {

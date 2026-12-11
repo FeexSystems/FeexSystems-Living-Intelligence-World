@@ -11,8 +11,9 @@
  *    OmniWorkspaceEvent before the API responds (replayable source of truth).
  *  - Mutating steps produce OmniPatchArtifact rows with unified diffs so a
  *    reviewer sees exactly what changed before acceptance.
- *  - One active (RUNNING) task per workspace; reviewer role is always
- *    distinct from the assignee role.
+ *  - Parallel tasks on one workspace are arbitrated by write-path
+ *    ownership: disjoint write-sets may run concurrently, overlaps and
+ *    workspace-wide run_profile steps conflict (G4).
  */
 
 import { createHash } from "crypto";
@@ -34,9 +35,12 @@ import {
 } from "../../../shared/omni-tasks";
 import type { OmniTask, OmniWorkspaceEvent } from "@prisma/client";
 
-const MAX_ACTIVE_TASKS_PER_WORKSPACE = 1;
 const MAX_SEARCH_RESULTS = 50;
 const MAX_SEARCH_FILES = 200;
+/** Per-user concurrency budget across all workspaces (G4.4). */
+const MAX_CONCURRENT_TASKS_PER_USER = 3;
+/** Task statuses whose plan write-set occupies workspace paths. */
+const PATH_OCCUPYING_STATUSES = ["RUNNING", "REVIEW"] as const;
 
 export class TaskError extends Error {
   constructor(
@@ -70,6 +74,7 @@ function toTaskApiShape(task: OmniTask) {
     planVersion: task.planVersion,
     planSource: task.planSource,
     contextBundle: task.contextBundle ?? undefined,
+    dependsOn: parseDependsOn(task.dependsOn),
     status: task.status,
     assignedRole: task.assignedRole ?? undefined,
     reviewerRole: task.reviewerRole ?? undefined,
@@ -470,6 +475,7 @@ async function executePlan(
       payload: { error: failed.error },
     });
     await auditTask(failed, "omni.task.failed");
+    await settleDependents(failed);
     return failed;
   }
 
@@ -487,6 +493,129 @@ async function executePlan(
   return review;
 }
 
+// ── Concurrency & dependency governance (spec gate G4) ────────────────────
+
+function parseDependsOn(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Paths a plan mutates. run_profile is workspace-wide → "*" wildcard. */
+function taskWritePaths(plan: OmniTaskPlan): Set<string> {
+  const paths = new Set<string>();
+  for (const step of plan.steps) {
+    if (step.tool === "workspace.write_file" || step.tool === "workspace.apply_patch") {
+      const p = step.args.path;
+      if (typeof p === "string" && p.length > 0) paths.add(p);
+    } else if (step.tool === "workspace.run_profile") {
+      paths.add("*");
+    }
+  }
+  return paths;
+}
+
+function writeSetsConflict(a: Set<string>, b: Set<string>): boolean {
+  if (a.size === 0 || b.size === 0) return false;
+  if (a.has("*") || b.has("*")) return true;
+  for (const p of a) if (b.has(p)) return true;
+  return false;
+}
+
+/**
+ * Start-of-run arbitration (G4.3/G4.4): per-user concurrency budget plus
+ * per-workspace write-path ownership. Parallel tasks are allowed only on
+ * disjoint write-sets; run_profile occupies the whole workspace.
+ */
+async function assertCanStart(task: OmniTask, plan: OmniTaskPlan, userId: string): Promise<void> {
+  const running = await prisma.omniTask.count({
+    where: { userId, status: "RUNNING", id: { not: task.id } },
+  });
+  if (running >= MAX_CONCURRENT_TASKS_PER_USER) {
+    throw new TaskError(
+      `concurrency budget reached (${MAX_CONCURRENT_TASKS_PER_USER} running tasks)`,
+      "CONFLICT"
+    );
+  }
+
+  const mine = taskWritePaths(plan);
+  if (mine.size === 0) return;
+  const occupants = await prisma.omniTask.findMany({
+    where: {
+      workspaceId: task.workspaceId,
+      id: { not: task.id },
+      status: { in: [...PATH_OCCUPYING_STATUSES] },
+    },
+    select: { id: true, plan: true },
+  });
+  for (const other of occupants) {
+    const parsed = OmniTaskPlanSchema.safeParse(other.plan);
+    if (!parsed.success) continue;
+    if (writeSetsConflict(mine, taskWritePaths(parsed.data))) {
+      throw new TaskError(
+        `write paths overlap with active task ${other.id} — wait for it to reach a terminal state or narrow the plan`,
+        "CONFLICT"
+      );
+    }
+  }
+}
+
+/**
+ * After a task reaches a terminal state, release or fail its BLOCKED
+ * dependents (G4.2 handoff). Unblock requires ALL dependencies ACCEPTED;
+ * any dependency ending REJECTED/FAILED/CANCELLED fails the dependent —
+ * it can never satisfy its precondition.
+ */
+async function settleDependents(changed: OmniTask): Promise<void> {
+  const blocked = await prisma.omniTask.findMany({ where: { status: "BLOCKED" } });
+  for (const dep of blocked) {
+    const deps = parseDependsOn(dep.dependsOn);
+    if (!deps.includes(changed.id)) continue;
+
+    const depTasks = await prisma.omniTask.findMany({ where: { id: { in: deps } } });
+    const byId = new Map(depTasks.map((t) => [t.id, t]));
+    const statusOf = (id: string) => byId.get(id)?.status ?? "FAILED";
+
+    if (deps.every((id) => statusOf(id) === "ACCEPTED")) {
+      const plan = OmniTaskPlanSchema.safeParse(dep.plan);
+      const hasPrivileged =
+        plan.success &&
+        plan.data.steps.some((s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool));
+      const updated = await prisma.omniTask.update({
+        where: { id: dep.id },
+        data: { status: hasPrivileged ? "AWAITING_APPROVAL" : "PLANNED" },
+      });
+      await appendEvent({
+        workspaceId: dep.workspaceId,
+        taskId: dep.id,
+        type: "task.unblocked",
+        payload: { byTaskId: changed.id },
+      });
+      await auditTask(updated, "omni.task.unblocked");
+    } else if (
+      deps.some((id) => {
+        const s = statusOf(id);
+        return s !== "ACCEPTED" && TERMINAL_TASK_STATUSES.has(s);
+      })
+    ) {
+      const updated = await prisma.omniTask.update({
+        where: { id: dep.id },
+        data: {
+          status: "FAILED",
+          error: `dependency ${changed.id} ended ${changed.status.toLowerCase()}`,
+          finishedAt: new Date(),
+        },
+      });
+      await appendEvent({
+        workspaceId: dep.workspaceId,
+        taskId: dep.id,
+        type: "task.dependency_failed",
+        payload: { dependencyTaskId: changed.id, dependencyStatus: changed.status },
+      });
+      await auditTask(updated, "omni.task.dependency_failed");
+    }
+    // Otherwise dependencies are still in flight — stay BLOCKED.
+  }
+}
+
 // ── Service ───────────────────────────────────────────────────────────────
 
 export const omniTaskService = {
@@ -496,6 +625,7 @@ export const omniTaskService = {
     workspaceId: string;
     goal: string;
     idempotencyKey?: string;
+    dependsOnTaskIds?: string[];
   }): Promise<OmniTask> {
     if (input.idempotencyKey) {
       const existing = await prisma.omniTask.findFirst({
@@ -508,6 +638,16 @@ export const omniTaskService = {
     const ws = await omniWorkspaceService.getWorkspace(input.workspaceId, input.userId);
     if (["STOPPED", "EXPIRED", "FAILED"].includes(ws.status)) {
       throw new TaskError(`workspace is ${ws.status.toLowerCase()}`, "INVALID_TRANSITION");
+    }
+
+    // G4.2: dependency graph — every dependency must be an owned task.
+    // Deps are only ever added at creation, so the graph stays acyclic.
+    const dependsOn = [...new Set(input.dependsOnTaskIds ?? [])].slice(0, 10);
+    for (const depId of dependsOn) {
+      const dep = await prisma.omniTask.findFirst({
+        where: { id: depId, userId: input.userId },
+      });
+      if (!dep) throw new TaskError("dependency task not found", "NOT_FOUND");
     }
 
     // G3.3: planner sees canonical World Model + workspace inventory.
@@ -552,7 +692,13 @@ export const omniTaskService = {
           plan: plan as unknown as object,
           planSource: plan.source,
           contextBundle: contextBundle as unknown as object,
-          status: hasPrivileged ? "AWAITING_APPROVAL" : "PLANNED",
+          dependsOn: dependsOn as unknown as object,
+          status:
+            dependsOn.length > 0
+              ? "BLOCKED"
+              : hasPrivileged
+                ? "AWAITING_APPROVAL"
+                : "PLANNED",
           assignedRole,
           reviewerRole,
           idempotencyKey: input.idempotencyKey,
@@ -591,7 +737,14 @@ export const omniTaskService = {
         contextSources: contextBundle.sources,
       },
     });
-    if (hasPrivileged) {
+    if (dependsOn.length > 0) {
+      await appendEvent({
+        workspaceId: input.workspaceId,
+        taskId: task.id,
+        type: "task.blocked",
+        payload: { dependsOn },
+      });
+    } else if (hasPrivileged) {
       await appendEvent({
         workspaceId: input.workspaceId,
         taskId: task.id,
@@ -642,19 +795,18 @@ export const omniTaskService = {
     await this.reconcileOrphanedTasks();
     const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
     if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (task.status === "BLOCKED") {
+      throw new TaskError(
+        "task is blocked — waiting on dependency tasks to be accepted",
+        "INVALID_TRANSITION"
+      );
+    }
     if (task.status !== "AWAITING_APPROVAL" && task.status !== "PLANNED") {
       throw new TaskError(`task is ${task.status.toLowerCase()} — cannot approve`, "INVALID_TRANSITION");
     }
 
-    // One active task per workspace (G4 parallel work is a later gate).
-    const active = await prisma.omniTask.count({
-      where: { workspaceId: task.workspaceId, status: "RUNNING", id: { not: task.id } },
-    });
-    if (active >= MAX_ACTIVE_TASKS_PER_WORKSPACE) {
-      throw new TaskError("another task is already running on this workspace", "CONFLICT");
-    }
-
     const plan = OmniTaskPlanSchema.parse(task.plan);
+    await assertCanStart(task, plan, userId);
     const running = await prisma.omniTask.update({
       where: { id: task.id },
       data: { status: "RUNNING", startedAt: new Date() },
@@ -692,14 +844,8 @@ export const omniTaskService = {
       );
     }
 
-    const active = await prisma.omniTask.count({
-      where: { workspaceId: task.workspaceId, status: "RUNNING", id: { not: task.id } },
-    });
-    if (active >= MAX_ACTIVE_TASKS_PER_WORKSPACE) {
-      throw new TaskError("another task is already running on this workspace", "CONFLICT");
-    }
-
     const plan = OmniTaskPlanSchema.parse(task.plan);
+    await assertCanStart(task, plan, userId);
     const running = await prisma.omniTask.update({
       where: { id: task.id },
       data: { status: "RUNNING", startedAt: new Date(), finishedAt: null, error: null },
@@ -740,6 +886,7 @@ export const omniTaskService = {
         payload: { error: "orphaned: executor lost before completion" },
       });
       await auditTask(updated, "omni.task.orphaned");
+      await settleDependents(updated);
     }
     return stale.length;
   },
@@ -761,6 +908,7 @@ export const omniTaskService = {
       payload: { approver: userId },
     });
     await auditTask(updated, "omni.task.rejected");
+    await settleDependents(updated);
     return updated;
   },
 
@@ -781,6 +929,7 @@ export const omniTaskService = {
       payload: { acceptedBy: userId, reviewerRole: task.reviewerRole },
     });
     await auditTask(updated, "omni.task.accepted");
+    await settleDependents(updated);
     return updated;
   },
 
@@ -801,6 +950,7 @@ export const omniTaskService = {
       payload: { cancelledBy: userId },
     });
     await auditTask(updated, "omni.task.cancelled");
+    await settleDependents(updated);
     return updated;
   },
 };

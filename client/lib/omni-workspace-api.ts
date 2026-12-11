@@ -27,6 +27,7 @@ export interface OmniTaskPlanStep {
   args: Record<string, unknown>;
   rationale?: string;
   requiresApproval?: boolean;
+  agentId?: string;
 }
 
 export interface OmniTaskPlan {
@@ -40,6 +41,7 @@ export interface OmniTaskPlan {
 
 export type OmniTaskStatus =
   | "PLANNED"
+  | "BLOCKED"
   | "AWAITING_APPROVAL"
   | "RUNNING"
   | "PAUSED"
@@ -59,6 +61,8 @@ export interface OmniTaskRecord {
   status: OmniTaskStatus;
   assignedRole?: string;
   reviewerRole?: string;
+  dependsOn?: string[];
+  contextBundle?: unknown;
   error?: string;
   createdAt: string;
   updatedAt: string;
@@ -125,8 +129,12 @@ export const omniTaskApi = {
     return unwrap<OmniTaskRecord[]>(apiClient.get(`/omni/tasks${qs}`));
   },
 
-  createTask: (input: { workspaceId: string; goal: string; idempotencyKey?: string }) =>
-    unwrap<OmniTaskRecord>(apiClient.post("/omni/tasks", input)),
+  createTask: (input: {
+    workspaceId: string;
+    goal: string;
+    idempotencyKey?: string;
+    dependsOnTaskIds?: string[];
+  }) => unwrap<OmniTaskRecord>(apiClient.post("/omni/tasks", input)),
 
   getTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.get(`/omni/tasks/${id}`)),
 

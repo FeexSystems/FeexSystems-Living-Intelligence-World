@@ -1836,6 +1836,7 @@ model OmniTask {
   status         String    @default("PLANNED")
   assignedRole   String?   @map("assigned_role")
   reviewerRole   String?   @map("reviewer_role")
+  dependsOn      Json      @default("[]")
   idempotencyKey String?   @unique @map("idempotency_key")
   error          String?   @db.Text
   createdAt      DateTime  @default(now()) @map("created_at")

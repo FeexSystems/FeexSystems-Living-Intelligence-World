@@ -19,6 +19,7 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - Task retry (`POST /api/omni/tasks/:id/retry` + cockpit RETRY action): FAILED tasks re-enter the same plan; `workspace.apply_patch` is idempotent on replay — skips re-application when an identical artifact exists and the file still matches the post-patch hash (`skipped: "idempotent-replay"`)
 - Agent roster binding (G3.2): plan steps are stamped with registered agent ids from `.agents/feex-command/agents.registry.json` via `owns_paths` matching; `assignedRole`/`reviewerRole` become distinct roster ids; `task.agents_bound` event records the binding
 - Repository context bundles (G3.3): `OmniTask.contextBundle` persists a provenance-labelled bundle — canonical World Model project facts, workspace file inventory, and bounded excerpts of plan-referenced files; a compact planner context (World Model + tree) feeds plan generation
+- Governed multi-agent collaboration (gate 4): task dependencies (`dependsOnTaskIds` → `BLOCKED` status, unblock on all-accepted, fail on dep failure), write-path ownership arbitration (disjoint plans may run in parallel, `run_profile` is workspace-wide), per-user concurrency budget (3 running), cockpit Agents tab with roster bindings/owned paths/task states
 
 ### Changed
 

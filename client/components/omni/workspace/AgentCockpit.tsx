@@ -34,6 +34,7 @@ function EmptyNote({ children }: { children: React.ReactNode }) {
 
 const STATUS_STYLE: Record<string, string> = {
   PLANNED: "text-sky-300/90",
+  BLOCKED: "text-orange-300/90",
   AWAITING_APPROVAL: "text-amber-300/90",
   RUNNING: "text-emerald-300/90",
   PAUSED: "text-white/60",
@@ -72,6 +73,14 @@ function TaskRow({
         </span>
       </div>
       <div className="text-[11px] text-white/85 leading-snug mt-1 line-clamp-2">{task.goal}</div>
+      {(task.assignedRole || (task.dependsOn?.length ?? 0) > 0) && (
+        <div className="text-[9px] font-mono text-white/35 mt-1">
+          {task.assignedRole && <>agent {task.assignedRole}</>}
+          {task.assignedRole && task.reviewerRole && " · "}
+          {task.reviewerRole && <>review {task.reviewerRole}</>}
+          {(task.dependsOn?.length ?? 0) > 0 && ` · deps ${task.dependsOn!.length}`}
+        </div>
+      )}
     </button>
   );
 }
@@ -340,6 +349,12 @@ export function AgentCockpit({
                             <li key={s.id} className="text-[10px] text-white/70 flex gap-1.5">
                               <span className="text-white/30 font-mono">{i + 1}.</span>
                               <span className="font-mono text-white/85">{s.tool}</span>
+                              {s.agentId && (
+                                <span className="text-sky-300/70 font-mono">[{s.agentId}]</span>
+                              )}
+                              {typeof s.args?.path === "string" && (
+                                <span className="text-white/35 truncate">{s.args.path}</span>
+                              )}
                               {s.requiresApproval && (
                                 <span className="text-amber-300/70">(approval)</span>
                               )}
@@ -362,10 +377,65 @@ export function AgentCockpit({
         )}
 
         {cockpitTab === "agents" && (
-          <EmptyNote>
-            Agent assignments resolve through FEEX ORCHESTRATOR PRIME and the
-            governed roster in Gate 4. No agents are dispatched by this shell.
-          </EmptyNote>
+          <>
+            {(() => {
+              // Aggregate roster bindings across tasks: agent → steps, paths, task states.
+              const byAgent = new Map<
+                string,
+                { steps: number; paths: Set<string>; tasks: Map<string, string> }
+              >();
+              for (const t of tasks) {
+                for (const s of t.plan.steps) {
+                  if (!s.agentId) continue;
+                  const entry = byAgent.get(s.agentId) ?? {
+                    steps: 0,
+                    paths: new Set<string>(),
+                    tasks: new Map<string, string>(),
+                  };
+                  entry.steps += 1;
+                  entry.tasks.set(t.id, t.status);
+                  if (typeof s.args?.path === "string") entry.paths.add(s.args.path);
+                  byAgent.set(s.agentId, entry);
+                }
+              }
+              if (byAgent.size === 0) {
+                return (
+                  <EmptyNote>
+                    No agent bindings yet — create a task and the roster assigns
+                    each step to a registered FEEX agent by owned path.
+                  </EmptyNote>
+                );
+              }
+              return (
+                <div className="space-y-1.5">
+                  {[...byAgent.entries()]
+                    .sort((a, b) => a[0].localeCompare(b[0]))
+                    .map(([agentId, info]) => (
+                      <div
+                        key={agentId}
+                        className="rounded-[10px] border border-white/10 bg-black/40 p-2"
+                      >
+                        <div className="flex items-center justify-between text-[10px] font-mono">
+                          <span className="text-sky-300/90">{agentId}</span>
+                          <span className="text-white/40">
+                            {info.steps} step{info.steps === 1 ? "" : "s"} ·{" "}
+                            {[...info.tasks.values()].join(", ")}
+                          </span>
+                        </div>
+                        {[...info.paths].slice(0, 4).map((p) => (
+                          <div key={p} className="text-[9px] text-white/35 font-mono truncate mt-0.5">
+                            {p}
+                          </div>
+                        ))}
+                        {info.paths.size > 4 && (
+                          <div className="text-[9px] text-white/30">+{info.paths.size - 4} more</div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              );
+            })()}
+          </>
         )}
 
         {cockpitTab === "activity" && (

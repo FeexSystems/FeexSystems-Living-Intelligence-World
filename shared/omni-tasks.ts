@@ -11,6 +11,7 @@ import { z } from "zod";
 
 export const OMNI_TASK_STATUSES = [
   "PLANNED",
+  "BLOCKED",
   "AWAITING_APPROVAL",
   "RUNNING",
   "PAUSED",
@@ -97,5 +98,8 @@ export const OMNI_TASK_EVENT_TYPES = [
   "task.cancelled",
   "task.retried",
   "task.orphaned",
+  "task.blocked",
+  "task.unblocked",
+  "task.dependency_failed",
 ] as const;
 export type OmniTaskEventType = (typeof OMNI_TASK_EVENT_TYPES)[number];
