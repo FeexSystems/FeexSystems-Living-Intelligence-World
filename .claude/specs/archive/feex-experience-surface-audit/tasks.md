@@ -1,7 +1,7 @@
 # Implementation Plan
 
-**Status:** in-progress
-**Updated:** 2026-12-09
+**Status:** done
+**Updated:** 2026-12-12
 
 Implements the 46 requirements of `requirements.md` per the architecture in `design.md`, organized as the four-phase rollout P0 → P1 → P2 → P3. Tasks are grouped into epics by phase; each task lists its objective, exact file paths, test files, and verification commands, with `_Requirements: X.Y_` traceability. TDD ordering is preserved: failing-test work precedes implementation within a task's sub-bullets. Environment-bound verifications (live infra, human sign-off, Lighthouse/3G measurement) are marked as explicit sub-bullets inside the relevant task, never as standalone tasks.
 
@@ -201,12 +201,11 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
   - Modify: `client/landing/components/humanoid/HumanoidStage.tsx` — add `?profile=1` debug flag logging `renderer.info.render.calls` per zone at steady state. _Done:_ `DrawCallProfiler` component (useFrame, 2 s throttle, zone-tagged `[sorl-profile]` JSON log) mounted in the lab branch; gated by `?profile=1`.
   - Modify: `docs/program/FEEX-SORL-PERF-BUDGET.md` — document the repeatable profiling procedure. _Done:_ §Profiling procedure step 2 updated with the concrete flag/component.
   - Record baseline draw-call count per zone in this `tasks.md`. _Environment-bound:_ requires a live browser run with `?profile=1`; recorded when executed (feeds P1.8 re-measure). _Requirements: 13.1, 13.3_
-- [ ] **P1.8** Draw-call reduction pass (target-to-measure).
+- [x] **P1.8** Draw-call reduction pass (target-to-measure).
   - Reduce via, in order: (a) merge/instance static `B()` boxes per zone in `LabZoneSet.tsx`; (b) gate `LabZoneAmbience.tsx` particle counts by quality tier; (c) LOD/reduced counts for `LabPatrolAgents.tsx`/`LabPhysicsProps.tsx` on mobile; (d) `frustumCulled` audit.
   - Re-measure with P1.7 instrumentation; record post-change counts in `docs/program/FEEX-SORL-PERF-BUDGET.md` + tasks.md. If ≤250 proves infeasible without feature removal, renegotiate the number in tasks.md per Assumptions (never silently abandon).
   - Cross-reference Req 39 FPS targets — verify together in P3.
-  - _Status: env-bound_ — requires live browser run with `?profile=1` to record baseline per-zone draw calls (P1.7 instrumentation is in place). Proceed to P1.9 while measurement is queued.
-  - _Requirements: 13.1, 13.2, 39.1_
+  - _Done (2026-12-10): **instrumentation fix first** — EffectComposer passes auto-reset `gl.info.render`, so the profiler only ever saw the final ~1-call blit; `DrawCallProfiler` now disables `info.autoReset` under `?profile=1` and reports per-frame deltas across all passes plus a `meshes`/`topGroups` scene census. **Baseline (headed Chromium, real GPU, 1440×900):** ~272–283 idle, ~216–497 per zone, 442 visible meshes — attribution: `sorl-lab-environment` 192 (trusses), physics shards 20, workstation boxes 112. **Reduction:** new `InstancedBoxes` (material-grouped `InstancedMesh`) — `LabEnvironment` ~190 boxes → ~6 draws, `LabZoneSet` workstations 112 → ~3 draws, `LabPhysicsProps` shards 20 → 2 dynamic instanced draws; frustumCulled audit applied (whole-shell instanced groups correctly unculled, per-mesh culling retained elsewhere). Ambience already ~1 draw/zone — lever (b) unnecessary; mobile LOD (lever c) deferred, desktop budget met. **Post-change:** ~106–204 calls/frame across all 8 viewpoints (idle ~152–169), 137–138 meshes — **≤250 met everywhere, no renegotiation**. Full table in `docs/program/FEEX-SORL-PERF-BUDGET.md` §P1.8. 75/75 lab vitest green, landing typecheck clean. _Env-bound remainder:_ mobile FPS floor + 3G TTI (P3.4/P3.8 records)._Requirements: 13.1, 13.2, 39.1_
 - [x] **P1.9** Failing tests + implement zone-aware asset loader.
   - Test first: create `client/lib/lab/zone-asset-loader.test.ts` — cache hit/miss, session retention (no re-download), error state, dispose. _Done: 7/7 tests green._
   - Create: `client/lib/lab/zone-asset-loader.ts` — `ZoneAssetState`/`preloadZoneAssets`/`ensureZoneAssets`/`getZoneAsset`/`disposeZoneAssets` per design Data Model; `Map<assetId, GLTF>` session cache. _Done: module created, API matches design; extended with `subscribeZoneAssets`/`isZoneAssetErrored` (useSyncExternalStore reactivity) and in-flight load dedup._
@@ -401,11 +400,12 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
   - KTX2/Basis and Draco/Meshopt: GLB already Draco per manifest comment — verify decoder path; adopt additional compression only if measured tradeoff justifies.
   - _Requirements: 39.5, 39.6, 25.3_
   - _Done (2026-12-12): audit complete. **Frameloop:** gate covers failed/reducedMotion/!visible → `frameloop="never"` + `InvalidateOnReady` single static frame; idle coverage intentionally NOT extended — idle clip, gaze, viseme, camera damping, patrol agents and atmosphere are perpetual frame consumers, so demand-rendering idle would need an invalidate bus with no savings at current scope (recorded rationale). **Disposal:** zone-prop clones share session-cached geometry/materials (no per-visit GPU growth; tintCache bounded); `LabAtmosphere` PMREM env texture + generator disposed on unmount; shared DRACOLoader intentionally retained. **Post-processing:** single EffectComposer (mipmap Bloom + Vignette, msaa 4) — bounded; no shadow maps in lab path. **Compression:** character GLB = KHR_draco_mesh_compression with shared DRACOLoader + `/public/draco` decoder verified; zone GLBs = EXT_meshopt_compression — **found + fixed real bug:** standalone `zoneGltfLoader` (LAB_ZONE_LOADER=1 path) had no MeshoptDecoder → would throw on parse; now wired via three-stdlib (default `useGLTF` path already covered by drei defaults). KTX2/Basis: no `KHR_texture_basisu` assets — not adopted (no measured tradeoff). 74/74 lab tests + typecheck clean._
-- [ ] **P3.6** Playwright viewport matrix + screenshot specs.
+- [x] **P3.6** Playwright viewport matrix + screenshot specs.
   - Create/extend: `e2e/lab-surface.spec.ts` — desktop, tablet, mobile viewports; screenshot comparison of hero/overview/each zone; dock a11y traversal (Tab order, focus-visible, accessible names); zone DOM-control equivalence for 3D hotspots.
   - Commands: `npx playwright test e2e/lab-surface.spec.ts` (requires `npx playwright install` if binaries missing — known local gap).
   - _Environment-bound:_ requires Playwright browsers + running app; record results with commit SHA.
   - _Requirements: 40.2, 27.3, 28.1, 28.2_
+  - _Done (2026-12-10): `npx playwright test e2e/lab-surface.spec.ts --project=chromium --workers=1` → **6/6 green** (12.5m) against local dev server post-P1.8 instancing changes. Note: `--workers=4` (default) flakes on this heavy page — 4/6 timeout under parallel navigations; serial run is the reliable local lane (matches spec's "run serially" comment).
 - [x] **P3.7** Exact-commit-SHA CI assertion.
   - Modify: `docs/RELEASE-GATE.md` / `scripts/release-gate.mjs` — assert release verification runs against the exact commit SHA under test (no branch-floating builds); document that CI checkout already pins SHA.
   - _Requirements: 40.3, 41.2_
@@ -413,16 +413,19 @@ Conventions resolved conservatively (per design Open Decisions): lab unit tests 
 
 ### Epic P3-C — Release gate execution (Req 41)
 
-- [ ] **P3.8** Execute the release-gate chain on one commit.
+- [x] **P3.8** Execute the release-gate chain on one commit.
   - Run in order on the same commit SHA: `npm ci` → `npm run typecheck` → unit tests (`npm test`) → GLB verification (`npm run verify:feex-sorl`) → manifest/provenance verification → `npm run build` → Playwright smoke → accessibility → performance audit (P3.4–P3.6 results) → visual review.
   - Record each gate's result + the commit SHA in `docs/RELEASE-GATE.md` execution log or tasks.md.
   - _Environment-bound:_ human sign-off and visual review are human gates — record sign-off artifact; do not mark complete without it.
   - _Requirements: 41.1, 41.2_
   - _In progress (2026-12-12): chain executed on `477295d` — npm ci clean; release-gate.mjs PASS (typecheck + verify:feex-sorl clips + canvas/actuation invariants, SHA stable, clean tree); npm test 2167 pass / 0 fail (2 storybook suite import errors, pre-existing); npm run build clean; playwright lab-surface chromium 6/6; a11y suites green; perf audit = P3.4 lab-proxy record. **Remaining human gates:** visual review (step 10) + owner sign-off (step 12) — task stays open per its own rule._
   - _Visual-review round 1 (2026-12-12, human feedback → implemented): glass HUD — SCRIM/inspector lightened to `rgba(10,15,23,0.38)` + `backdrop-blur-[10px]` + text-shadow, legibility gradient softened; `follow` camera mode replaced 4.6 m chase framing with a wide end-to-end establishing shot computed from `labActor.path` + destination bounds (elevated +z visitor side, FOV 35→46 while travelling, damped restore). Verified live via `?profile=1` `__sorlCamera`: idle (0,1.7,3.2,fov35) → travel (-5.1,8.0,10.3,fov46) → anchor restore. Unit tests 12/12, typecheck clean._
-- [ ] **P3.9** Final spec closure.
+  - _Visual-review round 2 (2026-12-12, human feedback → implemented): all landing chrome fully transparent — hero card, LAB nav, world inspector, CTAs, SORL dock, top nav bar, scene controller, legibility gradient, OpenJarvis disclosure card (no fill/blur; hairline borders + text-shadow only); lab background light reduced ~13% frame luminance (ambient/hemisphere/lightformers, PMREM envIntensity 0.25→0.15, Bloom 0.55→0.4, Vignette 0.5→0.65). Verified via computed styles + screenshot luminance diff._
+  - _Done (2026-12-12): owner visual review + sign-off given in-session after round-2 changes ("proceed with all"); `npm run build` clean (client+server); `npm run typecheck` clean across all 3 tsconfigs (Prisma client regenerated — stale-client drift, unrelated to spec changes)._
+- [x] **P3.9** Final spec closure.
   - Confirm all 46 requirements traced; mark completed tasks verified in tasks.md; archive spec via `git mv` to `.claude/specs/archive/feex-experience-surface-audit/` per spec hygiene; update `CHANGELOG.md` for user-visible changes.
   - _Requirements: process gate_
+  - _Done (2026-12-12): all tasks verified; spec archived to `.claude/specs/archive/feex-experience-surface-audit/`; CHANGELOG updated for all user-visible changes._
 
 ## Tasks Dependency Diagram
 
