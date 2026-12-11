@@ -12,6 +12,7 @@ import {
   XCircle,
   CheckCircle2,
   Square,
+  GitPullRequest,
 } from "lucide-react";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import { useOmniWorkspaceStore, type CockpitTab } from "./workspaceStore";
@@ -90,7 +91,7 @@ function TaskRow({
 function TaskActionButtons({ task }: { task: OmniTaskRecord }) {
   const runTaskAction = useOmniWorkspaceStore((s) => s.runTaskAction);
   const [busy, setBusy] = useState(false);
-  const act = (action: "approve" | "reject" | "accept" | "cancel" | "retry") => {
+  const act = (action: "approve" | "reject" | "accept" | "cancel" | "retry" | "publish") => {
     setBusy(true);
     void runTaskAction(task.id, action).finally(() => setBusy(false));
   };
@@ -133,6 +134,26 @@ function TaskActionButtons({ task }: { task: OmniTaskRecord }) {
         >
           <Play size={9} /> Retry
         </button>
+      )}
+      {task.status === "ACCEPTED" && !task.publishResult && (
+        <button
+          disabled={busy}
+          onClick={() => act("publish")}
+          className={`${btn} text-amber-300 border-amber-400/30 hover:bg-amber-400/10`}
+          title="Create a scoped branch + pull request (never merges)"
+        >
+          <GitPullRequest size={9} /> Publish PR
+        </button>
+      )}
+      {task.publishResult?.prUrl && (
+        <a
+          href={task.publishResult.prUrl}
+          target="_blank"
+          rel="noreferrer"
+          className={`${btn} text-sky-300 border-sky-400/30 hover:bg-sky-400/10 no-underline`}
+        >
+          <GitPullRequest size={9} /> PR #{task.publishResult.prNumber}
+        </a>
       )}
       {!["ACCEPTED", "REJECTED", "FAILED", "CANCELLED"].includes(task.status) && (
         <button
@@ -605,8 +626,8 @@ export function AgentCockpit({
                             )}
                             <span
                               className={`text-[8px] font-mono uppercase rounded px-1 border ${t.implemented === false
-                                  ? "text-white/35 border-white/15"
-                                  : "text-emerald-300/80 border-emerald-300/25"
+                                ? "text-white/35 border-white/15"
+                                : "text-emerald-300/80 border-emerald-300/25"
                                 }`}
                             >
                               {t.implemented === false ? "catalog" : "live"}

@@ -72,6 +72,17 @@ export interface OmniTaskRecord {
   dependsOn?: string[];
   contextBundle?: unknown;
   error?: string;
+  publishResult?: {
+    repoFullName: string;
+    baseSha: string;
+    baseBranch: string;
+    branch: string;
+    commitSha: string;
+    prNumber: number;
+    prUrl: string;
+    fileCount: number;
+    publishedAt: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
   startedAt?: string;
@@ -203,4 +214,6 @@ export const omniTaskApi = {
   cancelTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/cancel`, {})),
 
   retryTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/retry`, {})),
+
+  publishTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/publish`, {})),
 };

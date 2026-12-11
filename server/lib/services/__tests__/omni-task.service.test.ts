@@ -741,3 +741,136 @@ describe("omniTaskService project policy roster/skills/env (G6.2)", () => {
     ).rejects.toMatchObject({ code: "INVALID_POLICY" });
   });
 });
+
+describe("omniTaskService.publishTask (G6.5)", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGenerateObject.mockResolvedValue(null);
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await prismaMock.omniWorkspaceEvent.deleteMany({});
+    await prismaMock.omniPatchArtifact.deleteMany({});
+    await prismaMock.omniTask.deleteMany({});
+    await prismaMock.omniProjectPolicy.deleteMany({});
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+    await prismaMock.worldModelProject.deleteMany({});
+  });
+
+  async function acceptedTaskWithFile() {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.write_file",
+          args: { path: "publish/me.txt", content: "publish me" },
+        },
+      ]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "write publishable file",
+    });
+    await omniTaskService.approveTask(task.id, USER_A);
+    await omniTaskService.acceptTask(task.id, USER_A);
+    return { ws, task };
+  }
+
+  function mockGitHub() {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        const u = String(url);
+        const json = (body: unknown, status = 200) =>
+          Promise.resolve(
+            new Response(JSON.stringify(body), {
+              status,
+              headers: { "content-type": "application/json" },
+            })
+          );
+        if (u.endsWith("/repos/FeexSystems/FeexSystems-Living-Intelligence-World")) {
+          return json({ default_branch: "main" });
+        }
+        if (u.includes("/git/commits/")) return json({ tree: { sha: "basetree" } });
+        if (u.endsWith("/git/blobs")) return json({ sha: "blob1" });
+        if (u.endsWith("/git/trees")) return json({ sha: "newtree" });
+        if (u.endsWith("/git/commits")) return json({ sha: "newcommit" });
+        if (u.endsWith("/git/refs")) return json({ ref: "refs/heads/x", sha: "newcommit" }, 201);
+        if (u.endsWith("/pulls")) {
+          return json({ number: 42, html_url: "https://github.com/o/r/pull/42" }, 201);
+        }
+        return json({ message: "unstubbed" }, 404);
+      })
+    );
+    return calls;
+  }
+
+  it("rejects publish for non-accepted tasks and non-owners", async () => {
+    const ws = await makeWorkspace();
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "not accepted yet",
+    });
+    await expect(omniTaskService.publishTask(task.id, USER_A)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+    });
+    await expect(omniTaskService.publishTask(task.id, USER_B)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("fails closed when GITHUB_TOKEN is not configured", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "");
+    const { task } = await acceptedTaskWithFile();
+    await expect(omniTaskService.publishTask(task.id, USER_A)).rejects.toMatchObject({
+      code: "PROVIDER_UNAVAILABLE",
+    });
+  });
+
+  it("creates a scoped branch + PR and is idempotent", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    const calls = mockGitHub();
+    const { task } = await acceptedTaskWithFile();
+
+    const published = await omniTaskService.publishTask(task.id, USER_A);
+    const result = published.publishResult as {
+      branch: string;
+      prUrl: string;
+      prNumber: number;
+      fileCount: number;
+    };
+    expect(result.prUrl).toBe("https://github.com/o/r/pull/42");
+    expect(result.prNumber).toBe(42);
+    expect(result.fileCount).toBe(1);
+    expect(result.branch).toMatch(/^omni\/task-/);
+
+    // Git Data API sequence: repo → base commit → blob → tree → commit → ref → PR.
+    expect(calls.some((c) => c.includes("/git/blobs"))).toBe(true);
+    expect(calls.some((c) => c.endsWith("/pulls"))).toBe(true);
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    expect(events.map((e) => e.type)).toContain("task.published");
+
+    // Second call returns the stored result without new API calls.
+    const before = calls.length;
+    const again = await omniTaskService.publishTask(task.id, USER_A);
+    expect((again.publishResult as { prUrl: string }).prUrl).toBe(result.prUrl);
+    expect(calls.length).toBe(before);
+  });
+
+  it("fails closed when workspace files drifted after acceptance", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    mockGitHub();
+    const { ws, task } = await acceptedTaskWithFile();
+    // Simulate post-acceptance drift on the touched file.
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "publish/me.txt", "tampered");
+    await expect(omniTaskService.publishTask(task.id, USER_A)).rejects.toMatchObject({
+      code: "PUBLISH_CONFLICT",
+    });
+  });
+});

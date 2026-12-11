@@ -1847,6 +1847,7 @@ model OmniTask {
   dependsOn      Json      @default("[]")
   idempotencyKey String?   @unique @map("idempotency_key")
   error          String?   @db.Text
+  publishResult  Json?     @map("publish_result")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   startedAt      DateTime? @map("started_at")

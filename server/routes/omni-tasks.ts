@@ -76,6 +76,10 @@ function errorStatus(err: TaskError | WorkspaceError): number {
       return 503;
     case "BUDGET_EXCEEDED":
       return 429;
+    case "PUBLISH_CONFLICT":
+      return 409;
+    case "PUBLISH_FAILED":
+      return 502;
     default:
       return 400;
   }
@@ -231,7 +235,7 @@ router.get("/:id/stream", async (req: Request, res: Response) => {
   await poll(); // immediate replay of persisted backlog
 });
 
-for (const action of ["approve", "reject", "accept", "cancel", "retry"] as const) {
+for (const action of ["approve", "reject", "accept", "cancel", "retry", "publish"] as const) {
   router.post(`/:id/${action}`, taskRateLimiter, async (req: Request, res: Response) => {
     try {
       const fn =
@@ -243,7 +247,9 @@ for (const action of ["approve", "reject", "accept", "cancel", "retry"] as const
               ? omniTaskService.acceptTask
               : action === "retry"
                 ? omniTaskService.retryTask
-                : omniTaskService.cancelTask;
+                : action === "publish"
+                  ? omniTaskService.publishTask
+                  : omniTaskService.cancelTask;
       const task = await fn(req.params.id!, req.user!.id);
       res.json({ success: true, task });
     } catch (err) {
