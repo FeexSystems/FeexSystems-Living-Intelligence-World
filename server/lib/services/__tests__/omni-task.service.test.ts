@@ -113,6 +113,18 @@ describe("omniTaskService", () => {
     expect(task.planSource).toBe("heuristic");
   });
 
+  it("falls back to heuristic when the model provider is unavailable", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockRejectedValue(new Error("provider outage"));
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "inspect the repo",
+    });
+    expect(task.planSource).toBe("heuristic");
+    expect(task.status).toBe("PLANNED");
+  });
+
   it("is idempotent on idempotencyKey", async () => {
     const ws = await makeWorkspace();
     const input = {
