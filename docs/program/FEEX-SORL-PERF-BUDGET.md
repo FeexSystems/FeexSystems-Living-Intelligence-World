@@ -136,3 +136,29 @@ chords/hangers/diagonals), `sorl-physics-props` 20, each `sorl-zone-*` 16
 **Result: ≤250 draw-call budget met in every measured viewpoint (~55–60%
 reduction vs baseline peak).** No renegotiation required. Still env-bound:
 mid-range mobile FPS floor, 3G TTI delta, and per-device draw calls.
+
+## Measured results — throttled-3G TTI pass (2026-12-12, commit `9fbe414`+)
+
+Environment: local `npm run dev` (Vite+Express :8080), **headed-equivalent
+headless Chromium via Playwright**, viewport 1440×900, cold cache.
+Throttle: CDP `Network.emulateNetworkConditions` — **400 kbps down/up,
+400 ms RTT** (spec's Slow-3G method). TTI proxy = first sustained-quiet
+point after FCP (no longtask >50 ms for 500 ms, past `loadEventEnd`).
+
+| Metric | Measured |
+| --- | --- |
+| DOMContentLoaded | ~591.7 s |
+| `load` event | ~591.7 s |
+| FCP / LCP | ~592.6 s |
+| TTI proxy (sustained quiet) | ~611.5 s |
+| Long tasks | 27 tasks, ~21.4 s total main-thread blocking |
+| Wall time | ~613 s (~10.2 min) |
+
+**Interpretation:** absolute numbers only — a before/after delta vs the
+pre-P1.5 baseline SHA was not reconstructable post-hoc. Caveats: measured
+against the **dev server** (unbundled/unminified modules, no compression),
+so production-build transfer sizes will be substantially smaller; real
+Slow-3G devices also apply CPU throttling not emulated here. The dominant
+cost is the eager asset fan-out already filed as a P3.4 follow-up
+(14 MB character GLB + ~7 MB zone GLBs ≈ 420 s of transfer alone at
+50 KB/s). Still env-bound: real-device 3G run, mid-range mobile FPS floor.
