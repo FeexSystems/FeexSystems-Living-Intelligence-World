@@ -16,7 +16,7 @@
  *    workspace-wide run_profile steps conflict (G4).
  */
 
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { prisma } from "../database";
 import { writeAuditLog } from "./audit-log.service";
 import { omniWorkspaceService } from "./omni-workspace.service";
@@ -443,6 +443,7 @@ async function executePlan(
   const ctx: ToolContext = { task: running, userId };
   try {
     for (const step of plan.steps) {
+      await renewTaskLease(running.id, running.leaseOwner);
       await appendEvent({
         workspaceId,
         taskId: running.id,
@@ -475,6 +476,8 @@ async function executePlan(
         status: "FAILED",
         error: err instanceof Error ? err.message.slice(0, 500) : "task failed",
         finishedAt: new Date(),
+        leaseOwner: null,
+        leaseExpiresAt: null,
       },
     });
     await appendEvent({
@@ -490,7 +493,12 @@ async function executePlan(
 
   const review = await prisma.omniTask.update({
     where: { id: running.id },
-    data: { status: "REVIEW", finishedAt: new Date() },
+    data: {
+      status: "REVIEW",
+      finishedAt: new Date(),
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    },
   });
   await appendEvent({
     workspaceId,
@@ -565,6 +573,43 @@ async function assertCanStart(task: OmniTask, plan: OmniTaskPlan, userId: string
       );
     }
   }
+}
+
+/**
+ * G4.4: execution lease. The claim is atomic — only one approver/retry can
+ * move a task into RUNNING, and a stale lease (crashed executor) can be
+ * re-claimed. Renewed per step inside executePlan.
+ */
+const TASK_LEASE_MS = 15 * 60 * 1000;
+
+async function claimTaskLease(
+  taskId: string,
+  allowedFrom: string[],
+  leaseOwner: string
+): Promise<boolean> {
+  const now = new Date();
+  const claimed = await prisma.omniTask.updateMany({
+    where: {
+      id: taskId,
+      status: { in: allowedFrom },
+      OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }],
+    },
+    data: {
+      leaseOwner,
+      leaseExpiresAt: new Date(now.getTime() + TASK_LEASE_MS),
+    },
+  });
+  return claimed.count === 1;
+}
+
+async function renewTaskLease(taskId: string, leaseOwner: string | null): Promise<void> {
+  if (!leaseOwner) return;
+  await prisma.omniTask
+    .updateMany({
+      where: { id: taskId, leaseOwner },
+      data: { leaseExpiresAt: new Date(Date.now() + TASK_LEASE_MS) },
+    })
+    .catch(() => undefined);
 }
 
 /**
@@ -851,6 +896,10 @@ export const omniTaskService = {
 
     const plan = OmniTaskPlanSchema.parse(task.plan);
     await assertCanStart(task, plan, userId);
+    const leaseOwner = `task-${randomUUID()}`;
+    if (!(await claimTaskLease(task.id, ["AWAITING_APPROVAL", "PLANNED"], leaseOwner))) {
+      throw new TaskError("task is already claimed by another executor", "INVALID_TRANSITION");
+    }
     const running = await prisma.omniTask.update({
       where: { id: task.id },
       data: { status: "RUNNING", startedAt: new Date() },
@@ -890,6 +939,10 @@ export const omniTaskService = {
 
     const plan = OmniTaskPlanSchema.parse(task.plan);
     await assertCanStart(task, plan, userId);
+    const leaseOwner = `task-${randomUUID()}`;
+    if (!(await claimTaskLease(task.id, ["FAILED", "CANCELLED"], leaseOwner))) {
+      throw new TaskError("task is already claimed by another executor", "INVALID_TRANSITION");
+    }
     const running = await prisma.omniTask.update({
       where: { id: task.id },
       data: { status: "RUNNING", startedAt: new Date(), finishedAt: null, error: null },
@@ -909,9 +962,18 @@ export const omniTaskService = {
    * reconciliation pattern as e2bJobService. Called on task reads/submits.
    */
   async reconcileOrphanedTasks(): Promise<number> {
-    const cutoff = new Date(Date.now() - 10 * 60 * 1000);
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - 10 * 60 * 1000);
     const stale = await prisma.omniTask.findMany({
-      where: { status: "RUNNING", updatedAt: { lt: cutoff } },
+      where: {
+        status: "RUNNING",
+        OR: [
+          // G4.4: lease expired — the executor that held it is presumed dead.
+          { leaseExpiresAt: { lt: now } },
+          // Legacy rows without a lease fall back to the updatedAt cutoff.
+          { leaseExpiresAt: null, updatedAt: { lt: cutoff } },
+        ],
+      },
       select: { id: true, workspaceId: true },
     });
     for (const { id, workspaceId } of stale) {
@@ -921,6 +983,8 @@ export const omniTaskService = {
           status: "FAILED",
           error: "orphaned: executor lost before completion",
           finishedAt: new Date(),
+          leaseOwner: null,
+          leaseExpiresAt: null,
         },
       });
       await appendEvent({
@@ -985,7 +1049,7 @@ export const omniTaskService = {
     }
     const updated = await prisma.omniTask.update({
       where: { id: task.id },
-      data: { status: "CANCELLED", finishedAt: new Date() },
+      data: { status: "CANCELLED", finishedAt: new Date(), leaseOwner: null, leaseExpiresAt: null },
     });
     await appendEvent({
       workspaceId: task.workspaceId,

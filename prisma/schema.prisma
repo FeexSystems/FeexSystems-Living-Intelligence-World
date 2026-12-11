@@ -1767,11 +1767,14 @@ model ExecutionJob {
   createdAt      DateTime  @default(now()) @map("created_at")
   startedAt      DateTime? @map("started_at")
   finishedAt     DateTime? @map("finished_at")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@index([status])
+  @@index([status, leaseExpiresAt])
   @@map("execution_jobs")
 }
 
@@ -1852,6 +1855,8 @@ model OmniTask {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   startedAt      DateTime? @map("started_at")
   finishedAt     DateTime? @map("finished_at")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
 
   workspace OmniWorkspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   events    OmniWorkspaceEvent[]

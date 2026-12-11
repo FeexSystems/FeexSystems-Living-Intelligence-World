@@ -16,7 +16,7 @@
  *  - Every sandbox is killed in `finally`; a leaked sandbox is a cost leak.
  */
 
-import { Sandbox, CommandExitError, TimeoutError } from "e2b";
+import { Sandbox, CommandExitError, TimeoutError, type SandboxOpts } from "e2b";
 import { createHash, randomUUID } from "crypto";
 import { z } from "zod";
 
@@ -169,6 +169,10 @@ export type SandboxFactory = (opts: {
   apiKey: string;
   timeoutMs: number;
   metadata: Record<string, string>;
+  /** G2.7 egress posture — undefined leaves the provider default. */
+  allowInternetAccess?: boolean;
+  /** G2.7 domain allowlist — passed through as network.allowOut. */
+  allowOut?: string[];
 }) => Promise<E2BSandboxLike>;
 
 const defaultSandboxFactory: SandboxFactory = async (opts) => {
@@ -176,7 +180,13 @@ const defaultSandboxFactory: SandboxFactory = async (opts) => {
     apiKey: opts.apiKey,
     timeoutMs: opts.timeoutMs,
     metadata: opts.metadata,
-  });
+    ...(opts.allowInternetAccess === undefined
+      ? {}
+      : { allowInternetAccess: opts.allowInternetAccess }),
+    ...(opts.allowOut && opts.allowOut.length > 0
+      ? { network: { allowOut: opts.allowOut } }
+      : {}),
+  } as SandboxOpts);
   return sandbox as unknown as E2BSandboxLike;
 };
 
@@ -214,6 +224,10 @@ export class E2BExecutionService {
     opts?: {
       params?: Record<string, string>;
       onSandboxCreated?: (sandbox: E2BSandboxLike) => void;
+      /** G2.7 — resolved egress posture for this run. */
+      allowInternetAccess?: boolean;
+      /** G2.7 — domain allowlist for restricted egress. */
+      allowOut?: string[];
     }
   ): Promise<E2BRunResult> {
     const taskId = randomUUID();
@@ -256,6 +270,10 @@ export class E2BExecutionService {
         apiKey,
         timeoutMs: profile.timeoutMs + SANDBOX_TIMEOUT_BUFFER_MS,
         metadata: { app: "feex-foundry", profile: profile.id, task: taskId },
+        ...(opts?.allowInternetAccess === undefined
+          ? {}
+          : { allowInternetAccess: opts.allowInternetAccess }),
+        ...(opts?.allowOut && opts.allowOut.length > 0 ? { allowOut: opts.allowOut } : {}),
       });
       opts?.onSandboxCreated?.(sandbox);
 

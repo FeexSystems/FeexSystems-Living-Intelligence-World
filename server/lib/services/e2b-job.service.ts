@@ -21,6 +21,8 @@ import {
   parseProfileParams,
   type E2BSandboxLike,
 } from "./e2b-execution.service";
+import { resolveSandboxEgress } from "./omni-egress-policy";
+import { enqueueExecutionJob } from "./omni-execution-queue";
 import type { ExecutionJob } from "@prisma/client";
 
 const ACTIVE_STATUSES = ["QUEUED", "RUNNING"] as const;
@@ -141,22 +143,49 @@ export class E2BJobService {
     }
 
     await audit(job, "e2b.job.submitted");
-    void this.executeJob(job.id).catch(() => undefined);
+    // G2.8: durable Bull queue when Redis is reachable; in-process fallback
+    // keeps the QUEUED row durable either way.
+    const enqueued = await enqueueExecutionJob(job.id);
+    if (!enqueued) void this.executeJob(job.id).catch(() => undefined);
     return job;
   }
 
-  private async executeJob(jobId: string): Promise<void> {
+  /**
+   * Execute a job already claimed under a lease (G2.8). Called by the Bull
+   * processor after processExecutionJob() wins the lease claim.
+   */
+  async executeClaimedJob(jobId: string, leaseOwner: string): Promise<void> {
     const job = await prisma.executionJob.findUnique({ where: { id: jobId } });
-    if (!job || job.status !== "QUEUED") return;
+    if (!job || job.status !== "RUNNING" || job.leaseOwner !== leaseOwner) return;
+    await this.runClaimedJob(job);
+  }
 
-    await prisma.executionJob.update({
-      where: { id: jobId },
-      data: { status: "RUNNING", startedAt: new Date() },
+  /** In-process fallback path (no Redis): claim then run. */
+  private async executeJob(jobId: string): Promise<void> {
+    const claimed = await prisma.executionJob.updateMany({
+      where: { id: jobId, status: "QUEUED" },
+      data: {
+        status: "RUNNING",
+        startedAt: new Date(),
+        leaseOwner: `inline-${jobId}`,
+        leaseExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      },
     });
+    if (claimed.count === 0) return;
+    const job = await prisma.executionJob.findUnique({ where: { id: jobId } });
+    if (!job) return;
+    await this.runClaimedJob(job);
+  }
+
+  private async runClaimedJob(job: ExecutionJob): Promise<void> {
+    const jobId = job.id;
 
     try {
+      const egress = resolveSandboxEgress();
       const result = await e2bExecutionService.runProfile(job.profile, {
         params: (job.params ?? undefined) as Record<string, string> | undefined,
+        allowInternetAccess: egress.allowInternetAccess,
+        allowOut: egress.allowOut,
         onSandboxCreated: (sandbox) => {
           liveSandboxes.set(jobId, sandbox);
           void prisma.executionJob
@@ -181,6 +210,8 @@ export class E2BJobService {
           error: result.error ?? null,
           durationMs: result.durationMs,
           finishedAt: new Date(),
+          leaseOwner: null,
+          leaseExpiresAt: null,
         },
       });
       await audit(updated, cancelled ? "e2b.job.cancelled" : "e2b.job.completed");
@@ -193,6 +224,8 @@ export class E2BJobService {
           status: cancelled ? "CANCELLED" : "PROVIDER_ERROR",
           error: err instanceof Error ? err.message.slice(0, 500) : "execution failed",
           finishedAt: new Date(),
+          leaseOwner: null,
+          leaseExpiresAt: null,
         },
       });
       await audit(updated, cancelled ? "e2b.job.cancelled" : "e2b.job.failed");
@@ -255,10 +288,16 @@ export class E2BJobService {
    * in-process executor that owned them is gone. Mark them FAILED so they
    * don't block the per-user concurrency slot forever.
    */
+  /**
+   * G2.8: stale QUEUED rows are orphaned submissions — fail them so they
+   * don't hold the concurrency slot. RUNNING rows with expired leases are
+   * NOT failed here: the queue's claim path (processExecutionJob) re-claims
+   * them, so a crashed worker's job survives via Bull retry.
+   */
   async reconcileOrphanedJobs(): Promise<number> {
     const cutoff = new Date(Date.now() - 10 * 60 * 1000);
     const stale = await prisma.executionJob.findMany({
-      where: { status: { in: [...ACTIVE_STATUSES] }, createdAt: { lt: cutoff } },
+      where: { status: "QUEUED", createdAt: { lt: cutoff } },
       select: { id: true },
     });
     for (const { id } of stale) {
