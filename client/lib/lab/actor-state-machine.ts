@@ -23,7 +23,16 @@ export type AnimationEvent =
   | { type: "MODE_CHANGED"; mode: ActorMode }
   | { type: "INTENT"; animation: SorlAnimation }
   | { type: "STOP" }
-  | { type: "TICK"; elapsedMs: number };
+  | { type: "TICK"; elapsedMs: number }
+  // P1.13: Semantic events for embodied interaction (Req 30)
+  | { type: "USER_ENGAGED" }
+  | { type: "NAVIGATION_STARTED"; zoneId?: string }
+  | { type: "ARRIVED"; zoneId?: string }
+  | { type: "TASK_STARTED"; taskId?: string }
+  | { type: "TASK_COMPLETED"; taskId?: string }
+  | { type: "SPEECH_STARTED" }
+  | { type: "SPEECH_INTERRUPTED" }
+  | { type: "SPEECH_ENDED" };
 
 export interface AnimationMachineState {
   /** Currently requested semantic animation. */
@@ -165,5 +174,25 @@ export function reduce(
       return reduceStop(state);
     case "TICK":
       return reduceTick(state, event.elapsedMs, undefined, mode);
+    // P1.13: Semantic events map to appropriate animations
+    case "USER_ENGAGED":
+      return reduceIntent(state, "Listen");
+    case "NAVIGATION_STARTED":
+      return reduceIntent(state, "Walk");
+    case "ARRIVED":
+      return reduceIntent(state, "Inspect");
+    case "TASK_STARTED":
+      return reduceIntent(state, "Think");
+    case "TASK_COMPLETED":
+      return reduceIntent(state, "Idle");
+    case "SPEECH_STARTED":
+      return reduceIntent(state, "Talk");
+    case "SPEECH_INTERRUPTED":
+      return reduceIntent(state, "Listen");
+    case "SPEECH_ENDED":
+      // Speech over → return to the current mode's base clip (talking
+      // resolves through the mode channel; the machine itself just
+      // records that the utterance ended).
+      return reduceModeChange(state, mode);
   }
 }

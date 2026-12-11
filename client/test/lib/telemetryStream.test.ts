@@ -261,4 +261,43 @@ describe("subscribeTelemetryStream (transport lifecycle)", () => {
 
     expect(sockets).toHaveLength(1);
   });
+
+  it("retries with 1s-initial exponential backoff capped at 30s, then gives up bounded (Req 22)", () => {
+    vi.useFakeTimers();
+
+    const statuses: TelemetryStreamStatus[] = [];
+    const errors: Error[] = [];
+
+    subscribeTelemetryStream({
+      url: "wss://api.example/telemetry/v1/stream",
+      onStatus: (s) => statuses.push(s),
+      onError: (e) => errors.push(e),
+      onFrame: () => {},
+    });
+
+    expect(sockets).toHaveLength(1);
+
+    // Expected delay before each reconnect socket: 1s initial, doubling,
+    // capped at 30s. For each entry: close the current socket, advance
+    // delay-1ms (no new socket yet), then 1ms (socket appears).
+    const delays = [1000, 2000, 4000, 8000, 16000, 30000, 30000];
+    let index = 0;
+    for (const delay of delays) {
+      const before = sockets.length;
+      sockets[index].onclose?.();
+      vi.advanceTimersByTime(delay - 1);
+      expect(sockets).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(before + 1);
+      index += 1;
+    }
+
+    // The next consecutive failure gives up: 'closed' + exactly one error,
+    // and no further sockets are created — reconnect stays bounded.
+    sockets[index].onclose?.();
+    vi.advanceTimersByTime(31000);
+    expect(statuses).toContain("closed");
+    expect(errors).toHaveLength(1);
+    expect(sockets).toHaveLength(8);
+  });
 });

@@ -1,0 +1,59 @@
+name: Dagger Supply Chain
+
+# Phase 1 supply-chain gate: typecheck + unit tests, production image build
+# with SLSA provenance + SBOM attestations, then ingestion into the World
+# Model Evidence Fabric.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  DAGGER_VERSION: "0.13.4"
+
+jobs:
+  validate-and-attest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Dagger CLI
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
+          dagger version
+
+      - name: Validate (typecheck + unit tests)
+        run: dagger call validate --src=.
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+
+      - name: Build, attest & ingest into World Model
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          ENDPOINT="${{ vars.WORLD_MODEL_EVIDENCE_URL }}"
+          ENDPOINT="${ENDPOINT:-https://feexsystems.codes/api/world-model/evidence/build-attestation}"
+          mkdir -p attestations
+          dagger call build-attest-and-ingest \
+            --src=. \
+            --endpoint="$ENDPOINT" \
+            --repository=${{ github.repository }} \
+            --commit-sha=${{ github.sha }} \
+            --npm-token=env:NPM_TOKEN \
+            --evidence-secret=env:WORLD_MODEL_EVIDENCE_SECRET \
+            | tee attestations/report.json
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          WORLD_MODEL_EVIDENCE_SECRET: ${{ secrets.WORLD_MODEL_EVIDENCE_SECRET }}
+
+      - name: Upload attestation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-attestation-report-${{ github.sha }}
+          path: attestations/report.json
+          if-no-files-found: ignore

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { subscriptionService } from '../lib/services/subscription.service.js';
 
 import { authMiddleware } from '../lib/middleware/auth.middleware.js';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
 import { requireActiveSubscription } from '../lib/middleware/subscription.middleware.js';
 import {
   createSubscriptionRequestSchema,
@@ -41,7 +42,7 @@ router.get('/plans', async (_req, res) => {
  * GET /api/subscriptions/current
  * Get current user's subscription
  */
-router.get('/current', authMiddleware, async (req, res) => {
+router.get('/current', authMiddleware, resolveTenantKey, async (req, res) => {
   try {
     const subscription = await subscriptionService.getUserSubscription(req.user!.id);
 
@@ -65,7 +66,7 @@ router.get('/current', authMiddleware, async (req, res) => {
  * POST /api/subscriptions/create
  * Create a new subscription
  */
-router.post('/create', authMiddleware, async (req, res) => {
+router.post('/create', authMiddleware, resolveTenantKey, async (req, res) => {
   try {
     const validatedData = createSubscriptionRequestSchema.parse(req.body);
 
@@ -131,7 +132,7 @@ router.post('/create', authMiddleware, async (req, res) => {
  * PUT /api/subscriptions/:id/update
  * Update an existing subscription (alternative endpoint for clarity)
  */
-router.put('/:id/update', authMiddleware, requireActiveSubscription, async (req, res) => {
+router.put('/:id/update', authMiddleware, resolveTenantKey, requireActiveSubscription, async (req, res) => {
   // Same logic as PUT /:id but with explicit /update path
   try {
     const subscriptionId = req.params.id;
@@ -199,7 +200,7 @@ router.put('/:id/update', authMiddleware, requireActiveSubscription, async (req,
  * PUT /api/subscriptions/:id
  * Update an existing subscription
  */
-router.put('/:id', authMiddleware, requireActiveSubscription, async (req, res) => {
+router.put('/:id', authMiddleware, resolveTenantKey, requireActiveSubscription, async (req, res) => {
   try {
     const subscriptionId = req.params.id;
     const validatedData = updateSubscriptionRequestSchema.parse(req.body);
@@ -271,7 +272,7 @@ router.put('/:id', authMiddleware, requireActiveSubscription, async (req, res) =
  * DELETE /api/subscriptions/:id/cancel
  * Cancel a subscription (alternative endpoint for clarity)
  */
-router.delete('/:id/cancel', authMiddleware, requireActiveSubscription, async (req, res) => {
+router.delete('/:id/cancel', authMiddleware, resolveTenantKey, requireActiveSubscription, async (req, res) => {
   // Same logic as DELETE /:id but with explicit /cancel path
   try {
     const subscriptionId = req.params.id;
@@ -327,7 +328,7 @@ router.delete('/:id/cancel', authMiddleware, requireActiveSubscription, async (r
  * DELETE /api/subscriptions/:id
  * Cancel a subscription
  */
-router.delete('/:id', authMiddleware, requireActiveSubscription, async (req, res) => {
+router.delete('/:id', authMiddleware, resolveTenantKey, requireActiveSubscription, async (req, res) => {
   try {
     const subscriptionId = req.params.id;
     const { immediate } = cancelSubscriptionRequestSchema.parse(req.query);
@@ -382,7 +383,7 @@ router.delete('/:id', authMiddleware, requireActiveSubscription, async (req, res
  * GET /api/subscriptions/usage
  * Get current usage and limits
  */
-router.get('/usage', authMiddleware, async (req, res) => {
+router.get('/usage', authMiddleware, resolveTenantKey, async (req, res) => {
   try {
     const limits = await subscriptionService.getSubscriptionLimits(req.user!.id);
 
@@ -429,7 +430,7 @@ router.get('/usage', authMiddleware, async (req, res) => {
  * GET /api/subscriptions/:id/details
  * Get detailed subscription information
  */
-router.get('/:id/details', authMiddleware, async (req, res) => {
+router.get('/:id/details', authMiddleware, resolveTenantKey, async (req, res) => {
   try {
     const subscriptionId = req.params.id;
 
@@ -487,7 +488,7 @@ router.get('/:id/details', authMiddleware, async (req, res) => {
  * POST /api/subscriptions/preview-change
  * Preview subscription change without applying it
  */
-router.post('/preview-change', authMiddleware, requireActiveSubscription, async (req, res) => {
+router.post('/preview-change', authMiddleware, resolveTenantKey, requireActiveSubscription, async (req, res) => {
   try {
     const { planId } = updateSubscriptionRequestSchema.parse(req.body);
 

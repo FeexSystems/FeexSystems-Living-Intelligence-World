@@ -3,6 +3,7 @@ import { asyncHandler } from "../lib/utils/async-handler";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
 import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
 import { UserRole } from "@prisma/client";
+import { prisma } from "../lib/database";
 
 const router = Router();
 
@@ -57,7 +58,7 @@ router.get(
 
     const take = Math.min(Math.max(Number(limit ?? 50), 1), 200);
 
-    const projects = await (globalThis as any).prisma.worldModelProject.findMany({
+    const projects = await prisma.worldModelProject.findMany({
       where,
       take,
       orderBy: { lastObservedAt: "desc" },
@@ -87,7 +88,7 @@ router.get(
   "/:robotId",
   hardQueryRateLimiter,
   asyncHandler(async (req: Request, res: Response) => {
-    const project = await (globalThis as any).prisma.worldModelProject.findUnique({
+    const project = await prisma.worldModelProject.findUnique({
       where: { id: req.params.robotId },
       include: {
         evidence: { orderBy: { observedAt: "desc" }, take: 10 },
@@ -109,7 +110,7 @@ router.get(
   "/facets",
   hardQueryRateLimiter,
   asyncHandler(async (_req: Request, res: Response) => {
-    const projects = await (globalThis as any).prisma.worldModelProject.findMany({
+    const projects = await prisma.worldModelProject.findMany({
       where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
       select: {
         worldModality: true,
@@ -188,10 +189,13 @@ router.post(
       metadata,
     } = req.body || {};
 
-    const project = await (globalThis as any).prisma.worldModelProject.upsert({
-      where: { repository: repository || `robotics-${name}` },
+    const repositoryKey = repository || `robotics-${name}`;
+    const project = await prisma.worldModelProject.upsert({
+      where: { repository: repositoryKey },
       create: {
-        repository: repository || `robotics-${name}`,
+        // `id` has no schema default — the repository slug is the stable key.
+        id: repositoryKey,
+        repository: repositoryKey,
         name,
         owner: owner || "feexsystems",
         url: url || "",
@@ -244,7 +248,7 @@ router.post(
       metadata,
     } = req.body || {};
 
-    const project = await (globalThis as any).prisma.worldModelProject.findUnique({
+    const project = await prisma.worldModelProject.findUnique({
       where: { id: req.params.robotId },
     });
 
@@ -252,7 +256,7 @@ router.post(
       return res.status(404).json({ success: false, error: "Robotics world not found" });
     }
 
-    const result = await (globalThis as any).prisma.worldModelProject.update({
+    const result = await prisma.worldModelProject.update({
       where: { id: req.params.robotId },
       data: {
         worldModality,
@@ -263,7 +267,9 @@ router.post(
         worldRole,
         worldOwnerOrg,
         worldLicenses,
-        metadata: metadata ? { ...project.metadata, ...metadata } : project.metadata,
+        metadata: metadata
+          ? { ...(project.metadata as Record<string, unknown>), ...metadata }
+          : (project.metadata as Record<string, unknown>),
       },
     });
 
@@ -276,7 +282,7 @@ router.get(
   "/status",
   hardQueryRateLimiter,
   asyncHandler(async (_req: Request, res: Response) => {
-    const count = await (globalThis as any).prisma.worldModelProject.count({
+    const count = await prisma.worldModelProject.count({
       where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
     });
 

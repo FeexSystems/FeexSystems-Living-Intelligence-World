@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LAB_INITIAL_NODE,
   resolveWaypointPath,
@@ -129,5 +129,11 @@ export function useLabNavigation(options: { reducedMotion?: boolean; actorDriven
     fromRef.current = LAB_INITIAL_NODE;
   }, [clearRaf, reducedMotion]);
 
-  return { state, path, progress, navigate, reset, arrive, actorDriven };
+  // Stable identity between navigations: consumers (HumanoidHeroScene's
+  // memoized `lab` prop) must not see a new object on unrelated re-renders
+  // such as HUD cue ticks.
+  return useMemo(
+    () => ({ state, path, progress, navigate, reset, arrive, actorDriven }),
+    [state, path, progress, navigate, reset, arrive, actorDriven],
+  );
 }

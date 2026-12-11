@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { SCENE_ASSETS } from "../registry/landingAssets";
+import { ACTIVE_SCENE_ASSETS } from "../registry/landingAssets";
 
 /**
  * AssetPreloader
@@ -24,7 +24,7 @@ export function AssetPreloader({ activeIndex = 0, onProgress }: AssetPreloaderPr
   useEffect(() => {
     if (typeof window === "undefined" || typeof Image === "undefined") return;
 
-    const posters = SCENE_ASSETS.slice(activeIndex, activeIndex + 2)
+    const posters = ACTIVE_SCENE_ASSETS.slice(activeIndex, activeIndex + 2)
       .map((scene) => scene.posterSrc)
       .filter((src): src is string => Boolean(src));
     let loaded = 0;

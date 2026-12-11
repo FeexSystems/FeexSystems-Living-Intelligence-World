@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "description": "AutoResearch flywheel declarative search space — runner-owned, immutable to the ratchet (see .githooks/pre-commit ALLOW_SEARCH_SPACE_CHANGE and CODEOWNERS). Every key maps to an // AUTO-MUTABLE anchor in retrieval_config.ts; bounds here are enforced BEFORE any file write.",
+  "strategy_defaults": {
+    "random": {},
+    "grid": {
+      "axes": ["weights.keyword", "weights.vector", "weights.graph", "weights.recency"]
+    }
+  },
+  "parameters": {
+    "weights.keyword": {
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "anchor": "weights_block",
+      "steps": 0.05
+    },
+    "weights.vector": {
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "anchor": "weights_block",
+      "steps": 0.05
+    },
+    "weights.graph": {
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "anchor": "weights_block",
+      "steps": 0.05
+    },
+    "weights.recency": {
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "anchor": "weights_block",
+      "steps": 0.05
+    },
+    "recencyDecayHalfLifeDays": {
+      "kind": "float",
+      "min": 7,
+      "max": 3650,
+      "anchor": "top_level",
+      "steps": 15
+    },
+    "reranker.enabled": {
+      "kind": "bool",
+      "anchor": "reranker_block"
+    },
+    "reranker.vectorBoost": {
+      "kind": "float",
+      "min": 0.5,
+      "max": 2.0,
+      "anchor": "reranker_block",
+      "steps": 0.25
+    },
+    "reranker.provenanceBoost": {
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "anchor": "reranker_block",
+      "steps": 0.1
+    }
+  },
+  "constraints": [
+    {
+      "type": "weight_sum_band",
+      "params": ["weights.keyword", "weights.vector", "weights.graph", "weights.recency"],
+      "min": 0.8,
+      "max": 1.2
+    }
+  ]
+}

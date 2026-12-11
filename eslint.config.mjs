@@ -246,6 +246,9 @@ export default tseslint.config(
       "no-empty": ["warn", { allowEmptyCatch: true }],
       "no-undef": "off",
       "no-unused-vars": "off",
+      // Server logging debt: warn (not error) so the baseline stays green
+      // while the console.* call sites burn down incrementally. P4-5.
+      "no-console": "warn",
     },
   },
   // ---------------------------------------------------------------------------

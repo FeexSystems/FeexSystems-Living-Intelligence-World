@@ -4,6 +4,7 @@ const { UserRole } = pkg;
 type UserRoleType = typeof UserRole[keyof typeof UserRole];
 import { prisma } from '../database';
 import { ActivityLogService } from '../services/activity-log.service';
+import { RateLimitService } from '../redis';
 
 
 // Extend Express Request type to include admin context
@@ -353,102 +354,65 @@ export const auditAdminAction = (action: string, resourceType: string) => {
 };
 
 /**
- * Admin session management middleware
- */
-export const adminSessionMiddleware = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  if (req.adminContext) {
-    // Update last activity
-    req.adminContext.lastActivity = new Date();
-
-    // Check for session timeout (configurable, default 2 hours)
-    const sessionTimeout = parseInt(process.env.ADMIN_SESSION_TIMEOUT || '7200000'); // 2 hours in ms
-    const now = new Date().getTime();
-    const lastActivity = req.adminContext.lastActivity.getTime();
-
-    if (now - lastActivity > sessionTimeout) {
-      res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Admin session expired',
-          code: 'SESSION_EXPIRED',
-          timestamp: new Date().toISOString()
-        }
-      });
-      return;
-    }
-  }
-
-  next();
-};
-
-/**
  * Rate limiting for admin actions
+ *
+ * Backed by the shared Redis RateLimitService so counters are consistent
+ * across instances. The previous in-memory Map reset on every deploy and was
+ * not shared between Cloud Run instances.
  */
+const adminRateLimitService = new RateLimitService();
+
 export const adminRateLimit = (options: {
   windowMs: number;
   maxRequests: number;
   message?: string;
 }) => {
-  const requests = new Map<string, { count: number; resetTime: number }>();
+  const scope = `${options.windowMs}:${options.maxRequests}`;
 
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.user) {
       next();
       return;
     }
 
-    const key = `admin_${req.user.id}_${req.path}`;
-    const now = Date.now();
-now - options.windowMs;
+    const key = `admin:${scope}:${req.user.id}:${req.path}`;
 
-    // Clean up old entries
-    for (const [k, v] of requests.entries()) {
-      if (v.resetTime < now) {
-        requests.delete(k);
-      }
-    }
+    try {
+      const result = await adminRateLimitService.checkRateLimit(
+        key,
+        options.windowMs,
+        options.maxRequests
+      );
 
-    const current = requests.get(key) || { count: 0, resetTime: now + options.windowMs };
-
-    if (current.resetTime < now) {
-      current.count = 0;
-      current.resetTime = now + options.windowMs;
-    }
-
-    current.count++;
-    requests.set(key, current);
-
-    if (current.count > options.maxRequests) {
-      res.status(429).json({
-        success: false,
-        error: {
-          type: 'RATE_LIMIT_ERROR',
-          message: options.message || 'Too many admin requests',
-          code: 'ADMIN_RATE_LIMIT_EXCEEDED',
-          timestamp: new Date().toISOString(),
-          details: {
-            limit: options.maxRequests,
-            windowMs: options.windowMs,
-            resetTime: new Date(current.resetTime).toISOString()
-          }
-        }
+      res.set({
+        'X-Admin-RateLimit-Limit': options.maxRequests.toString(),
+        'X-Admin-RateLimit-Remaining': result.remaining.toString(),
+        'X-Admin-RateLimit-Reset': new Date(result.resetTime).toISOString()
       });
-      return;
+
+      if (!result.allowed) {
+        res.status(429).json({
+          success: false,
+          error: {
+            type: 'RATE_LIMIT_ERROR',
+            message: options.message || 'Too many admin requests',
+            code: 'ADMIN_RATE_LIMIT_EXCEEDED',
+            timestamp: new Date().toISOString(),
+            details: {
+              limit: options.maxRequests,
+              windowMs: options.windowMs,
+              resetTime: new Date(result.resetTime).toISOString()
+            }
+          }
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      console.error('Admin rate limiting error:', error);
+      next();
     }
-
-    // Add rate limit headers
-    res.set({
-      'X-Admin-RateLimit-Limit': options.maxRequests.toString(),
-      'X-Admin-RateLimit-Remaining': (options.maxRequests - current.count).toString(),
-      'X-Admin-RateLimit-Reset': new Date(current.resetTime).toISOString()
-    });
-
-    next();
   };
 };
 
@@ -480,11 +444,13 @@ export const adminSecurityHeaders = (_req: Request, res: Response, next: NextFun
 
 /**
  * Common admin middleware stack
+ *
+ * Admin sessions are bounded by Firebase ID token expiry (~1h) verified in
+ * authMiddleware; there is no separate server-side admin session to expire.
  */
 export const adminMiddlewareStack = [
   adminSecurityHeaders,
-  adminAuthMiddleware,
-  adminSessionMiddleware
+  adminAuthMiddleware
 ];
 
 /**

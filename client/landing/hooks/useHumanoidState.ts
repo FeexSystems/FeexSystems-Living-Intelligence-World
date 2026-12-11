@@ -34,7 +34,11 @@ export interface HumanoidInteraction {
 }
 
 const OBSERVE_MS = 6000;
-const ONE_SHOT_FALLBACK_MS = 4000;
+// Safety net only: the mixer `finished` event (HumanoidModel →
+// onOneShotFinished) is the primary return path, so one-shot clips play to
+// their full length. This timer exists solely for the case where the clip
+// never reports completion (missing clip fallback to Idle, etc.).
+const ONE_SHOT_FALLBACK_MS = 12000;
 
 export function useHumanoidState(
   options: { reducedMotion?: boolean } = {}

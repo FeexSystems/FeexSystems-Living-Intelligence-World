@@ -9,7 +9,7 @@ import {
   HOLOKAI_SCAN_VIDEO_URL,
   NAVIGATOR_VIDEO_URL,
   GALAXY_POSTER_URL,
-} from '../../../src/data/canonicalRegistry';
+} from '@/features/holokai/data/canonicalRegistry';
 
 /**
  * Interface Systems scene — FeexSystems features, services and use cases

@@ -4,7 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeToggleButton } from "@/lib/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { FirebaseAuthProvider } from '@/lib/firebase-auth';
 import { ThemeProvider } from '@/lib/theme';
 import { ProtectedRoute, PublicRoute, GuestOnlyRoute, AdminRoute } from "@/components/ProtectedRoute";
@@ -24,18 +24,20 @@ import { toast } from "sonner";
 // Emitted by NoirWebGLScene (landing) and other globestudio scenes when a
 // world node is clicked. We route to the world detail page.
 function WorldSelectionRouter() {
+  const navigate = useNavigate();
   useEffect(() => {
     const handleWorldSelected = (event: CustomEvent<{ worldId: string }>) => {
       const { worldId: targetId } = event.detail;
       // Route to the detail page — patterns mirror world-models.io's
-      // model-detail pattern (model → related-models surface).
-      const target = `/world/${encodeURIComponent(targetId)}`;
-      window.history.replaceState(null, "", target);
+      // model-detail pattern (model → related-models surface). navigate()
+      // (not history.replaceState) keeps React Router state in sync so the
+      // back button and route guards behave correctly.
+      navigate(`/world/${encodeURIComponent(targetId)}`);
       announcePolite(`World selected: ${targetId}`);
     };
     window.addEventListener("feex:world-selected", handleWorldSelected as EventListener);
     return () => window.removeEventListener("feex:world-selected", handleWorldSelected as EventListener);
-  }, []);
+  }, [navigate]);
 
   return null;
 }

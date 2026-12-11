@@ -8,11 +8,14 @@ import { aiService } from '../lib/services/ai.service';
 import { aiAnalyticsService } from '../lib/services/ai-analytics.service';
 import { cacheService, CacheService } from '../lib/services/cache.service';
 import { aiRequestSchema } from '../lib/validations/ai';
+import { rateLimitMiddleware } from '../lib/middleware/rate-limit.middleware';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = express.Router();
 
 // Apply authentication to all AI routes
 router.use(authMiddleware);
+router.use(resolveTenantKey);
 
 /**
  * GET /api/ai/services
@@ -88,6 +91,7 @@ router.get('/services/:category', async (req, res) => {
  */
 router.post('/request', 
   hardQueryRateLimiter,
+  rateLimitMiddleware({ action: 'ai_request' }),
   async (req, res) => {
     try {
       // Validate request body
@@ -297,7 +301,7 @@ router.get('/stats', async (req, res) => {
  * GET /api/ai/service/:id/test
  * Test AI service availability
  */
-router.get('/service/:id/test', async (req, res) => {
+router.get('/service/:id/test', rateLimitMiddleware({ action: 'ai_request' }), async (req, res) => {
   try {
     const id = param(req, 'id');
 

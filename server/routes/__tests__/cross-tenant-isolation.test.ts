@@ -32,7 +32,10 @@ vi.mock('../../lib/middleware/auth.middleware', () => ({
   },
   authorize: () => (_req: any, _res: any, next: any) => next(),
   optionalAuthenticate: (_req: any, _res: any, next: any) => next(),
-  requireAuth: (_req: any, _res: any, next: any) => next(),
+  requireAuth: (req: any, _res: any, next: any) => {
+    req.user = { id: state.userId, email: `${state.userId}@example.com`, role: 'USER' };
+    next();
+  },
   rateLimit: () => (_req: any, _res: any, next: any) => next(),
   rateLimitConfigs: { general: {}, auth: {}, passwordReset: {}, aiServices: {} },
   validateRequest: () => (_req: any, _res: any, next: any) => next(),
@@ -296,5 +299,114 @@ describe('Operations (/api/operations) cross-tenant isolation', () => {
     const after = await prisma.operationsEnquiry.findUnique({ where: { id: enquiry.id } });
     expect(after?.status).toBe('PENDING_APPROVAL');
     expect(after?.approvedBy).toBeNull();
+  });
+});
+
+// ── Multi-tenancy billing (task 5.1/5.4) ────────────────────────────────────
+
+const CURRENT_PERIOD = new Date().toISOString().slice(0, 7);
+
+async function seedUsageEvent(tenantId: string, resourceClass: string, units: number) {
+  return prisma.platformUsageEvent.create({
+    data: {
+      tenantId,
+      actorId: tenantId,
+      operation: resourceClass,
+      resourceClass,
+      units,
+      measured: true,
+      period: CURRENT_PERIOD,
+    } as any,
+  });
+}
+
+describe('Billing (/api/billing) tenant isolation', () => {
+  it('usage summary aggregates only the caller’s tenant events', async () => {
+    await seedUsageEvent(TENANT_A, 'deployment', 5);
+    await seedUsageEvent(TENANT_B, 'deployment', 9);
+    await seedUsageEvent(TENANT_B, 'security_scan', 3);
+
+    as(TENANT_A);
+    const res = await request(app).get('/api/billing/usage/current').expect(200);
+
+    const quantities = res.body.data.quantities as { resourceClass: string; quantity: number }[];
+    const deployment = quantities.find((q) => q.resourceClass === 'deployment');
+    expect(deployment?.quantity).toBe(5);
+    expect(quantities.find((q) => q.resourceClass === 'security_scan')).toBeUndefined();
+    expect(res.body.data.tenantKey).toBe(TENANT_A);
+  });
+
+  it('usage events list excludes other tenants’ events', async () => {
+    await seedUsageEvent(TENANT_A, 'deployment', 1);
+    await seedUsageEvent(TENANT_B, 'deployment', 1);
+
+    as(TENANT_A);
+    const res = await request(app).get('/api/billing/usage/events').expect(200);
+
+    const events = res.body.data.events as { tenantId: string }[];
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((e) => e.tenantId === TENANT_A)).toBe(true);
+  });
+
+  it('billing events outbox is tenant-scoped', async () => {
+    await prisma.billingEvent.create({
+      data: { tenantKey: TENANT_A, type: 'subscription.created', payload: {}, idempotencyKey: 'k-a' } as any,
+    });
+    await prisma.billingEvent.create({
+      data: { tenantKey: TENANT_B, type: 'subscription.created', payload: {}, idempotencyKey: 'k-b' } as any,
+    });
+
+    as(TENANT_A);
+    const res = await request(app).get('/api/billing/events').expect(200);
+
+    const events = res.body.data.events as { tenantKey: string }[];
+    expect(events).toHaveLength(1);
+    expect(events[0].tenantKey).toBe(TENANT_A);
+  });
+});
+
+describe('Subscription (/api/subscriptions) tenant scoping', () => {
+  it('returns only the caller tenant’s subscription', async () => {
+    const plan = await prisma.plan.create({
+      data: {
+        name: 'Pro', price: 1000, currency: 'usd', interval: 'month',
+        intervalCount: 1, features: {}, isActive: true, sortOrder: 1,
+      } as any,
+    });
+    const periodEnd = new Date(Date.now() + 30 * 864e5);
+    await prisma.subscription.create({
+      data: {
+        userId: TENANT_A, tenantKey: TENANT_A, planId: plan.id,
+        status: 'ACTIVE', currentPeriodStart: new Date(), currentPeriodEnd: periodEnd,
+      } as any,
+    });
+    await prisma.subscription.create({
+      data: {
+        userId: TENANT_B, tenantKey: TENANT_B, planId: plan.id,
+        status: 'ACTIVE', currentPeriodStart: new Date(), currentPeriodEnd: periodEnd,
+      } as any,
+    });
+
+    as(TENANT_A);
+    const res = await request(app).get('/api/subscriptions/current').expect(200);
+
+    expect(res.body.data.subscription?.userId).toBe(TENANT_A);
+  });
+});
+
+describe('Tenant denial semantics (R-SEC-01/03)', () => {
+  it('explicit cross-team X-Team-Id is denied 403 without leaking the key', async () => {
+    // A team owned by B that A is NOT a member of.
+    await prisma.team.create({
+      data: { id: 'team-b-private', name: 'B private', ownerId: TENANT_B, isActive: true } as any,
+    });
+
+    as(TENANT_A);
+    const res = await request(app)
+      .get('/api/billing/summary')
+      .set('X-Team-Id', 'team-b-private');
+
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).not.toContain('team-b-private');
   });
 });

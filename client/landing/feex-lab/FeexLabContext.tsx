@@ -13,7 +13,7 @@ import {
 /**
  * FeexLabProvider — owns the canonical FeexLabState for the landing HUD.
  *
- * `activeStep` is the scroll-derived timeline position (1..12); every change
+ * `activeStep` is the scroll-derived timeline position (1..9); every change
  * dispatches SET_STEP so guided mode keeps the LAB mode in sync with the
  * scene the visitor is looking at. Explicit LAB selections flip the store
  * to freeform until the user resyncs from the top counter.

@@ -7,7 +7,7 @@ import { GlobestudioGlobe, DEFAULT_WORLD_COORDS } from '../../components/Globest
 import { PLANETARY_ECOSYSTEMS } from '../../world-model';
 import { HoverPlayVideo } from '../components/HoverPlayVideo';
 import { useMotionPaused } from '../components/useMotionPaused';
-import { getWorldMedia, GALAXY_POSTER_URL } from '../../../src/data/canonicalRegistry';
+import { getWorldMedia, GALAXY_POSTER_URL } from '@/features/holokai/data/canonicalRegistry';
 
 /**
  * Spatial Galaxy scene — the FeexSystems 3D spatial world projected through

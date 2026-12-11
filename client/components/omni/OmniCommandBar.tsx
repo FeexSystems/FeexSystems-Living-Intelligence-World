@@ -1,6 +1,6 @@
 import { FormEvent, useCallback } from "react";
 import { Terminal, ArrowRight, Loader2, Mic, MicOff } from "lucide-react";
-import { useOmniStore } from "@/stores/omniStore";
+import { useOmniStore } from "@/store/omniStore";
 import { ContextChips } from "./ContextChips";
 import { useSpeechNavigation } from "@/hooks/useSpeechNavigation";
 

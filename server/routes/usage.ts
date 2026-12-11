@@ -2,11 +2,13 @@ import express from 'express';
 import { usageService } from '../lib/services/usage.service.js';
 import { requireAuth } from '../lib/middleware/auth.middleware.js';
 import { trackBandwidthUsage } from '../lib/middleware/rate-limit.middleware.js';
+import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
 
 const router = express.Router();
 
 // Apply authentication and bandwidth tracking to all routes
 router.use(requireAuth);
+router.use(resolveTenantKey);
 router.use(trackBandwidthUsage());
 
 /**

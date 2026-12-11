@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "../database";
+import { publishEvent } from "../world-model/world-model-event-bus";
 
 const ORG = process.env.FEEXSYSTEMS_GITHUB_ORG || "FeexSystems";
 const GITHUB_API = "https://api.github.com";
@@ -188,7 +189,11 @@ export async function syncRepository(repo: GitHubRepo, changedPaths?: string[]) 
   }
 
   await prisma.$executeRawUnsafe(`UPDATE world_model_projects SET last_synced_at=NOW() WHERE id=$1`, projectId);
-  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events (id,project_id,event_type,changed_paths,payload) VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)`, id("event", `${repo.full_name}:${Date.now()}`), projectId, changedPaths?.length ? "incremental_sync" : "initial_sync", JSON.stringify(artifacts), JSON.stringify({ repository: repo.full_name, commit: null }));
+  const syncEventId = id("event", `${repo.full_name}:${Date.now()}`);
+  const syncEventType = changedPaths?.length ? "incremental_sync" : "initial_sync";
+  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events (id,project_id,event_type,changed_paths,payload) VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)`, syncEventId, projectId, syncEventType, JSON.stringify(artifacts), JSON.stringify({ repository: repo.full_name, commit: null }));
+  // Scale-resilience §6.1: publish committed row for SSE fan-out (fire-and-forget).
+  publishEvent({ id: syncEventId, project_id: projectId, event_type: syncEventType, payload: { repository: repo.full_name, commit: null }, occurred_at: new Date().toISOString() });
   return { projectId, repository: repo.full_name, artifacts: artifacts.length, technologies: technologyCandidates(repo, files, aggregate) };
 }
 
@@ -221,6 +226,8 @@ export async function processWebhook(payload: any) {
     )
   );
   const result = await syncRepository(repo, changed.filter((p) => TEXT_EXTENSIONS.test(p)));
-  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events (id,project_id,event_type,commit_sha,changed_paths,payload) VALUES ($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`, id("webhook", `${repo.full_name}:${payload.after || Date.now()}`), result.projectId, payload.after || null, JSON.stringify(changed), JSON.stringify({ action: payload.action, ref: payload.ref }));
+  const webhookEventId = id("webhook", `${repo.full_name}:${payload.after || Date.now()}`);
+  await prisma.$executeRawUnsafe(`INSERT INTO world_model_events (id,project_id,event_type,commit_sha,changed_paths,payload) VALUES ($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`, webhookEventId, result.projectId, payload.after || null, JSON.stringify(changed), JSON.stringify({ action: payload.action, ref: payload.ref }));
+  publishEvent({ id: webhookEventId, project_id: result.projectId, event_type: "github_webhook", commit_sha: payload.after || null, payload: { action: payload.action, ref: payload.ref }, occurred_at: new Date().toISOString() });
   return result;
 }

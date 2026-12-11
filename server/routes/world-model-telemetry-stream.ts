@@ -1,5 +1,13 @@
 import { Router, Request, Response } from "express";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../lib/database";
+import { trackSseConnection } from "../lib/metrics/sse-metrics";
+import {
+  getFanoutStatus,
+  isFanoutEnabled,
+  subscribeTelemetry,
+  type WorldModelEventPayload,
+} from "../lib/world-model/world-model-event-bus";
 
 /**
  * Canonical World Model telemetry stream (SSE).
@@ -10,9 +18,26 @@ import { prisma } from "../lib/database";
  * Contract (aligned with client/components/sovereign/useProductionServerTelemetry.ts):
  *   data: { msg, serverIndex, hexColor, timestamp, simulated: false }
  *
- * Non-blocking by design: every DB failure degrades to a closed stream and the
- * client falls back to its clearly-labeled procedural feed. Never blocks
- * readiness checks or server startup.
+ * Multi-replica fan-out (scale-resilience §6.1, req. 39–46):
+ *  - When REDIS_FANOUT=on, committed rows are ALSO published once to the
+ *    `wm:telemetry` Redis channel by every insert site; this replica
+ *    demuxes them to its local SSE clients through the SAME per-connection
+ *    `sentIds` dedup funnel as the DB poll — exactly-once per
+ *    world_model_events.id per connection (req. 41–42).
+ *  - The DB poll is RETAINED as the canonical backstop: pub/sub is
+ *    fire-and-forget, so during a Redis outage the poll recovers
+ *    unpublished events within one interval and dedup prevents doubles
+ *    (req. 45). While pub/sub is healthy the effective poll interval
+ *    relaxes to 15 s; on pub/sub error it returns to 3 s.
+ *  - Tail-prime semantics unchanged: the most recent rows are emitted once
+ *    on connect; pub/sub frames arriving during prime dedupe by id
+ *    (req. 43). Heartbeats stay per-connection, never published (req. 46).
+ *  - When REDIS_FANOUT is off (default), behavior is identical to the
+ *    original poll-only implementation — no subscriber connection exists.
+ *
+ * Non-blocking by design: every DB failure degrades to a closed stream and
+ * the client falls back to its clearly-labeled procedural feed. Never
+ * blocks readiness checks or server startup.
  */
 const router = Router();
 
@@ -76,9 +101,36 @@ function toTelemetryFrame(row: WorldModelEventRow) {
 }
 
 const POLL_INTERVAL_MS = 3000;
+const FANOUT_POLL_INTERVAL_MS = 15000; // relaxed backstop while pub/sub is healthy (design §10)
 const HEARTBEAT_INTERVAL_MS = 25000;
 const TAIL_LIMIT = 12;
 const MAX_BURST_PER_POLL = 3;
+const MAX_SENT_IDS = 200;
+
+// ── Per-replica SSE client registry (task 2.4) ─────────────────────────────
+// connectionId → emit(row) funnel. Pub/sub messages are demuxed to every
+// local emitter; each emitter owns its sentIds dedup so exactly-once per
+// world_model_events.id holds per connection across poll/pubsub boundary.
+const sseEmitters = new Map<string, (row: WorldModelEventRow) => void>();
+let busSubscribed = false;
+
+function ensureBusSubscription(): void {
+  if (busSubscribed || !isFanoutEnabled()) return;
+  busSubscribed = true;
+  subscribeTelemetry((payload: WorldModelEventPayload) => {
+    // Normalize the pub/sub payload (snake_case row JSON) into the row shape
+    // the frame builder expects. occurred_at arrives as ISO string.
+    const row: WorldModelEventRow = {
+      id: payload.id,
+      project_id: payload.project_id ?? null,
+      event_type: payload.event_type,
+      commit_sha: payload.commit_sha ?? null,
+      payload: payload.payload,
+      occurred_at: payload.occurred_at,
+    };
+    for (const emit of sseEmitters.values()) emit(row);
+  });
+}
 
 router.get("/stream", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/event-stream");
@@ -87,6 +139,10 @@ router.get("/stream", async (req: Request, res: Response) => {
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
 
+  // R21: SSE connection metrics — pure in-memory, never blocks the stream.
+  const sseTracker = trackSseConnection("telemetry");
+
+  const connectionId = randomUUID();
   const sentIds = new Set<string>();
   let closed = false;
 
@@ -99,8 +155,47 @@ router.get("/stream", async (req: Request, res: Response) => {
     }
   };
 
+  // Unified emit funnel (req. 41–42): BOTH the pub/sub path and the DB poll
+  // path pass through here, so a world_model_events.id can never be emitted
+  // twice on this connection regardless of which path saw it first.
+  const emitIfNew = (row: WorldModelEventRow): boolean => {
+    if (closed || sentIds.has(row.id)) return false;
+    sentIds.add(row.id);
+    // Bound memory on long-lived connections: evict the oldest quarter when
+    // over cap (Set preserves insertion order). Poll-path bounding below
+    // additionally re-seeds sentIds from the DB tail.
+    if (sentIds.size > MAX_SENT_IDS) {
+      let evict = Math.floor(MAX_SENT_IDS / 4);
+      for (const id of sentIds) {
+        sentIds.delete(id);
+        if (--evict <= 0) break;
+      }
+    }
+    send(toTelemetryFrame(row));
+    return true;
+  };
+
+  const boundSentIds = (recentIds: Iterable<string>) => {
+    // Bound memory on long-lived connections
+    if (sentIds.size > MAX_SENT_IDS) {
+      const recent = new Set(recentIds);
+      sentIds.clear();
+      recent.forEach((id) => sentIds.add(id));
+    }
+  };
+
+  let lastPollAt = 0;
   const pollOnce = async () => {
     if (closed) return;
+
+    // While pub/sub is healthy the poll is only a backstop — relax it to
+    // 15 s (design §10). On pub/sub error/degradation it returns to 3 s so
+    // unpublished events are recovered quickly (req. 45).
+    const fanoutHealthy = isFanoutEnabled() && getFanoutStatus() === "pubsub";
+    const effectiveInterval = fanoutHealthy ? FANOUT_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+    if (Date.now() - lastPollAt < effectiveInterval) return;
+    lastPollAt = Date.now();
+
     try {
       const rows = (await prisma.$queryRawUnsafe(
         `SELECT id, project_id, event_type, commit_sha, payload, occurred_at
@@ -111,18 +206,11 @@ router.get("/stream", async (req: Request, res: Response) => {
 
       let emitted = 0;
       for (const row of rows) {
-        if (sentIds.has(row.id) || emitted >= MAX_BURST_PER_POLL) continue;
-        sentIds.add(row.id);
-        send(toTelemetryFrame(row));
-        emitted++;
+        if (emitted >= MAX_BURST_PER_POLL) break;
+        if (emitIfNew(row)) emitted++;
       }
 
-      // Bound memory on long-lived connections
-      if (sentIds.size > 200) {
-        const recent = new Set(rows.map((r) => r.id));
-        sentIds.clear();
-        recent.forEach((id) => sentIds.add(id));
-      }
+      boundSentIds(rows.map((r) => r.id));
     } catch (err) {
       // Canonical source unreachable (DB down / tables not provisioned yet):
       // end the stream so the client's resilient procedural fallback takes over.
@@ -135,8 +223,16 @@ router.get("/stream", async (req: Request, res: Response) => {
     }
   };
 
-  // Prime the connection with the most recent real events
+  // Prime the connection with the most recent real events — runs exactly
+  // once BEFORE this connection registers for pub/sub delivery, so primed
+  // ids are already in sentIds when any in-flight pub/sub frame arrives
+  // (req. 43 tail-prime semantics).
   await pollOnce();
+
+  // Register for fan-out delivery (no-op when REDIS_FANOUT=off — the
+  // emitter is still tracked so cleanup stays symmetric).
+  ensureBusSubscription();
+  sseEmitters.set(connectionId, emitIfNew);
 
   const pollTimer = setInterval(pollOnce, POLL_INTERVAL_MS);
   const heartbeatTimer = setInterval(() => {
@@ -148,10 +244,20 @@ router.get("/stream", async (req: Request, res: Response) => {
     }
   }, HEARTBEAT_INTERVAL_MS);
 
-  req.on("close", () => {
+  const cleanup = () => {
     closed = true;
+    sseEmitters.delete(connectionId);
     clearInterval(pollTimer);
     clearInterval(heartbeatTimer);
+  };
+
+  req.on("close", () => {
+    cleanup();
+    sseTracker.onClose("client_close");
+  });
+  res.on("error", () => {
+    cleanup();
+    sseTracker.onError("socket_error");
   });
 });
 

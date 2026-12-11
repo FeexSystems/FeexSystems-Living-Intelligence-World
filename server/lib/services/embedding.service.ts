@@ -8,6 +8,7 @@
 
 import { createHash } from "crypto";
 import { prisma } from "../database";
+import { GPUStackProvider, isGPUStackConfigured } from "../../ai/providers/gpustack";
 
 export type EmbeddingEntityType = "project" | "technology" | "artifact" | "content_asset" | "claim" | "topic" | "campaign";
 
@@ -97,6 +98,23 @@ export async function embedText(text: string): Promise<{ vector: number[]; model
       }
     } catch (e) {
       console.warn("[embeddings] OpenAI embed failed:", e);
+    }
+  }
+
+  // Sovereign self-hosted GPUStack gateway (OpenAI-compatible /v1/embeddings).
+  // Tried after OpenAI and before Gemini so a configured sovereign gateway
+  // keeps retrieval working when cloud keys are absent.
+  const gpustack = GPUStackProvider.fromEnv();
+  if (gpustack) {
+    try {
+      const embedded = await gpustack.embed(input);
+      if (embedded?.vector?.length) {
+        const vector = embedded.vector.slice(0, DEFAULT_DIM);
+        while (vector.length < DEFAULT_DIM) vector.push(0);
+        return { vector, model: embedded.model };
+      }
+    } catch (e) {
+      console.warn("[embeddings] GPUStack embed failed:", e);
     }
   }
 
@@ -271,7 +289,7 @@ export async function reindexWorldModelEmbeddings(): Promise<{
     return { projects: 0, technologies: 0, skipped: true, reason: "pgvector unavailable" };
   }
 
-  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
+  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY && !isGPUStackConfigured()) {
     return { projects: 0, technologies: 0, skipped: true, reason: "no embedding API key" };
   }
 
@@ -337,7 +355,7 @@ export async function incrementalReindexEmbeddings(changedProjectIds?: string[])
     return { projects: 0, technologies: 0, skipped: true, reason: "pgvector unavailable" };
   }
 
-  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
+  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY && !isGPUStackConfigured()) {
     return { projects: 0, technologies: 0, skipped: true, reason: "no embedding API key" };
   }
 

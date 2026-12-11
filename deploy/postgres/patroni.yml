@@ -1,0 +1,111 @@
+# Patroni configuration template — feex-pg scope (scale-resilience §4.1).
+#
+# Rendered into the feex-postgres Nomad job's patroni container. Values in
+# {{ }} are substituted by the Nomad template block (node IP, DCS addr,
+# pgbackrest stanza settings). Postgres 15 + pgvector + pgBackRest image.
+#
+# Replication-safety vs deploy/postgres/postgresql.feex.conf (req. 18):
+#   - All tuning params (shared_buffers, wal_level=replica, max_wal_size,
+#     checkpoint_completion_target, random_page_cost, effective_io_concurrency,
+#     max_connections, log_*) are replication-safe — the standby replays the
+#     same postgresql.conf via Patroni's postgresql.parameters merge.
+#   - archive_mode/archive_command are managed by Patroni callbacks so only
+#     the LEADER archives to the pgBackRest stanza `feex` (req. 19).
+#   - pgvector CREATE EXTENSION replicates via WAL — no standby action.
+#   - No fsync=off-class dev settings exist in postgresql.feex.conf.
+
+scope: feex-pg
+namespace: /feex
+name: feex-pg-node
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: {{ .Env.NOMAD_IP }}:8008
+
+etcd:
+  # DCS choice recorded in deploy/postgres/RUNBOOK-HA.md (task 4.2):
+  # embedded etcd-in-Nomad is the default for self-contained clusters;
+  # point at an existing Consul/etcd if the cluster already runs one.
+  host: {{ .Env.PATRONI_DCS_HOST | default "etcd.service.consul:2379" }}
+
+authentication:
+  replication_username: replicator
+  replication_password: {{ .Env.REPLICATION_PASSWORD }}
+  superuser_username: postgres
+  superuser_password: {{ .Env.POSTGRES_PASSWORD }}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 33554432   # 32 MB ≈ <60 s write lag (req. 22)
+    maximum_lag_on_syncnode: -1
+    synchronous_mode: true              # sync standby → RPO ≈ 0 committed tx
+    synchronous_node_count: 1
+    postgresql:
+      use_pg_rewind: true               # replica rejoin without full rebuild
+      parameters:
+        # Merged with postgresql.feex.conf on top of Patroni defaults.
+        # Patroni enforces replication-safe values; archive_* are managed
+        # via callbacks below, not static parameters.
+        wal_level: replica
+        max_wal_senders: 10
+        max_replication_slots: 10
+        hot_standby: "on"
+        wal_log_hints: "on"              # required for pg_rewind (req. 19/25)
+        archive_mode: "on"
+        archive_command: "pgbackrest --stanza=feex archive-push %p"
+        archive_timeout: 300
+        restore_command: "pgbackrest --stanza=feex archive-get %f %p"
+      pgbackrest:
+        command: /usr/bin/pgbackrest
+        stanza: feex
+        # Only the leader runs archive-push; Patroni keeps archive_command
+        # identical on replicas but pgBackRest check/backup target the
+        # current primary via REST /primary (req. 19).
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+    - auth-host: md5
+    - auth-local: trust
+  pg_hba:
+    - host replication replicator 0.0.0.0/0 md5
+    - host all all 0.0.0.0/0 md5
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: {{ .Env.NOMAD_IP }}:5432
+  data_dir: /nvme/pgdata
+  bin_dir: /usr/lib/postgresql/15/bin
+  authentication:
+    replication_username: replicator
+    replication_password: {{ .Env.REPLICATION_PASSWORD }}
+    superuser_username: postgres
+    superuser_password: {{ .Env.POSTGRES_PASSWORD }}
+  parameters:
+    # Mirrors deploy/postgres/postgresql.feex.conf — replication-safe set.
+    shared_buffers: 8GB
+    effective_cache_size: 24GB
+    work_mem: 32MB
+    maintenance_work_mem: 1GB
+    wal_level: replica
+    max_wal_size: 4GB
+    min_wal_size: 1GB
+    checkpoint_completion_target: 0.9
+    wal_buffers: 16MB
+    random_page_cost: 1.1
+    effective_io_concurrency: 200
+    max_connections: 200
+    log_min_duration_statement: 1000
+    log_checkpoints: on
+    log_connections: on
+    log_disconnections: on
+    log_lock_waits: on
+    log_temp_files: 0
+    # pgvector extension created once on primary; WAL-replicated.
+  use_pg_rewind: true
+  # pgBackRest stanza check runs against the leader only.
+  callbacks:
+    on_start: /etc/patroni/pgbackrest-callback.sh
+    on_role_change: /etc/patroni/pgbackrest-callback.sh

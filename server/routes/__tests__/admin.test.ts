@@ -2,6 +2,8 @@
 import request from 'supertest';
 import { createServer } from '../../index';
 import { PrismaClient, UserRole } from '@prisma/client';
+import { platformAuditService } from '../../lib/services/platform-audit.service';
+import { prismaMock } from '../../test/prisma-mock';
 
 const app = createServer();
 const prisma = new PrismaClient();
@@ -38,6 +40,16 @@ vi.mock('../../lib/middleware/auth.middleware', async (importOriginal) => {
     requireAdmin: (req: any, res: any, next: any) => next()
   };
 });
+
+// Mock platform audit service — controls recordAuditStrict per-test (5.5)
+vi.mock('../../lib/services/platform-audit.service', () => ({
+  platformAuditService: {
+    recordAudit: vi.fn().mockResolvedValue(undefined),
+    recordAuditStrict: vi.fn(),
+    recordUsage: vi.fn().mockResolvedValue(undefined),
+  },
+  PlatformAuditService: vi.fn(),
+}));
 
 // Mock admin service
 vi.mock('../../lib/services/admin.service', () => {
@@ -211,6 +223,75 @@ describe('Admin API', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.permissions).toBeDefined();
       expect(response.body.role).toBeDefined();
+    });
+  });
+
+  describe('GET /api/admin/evidence/:id (5.5 cross-tenant read)', () => {
+    const strictAudit = platformAuditService.recordAuditStrict as unknown as ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      strictAudit.mockReset();
+    });
+
+    it('returns evidence and writes a strict audit record on success', async () => {
+      strictAudit.mockResolvedValue(undefined);
+      await prismaMock.worldModelEvidence.create({
+        data: {
+          id: 'ev-1',
+          projectId: 'proj-1',
+          evidenceType: 'commit',
+          sourceUrl: 'https://github.com/x/y/commit/abc',
+          scope: 'TENANT',
+          tenantKey: 'team-tenant-a',
+        },
+      });
+
+      const response = await request(app)
+        .get('/api/admin/evidence/ev-1')
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.evidence.id).toBe('ev-1');
+      expect(strictAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'evidence.cross_tenant_read',
+          tenantId: 'team-tenant-a',
+          actorId: 'admin-user-id',
+          resourceId: 'ev-1',
+          outcome: 'success',
+        })
+      );
+    });
+
+    it('denies the read (fail-closed) when the audit write fails', async () => {
+      strictAudit.mockRejectedValue(new Error('audit store down'));
+      await prismaMock.worldModelEvidence.create({
+        data: {
+          id: 'ev-2',
+          projectId: 'proj-1',
+          evidenceType: 'commit',
+          sourceUrl: 'https://github.com/x/y/commit/def',
+          scope: 'TENANT',
+          tenantKey: 'team-tenant-b',
+        },
+      });
+
+      const response = await request(app)
+        .get('/api/admin/evidence/ev-2')
+        .expect(500);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.evidence).toBeUndefined();
+      expect(strictAudit).toHaveBeenCalled();
+    });
+
+    it('returns 404 for unknown evidence without auditing', async () => {
+      const response = await request(app)
+        .get('/api/admin/evidence/does-not-exist')
+        .expect(404);
+
+      expect(response.body.success).toBe(false);
+      expect(strictAudit).not.toHaveBeenCalled();
     });
   });
 

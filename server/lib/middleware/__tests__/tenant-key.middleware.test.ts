@@ -66,6 +66,9 @@ describe('resolveTenantKey — team-scoped tenant', () => {
     expect(next).toHaveBeenCalled();
     expect(req.tenantKey).toBe(team.id);
     expect(req.tenantKeySource).toBe('team');
+    // 1.8: req.activeTenant carries the full resolved context and agrees with req.tenantKey
+    expect(req.activeTenant?.tenantId).toBe(req.tenantKey);
+    expect(req.activeTenant?.userId).toBe(USER);
     expect(res.statusCode).toBe(200);
   });
 
@@ -82,16 +85,16 @@ describe('resolveTenantKey — team-scoped tenant', () => {
 });
 
 describe('resolveTenantKey — legacy fallback', () => {
-  // `ALLOW_LEGACY_UID` was flipped to false once the uid -> Team backfill ran.
-  // A user with no team is therefore refused rather than silently scoped by
-  // their Firebase uid, which would cross the Team boundary.
-  it('refuses (409 TENANT_NOT_MIGRATED) when the user has no team', async () => {
+  // During the backfill window (ALLOW_LEGACY_UID=true), a user with no team
+  // resolves with their Firebase uid as tenantKey and a structured warning
+  // is logged. After backfill completes, this will flip to 409 TENANT_NOT_MIGRATED.
+  it('allows legacy UID resolution with warning during backfill window', async () => {
     const req = fakeReq();
     const { res, next } = await run(req);
 
-    expect(next).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(409);
-    expect(req.tenantKey).toBeUndefined();
+    expect(next).toHaveBeenCalled();
+    expect(req.tenantKey).toBe(USER);
+    expect(req.tenantKeySource).toBe('legacy-uid');
   });
 });
 

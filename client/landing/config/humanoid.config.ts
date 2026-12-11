@@ -69,8 +69,16 @@ export const HUMANOID_MODEL = {
    * Active character GLB. Resolved from the lab manifest so the character has
    * ONE source of truth: `LAB_CHARACTER_ASSETS` marks exactly one entry
    * `active`. Today that is the AvatarSDK persona retargeted to the contract
-   * rig (17 clips, 73 joints, 84 ARKit morphs); the rollback synthetic and
-   * Tripo entries stay `active: false` as fallbacks.
+   * rig (17 clips, 73 joints, 51 unique ARKit morph channels — verified by
+   * `verify-feex-humanoid-clips.mjs --sorl`, see
+   * docs/program/FEEX-SORL-CHARACTER-CONTRACT.md §9).
+   *
+   * `feex-sovereign-synthetic` and `feex-character-tripo` stay `active: false`
+   * and are NOT runtime fallbacks — the loader has no automatic fallback
+   * path. The synthetic entry would only apply if a manifest edit flipped
+   * its `active` flag, which must be gated by `npm run verify:feex-sorl`
+   * (manifest + provenance + clip/morph checks) and an in-product visual
+   * review before merge.
    */
   src: LAB_ACTIVE_CHARACTER.src,
   /** Character root offset — staging placement is owned by the lab

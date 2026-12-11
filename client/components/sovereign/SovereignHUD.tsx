@@ -87,7 +87,7 @@ export function SovereignHUD({
       <div className="top-header pointer-events-auto">
         <div className="os-title">
           FEEX WORLD OS // HOLOKAI UPLINK
-          <div className="status-badge">FEEX STREAM // {telemetry.isSimulated ? "SIMULATED FEED" : "LIVE CANONICAL"} | DPR 1–2 TARGET | REGISTRY: {satellite.evidence.class}</div>
+          <div className="status-badge">FEEX STREAM // {telemetry.isSimulated ? "PROCEDURAL / NOT LIVE TELEMETRY" : "LIVE CANONICAL"} | DPR 1–2 TARGET | REGISTRY: {satellite.evidence.class}</div>
           <div className="hud-sensor-strip" aria-label="Sensor strip">
             <span className="sensor-item"><span className="sensor-dot" aria-hidden /><span className="sensor-key">Rad-Scan</span><span className="sensor-val">DESIGN SPEC</span></span>
             <span className="sensor-item"><span className="sensor-key">Probe</span><span className="sensor-val">DESIGN SPEC</span></span>

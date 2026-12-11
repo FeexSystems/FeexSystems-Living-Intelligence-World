@@ -208,7 +208,7 @@ Security is treated as part of the World Model boundary rather than a separate a
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 18, Vite, React Router, TailwindCSS, Radix UI |
+| **Frontend** | React 19, Vite, React Router, TailwindCSS 4, Radix UI |
 | **Spatial** | Three.js, WebGL, @react-three/fiber |
 | **Backend** | Node.js, Express 5, TypeScript |
 | **Data** | PostgreSQL 15, Prisma, pgvector |
@@ -216,8 +216,8 @@ Security is treated as part of the World Model boundary rather than a separate a
 | **AI** | Provider-neutral AI service abstraction; Gemini integration in current production architecture |
 | **Queues / Cache** | Redis, BullMQ |
 | **Cloud** | Firebase (Hosting + Cloud Functions `api` + Data Connect), Cloud SQL, Cloud Storage, BigQuery, Secret Manager |
-| **Edge** | Firebase Hosting |
-| **CI/CD** | GitHub Actions (`test.yml`, `deploy.yml` â†’ Firebase) |
+| **Edge** | Caddy (SPA + `/api/*` and `/health*` reverse proxy to Express) |
+| **CI/CD** | GitHub Actions (`test.yml`, `deploy.yml` → Firebase; `dagger-build.yml` → Dagger supply-chain) |
 | **Testing** | Vitest, Prisma/Firebase test doubles as documented by the repository |
 | **Automation** | Airflow / scheduled reconciliation pipelines |
 
@@ -229,7 +229,7 @@ Security is treated as part of the World Model boundary rather than a separate a
 
 ### Prerequisites
 
-*   Node.js 20.x or 22.x LTS
+*   Node.js 22.x or 24.x (per `engines` in `package.json`)
 *   npm 10+
 *   PostgreSQL 15+ with pgvector
 *   Redis 7+
@@ -284,40 +284,45 @@ The public README intentionally exposes the architectural API surface without du
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Deep service/dependency health |
+| `GET` | `/health/ready` | Readiness probe (degraded dependency semantics) |
+| `GET` | `/health/live` | Liveness probe |
+| `GET` | `/health/capabilities` | Runtime capability matrix (persistent vs serverless) |
+| `GET` | `/api/ping` | Ecosystem status & timestamp |
 | `GET` | `/api/world-model/projects` | World Model project inventory |
 | `GET` | `/api/world-model/graph` | Graph topology |
 | `GET` | `/api/world-model/navigator?q=:query` | Grounded Navigator retrieval |
+| `GET` | `/api/world-model/navigator/shadow` | AutoResearch shadow-canary retrieval |
+| `GET` | `/api/world-model/providers/status` | Configured LLM providers |
 | `GET` | `/api/world-model/evidence/:projectId` | Evidence retrieval |
 | `GET` | `/api/world-model/temporal/:projectId` | Historical state reconstruction |
+| `POST` | `/api/world-model/sync/github-pinned` | Trigger GitHub pinned-project sync |
+| `POST` | `/api/world-model/evidence/build-attestation` | HMAC-signed build-attestation ingestion |
+| `POST` | `/api/world-model/webhooks/provision` | Provision GitHub webhooks for World Model repos |
 | `POST` | `/api/world-model/omni-command` | Orchestration contract |
 | `POST` | `/api/world-model/omni-command/stream` | SSE execution stream |
-| `POST` | `/api/world-model/webhook` | GitHub webhook ingestion |
+| `POST` | `/api/world-model/webhook` | GitHub webhook ingestion (HMAC SHA-256) |
 
 For the complete route contract, inspect the server route definitions and shared schemas in the repository.
 
 ## Production Deployment
 
-The deployment target is **Firebase** (not Cloud Run): Firebase Hosting serves the SPA (`dist/spa`), the  
-Express `api` runs as a Cloud Function, and Data Connect handles SQL. See  
-[`docs/FIREBASE_DEPLOYMENT.md`](docs/FIREBASE_DEPLOYMENT.md) for the full runbook.
+The production edge is **Caddy + Express 5** (Nomad), not Firebase Hosting. Caddy serves the SPA (`dist/spa`) with client-side-routing fallback and reverse-proxies `/api/*` and `/health*` to the Express service, with `flush_interval -1` so SSE streams (`/api/world-model/omni-command/stream`, `/api/world-model/telemetry/stream`) reach clients unbuffered. See [`deploy/caddy/Caddyfile`](deploy/caddy/Caddyfile) and [`docs/FIREBASE_DEPLOYMENT.md`](docs/FIREBASE_DEPLOYMENT.md) (Firebase path retained as a legacy/alternative target).
 
 The documented deployment path is:
 
 ### Automated (CI)
 
-Pushes to `main` deploy automatically through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)  
-using keyless GCP auth (Workload Identity Federation). Add required reviewers to the `production` GitHub  
-Environment for a manual approval gate.
+Pushes to `main` build, test, and deploy through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) (Firebase path) and [`.github/workflows/dagger-build.yml`](.github/workflows/dagger-build.yml) (Dagger supply-chain: validate, build+attest+ingest). Add required reviewers to the `production` GitHub Environment for a manual approval gate.
 
-> **First-time setup (one-time):** arm the CI path by following  
-> **[`docs/CI-DEPLOYMENT-SETUP.md`](docs/CI-DEPLOYMENT-SETUP.md)** â€” it provisions Workload Identity  
-> Federation, the three required GitHub secrets (`GCP_PROJECT_ID`, `WIF_PROVIDER`, `WIF_SERVICE_ACCOUNT`),  
+> **First-time setup (one-time):** arm the CI path by following 
+> **[`docs/CI-DEPLOYMENT-SETUP.md`](docs/CI-DEPLOYMENT-SETUP.md)** â€” it provisions Workload Identity 
+> Federation, the three required GitHub secrets (`GCP_PROJECT_ID`, `WIF_PROVIDER`, `WIF_SERVICE_ACCOUNT`), 
 > and the runtime secrets in GCP Secret Manager. Until those exist, pushes build and test but skip the deploy.
 
 ### Manual (local CLI)
 
 ```bash
-npm run deploy:firebase        # macOS / Linux / WSL
+npm run deploy:firebase        # macOS / Linux / WSL (Firebase path)
 # Windows:
 powershell -ExecutionPolicy Bypass -File scripts/deploy-firebase.ps1
 ```

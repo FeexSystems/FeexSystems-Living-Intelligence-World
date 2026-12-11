@@ -1,0 +1,18 @@
+# Cog packaging — 3wm-dsp-sonik (Sovereign Audio DSP child world)
+# https://cog.run/yaml
+#
+# CUDA-pinned build: requires an NVIDIA GPU worker (Nomac/GPUStack node).
+# The predictor exposes a standardized OpenAPI HTTP endpoint consumed by the
+# World Model's spatial audio engine.
+
+build:
+  python_version: "3.11"
+  cuda: "12.1"
+  python_packages:
+    - "numpy==1.26.4"
+    - "scipy==1.13.1"
+    - "pydantic==2.9.2"
+    - "torch==2.4.1"
+    - "torchaudio==2.4.1"
+
+predict: "predict.py:Predictor"

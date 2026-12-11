@@ -2,26 +2,41 @@ import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { OmniWorkspaceShell } from "@/components/omni/workspace/OmniWorkspaceShell";
 import { OmniCommandBar } from "@/components/omni/OmniCommandBar";
-import { useOmniStore } from "@/stores/omniStore";
+import { ReasoningTrace } from "@/components/omni/ReasoningTrace";
+import { useOmniStore } from "@/store/omniStore";
+import { apiClient } from "@/lib/api-client";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import "lucide-react";
 import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
+
+async function omniHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  };
+  // Omni-Command endpoints require auth (per-identity rate budget) — attach
+  // the resolved Firebase ID token when the user is signed in.
+  const token = await apiClient.getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
 
 async function streamOmniCommand(
   query: string,
   context: Record<string, unknown>,
   onTrace: (s: ReasoningStep) => void
 ): Promise<OmniCommandResponse> {
+  const headers = await omniHeaders();
   const res = await fetch("/api/world-model/omni-command/stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    headers,
     body: JSON.stringify({ query, context }),
   });
 
   if (!res.ok || !res.body) {
     const fallback = await fetch("/api/world-model/omni-command", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(headers.Authorization ? { Authorization: headers.Authorization } : {}) },
       body: JSON.stringify({ query, context }),
     });
     const json = await fallback.json();

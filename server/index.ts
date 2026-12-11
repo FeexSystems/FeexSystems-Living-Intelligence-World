@@ -16,7 +16,7 @@ import { errorHandler, notFoundHandler } from "./lib/middleware/error.middleware
 import { logger } from "./lib/logging";
 import { handleDemo } from "./routes/demo";
 import { handleChat } from "./routes/chat";
-import { handleHealthCheck, handleReadinessCheck, handleLivenessCheck, handleMetrics } from "./routes/health";
+import { handleHealthCheck, handleReadinessCheck, handleLivenessCheck, handleMetrics, handleCapabilitiesCheck } from "./routes/health";
 import { handlePerformanceMetrics } from "./routes/analytics";
 import subscriptionRoutes from "./routes/subscriptions";
 import authRoutes from "./routes/auth";
@@ -50,6 +50,13 @@ import mcpRoutes from "./routes/mcp";
 import bqRemoteRoutes from "./routes/bq-remote";
 import e2bRoutes from "./routes/e2b";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
+import { edgeAuthMiddleware } from "./lib/middleware/edge-auth";
+import { httpMetricsMiddleware } from "./lib/metrics/http-metrics";
+import metricsRoutes from "./routes/metrics";
+import { evidenceIngestQueue } from "./lib/services/evidence/evidence-ingest-queue";
+import { setCircuitEvidenceSink } from "./ai/providers/circuit-breaker";
+import { normalizeCircuitTransition } from "./lib/services/evidence/runtime-event.service";
+import { enqueueRuntimeEvents } from "./lib/services/evidence/evidence-ingest-queue";
 import { monitoringService } from "./lib/monitoring/monitoring.service";
 import { setupSwagger } from "./lib/docs/swagger";
 import { connectDatabase, disconnectDatabase } from "./lib/database";
@@ -156,8 +163,14 @@ export function createServer(): express.Application {
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());
   app.use(requestContext);
+  // R20: HTTP request metrics — in-memory only, never blocks (R26).
+  app.use(httpMetricsMiddleware);
   app.use(requestLogger);
   app.use(apiVersionMiddleware);
+  // Edge→API shared-secret gate (REQ-SEC-035): no-op unless
+  // EDGE_SHARED_SECRET is configured; when set, every /api/* request must
+  // carry the X-Feex-Edge-Auth header injected by Caddy.
+  app.use(edgeAuthMiddleware);
   app.use("/uploads", express.static("uploads"));
 
   // Request-time env enforcement for the Firebase Functions deployment: the
@@ -178,7 +191,16 @@ export function createServer(): express.Application {
   app.get("/health", handleHealthCheck);
   app.get("/health/ready", handleReadinessCheck);
   app.get("/health/live", handleLivenessCheck);
+  // R28: /health/metrics stays the JSON process-health probe; GET /metrics
+  // (mounted below) is the canonical Prometheus exposition target.
   app.get("/health/metrics", handleMetrics);
+  app.get("/health/capabilities", handleCapabilitiesCheck);
+
+  // R19/R43: canonical Prometheus endpoint — bearer-auth'd, mounted at the
+  // root (outside /api, outside worldModelRoutes) BEFORE the /api 404
+  // catch-all. Caddy returns 404 for public /metrics; scrapes reach the
+  // alloc directly inside the cluster network.
+  app.use("/metrics", metricsRoutes);
 
   app.use("/api/demo", handleDemo);
   app.use("/api/chat", handleChat);
@@ -201,8 +223,10 @@ export function createServer(): express.Application {
   app.use("/api/teams", teamRoutes);
   app.use("/api/admin", adminRoutes);
 
-  app.use("/api/world-model", worldModelRoutes);
-  app.use("/api/robotics", roboticsRoutes);
+  // World Model family: register specific sub-paths BEFORE the parent
+  // prefix (same pattern as the marketing family below) so the
+  // intelligence / omni-command / telemetry sub-routers are never shadowed
+  // by the /api/world-model router.
   app.use("/api/world-model/intelligence", worldIntelligenceRoutes);
   app.use("/api/world-model/omni-command", omniCommandRoutes);
   app.use("/api/omni/workspaces", omniWorkspaceRoutes);
@@ -212,6 +236,8 @@ export function createServer(): express.Application {
   // Mounted as a dedicated sub-router so it is reachable without auth and never
   // blocked by the blanket marketing middleware (same pattern as /omni-command).
   app.use("/api/world-model/telemetry", worldModelTelemetryStreamRoutes);
+  app.use("/api/world-model", worldModelRoutes);
+  app.use("/api/robotics", roboticsRoutes);
   // Mount sub-routers BEFORE the /api/marketing router: Express runs middleware
   // in registration order, and marketingRoutes applies a blanket authMiddleware
   // at the /api/marketing prefix. Mounting the sub-paths first keeps them
@@ -354,6 +380,21 @@ export async function startServer() {
     logger.info(`World Model API: http://localhost:${port}/api/world-model/projects`);
     logger.info(`Omni-Command: http://localhost:${port}/api/world-model/omni-command`);
   });
+
+  // Runtime observability workers — started ONLY on the persistent path
+  // (never in createServer()/serverless, mirroring bullQueueWorkers). Both
+  // are wrapped so observability can never block readiness (AGENTS.md #8).
+  try {
+    setCircuitEvidenceSink((transition) => {
+      enqueueRuntimeEvents([normalizeCircuitTransition(transition)]);
+    });
+    evidenceIngestQueue.start();
+  } catch (obsErr) {
+    logger.warn("Runtime observability init skipped", {
+      error: obsErr instanceof Error ? obsErr.message : obsErr,
+    });
+  }
+
   return httpServer;
 }
 
@@ -390,6 +431,7 @@ if (isMainModule()) {
 
   const gracefulShutdown = async () => {
     logger.info("SIGTERM/SIGINT received. Shutting down gracefully...");
+    evidenceIngestQueue.stop();
     await disconnectDatabase();
     await disconnectRedis();
     process.exit(0);

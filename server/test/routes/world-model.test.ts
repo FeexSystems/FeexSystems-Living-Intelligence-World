@@ -81,6 +81,7 @@ vi.mock('../../lib/middleware/auth.middleware.js', () => ({
     next();
   }),
   authorize: () => (_req: any, _res: any, next: any) => next(),
+  optionalAuthenticate: vi.fn((_req: any, _res: any, next: any) => next()),
 }));
 
 function baseRetrievalResult() {

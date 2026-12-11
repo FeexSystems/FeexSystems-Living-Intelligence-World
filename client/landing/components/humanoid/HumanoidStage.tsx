@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
@@ -19,11 +19,12 @@ import { SovereignCharacter } from "@/components/sovereign/lab/SovereignCharacte
 import { ActorNavigationRig } from "@/components/sovereign/lab/ActorNavigationRig";
 import { SorlCameraRig } from "@/components/sovereign/lab/SorlCameraRig";
 import { LabAtmosphere } from "@/components/sovereign/lab/LabAtmosphere";
-import { LabPhysicsProps } from "@/components/sovereign/lab/LabPhysicsProps";
+import { LabPhysicsProps, LabPhysicsErrorBoundary } from "@/components/sovereign/lab/LabPhysicsProps";
 import { LabPatrolAgents } from "@/components/sovereign/lab/LabPatrolAgents";
 import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
+import { useHumanoidDpr } from "./humanoid-dpr";
 
 /**
  * HumanoidStage
@@ -42,6 +43,8 @@ interface HumanoidStageProps {
   reducedMotion: boolean;
   onModelLoaded?: () => void;
   onModelError?: (reason: string) => void;
+  /** One-shot clip completion → return the state machine to idle. */
+  onOneShotFinished?: () => void;
   /** FEEX-SORL lab mode: when present, the stage renders the six-zone
    *  laboratory environment and the character at humanoid-bay staging. */
   lab?: {
@@ -78,6 +81,51 @@ function CameraTarget() {
 }
 
 /**
+ * DrawCallProfiler — Req 13 instrumentation. Active only with `?profile=1`;
+ * logs renderer.info.render.calls/triangles ~every 2 s tagged with the
+ * active lab zone so per-zone steady-state draw calls can be recorded
+ * (see docs/program/FEEX-SORL-PERF-BUDGET.md §Profiling procedure).
+ */
+const PROFILE_ENABLED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("profile");
+
+function DrawCallProfiler({
+  activeZoneId,
+}: {
+  activeZoneId?: LabZoneId | null;
+}) {
+  const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
+  const lastLog = useRef(0);
+  const zoneRef = useRef(activeZoneId ?? null);
+  zoneRef.current = activeZoneId ?? null;
+  useFrame(() => {
+    if (!PROFILE_ENABLED) return;
+    const now = performance.now();
+    if (now - lastLog.current < 2000) return;
+    lastLog.current = now;
+    const info = gl.info.render;
+    const payload = JSON.stringify({
+      zone: zoneRef.current ?? "none",
+      calls: info.calls,
+      triangles: info.triangles,
+    });
+    // eslint-disable-next-line no-console
+    console.info("[sorl-profile]", payload);
+    // Machine-readable mirror for automated profiling (Playwright/P3.4).
+    const w = window as unknown as { __sorlProfile?: unknown; __sorlCamera?: unknown };
+    w.__sorlProfile = JSON.parse(payload);
+    const p = camera as THREE.PerspectiveCamera;
+    w.__sorlCamera = {
+      position: [p.position.x, p.position.y, p.position.z],
+      fov: p.fov,
+    };
+  });
+  return null;
+}
+
+/**
  * With frameloop="never" nothing renders after suspense resolves unless the
  * canvas is explicitly invalidated. This probe forces exactly one frame when
  * the model reports ready — the static reduced-motion / off-screen frame.
@@ -102,6 +150,7 @@ function StageContent({
   modelReady,
   onModelLoaded,
   onModelError,
+  onOneShotFinished,
   lab,
 }: HumanoidStageProps & { pointer: PointerRef; modelReady: boolean }) {
   return (
@@ -130,11 +179,15 @@ function StageContent({
             pointer={pointer.current}
             onLoaded={onModelLoaded}
             onError={(reason) => onModelError?.(reason)}
+            onOneShotFinished={onOneShotFinished}
           />
           <ActorNavigationRig />
           <SorlCameraRig nav={lab.nav} />
+          <DrawCallProfiler activeZoneId={lab.activeZoneId ?? null} />
           <LabAtmosphere />
-          <LabPhysicsProps />
+          <LabPhysicsErrorBoundary>
+            <LabPhysicsProps />
+          </LabPhysicsErrorBoundary>
           <LabPatrolAgents />
         </>
       ) : (
@@ -144,17 +197,23 @@ function StageContent({
           pointer={pointer.current}
           onLoaded={onModelLoaded}
           onError={(reason) => onModelError?.(reason)}
+          onOneShotFinished={onOneShotFinished}
         />
       )}
     </>
   );
 }
 
-export function HumanoidStage(props: HumanoidStageProps) {
-  const { visible, reducedMotion, onModelLoaded, onModelError } = props;
+// memo(): the parent re-renders on HUD cue ticks (~every 2.4 s) and
+// inspector state; with stable props the Canvas subtree is skipped
+// entirely instead of re-reconciling the R3F scene graph.
+export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStageProps) {
+  const { visible, reducedMotion, onModelLoaded, onModelError, onOneShotFinished } = props;
   const [failed, setFailed] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(false);
   const pointer = useRef({ x: 0, y: 0 });
+  // Req 12: adaptive DPR — 1.5 cap below 768 px, 2 above; never >2.
+  const dpr = useHumanoidDpr();
 
   const handleError = (reason: string) => {
     setFailed(reason);
@@ -184,10 +243,31 @@ export function HumanoidStage(props: HumanoidStageProps) {
       className="absolute inset-0"
       aria-hidden="true"
     >
+      {/* Req 14: labeled loading overlay while the character GLB resolves.
+          The Canvas stays mounted (Suspense inside still owns the 3D
+          fallback); this DOM layer gives the operator an honest status
+          instead of a silent void. Removed when onLoaded fires. */}
+      {!modelReady && (
+        <div
+          data-testid="character-loading"
+          className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-4"
+        >
+          <div
+            aria-hidden="true"
+            className="flex flex-col items-center gap-2 opacity-60"
+          >
+            <div className="h-10 w-10 rounded-full border border-white/30" />
+            <div className="h-24 w-14 rounded-t-full border border-white/30" />
+          </div>
+          <p className="font-mono text-[10px] tracking-[0.3em] text-white/60">
+            LOADING CHARACTER // SORL MODEL
+          </p>
+        </div>
+      )}
       <HumanoidErrorBoundary onError={handleError}>
         <Canvas
           frameloop={frameloop}
-          dpr={[1, 2]}
+          dpr={dpr}
           gl={{
             antialias: true,
             alpha: true,
@@ -214,6 +294,7 @@ export function HumanoidStage(props: HumanoidStageProps) {
               modelReady={modelReady}
               onModelLoaded={handleLoaded}
               onModelError={handleError}
+              onOneShotFinished={onOneShotFinished}
               lab={props.lab}
             />
           </Suspense>
@@ -221,4 +302,4 @@ export function HumanoidStage(props: HumanoidStageProps) {
       </HumanoidErrorBoundary>
     </div>
   );
-}
+});

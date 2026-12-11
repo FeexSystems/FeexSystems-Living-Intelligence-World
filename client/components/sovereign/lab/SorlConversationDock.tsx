@@ -1,13 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send, Square, Volume2, VolumeX, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, MicOff, Send, Square, Volume2, VolumeX } from "lucide-react";
 import { normalizeNavigatorResponse } from "@/lib/normalizeNavigatorResponse";
 import { setSpeechLevel } from "@/lib/lab/speechLevel";
 import { startVisemeSequence, stopVisemeSequence } from "@/lib/lab/viseme";
-import { labActor, stopActor } from "@/lib/lab/actor-runtime";
+import { labActor, stopActor, emitActorEvent } from "@/lib/lab/actor-runtime";
 import { useSpeechNavigation } from "@/hooks/useSpeechNavigation";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { getLabZone } from "@/lib/lab/lab-zones";
-import type { DataSourceLabel } from "../../../../packages/feex-eil/contracts/agent-state";
+import {
+  mapToSourceState,
+  selectVoiceRuntime,
+  type SorlSourceState,
+  type VoiceRuntime,
+} from "../../../lib/lab/voice-contract";
+import {
+  startVoiceTimeline,
+  stopVoiceTimeline,
+  isVoiceTimelineActive,
+} from "@/lib/lab/voice-timeline";
+import {
+  INTERACT_ITEMS,
+  type InteractItemMeta,
+  type InteractVerb,
+} from "@/lib/lab/feex-lab-state";
+import {
+  getZoneInteractions,
+  intentToAnimation,
+  interactionQuery,
+  requiresConfirmation,
+  type LabInteraction,
+} from "@/lib/lab/lab-interactions";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -27,7 +49,7 @@ import type { DataSourceLabel } from "../../../../packages/feex-eil/contracts/ag
 interface DockMessage {
   role: "user" | "sorl";
   text: string;
-  sourceLabel?: DataSourceLabel;
+  sourceLabel?: SorlSourceState;
 }
 
 interface SorlConversationDockProps {
@@ -39,24 +61,138 @@ interface SorlConversationDockProps {
   /** Scene-01 context forwarded to the Navigator so answers stay grounded
       in the clear-span warehouse + active station/interact state. */
   context?: Record<string, unknown>;
+  /** P2.6 — the dock absorbs the retired INTERACT verb cluster: each press
+      toggles the verb through the FeexLab store and fires the matching
+      character cue via this callback. */
+  onInteractVerb?: (verb: InteractVerb) => void;
+  /** Currently-toggled interact verb (for aria-pressed on intent buttons). */
+  activeInteract?: InteractVerb | null;
+  /** Verb registry — defaults to the canonical INTERACT_ITEMS. */
+  interactItems?: readonly InteractItemMeta[];
 }
 
-/** Zone keyword → LabZoneId. First match wins; order = most specific first. */
+/** Zone keyword → LabZoneId. First match wins; order = most specific first.
+ *  Bare `model`, `server` and `drone` are deliberately NOT zone triggers —
+ *  "show me the character model", "are there server-side tools?" and
+ *  "what does the drone see?" are questions, not navigation commands. */
 const ZONE_KEYWORDS: ReadonlyArray<readonly [RegExp, LabZoneId]> = [
-  [/robot|simulat|drone|arm\b/i, "robotics-sim"],
+  [/robot|simulat|arm\b|\bdrone\s+(?:sim|simulation|swarm|fleet|patrol)\b|\b(?:survey|patrol|swarm)\s+drone/i, "robotics-sim"],
   [/command|sovereign|console|control/i, "command-centre"],
   [/observ|gallery|evidence|wall/i, "observation-gallery"],
   [/bio|holo\s?kai|culture|research.*bio/i, "bio-research"],
-  [/ai\b|neural|server|model|research/i, "ai-research"],
+  [/\bai\b|neural|\bserver\s+(?:rack|room|cluster)\b|\bai\s+models?\b|\bresearch\b/i, "ai-research"],
   [/engineer|workshop|fabricat|fab\b|bench/i, "engineering-workshop"],
-  [/humanoid|avatar|character|bay/i, "humanoid-bay"],
+  [/humanoid|avatar|\bbay\b/i, "humanoid-bay"],
 ];
 
-function detectZoneIntent(text: string): LabZoneId | null {
+/** Negations suppress zone intent entirely — "don't go to the command
+ *  centre" must never walk the actor there. */
+const ZONE_NEGATION =
+  /\b(?:don't|do not|didn't|doesn't|isn't|aren't|won't|can't|cannot|never|without|not)\b/i;
+
+export function detectZoneIntent(text: string): LabZoneId | null {
+  if (ZONE_NEGATION.test(text)) return null;
   for (const [re, zoneId] of ZONE_KEYWORDS) {
     if (re.test(text)) return zoneId;
   }
   return null;
+}
+
+/**
+ * Navigator uplink resilience (Req 11): each attempt gets a 10 s timeout;
+ * failures retry at most twice (500 ms → 1000 ms) and ONLY on network
+ * errors, timeouts, or 5xx — never on 4xx or normalized contract errors.
+ * `userSignal` is the dock-level abort (stopAll / unmount); it cancels the
+ * in-flight attempt and suppresses further retries.
+ */
+const NAVIGATOR_TIMEOUT_MS = 10_000;
+const NAVIGATOR_RETRY_DELAYS_MS = [500, 1_000] as const;
+
+/**
+ * P2.13 — play a VoiceRuntime audio stream through WebAudio. Returns a
+ * promise that resolves when playback ends (or rejects on decode error —
+ * the caller treats that as end-of-utterance either way).
+ */
+async function playAudioStream(
+  stream: ReadableStream<Uint8Array>,
+): Promise<void> {
+  const ctx = new AudioContext();
+  try {
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    for (; ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) chunks.push(value);
+    }
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      bytes.set(c, offset);
+      offset += c.length;
+    }
+    const audio = await ctx.decodeAudioData(bytes.buffer);
+    await new Promise<void>((resolve) => {
+      const src = ctx.createBufferSource();
+      src.buffer = audio;
+      src.connect(ctx.destination);
+      src.onended = () => resolve();
+      src.start();
+    });
+  } finally {
+    void ctx.close().catch(() => { });
+  }
+}
+
+class NavigatorUplinkError extends Error {
+  constructor() {
+    super("Navigator uplink failed after retries");
+    this.name = "NavigatorUplinkError";
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function fetchNavigator(
+  body: string,
+  userSignal: AbortSignal,
+): Promise<Response> {
+  for (let attempt = 0; attempt <= NAVIGATOR_RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(NAVIGATOR_RETRY_DELAYS_MS[attempt - 1]);
+    if (userSignal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const attemptController = new AbortController();
+    const onUserAbort = () => attemptController.abort();
+    userSignal.addEventListener("abort", onUserAbort, { once: true });
+    const timeoutId = window.setTimeout(() => {
+      attemptController.abort(
+        new DOMException("Navigator request timed out", "TimeoutError"),
+      );
+    }, NAVIGATOR_TIMEOUT_MS);
+    try {
+      const response = await fetch("/api/world-model/navigator", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: attemptController.signal,
+      });
+      if (response.status >= 500 && response.status <= 599) {
+        continue; // retryable server error
+      }
+      return response;
+    } catch (error) {
+      if (userSignal.aborted) throw error;
+      // network failure or per-attempt timeout → retryable; loop continues
+    } finally {
+      window.clearTimeout(timeoutId);
+      userSignal.removeEventListener("abort", onUserAbort);
+    }
+  }
+  throw new NavigatorUplinkError();
 }
 
 export function SorlConversationDock({
@@ -64,17 +200,45 @@ export function SorlConversationDock({
   onZoneIntent,
   disabled = false,
   context,
+  onInteractVerb,
+  activeInteract = null,
+  interactItems = INTERACT_ITEMS,
 }: SorlConversationDockProps) {
-  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<DockMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [navError, setNavError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
+  // P2.6 — mobile bottom-sheet: the transcript collapses below md unless
+  // the operator opens it; desktop always shows the compact log.
+  const [showLog, setShowLog] = useState(false);
+  // P2.10 — zone-interaction sequence: a confirmed LabInteraction waits
+  // here until the actor arrives, then fires its intent clip + answer.
+  const [confirmInteraction, setConfirmInteraction] =
+    useState<LabInteraction | null>(null);
+  const pendingInteractionRef = useRef<LabInteraction | null>(null);
+  // labActor is a mutable singleton — poll it so the status line and the
+  // Stop-Movement action track walking/speaking without React wiring.
+  const [, setActorTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeakRef = useRef<string | null>(null);
+  const safetyTimerRef = useRef<number | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  // P2.13 — voice runtime (env-gated; null → labeled fallback path) and
+  // its in-flight synthesis abort + a render-time mirror of `speaking`
+  // for the barge-in callback.
+  const voiceRuntimeRef = useRef<VoiceRuntime | null>(selectVoiceRuntime());
+  const voiceAbortRef = useRef<AbortController | null>(null);
+  const speakingRef = useRef(false);
+  useEffect(() => {
+    speakingRef.current = speaking;
+  }, [speaking]);
   const arrivalSeenRef = useRef(labActor.arrivalCount);
-  const submitRef = useRef<(text: string) => void>(() => {});
+  const navErrorSeenRef = useRef(labActor.navErrorCount);
+  const submitRef = useRef<
+    (text: string, opts?: { simulate?: boolean; direct?: boolean }) => void
+  >(() => { });
 
   const speech = useSpeechNavigation({
     autoSubmit: false,
@@ -83,29 +247,104 @@ export function SorlConversationDock({
       void submitRef.current(text);
     },
     onInterimTranscript: setInput,
+    // Req 35.3 barge-in: user speech while SORL is speaking interrupts
+    // playback, visemes and morph channels, then flips the actor to
+    // listening via SPEECH_INTERRUPTED.
+    onSpeechDetected: () => {
+      if (!speakingRef.current) return;
+      voiceAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      window.speechSynthesis?.cancel();
+      setSpeechLevel(0);
+      stopVisemeSequence();
+      stopVoiceTimeline();
+      setSpeaking(false);
+      labActor.isSpeaking = false;
+      emitActorEvent({ type: "SPEECH_INTERRUPTED" });
+    },
   });
 
   useEffect(() => {
-    if (!open) speech.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    const id = window.setInterval(() => setActorTick((t) => t + 1), 250);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight });
   }, [messages, loading]);
 
-  const speak = useCallback(
-    (text: string) => {
-      if (muted || typeof window === "undefined" || !("speechSynthesis" in window)) {
-        setSpeaking(false);
-        labActor.isSpeaking = false;
-        if (labActor.mode === "talking") labActor.mode = "idle";
-        return;
+  /** Shared utterance teardown — speechSynthesis path and VoiceRuntime
+      path both land here (Req 35.2: every end path resets speech level,
+      visemes, voice timeline and the actor's talking mode). */
+  const finishSpeech = useCallback(() => {
+    if (safetyTimerRef.current !== null) {
+      window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
+    setSpeaking(false);
+    labActor.isSpeaking = false;
+    if (labActor.mode === "talking") labActor.mode = "idle";
+    emitActorEvent({ type: "SPEECH_ENDED" });
+    setSpeechLevel(0);
+    stopVisemeSequence();
+    stopVoiceTimeline();
+    voiceAbortRef.current = null;
+  }, []);
+
+  /** P2.13 — VoiceRuntime path (env-gated). When a runtime is configured
+      it owns synthesis + the audio-clock timeline; morphs sample
+      `voice-timeline` instead of the text-estimated viseme sequence.
+      Any failure falls back to the labeled speechSynthesis path. */
+  const speakViaRuntime = useCallback(
+    (runtime: VoiceRuntime, clean: string, fallback: () => void) => {
+      const controller = new AbortController();
+      voiceAbortRef.current = controller;
+      setSpeaking(true);
+      labActor.isSpeaking = true;
+      labActor.mode = "talking";
+      emitActorEvent({ type: "SPEECH_STARTED" });
+      setSpeechLevel(1);
+      runtime
+        .synthesize({ text: clean, signal: controller.signal })
+        .then(async (res) => {
+          if (controller.signal.aborted) return;
+          if (res.timeline) {
+            startVoiceTimeline(res.timeline, { durationMs: res.durationMs });
+          }
+          if (res.audio) {
+            await playAudioStream(res.audio);
+          } else {
+            // Timeline-only runtime: hold for the reported duration so the
+            // viseme track stays honest instead of cutting early.
+            await new Promise((r) =>
+              window.setTimeout(r, Math.max(300, res.durationMs)),
+            );
+          }
+          if (!controller.signal.aborted) finishSpeech();
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          stopVoiceTimeline();
+          fallback();
+        });
+      // Same silent-failure guard as the speechSynthesis path.
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
       }
-      window.speechSynthesis.cancel();
-      setSpeechLevel(0);
-      stopVisemeSequence();
-      const clean = text.replace(/[*_#`]/g, "").slice(0, 600);
+      safetyTimerRef.current = window.setTimeout(() => {
+        safetyTimerRef.current = null;
+        controller.abort();
+        runtime.cancel();
+        finishSpeech();
+      }, Math.min(120_000, Math.ceil(clean.length / 12) * 1000 + 5000));
+    },
+    [finishSpeech],
+  );
+
+  /** Labeled fallback (Req 35.4): browser speechSynthesis + text-estimated
+      viseme sequence — never claimed as phoneme-accurate. */
+  const speakFallback = useCallback(
+    (clean: string) => {
       const utterance = new SpeechSynthesisUtterance(clean);
       utterance.rate = 1.05;
       utterance.pitch = 0.95;
@@ -115,32 +354,145 @@ export function SorlConversationDock({
       );
       if (voice) utterance.voice = voice;
 
+      let speechStartedAt = 0;
+      let boundaryUsed = false;
       utterance.onstart = () => {
         setSpeaking(true);
         labActor.isSpeaking = true;
         labActor.mode = "talking";
+        emitActorEvent({ type: "SPEECH_STARTED" });
         setSpeechLevel(1);
-        startVisemeSequence(clean, performance.now());
+        speechStartedAt = performance.now();
+        // Start on the labeled estimate immediately so lip motion begins with
+        // speech; the first boundary event refines it to a measured duration.
+        startVisemeSequence(clean, speechStartedAt);
       };
-      const finish = () => {
+      // Req 17: prefer measured timing — the first onboundary charIndex gives
+      // a real speaking-rate sample; rescale the sequence to the projected
+      // total duration anchored at speech start.
+      utterance.onboundary = (event) => {
+        if (boundaryUsed || !event.charIndex || speechStartedAt === 0) return;
+        boundaryUsed = true;
+        const elapsed = performance.now() - speechStartedAt;
+        if (elapsed < 50) return;
+        const projectedMs = (elapsed / event.charIndex) * clean.length;
+        if (projectedMs > 500 && projectedMs < 120_000) {
+          startVisemeSequence(clean, speechStartedAt, projectedMs);
+        }
+      };
+      utterance.onend = finishSpeech;
+      utterance.onerror = finishSpeech;
+      window.speechSynthesis.speak(utterance);
+
+      // Safety timeout: speechSynthesis can fail silently — iOS mute switch,
+      // cancelled utterances, lost page focus — leaving neither onend nor
+      // onerror to fire, which would pin speechLevel=1 and the jaw open
+      // forever. If neither fires within the estimated duration + margin,
+      // force the teardown ourselves.
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
+      }
+      const estimatedMs = Math.min(120_000, Math.ceil(clean.length / 12) * 1000 + 5000);
+      safetyTimerRef.current = window.setTimeout(() => {
+        safetyTimerRef.current = null;
+        window.speechSynthesis.cancel();
+        finishSpeech();
+      }, estimatedMs);
+    },
+    [finishSpeech],
+  );
+
+  const speak = useCallback(
+    (text: string) => {
+      if (muted || typeof window === "undefined" || !("speechSynthesis" in window)) {
         setSpeaking(false);
         labActor.isSpeaking = false;
         if (labActor.mode === "talking") labActor.mode = "idle";
-        setSpeechLevel(0);
-        stopVisemeSequence();
-      };
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
+        emitActorEvent({ type: "SPEECH_ENDED" });
+        stopVoiceTimeline();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      voiceAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      setSpeechLevel(0);
+      stopVisemeSequence();
+      stopVoiceTimeline();
+      const clean = text.replace(/[*_#`]/g, "").slice(0, 600);
+      const utteranceFallback = () => speakFallback(clean);
+      if (voiceRuntimeRef.current) {
+        speakViaRuntime(voiceRuntimeRef.current, clean, utteranceFallback);
+        return;
+      }
+      speakFallback(clean);
     },
-    [muted],
+    [muted, speakViaRuntime, speakFallback],
+  );
+
+  // Unmount safety: never leave the speech bus or viseme sequencer running
+  // after the dock is gone.
+  useEffect(
+    () => () => {
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
+        safetyTimerRef.current = null;
+      }
+      window.speechSynthesis?.cancel();
+      voiceAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      setSpeechLevel(0);
+      stopVisemeSequence();
+      stopVoiceTimeline();
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
+    },
+    [],
   );
 
   // Speak-on-arrival: when a zone walk completes, fire the deferred answer.
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (labActor.navErrorCount !== navErrorSeenRef.current) {
+        // Req 11.2: a failed route cancels the deferred speak AND any
+        // pending zone interaction — the actor never arrived, so neither
+        // the answer nor the intent clip may fire on a later arrival.
+        navErrorSeenRef.current = labActor.navErrorCount;
+        pendingSpeakRef.current = null;
+        if (pendingInteractionRef.current) {
+          pendingInteractionRef.current = null;
+          setMessages((prev) => [
+            ...prev.slice(-7),
+            {
+              role: "sorl",
+              text: "ROUTE UNREACHABLE — zone interaction cancelled.",
+              sourceLabel: "UNAVAILABLE" as SorlSourceState,
+            },
+          ]);
+        }
+      }
       if (labActor.arrivalCount !== arrivalSeenRef.current) {
         arrivalSeenRef.current = labActor.arrivalCount;
+        // P2.10: a pending zone interaction fires its semantic intent clip
+        // on arrival, then composes the grounded navigator answer.
+        const pendingIx = pendingInteractionRef.current;
+        if (pendingIx) {
+          pendingInteractionRef.current = null;
+          emitActorEvent({
+            type: "INTENT",
+            animation: intentToAnimation(pendingIx.intent),
+          });
+          void submitRef.current(
+            interactionQuery(pendingIx, pendingIx.zoneId),
+            {
+              // The actor already walked for this interaction — suppress
+              // zone re-detection so the answer can't trigger a second walk.
+              direct: true,
+              ...(pendingIx.intent.type === "OPERATE"
+                ? { simulate: true }
+                : {}),
+            },
+          );
+        }
         const pending = pendingSpeakRef.current;
         if (pending !== null) {
           pendingSpeakRef.current = null;
@@ -152,21 +504,25 @@ export function SorlConversationDock({
   }, [speak]);
 
   const submit = useCallback(
-    async (raw: string) => {
+    async (raw: string, opts?: { simulate?: boolean; direct?: boolean }) => {
       const text = raw.trim();
       if (!text || loading || disabled) return;
       setInput("");
       speech.stop();
+      setNavError(null);
+      emitActorEvent({ type: "USER_ENGAGED" });
+      emitActorEvent({ type: "TASK_STARTED" });
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
       setLoading(true);
       labActor.mode = "listening";
 
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+
       let answer: DockMessage;
       try {
-        const response = await fetch("/api/world-model/navigator", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const response = await fetchNavigator(
+          JSON.stringify({
             query: text,
             hybrid: true,
             ...(context ? { context } : {}),
@@ -175,7 +531,8 @@ export function SorlConversationDock({
               text: m.text,
             })),
           }),
-        });
+          controller.signal,
+        );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const normalized = normalizeNavigatorResponse(await response.json());
         if (normalized.kind !== "success" || !normalized.data) {
@@ -190,11 +547,12 @@ export function SorlConversationDock({
         const usedFallback = llm.usedFallback === true || llm.provider === "none";
         const hasProvenance =
           typeof llm.provider === "string" && llm.provider !== "" && llm.provider !== "none";
-        const sourceLabel: DataSourceLabel = usedFallback
-          ? "FALLBACK"
-          : hasProvenance
-            ? "LIVE"
-            : "UNAVAILABLE";
+        // Req 37: five-state label — LIVE/RETRIEVED/SIMULATED/FALLBACK/UNAVAILABLE
+        const sourceLabel: SorlSourceState = mapToSourceState({
+          provider: typeof llm.provider === "string" ? llm.provider : undefined,
+          usedFallback,
+          hasEvidence: hasProvenance,
+        });
 
         const explanation =
           typeof data.explanation === "string" && data.explanation.trim()
@@ -203,21 +561,43 @@ export function SorlConversationDock({
               ? data.summary
               : "No matching World Model entities retrieved for this query.";
         answer = { role: "sorl", text: explanation.slice(0, 600), sourceLabel };
-      } catch {
+      } catch (error) {
+        if (error instanceof NavigatorUplinkError) {
+          setNavError("NAVIGATOR UPLINK FAILED — RETRIES EXHAUSTED");
+        }
         answer = {
           role: "sorl",
-          text: "Navigator uplink failed. No analysis was performed — retry or check backend availability.",
-          sourceLabel: "ERROR",
+          text: controller.signal.aborted
+            ? "Request cancelled."
+            : "Navigator uplink failed. No analysis was performed — retry or check backend availability.",
+          sourceLabel: "UNAVAILABLE" as SorlSourceState,
         };
+      } finally {
+        if (fetchAbortRef.current === controller) {
+          fetchAbortRef.current = null;
+        }
       }
 
+      // P2.10: OPERATE intents are visual simulations — the answer carries
+      // an honest SIMULATED label regardless of what the navigator returns.
+      if (opts?.simulate && answer.role === "sorl") {
+        answer = {
+          role: "sorl",
+          text: `SIMULATION — ${answer.text}`,
+          sourceLabel: "SIMULATED" as SorlSourceState,
+        };
+      }
       setMessages((prev) => [...prev.slice(-7), answer]);
       setLoading(false);
       if (labActor.mode === "listening") labActor.mode = "idle";
+      // P2.9: the navigator round-trip is the semantic task — THINK while
+      // it runs, then clear on completion (zone walks defer speech but the
+      // task itself is done once the answer is composed).
+      emitActorEvent({ type: "TASK_COMPLETED" });
 
       // Embodied turn: if the query names a zone, walk there first and
       // speak on arrival; otherwise answer in place.
-      const zoneId = detectZoneIntent(text);
+      const zoneId = opts?.direct ? null : detectZoneIntent(text);
       if (zoneId && onZoneIntent && !reducedMotion) {
         pendingSpeakRef.current = muted ? null : answer.text;
         onZoneIntent(zoneId);
@@ -233,55 +613,177 @@ export function SorlConversationDock({
     submitRef.current = submit;
   });
 
+  // ── P2.10 zone-interaction sequence ─────────────────────────────────
+  // zone click → LabInteraction → (confirm if OPERATE) → embodied walk →
+  // on arrival: intent clip via semantic events → navigator answer with
+  // evidence-grounded five-state label (SIMULATED for OPERATE).
+  const activeZoneId =
+    typeof context?.activeZone === "string"
+      ? (context.activeZone as LabZoneId)
+      : null;
+  const zoneInteractions = useMemo(
+    () => (activeZoneId ? getZoneInteractions(activeZoneId) : []),
+    [activeZoneId],
+  );
+
+  const fireInteraction = useCallback(
+    (ix: LabInteraction) => {
+      const simulate = ix.intent.type === "OPERATE";
+      const opts = {
+        direct: true,
+        ...(simulate ? { simulate: true } : {}),
+      };
+      if (!onZoneIntent || reducedMotion) {
+        // No embodied walk available — fire the intent beat + answer in place.
+        emitActorEvent({
+          type: "INTENT",
+          animation: intentToAnimation(ix.intent),
+        });
+        void submitRef.current(interactionQuery(ix, ix.zoneId), opts);
+        return;
+      }
+      pendingInteractionRef.current = ix;
+      pendingSpeakRef.current = null;
+      onZoneIntent(ix.zoneId);
+    },
+    [onZoneIntent, reducedMotion],
+  );
+
+  const runInteraction = useCallback(
+    (ix: LabInteraction) => {
+      if (requiresConfirmation(ix.intent) || ix.requiresConfirmation) {
+        setConfirmInteraction(ix);
+        return;
+      }
+      fireInteraction(ix);
+    },
+    [fireInteraction],
+  );
+
   const stopAll = useCallback(() => {
     speech.stop();
+    if (safetyTimerRef.current !== null) {
+      window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
     window.speechSynthesis?.cancel();
     setSpeechLevel(0);
     stopVisemeSequence();
+    fetchAbortRef.current?.abort();
+    fetchAbortRef.current = null;
     pendingSpeakRef.current = null;
+    pendingInteractionRef.current = null;
+    setConfirmInteraction(null);
     setSpeaking(false);
     labActor.isSpeaking = false;
     if (labActor.isMoving || labActor.pathPending) stopActor();
     else if (labActor.mode === "talking" || labActor.mode === "listening") {
       labActor.mode = "idle";
     }
-  }, [speech]);
+    // P2.9: an explicit stop interrupts any in-flight speech semantic.
+    if (speaking || labActor.isSpeaking) {
+      emitActorEvent({ type: "SPEECH_INTERRUPTED" });
+    }
+  }, [speech, speaking]);
 
-  const toggleOpen = () => {
-    setOpen((v) => {
-      if (v) stopAll();
-      return !v;
-    });
-  };
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={toggleOpen}
-        disabled={disabled}
-        aria-label="Open SORL conversation dock"
-        data-testid="sorl-dock-toggle"
-        className="absolute bottom-16 right-5 z-20 flex items-center gap-2 border border-white/25 bg-black/70 px-4 py-2 font-mono text-[10px] tracking-[0.22em] text-white/80 backdrop-blur-md transition hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 sm:right-8"
-      >
-        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-        TALK TO FEEX
-      </button>
-    );
-  }
+  // P2.6 status line — derived from dock state first, then the actor's
+  // live mode/movement flags (polled via actorTick above).
+  const travelling = labActor.isMoving || labActor.pathPending;
+  const statusLabel = speaking
+    ? "SPEAKING"
+    : loading
+      ? "THINKING"
+      : speech.isListening
+        ? "LISTENING"
+        : travelling
+          ? "MOVING"
+          : labActor.mode === "observing" ||
+            labActor.mode === "analyzing" ||
+            labActor.mode === "operating" ||
+            labActor.mode === "pointing"
+            ? "INSPECTING"
+            : labActor.mode === "walking" || labActor.mode === "turning"
+              ? "MOVING"
+              : labActor.mode === "talking"
+                ? "SPEAKING"
+                : labActor.mode === "listening"
+                  ? "LISTENING"
+                  : "READY";
 
   return (
     <div
-      role="dialog"
+      role="region"
       aria-label="SORL conversation dock"
       data-testid="sorl-conversation-dock"
-      className="absolute bottom-16 right-4 z-20 flex w-[min(24rem,calc(100vw-2rem))] flex-col border border-white/20 bg-black/80 backdrop-blur-md sm:right-8"
+      className="relative z-10 border-t border-white/15 bg-black/85 backdrop-blur-md"
     >
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-        <p className="font-mono text-[9px] tracking-[0.3em] text-white/60">
-          SORL CONSOLE <span className="text-white/50">// WORLD MODEL NAVIGATOR</span>
+      {/* Status + intent row — the single conversation surface (Req 27).
+          The retired INTERACT verb cluster lives here now. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
+        <p
+          role="status"
+          aria-live="polite"
+          className="font-mono text-[9px] tracking-[0.28em] text-white/60"
+        >
+          SORL <span className="text-white/50">//</span>{" "}
+          <span className="text-white/85">{statusLabel}</span>
+          {travelling && (
+            <>
+              {" "}
+              <span className="text-white/50">·</span>{" "}
+              <span className="text-white/55">
+                {labActor.mode === "walking" || labActor.pathPending
+                  ? "EN ROUTE"
+                  : "TRAVELLING"}
+              </span>
+            </>
+          )}
         </p>
-        <div className="flex items-center gap-1">
+
+        {/* Always-visible stop action while the actor is travelling (Req 27.2). */}
+        {travelling && (
+          <button
+            type="button"
+            onClick={stopAll}
+            className="border border-white/30 bg-white/10 px-2.5 py-1 font-mono text-[9px] tracking-[0.2em] text-white/85 transition hover:bg-white/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+          >
+            ■ STOP MOVEMENT
+          </button>
+        )}
+
+        {interactItems.map((item) => {
+          const isActive = activeInteract === item.verb;
+          return (
+            <button
+              key={item.verb}
+              type="button"
+              aria-pressed={isActive}
+              disabled={disabled || !onInteractVerb}
+              title={item.cueText}
+              onClick={() => onInteractVerb?.(item.verb)}
+              className={
+                "border px-2.5 py-1 font-mono text-[9px] tracking-[0.2em] transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-35 " +
+                (isActive
+                  ? "border-white/70 bg-white/15 text-white"
+                  : "border-white/15 text-white/55 hover:border-white/40 hover:text-white/85")
+              }
+            >
+              {item.label}
+            </button>
+          );
+        })}
+
+        <div className="ml-auto flex items-center gap-1">
+          {/* Mobile-only transcript toggle (bottom-sheet collapse <768px). */}
+          <button
+            type="button"
+            onClick={() => setShowLog((v) => !v)}
+            aria-expanded={showLog}
+            aria-controls="sorl-dock-transcript"
+            className="border border-white/15 px-2 py-1 font-mono text-[9px] tracking-[0.2em] text-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white md:hidden"
+          >
+            LOG
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -293,12 +795,13 @@ export function SorlConversationDock({
                   setSpeaking(false);
                   labActor.isSpeaking = false;
                   if (labActor.mode === "talking") labActor.mode = "idle";
+                  emitActorEvent({ type: "SPEECH_INTERRUPTED" });
                 }
                 return !m;
               });
             }}
             aria-label={muted ? "Unmute SORL voice" : "Mute SORL voice"}
-            className="p-1 text-white/50 hover:text-white"
+            className="p-1.5 text-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
@@ -306,24 +809,84 @@ export function SorlConversationDock({
             type="button"
             onClick={stopAll}
             aria-label="Stop SORL speech and movement"
-            className="p-1 text-white/50 hover:text-white"
+            className="p-1.5 text-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
           >
             <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleOpen}
-            aria-label="Close SORL conversation dock"
-            className="p-1 text-white/50 hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
+      {/* P2.10 — zone interactions for the active zone (DOM equivalents of
+          the 3D hotspot intents; OPERATE requires explicit confirmation). */}
+      {zoneInteractions.length > 0 && (
+        <div
+          role="group"
+          aria-label={`Zone interactions — ${getLabZone(activeZoneId!).name}`}
+          className="flex flex-wrap items-center gap-1 border-t border-white/10 px-4 py-1.5"
+        >
+          <span className="mr-1 font-mono text-[9px] tracking-[0.25em] text-white/45">
+            ZONE
+          </span>
+          {zoneInteractions.map((ix) => (
+            <button
+              key={ix.id}
+              type="button"
+              onClick={() => runInteraction(ix)}
+              disabled={disabled || loading}
+              aria-label={`${ix.label} — ${getLabZone(ix.zoneId).name}${ix.intent.type === "OPERATE" ? " (simulation, requires confirmation)" : ""}`}
+              className="border border-white/15 px-2 py-0.5 font-mono text-[9px] tracking-[0.15em] text-white/65 transition hover:border-white/40 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
+            >
+              {ix.label}
+              {ix.intent.type === "OPERATE" ? " ⧉" : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* P2.10 — explicit DOM confirmation for OPERATE (simulation-only)
+          intents; Req 33.2. */}
+      {confirmInteraction && (
+        <div
+          role="alertdialog"
+          aria-label="Confirm zone simulation"
+          className="flex flex-wrap items-center gap-2 border-t border-amber-300/30 bg-amber-400/10 px-4 py-2"
+        >
+          <span className="font-mono text-[10px] tracking-[0.1em] text-amber-100/90">
+            SIMULATE “{confirmInteraction.label.toUpperCase()}”? VISUAL
+            SIMULATION ONLY — NO PHYSICAL ACTUATION
+          </span>
+          <span className="ml-auto flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const ix = confirmInteraction;
+                setConfirmInteraction(null);
+                fireInteraction(ix);
+              }}
+              className="border border-amber-200/50 bg-amber-300/20 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.2em] text-amber-50 hover:bg-amber-300/30 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-amber-100"
+            >
+              CONFIRM
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmInteraction(null)}
+              className="border border-white/20 px-2.5 py-1 font-mono text-[9px] tracking-[0.2em] text-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+            >
+              CANCEL
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* Compact transcript — source/evidence labels preserved (Req 37).
+          Hidden below md unless the LOG toggle is open. */}
       <div
+        id="sorl-dock-transcript"
         ref={scrollRef}
-        className="max-h-56 min-h-24 flex-1 space-y-2 overflow-y-auto px-4 py-3 font-mono text-[11px] leading-relaxed"
+        className={
+          "max-h-28 min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2 font-mono text-[11px] leading-relaxed " +
+          (showLog ? "block" : "hidden md:block")
+        }
         aria-live="polite"
         role="log"
         aria-label="Conversation with SORL"
@@ -351,9 +914,19 @@ export function SorlConversationDock({
           </div>
         ))}
         {loading && <p className="text-[10px] tracking-widest text-white/45">NAVIGATOR UPLINK…</p>}
+        {navError && (
+          <p
+            role="alert"
+            className="border border-red-400/40 bg-red-500/10 px-2 py-1 text-[9px] tracking-[0.2em] text-red-200"
+          >
+            {navError}
+          </p>
+        )}
         {speaking && (
           <p className="text-[9px] tracking-[0.2em] text-white/45">
-            SPEAKING · LIP MOTION TEXT-ESTIMATED
+            {isVoiceTimelineActive()
+              ? "SPEAKING · LIP MOTION AUDIO-CLOCK"
+              : "SPEAKING · LIP MOTION TEXT-ESTIMATED"}
           </p>
         )}
       </div>
@@ -363,7 +936,7 @@ export function SorlConversationDock({
           e.preventDefault();
           void submit(input);
         }}
-        className="flex items-center gap-2 border-t border-white/10 p-2.5"
+        className="flex items-center gap-2 border-t border-white/10 px-4 py-2.5"
       >
         <button
           type="button"
@@ -371,7 +944,7 @@ export function SorlConversationDock({
           disabled={!speech.supported || disabled}
           aria-label={speech.isListening ? "Stop microphone" : "Start microphone"}
           aria-pressed={speech.isListening}
-          className="border border-white/20 p-2 text-white/60 transition hover:border-white/50 hover:text-white disabled:opacity-35"
+          className="border border-white/20 p-2 text-white/60 transition hover:border-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
         >
           {speech.isListening ? (
             <MicOff className="h-3.5 w-3.5" />
@@ -385,13 +958,13 @@ export function SorlConversationDock({
           placeholder={speech.isListening ? "Listening…" : "Ask SORL…"}
           aria-label="Message SORL"
           disabled={disabled}
-          className="w-full bg-transparent font-mono text-[11px] text-white outline-hidden placeholder:text-white/50 disabled:opacity-50"
+          className="w-full bg-transparent font-mono text-[11px] text-white outline-hidden placeholder:text-white/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={disabled || loading || !input.trim()}
           aria-label="Send message"
-          className="border border-white/25 bg-white/10 p-2 text-white/80 transition hover:bg-white/20 disabled:opacity-35"
+          className="border border-white/25 bg-white/10 p-2 text-white/80 transition hover:bg-white/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
         >
           <Send className="h-3.5 w-3.5" />
         </button>

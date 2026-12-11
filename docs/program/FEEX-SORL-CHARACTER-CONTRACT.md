@@ -73,4 +73,18 @@ All morph weights normalized 0–1. Names validated in Blender **and** Three.js 
 
 - `scripts/authoring/validate_feex_humanoid_export.py` — Blender-side: skeleton, morph names, clip names, scale, normals, UV presence.
 - `scripts/authoring/build_feex_humanoid_web_export.py` — versioned GLB export + SHA-256 manifest.
-- `scripts/verify-feex-humanoid-clips.mjs` — Node-side GLB clip/morph verification (gltf-transform inspect).
+- `scripts/verify-feex-humanoid-clips.mjs` — Node-side GLB clip/morph verification (gltf-transform inspect); `--sorl` adds viseme-morph and finger-joint checks against the shipped AvatarSDK GLB.
+
+## 9. Verification fingerprint (P0.7, 2026-12-09)
+
+Shipped asset: `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb`
+SHA-256: `404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a`
+
+`node scripts/verify-feex-humanoid-clips.mjs <glb> --sorl` output:
+
+- clips=17, morphs=51 backed / 51 declared, skins=1 — VERIFICATION PASSED
+- visemeShapes=7 backed=7 (ARKit shapes referenced by `VISEME_MORPHS` in `HumanoidModel.tsx`: `jawOpen`, `mouthStretchLeft/Right`, `mouthPucker`, `mouthFunnel`, `mouthPressLeft/Right`)
+- fingerJoints=40/40 (Left/Right × Thumb/Index/Middle/Ring/Pinky × 1–4, per `FINGER_JOINT_PATTERN`)
+- arkitExtra=`eyeWideLeft`, `eyeWideRight`, `noseSneerRight`; arkitAbsent=`noseSquintRight`, `tongueOut` (matches `AVATAR_SDK_MORPH_STATUS.deltas`)
+
+Skeleton: 73 joints total (19 contract + 40 finger + 14 non-contract attachments). Finger bones carry no contract equivalent and no dedicated clip — coverage decision recorded in `docs/FEEX-3D-ANIMATION-INTELLIGENCE.md` (P0.9).
