@@ -79,7 +79,7 @@ function TaskRow({
 function TaskActionButtons({ task }: { task: OmniTaskRecord }) {
   const runTaskAction = useOmniWorkspaceStore((s) => s.runTaskAction);
   const [busy, setBusy] = useState(false);
-  const act = (action: "approve" | "reject" | "accept" | "cancel") => {
+  const act = (action: "approve" | "reject" | "accept" | "cancel" | "retry") => {
     setBusy(true);
     void runTaskAction(task.id, action).finally(() => setBusy(false));
   };
@@ -112,6 +112,15 @@ function TaskActionButtons({ task }: { task: OmniTaskRecord }) {
           className={`${btn} text-violet-300 border-violet-400/30 hover:bg-violet-400/10`}
         >
           <CheckCircle2 size={9} /> Accept
+        </button>
+      )}
+      {(task.status === "FAILED" || task.status === "CANCELLED") && (
+        <button
+          disabled={busy}
+          onClick={() => act("retry")}
+          className={`${btn} text-sky-300 border-sky-400/30 hover:bg-sky-400/10`}
+        >
+          <Play size={9} /> Retry
         </button>
       )}
       {!["ACCEPTED", "REJECTED", "FAILED", "CANCELLED"].includes(task.status) && (

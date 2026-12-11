@@ -276,12 +276,40 @@ async function runTool(ctx: ToolContext, step: TaskPlanStep): Promise<unknown> {
       if (!Array.isArray(edits)) {
         throw new TaskError("apply_patch requires an edits array", "STEP_FAILED");
       }
+      const normalizedEdits = (edits as { oldText: string; newText: string }[]).map((e) => ({
+        oldText: e.oldText,
+        newText: e.newText,
+      }));
+      const editsKey = JSON.stringify(normalizedEdits);
+
       const before = await omniWorkspaceService.readFile(wsId, uid, path);
+
+      // Idempotent replay (G3.6): if this task already applied the identical
+      // patch and the file still matches the post-patch hash, skip re-applying
+      // — the context text no longer exists, so a naive retry would fail.
+      const prior = await prisma.omniPatchArtifact.findFirst({
+        where: { taskId: ctx.task.id, path },
+        orderBy: { createdAt: "desc" },
+      });
+      if (
+        prior &&
+        JSON.stringify(prior.edits) === editsKey &&
+        before.sha256 === prior.resultSha256
+      ) {
+        return {
+          path,
+          sha256: prior.resultSha256,
+          sizeBytes: before.sizeBytes,
+          editsApplied: 0,
+          skipped: "idempotent-replay",
+        };
+      }
+
       const result = await omniWorkspaceService.applyFilePatch(
         wsId,
         uid,
         path,
-        edits as { oldText: string; newText: string }[],
+        normalizedEdits,
         { expectedSha256: typeof step.args.expectedSha256 === "string" ? step.args.expectedSha256 : undefined }
       );
       const after = await omniWorkspaceService.readFile(wsId, uid, path);
@@ -291,7 +319,7 @@ async function runTool(ctx: ToolContext, step: TaskPlanStep): Promise<unknown> {
         resultSha256: result.sha256,
         beforeContent: before.content,
         afterContent: after.content,
-        edits: edits as unknown[],
+        edits: normalizedEdits,
         kind: "patch",
       });
       return { ...result, editsApplied: (result as { editsApplied?: number }).editsApplied };
@@ -374,6 +402,78 @@ async function recordPatchArtifact(
       status: "APPLIED",
     },
   });
+}
+
+/**
+ * Execute a task plan step-wise. Shared by approve and retry — tool
+ * semantics are idempotent so replay after failure is safe. Ends in REVIEW
+ * on success or FAILED with a persisted step.failed event.
+ */
+async function executePlan(
+  running: OmniTask,
+  plan: OmniTaskPlan,
+  userId: string,
+  workspaceId: string
+): Promise<OmniTask> {
+  const ctx: ToolContext = { task: running, userId };
+  try {
+    for (const step of plan.steps) {
+      await appendEvent({
+        workspaceId,
+        taskId: running.id,
+        type: "step.started",
+        payload: { stepId: step.id, tool: step.tool },
+      });
+      try {
+        const result = await runTool(ctx, step);
+        await appendEvent({
+          workspaceId,
+          taskId: running.id,
+          type: "step.completed",
+          payload: { stepId: step.id, tool: step.tool, result: summarize(result) },
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message.slice(0, 500) : "step failed";
+        await appendEvent({
+          workspaceId,
+          taskId: running.id,
+          type: "step.failed",
+          payload: { stepId: step.id, tool: step.tool, error: message },
+        });
+        throw err;
+      }
+    }
+  } catch (err) {
+    const failed = await prisma.omniTask.update({
+      where: { id: running.id },
+      data: {
+        status: "FAILED",
+        error: err instanceof Error ? err.message.slice(0, 500) : "task failed",
+        finishedAt: new Date(),
+      },
+    });
+    await appendEvent({
+      workspaceId,
+      taskId: running.id,
+      type: "task.failed",
+      payload: { error: failed.error },
+    });
+    await auditTask(failed, "omni.task.failed");
+    return failed;
+  }
+
+  const review = await prisma.omniTask.update({
+    where: { id: running.id },
+    data: { status: "REVIEW", finishedAt: new Date() },
+  });
+  await appendEvent({
+    workspaceId,
+    taskId: running.id,
+    type: "review.requested",
+    payload: { reviewerRole: review.reviewerRole },
+  });
+  await auditTask(review, "omni.task.review_requested");
+  return review;
 }
 
 // ── Service ───────────────────────────────────────────────────────────────
@@ -461,6 +561,7 @@ export const omniTaskService = {
   },
 
   async listTasks(userId: string, workspaceId?: string, limit = 20) {
+    await this.reconcileOrphanedTasks();
     const tasks = await prisma.omniTask.findMany({
       where: { userId, ...(workspaceId ? { workspaceId } : {}) },
       orderBy: { createdAt: "desc" },
@@ -489,6 +590,7 @@ export const omniTaskService = {
   },
 
   async approveTask(taskId: string, userId: string): Promise<OmniTask> {
+    await this.reconcileOrphanedTasks();
     const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
     if (!task) throw new TaskError("task not found", "NOT_FOUND");
     if (task.status !== "AWAITING_APPROVAL" && task.status !== "PLANNED") {
@@ -521,65 +623,76 @@ export const omniTaskService = {
       payload: { steps: plan.steps.length },
     });
 
-    const ctx: ToolContext = { task: running, userId };
-    try {
-      for (const step of plan.steps) {
-        await appendEvent({
-          workspaceId: task.workspaceId,
-          taskId: task.id,
-          type: "step.started",
-          payload: { stepId: step.id, tool: step.tool },
-        });
-        try {
-          const result = await runTool(ctx, step);
-          await appendEvent({
-            workspaceId: task.workspaceId,
-            taskId: task.id,
-            type: "step.completed",
-            payload: { stepId: step.id, tool: step.tool, result: summarize(result) },
-          });
-        } catch (err) {
-          const message = err instanceof Error ? err.message.slice(0, 500) : "step failed";
-          await appendEvent({
-            workspaceId: task.workspaceId,
-            taskId: task.id,
-            type: "step.failed",
-            payload: { stepId: step.id, tool: step.tool, error: message },
-          });
-          throw err;
-        }
-      }
-    } catch (err) {
-      const failed = await prisma.omniTask.update({
-        where: { id: task.id },
-        data: {
-          status: "FAILED",
-          error: err instanceof Error ? err.message.slice(0, 500) : "task failed",
-          finishedAt: new Date(),
-        },
-      });
-      await appendEvent({
-        workspaceId: task.workspaceId,
-        taskId: task.id,
-        type: "task.failed",
-        payload: { error: failed.error },
-      });
-      await auditTask(failed, "omni.task.failed");
-      return failed;
+    return executePlan(running, plan, userId, task.workspaceId);
+  },
+
+  /**
+   * Retry a FAILED or CANCELLED task (spec G3.6). Tool semantics are
+   * idempotent — patch artifacts dedupe on content hashes and file writes
+   * are content-addressed — so replaying the plan is safe. The event log
+   * preserves the full history across attempts.
+   */
+  async retryTask(taskId: string, userId: string): Promise<OmniTask> {
+    await this.reconcileOrphanedTasks();
+    const task = await prisma.omniTask.findFirst({ where: { id: taskId, userId } });
+    if (!task) throw new TaskError("task not found", "NOT_FOUND");
+    if (task.status !== "FAILED" && task.status !== "CANCELLED") {
+      throw new TaskError(
+        `task is ${task.status.toLowerCase()} — only failed or cancelled tasks can be retried`,
+        "INVALID_TRANSITION"
+      );
     }
 
-    const review = await prisma.omniTask.update({
+    const active = await prisma.omniTask.count({
+      where: { workspaceId: task.workspaceId, status: "RUNNING", id: { not: task.id } },
+    });
+    if (active >= MAX_ACTIVE_TASKS_PER_WORKSPACE) {
+      throw new TaskError("another task is already running on this workspace", "CONFLICT");
+    }
+
+    const plan = OmniTaskPlanSchema.parse(task.plan);
+    const running = await prisma.omniTask.update({
       where: { id: task.id },
-      data: { status: "REVIEW", finishedAt: new Date() },
+      data: { status: "RUNNING", startedAt: new Date(), finishedAt: null, error: null },
     });
     await appendEvent({
       workspaceId: task.workspaceId,
       taskId: task.id,
-      type: "review.requested",
-      payload: { reviewerRole: review.reviewerRole },
+      type: "task.retried",
+      payload: { retriedBy: userId, previousStatus: task.status },
     });
-    await auditTask(review, "omni.task.review_requested");
-    return review;
+    await auditTask(running, "omni.task.retried", { previousStatus: task.status });
+    return executePlan(running, plan, userId, task.workspaceId);
+  },
+
+  /**
+   * RUNNING rows whose executor died mid-flight are orphaned — same
+   * reconciliation pattern as e2bJobService. Called on task reads/submits.
+   */
+  async reconcileOrphanedTasks(): Promise<number> {
+    const cutoff = new Date(Date.now() - 10 * 60 * 1000);
+    const stale = await prisma.omniTask.findMany({
+      where: { status: "RUNNING", updatedAt: { lt: cutoff } },
+      select: { id: true, workspaceId: true },
+    });
+    for (const { id, workspaceId } of stale) {
+      const updated = await prisma.omniTask.update({
+        where: { id },
+        data: {
+          status: "FAILED",
+          error: "orphaned: executor lost before completion",
+          finishedAt: new Date(),
+        },
+      });
+      await appendEvent({
+        workspaceId,
+        taskId: id,
+        type: "task.failed",
+        payload: { error: "orphaned: executor lost before completion" },
+      });
+      await auditTask(updated, "omni.task.orphaned");
+    }
+    return stale.length;
   },
 
   async rejectApproval(taskId: string, userId: string): Promise<OmniTask> {

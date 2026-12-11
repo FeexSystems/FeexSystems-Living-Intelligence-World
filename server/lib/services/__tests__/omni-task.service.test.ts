@@ -258,6 +258,77 @@ describe("omniTaskService", () => {
     });
   });
 
+  it("retries a FAILED task through the same idempotent plan", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(ws.id, USER_A, "f.txt", "v1\n");
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.apply_patch",
+          args: { path: "f.txt", edits: [{ oldText: "v1", newText: "v2" }] },
+        },
+        { id: "s2", tool: "workspace.run_profile", args: { profile: "repo-test" } }, // fails: provider off
+      ]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "edit then validate",
+    });
+    const failed = await omniTaskService.approveTask(task.id, USER_A);
+    expect(failed.status).toBe("FAILED");
+    expect((await omniWorkspaceService.readFile(ws.id, USER_A, "f.txt")).content).toBe("v2\n");
+
+    // Retry: the patch step is idempotent — patch artifact dedupes, file stays v2.
+    const patchesBefore = await omniTaskService.listPatches(task.id, USER_A);
+    const retried = await omniTaskService.retryTask(task.id, USER_A);
+    expect(retried.status).toBe("FAILED"); // run_profile still fails (provider off)
+    expect((await omniWorkspaceService.readFile(ws.id, USER_A, "f.txt")).content).toBe("v2\n");
+    const patchesAfter = await omniTaskService.listPatches(task.id, USER_A);
+    expect(patchesAfter).toHaveLength(patchesBefore.length);
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    const types = events.map((e) => e.type);
+    expect(types.filter((t) => t === "task.retried")).toHaveLength(1);
+    expect(types.filter((t) => t === "step.started")).toHaveLength(4); // 2 steps × 2 attempts
+  });
+
+  it("rejects retry on non-failed tasks and reconciles orphaned RUNNING tasks", async () => {
+    const ws = await makeWorkspace();
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]),
+    } as never);
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "g",
+    });
+    await expect(omniTaskService.retryTask(task.id, USER_A)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+    });
+
+    // Simulate an orphaned RUNNING row (executor died >10min ago).
+    const stale = new Date(Date.now() - 11 * 60 * 1000);
+    await prismaMock.omniTask.create({
+      data: {
+        workspaceId: ws.id,
+        userId: USER_A,
+        goal: "orphan",
+        plan: modelPlan([{ id: "s1", tool: "workspace.list_files", args: {} }]) as object,
+        planSource: "heuristic",
+        status: "RUNNING",
+        updatedAt: stale,
+      },
+    });
+    const reconciled = await omniTaskService.reconcileOrphanedTasks();
+    expect(reconciled).toBeGreaterThanOrEqual(1);
+    const tasks = await omniTaskService.listTasks(USER_A, ws.id);
+    const orphan = tasks.find((t) => t.goal === "orphan");
+    expect(orphan?.status).toBe("FAILED");
+    expect(orphan?.error).toContain("orphaned");
+  });
+
   it("blocks a second RUNNING task on the same workspace", async () => {
     const ws = await makeWorkspace();
     mockGenerateObject.mockResolvedValue({

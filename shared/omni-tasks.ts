@@ -92,5 +92,7 @@ export const OMNI_TASK_EVENT_TYPES = [
   "task.rejected",
   "task.failed",
   "task.cancelled",
+  "task.retried",
+  "task.orphaned",
 ] as const;
 export type OmniTaskEventType = (typeof OMNI_TASK_EVENT_TYPES)[number];

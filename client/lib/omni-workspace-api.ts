@@ -143,4 +143,6 @@ export const omniTaskApi = {
   acceptTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/accept`, {})),
 
   cancelTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/cancel`, {})),
+
+  retryTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/retry`, {})),
 };

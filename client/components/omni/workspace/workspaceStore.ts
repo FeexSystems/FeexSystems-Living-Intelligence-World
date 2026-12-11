@@ -89,7 +89,7 @@ interface OmniWorkspaceState {
   selectTask: (taskId: string | null) => void;
   refreshTaskEvents: () => Promise<void>;
   refreshTaskPatches: () => Promise<void>;
-  runTaskAction: (taskId: string, action: "approve" | "reject" | "accept" | "cancel") => Promise<void>;
+  runTaskAction: (taskId: string, action: "approve" | "reject" | "accept" | "cancel" | "retry") => Promise<void>;
   setExplorerQuery: (q: string) => void;
   toggleDir: (path: string) => void;
   openFile: (path: string) => void;
@@ -265,7 +265,9 @@ export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set, get) => ({
           ? omniTaskApi.rejectTask
           : action === "accept"
             ? omniTaskApi.acceptTask
-            : omniTaskApi.cancelTask;
+            : action === "retry"
+              ? omniTaskApi.retryTask
+              : omniTaskApi.cancelTask;
     await fn(taskId);
     await get().refreshTasks();
     if (get().selectedTaskId === taskId) {

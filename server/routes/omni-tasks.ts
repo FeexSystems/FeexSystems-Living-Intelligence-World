@@ -230,7 +230,7 @@ router.get("/:id/stream", async (req: Request, res: Response) => {
   await poll(); // immediate replay of persisted backlog
 });
 
-for (const action of ["approve", "reject", "accept", "cancel"] as const) {
+for (const action of ["approve", "reject", "accept", "cancel", "retry"] as const) {
   router.post(`/:id/${action}`, taskRateLimiter, async (req: Request, res: Response) => {
     try {
       const fn =
@@ -240,7 +240,9 @@ for (const action of ["approve", "reject", "accept", "cancel"] as const) {
             ? omniTaskService.rejectApproval
             : action === "accept"
               ? omniTaskService.acceptTask
-              : omniTaskService.cancelTask;
+              : action === "retry"
+                ? omniTaskService.retryTask
+                : omniTaskService.cancelTask;
       const task = await fn(req.params.id!, req.user!.id);
       res.json({ success: true, task });
     } catch (err) {
