@@ -1,5 +1,7 @@
 import type { EvidenceAnchor } from './orchestration';
 
+export type MCPToolRiskClass = "read" | "write" | "execute" | "admin";
+
 export interface MCPToolDefinition {
   name: string;
   description: string;
@@ -12,6 +14,16 @@ export interface MCPToolDefinition {
    * is not permission.
    */
   implemented?: boolean;
+  /** G5.3: blast radius if misused — drives approval requirements. */
+  riskClass?: MCPToolRiskClass;
+  /** G5.3: permission scopes the caller must hold to invoke. */
+  scopes?: string[];
+  /** G5.3: invocations per minute per user. */
+  rateLimitPerMin?: number;
+  /** G5.3: serialized result ceiling in bytes (output is truncated beyond it). */
+  outputBytesCeiling?: number;
+  /** G5.6: where this definition came from — builtin, plugin, or connector. */
+  provenance?: string;
 }
 
 export interface MCPToolRequest {

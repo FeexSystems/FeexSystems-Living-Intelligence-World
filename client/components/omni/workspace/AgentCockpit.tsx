@@ -6,6 +6,7 @@ import {
   Activity,
   ShieldCheck,
   FileSearch,
+  Plug,
   CircleDot,
   Play,
   XCircle,
@@ -15,7 +16,7 @@ import {
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import { useOmniWorkspaceStore, type CockpitTab } from "./workspaceStore";
 import { useOmniStore } from "@/stores/omniStore";
-import { omniTaskApi, type OmniTaskRecord, type OmniTaskStatus } from "@/lib/omni-workspace-api";
+import { omniTaskApi, omniMcpApi, type OmniMcpCatalog, type OmniTaskRecord, type OmniTaskStatus } from "@/lib/omni-workspace-api";
 
 const TABS: { id: CockpitTab; label: string; icon: typeof MessageSquare }[] = [
   { id: "conversation", label: "Conversation", icon: MessageSquare },
@@ -24,6 +25,7 @@ const TABS: { id: CockpitTab; label: string; icon: typeof MessageSquare }[] = [
   { id: "activity", label: "Activity", icon: Activity },
   { id: "approvals", label: "Approvals", icon: ShieldCheck },
   { id: "evidence", label: "Evidence", icon: FileSearch },
+  { id: "tools", label: "Tools", icon: Plug },
 ];
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
@@ -225,6 +227,21 @@ export function AgentCockpit({
     refreshTaskEvents,
   } = useOmniWorkspaceStore();
   const { command, history } = useOmniStore();
+  const [mcpCatalog, setMcpCatalog] = useState<OmniMcpCatalog | null>(null);
+  const [mcpStatus, setMcpStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  // Load the MCP catalog when the Tools tab is opened (G5.6).
+  useEffect(() => {
+    if (cockpitTab !== "tools" || mcpStatus !== "idle") return;
+    setMcpStatus("loading");
+    omniMcpApi
+      .catalog()
+      .then((c) => {
+        setMcpCatalog(c);
+        setMcpStatus("ready");
+      })
+      .catch(() => setMcpStatus("error"));
+  }, [cockpitTab, mcpStatus]);
 
   // Poll task list while a workspace is bound; poll the selected task's
   // event log only while the activity tab is visible.
@@ -559,6 +576,88 @@ export function AgentCockpit({
                   </li>
                 ))}
               </ul>
+            )}
+          </>
+        )}
+
+        {cockpitTab === "tools" && (
+          <>
+            {mcpStatus === "loading" || mcpStatus === "idle" ? (
+              <EmptyNote>Loading MCP catalog…</EmptyNote>
+            ) : mcpStatus === "error" || !mcpCatalog ? (
+              <EmptyNote>Tool catalog unavailable — check API connectivity.</EmptyNote>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">
+                    Executable tools ({mcpCatalog.tools.length})
+                  </div>
+                  <div className="space-y-1">
+                    {mcpCatalog.tools.map((t) => (
+                      <div key={t.name} className="rounded-[10px] border border-white/10 bg-black/40 p-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono text-white/85">{t.name}</span>
+                          <span className="flex gap-1">
+                            {t.riskClass && (
+                              <span className="text-[8px] font-mono uppercase text-white/40 border border-white/15 rounded px-1">
+                                {t.riskClass}
+                              </span>
+                            )}
+                            <span
+                              className={`text-[8px] font-mono uppercase rounded px-1 border ${t.implemented === false
+                                  ? "text-white/35 border-white/15"
+                                  : "text-emerald-300/80 border-emerald-300/25"
+                                }`}
+                            >
+                              {t.implemented === false ? "catalog" : "live"}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="text-[9px] text-white/40 leading-snug mt-0.5">{t.description}</div>
+                        <div className="text-[8px] font-mono text-white/25 mt-0.5">
+                          {t.provenance}
+                          {t.rateLimitPerMin ? ` · ${t.rateLimitPerMin}/min` : ""}
+                          {t.scopes?.length ? ` · ${t.scopes.join(", ")}` : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {mcpCatalog.plugins.length > 0 && (
+                  <div>
+                    <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">
+                      Plugins — catalog only ({mcpCatalog.plugins.length})
+                    </div>
+                    {mcpCatalog.plugins.map((p) => (
+                      <div key={p.name} className="rounded-[10px] border border-white/10 bg-black/40 p-2 mb-1">
+                        <div className="text-[10px] font-mono text-white/85">
+                          {p.name} <span className="text-white/35">v{p.version}</span>
+                        </div>
+                        <div className="text-[9px] text-white/40">
+                          {p.capabilities.length} capabilities · not executable pending review
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {mcpCatalog.connectors.length > 0 && (
+                  <div>
+                    <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">
+                      Connectors — catalog only ({mcpCatalog.connectors.length})
+                    </div>
+                    {mcpCatalog.connectors.map((c) => (
+                      <div key={c.name} className="rounded-[10px] border border-white/10 bg-black/40 p-2 mb-1">
+                        <div className="text-[10px] font-mono text-white/85">
+                          {c.name} <span className="text-white/35">{c.type}</span>
+                        </div>
+                        <div className="text-[9px] text-white/40 truncate">{c.endpoint}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </>
         )}

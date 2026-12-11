@@ -123,6 +123,40 @@ export const omniWorkspaceApi = {
     unwrap<OmniWorkspaceRecord>(apiClient.post(`/omni/workspaces/${id}/stop`, {})),
 };
 
+export interface OmniMcpCatalog {
+  tools: Array<{
+    name: string;
+    description: string;
+    handler: string;
+    implemented?: boolean;
+    riskClass?: string;
+    scopes?: string[];
+    rateLimitPerMin?: number;
+    outputBytesCeiling?: number;
+    provenance?: string;
+  }>;
+  plugins: Array<{
+    name: string;
+    version: string;
+    author: string;
+    description?: string;
+    capabilities: string[];
+    isActive: boolean;
+  }>;
+  connectors: Array<{
+    name: string;
+    type: string;
+    description: string;
+    endpoint: string;
+    capabilities: string[];
+    isActive: boolean;
+  }>;
+}
+
+export const omniMcpApi = {
+  catalog: () => unwrap<OmniMcpCatalog>(apiClient.get("/mcp/catalog")),
+};
+
 export const omniTaskApi = {
   listTasks: (workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";

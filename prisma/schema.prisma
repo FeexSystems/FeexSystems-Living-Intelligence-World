@@ -1708,11 +1708,14 @@ model MCPPlugin {
   dependencies  Json?     @map("dependencies")
   hooks         Json?     @map("hooks")
   isActive      Boolean   @default(true) @map("is_active")
+  ownerId       String?   @map("owner_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@index([name])
   @@index([isActive])
+  @@index([ownerId])
   @@map("mcp_plugins")
 }
 
@@ -1729,12 +1732,15 @@ model MCPConnector {
   retryBackoffMs  Int?    @default(1000) @map("retry_backoff_ms")
   hooks         Json?     @map("hooks")
   isActive      Boolean   @default(true) @map("is_active")
+  ownerId       String?   @map("owner_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@index([name])
   @@index([type])
   @@index([isActive])
+  @@index([ownerId])
   @@map("mcp_connectors")
 }
 

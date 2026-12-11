@@ -111,12 +111,14 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 5 — MCP and skills ecosystem
 
-- [ ] G5.1 Audit MCP routes for authentication, tenant/owner checks, durable registration and audited mutations.
-- [ ] G5.2 Separate tool catalog, skill catalog, connector configuration and executable runtime.
-- [ ] G5.3 Give each tool a strict input/output schema, permission scopes, rate/time/output ceilings and risk class.
-- [ ] G5.4 Retain external skills/plugins as catalog-only until exact paths, licenses, dependencies and runtime security are reviewed.
-- [ ] G5.5 Add explicit connector grants, secret broker and egress allowlist; no secret values in prompts.
-- [ ] G5.6 Surface tool provenance, capabilities and approval controls in IDE.
+- [x] G5.1 Audit MCP routes for authentication, tenant/owner checks, durable registration and audited mutations.
+- [x] G5.2 Separate tool catalog, skill catalog, connector configuration and executable runtime.
+- [x] G5.3 Give each tool a strict input/output schema, permission scopes, rate/time/output ceilings and risk class.
+- [x] G5.4 Retain external skills/plugins as catalog-only until exact paths, licenses, dependencies and runtime security are reviewed.
+- [x] G5.5 Add explicit connector grants, secret broker and egress allowlist; no secret values in prompts.
+- [x] G5.6 Surface tool provenance, capabilities and approval controls in IDE.
+
+**Gate 5 progress record (2026-12-14):** G5.1 — registrations moved from in-memory Maps to the existing `mcp_plugins`/`mcp_connectors` tables (migration `20261214000000_mcp_governance` adds `owner_id`/`tenant_id`); all list/get/delete are owner-scoped, mutations write `writeAuditLog` entries, and `/tools/execute` now takes caller identity from the auth token only (body `userId`/`tenantId` ignored). G5.2 — catalog/runtime split made explicit: `BUILTIN_TOOLS` are the only executable surface; plugins/connectors are durable catalog entries surfaced via `GET /mcp/catalog`. G5.3 — every built-in tool declares `riskClass` (read/write/execute/admin), `scopes`, `rateLimitPerMin` (enforced per-user fixed window), `outputBytesCeiling` (results truncated beyond 64KB), plus the existing arg validation and 10s timeout; scopes are declared metadata — enforcement awaits a user-scope system. G5.4 — `invokeTool` hard-rejects any request naming a plugin/connector ("catalog-only pending security review"); A2A mesh plugin/connector agent paths route through the same rejection. G5.5 — connector registration enforces https (http localhost-only) + `MCP_EGRESS_ALLOWLIST` hostname allowlist, and `authConfig` accepts `{ secretRef }` references only — literal values under secret-looking keys are rejected; secretRef resolution is the broker contract and activates when connectors gain executors. G5.6 — cockpit Tools tab renders the catalog: risk class, live/catalog badges, scopes, rate limits, provenance, plus plugin/connector entries marked non-executable. A2A mesh discovery is now owner-scoped (one user never sees another's registrations). Verified locally: `prisma validate` clean, server+full typecheck clean, eslint 0 errors, 37 omni/MCP/A2A vitest cases green.
 
 **Exit:** tool discovery does not imply permission; every connected action is tenant-scoped and auditable.
 

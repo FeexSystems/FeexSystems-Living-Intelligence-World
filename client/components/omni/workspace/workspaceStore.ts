@@ -21,7 +21,7 @@ export type WorkspaceStatus =
 
 export type CenterView = "stage" | string; // "stage" or a workspace file path
 export type ConsoleTab = "terminal" | "tests" | "problems" | "build" | "output" | "git-diff";
-export type CockpitTab = "conversation" | "plan" | "agents" | "activity" | "approvals" | "evidence";
+export type CockpitTab = "conversation" | "plan" | "agents" | "activity" | "approvals" | "evidence" | "tools";
 
 export interface EditorBuffer {
   path: string;
