@@ -567,3 +567,80 @@ describe("omniTaskService", () => {
     expect(events.map((e) => e.type)).toContain("task.agents_bound");
   });
 });
+
+describe("omniTaskService project policy (G6.2)", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGenerateObject.mockResolvedValue(null);
+    await prismaMock.omniWorkspaceEvent.deleteMany({});
+    await prismaMock.omniPatchArtifact.deleteMany({});
+    await prismaMock.omniTask.deleteMany({});
+    await prismaMock.omniProjectPolicy.deleteMany({});
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+    await prismaMock.worldModelProject.deleteMany({});
+  });
+
+  it("forces AWAITING_APPROVAL when the project policy requires it", async () => {
+    const project = await prismaMock.worldModelProject.create({
+      data: {
+        id: "github:FeexSystems/FeexSystems-Living-Intelligence-World",
+        repository: "FeexSystems/FeexSystems-Living-Intelligence-World",
+        name: "LIW",
+        owner: "FeexSystems",
+        url: "https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World",
+      },
+    });
+    await prismaMock.omniProjectPolicy.create({
+      data: {
+        userId: USER_A,
+        projectId: project.id,
+        allowedRunProfiles: ["repo-read", "repo-test", "repo-build"],
+        requireTaskApproval: true,
+      },
+    });
+    const ws = await makeWorkspace(); // auto-links projectId by repository
+    expect(ws.projectId).toBe(project.id);
+
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "inspect the repo layout",
+    });
+    expect(task.status).toBe("AWAITING_APPROVAL");
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    const approvalEvent = events.find((e) => e.type === "approval.requested");
+    expect((approvalEvent?.payload as { reason?: string })?.reason).toContain("project policy");
+  });
+
+  it("does not force approval for unbound workspaces or other users' policies", async () => {
+    const project = await prismaMock.worldModelProject.create({
+      data: {
+        id: "github:other/repo",
+        repository: "other/repo",
+        name: "Other",
+        owner: "other",
+        url: "https://github.com/other/repo",
+      },
+    });
+    await prismaMock.omniProjectPolicy.create({
+      data: {
+        userId: USER_B, // different owner — must not affect USER_A
+        projectId: project.id,
+        allowedRunProfiles: ["repo-read"],
+        requireTaskApproval: true,
+      },
+    });
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: USER_A,
+      repoFullName: "unbound/repo",
+      baseSha: SHA,
+    });
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "inspect the repo layout",
+    });
+    expect(task.status).toBe("PLANNED");
+  });
+});

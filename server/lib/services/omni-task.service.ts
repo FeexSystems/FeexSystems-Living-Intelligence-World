@@ -21,6 +21,7 @@ import { prisma } from "../database";
 import { writeAuditLog } from "./audit-log.service";
 import { omniWorkspaceService } from "./omni-workspace.service";
 import { omniContextService } from "./omni-context.service";
+import { omniProjectPolicyService } from "./omni-project-policy.service";
 import {
   suggestAgentForStep,
   suggestReviewerFor,
@@ -579,9 +580,20 @@ async function settleDependents(changed: OmniTask): Promise<void> {
       const hasPrivileged =
         plan.success &&
         plan.data.steps.some((s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool));
+      // G6.2: a project policy may force approval even for unblocked tasks.
+      const depWs = await prisma.omniWorkspace.findUnique({
+        where: { id: dep.workspaceId },
+        select: { projectId: true },
+      });
+      const forcedApproval = await omniProjectPolicyService.requiresTaskApproval(
+        dep.userId,
+        depWs?.projectId ?? null
+      );
       const updated = await prisma.omniTask.update({
         where: { id: dep.id },
-        data: { status: hasPrivileged ? "AWAITING_APPROVAL" : "PLANNED" },
+        data: {
+          status: hasPrivileged || forcedApproval ? "AWAITING_APPROVAL" : "PLANNED",
+        },
       });
       await appendEvent({
         workspaceId: dep.workspaceId,
@@ -656,6 +668,12 @@ export const omniTaskService = {
     const hasPrivileged = plan.steps.some(
       (s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool)
     );
+    // G6.2: project policy may force every task into AWAITING_APPROVAL.
+    const forcedApproval = await omniProjectPolicyService.requiresTaskApproval(
+      input.userId,
+      ws.projectId ?? null
+    );
+    const needsApproval = hasPrivileged || forcedApproval;
 
     // G3.2: bind each step to a registered roster agent via owns_paths.
     // Binding is advisory metadata — execution still uses allowlisted tools.
@@ -696,7 +714,7 @@ export const omniTaskService = {
           status:
             dependsOn.length > 0
               ? "BLOCKED"
-              : hasPrivileged
+              : needsApproval
                 ? "AWAITING_APPROVAL"
                 : "PLANNED",
           assignedRole,
@@ -744,12 +762,16 @@ export const omniTaskService = {
         type: "task.blocked",
         payload: { dependsOn },
       });
-    } else if (hasPrivileged) {
+    } else if (needsApproval) {
       await appendEvent({
         workspaceId: input.workspaceId,
         taskId: task.id,
         type: "approval.requested",
-        payload: { reason: "plan contains privileged tools" },
+        payload: {
+          reason: forcedApproval
+            ? "project policy requires approval for all tasks"
+            : "plan contains privileged tools",
+        },
       });
     }
     await auditTask(task, "omni.task.created", { steps: plan.steps.length });

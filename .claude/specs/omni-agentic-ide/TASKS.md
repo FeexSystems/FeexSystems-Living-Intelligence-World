@@ -124,9 +124,9 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 
 ### Gate 6 — Ecosystem-wide developer platform
 
-- [ ] G6.1 Build project switcher and workspace creation around canonical World Model project records.
+- [x] G6.1 Build project switcher and workspace creation around canonical World Model project records.
 - [ ] G6.2 Add project-specific policies, agent roster mapping, skills and environment templates without duplicating canonical identity.
-- [ ] G6.3 Add project dependency graph, cross-project change impact and evidence navigation.
+- [x] G6.3 Add project dependency graph, cross-project change impact and evidence navigation.
 - [ ] G6.4 Add preview URLs and browser verification for supported web projects.
 - [ ] G6.5 Add server-side scoped branch/PR generation after explicit approval.
 - [ ] G6.6 Keep merge/deploy separate and gated by existing CI/release controls.

@@ -336,3 +336,86 @@ describe("omniWorkspaceService.applyFilePatch", () => {
     ).rejects.toMatchObject({ code: "TERMINAL_STATE" });
   });
 });
+
+describe("omniWorkspaceService project binding (G6.1/G6.2)", () => {
+  const REPO = "FeexSystems/FeexSystems-Living-Intelligence-World";
+
+  async function makeProject(repository = REPO) {
+    return prismaMock.worldModelProject.create({
+      data: {
+        id: `github:${repository}`,
+        repository,
+        name: "LIW",
+        owner: "FeexSystems",
+        url: `https://github.com/${repository}`,
+      },
+    });
+  }
+
+  it("rejects a projectId that is not a canonical World Model project", async () => {
+    await expect(
+      omniWorkspaceService.createWorkspace({
+        userId: USER_A,
+        repoFullName: REPO,
+        projectId: "nonexistent-project",
+      })
+    ).rejects.toMatchObject({ code: "INVALID_PROJECT" });
+  });
+
+  it("rejects repoFullName that does not match the canonical project", async () => {
+    const project = await makeProject();
+    await expect(
+      omniWorkspaceService.createWorkspace({
+        userId: USER_A,
+        repoFullName: "someone/else",
+        projectId: project.id,
+      })
+    ).rejects.toMatchObject({ code: "INVALID_PROJECT" });
+  });
+
+  it("auto-links the canonical project by repository when projectId is omitted", async () => {
+    const project = await makeProject();
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: USER_A,
+      repoFullName: REPO,
+      baseSha: SHA,
+    });
+    expect(ws.projectId).toBe(project.id);
+  });
+
+  it("leaves projectId unset when no canonical project exists", async () => {
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: USER_A,
+      repoFullName: "unknown/repo",
+      baseSha: SHA,
+    });
+    expect(ws.projectId).toBeNull();
+  });
+
+  it("denies a run profile blocked by the project policy", async () => {
+    installProvider();
+    const project = await makeProject();
+    await prismaMock.omniProjectPolicy.create({
+      data: {
+        userId: USER_A,
+        projectId: project.id,
+        allowedRunProfiles: ["repo-read"],
+        requireTaskApproval: false,
+      },
+    });
+    const ws = await omniWorkspaceService.createWorkspace({
+      userId: USER_A,
+      repoFullName: REPO,
+      baseSha: SHA,
+    });
+    expect(ws.projectId).toBe(project.id);
+    await expect(
+      omniWorkspaceService.runValidation(ws.id, USER_A, "repo-build")
+    ).rejects.toMatchObject({ code: "PROFILE_DENIED" });
+    const ok = await omniWorkspaceService.runValidation(ws.id, USER_A, "repo-read");
+    expect(ok.jobId).toBe("job-1");
+    expect(mockSubmitValidation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ profile: "repo-read" })
+    );
+  });
+});

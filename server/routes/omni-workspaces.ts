@@ -100,6 +100,8 @@ function errorStatus(err: WorkspaceError): number {
       return 503;
     case "BUDGET_EXCEEDED":
       return 429;
+    case "PROFILE_DENIED":
+      return 403;
     default:
       return 400;
   }

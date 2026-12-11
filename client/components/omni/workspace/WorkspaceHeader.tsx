@@ -48,19 +48,20 @@ export function WorkspaceHeader() {
     setProjects([], "loading");
     (async () => {
       try {
-        const res = await fetch("/api/world-model/projects");
+        const res = await fetch("/api/omni/projects");
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
-        const list: WorldModelProjectRef[] = (json.data?.projects ?? json.projects ?? [])
+        const list: WorldModelProjectRef[] = (json.projects ?? [])
           .filter((p: ProjectRecord) => p?.id && p?.name)
-          .map((p: ProjectRecord) => ({
+          .map((p: ProjectRecord & { workspace?: { id: string } | null }) => ({
             id: String(p.id),
             name: String(p.name),
             repository: p.repository,
             owner: p.owner,
             url: p.url,
             description: p.description,
+            workspaceId: p.workspace?.id ?? null,
           }));
         setProjects(list, "ready");
         // Keep an existing selection if it still exists; otherwise select none.
@@ -131,6 +132,14 @@ export function WorkspaceHeader() {
           <span className="text-white/30 hidden xl:inline truncate max-w-[180px]">
             {project.repository ?? project.name}
           </span>
+          {project.workspaceId && (
+            <span
+              className="hidden sm:inline text-emerald-300/70 border border-emerald-400/20 rounded px-1"
+              title="A persisted workspace is bound to this project"
+            >
+              BOUND
+            </span>
+          )}
           <span className="hidden md:flex items-center gap-1 text-white/40">
             <GitBranch size={11} />
             {branch ?? "—"}

@@ -40,6 +40,8 @@ export interface WorldModelProjectRef {
   owner?: string;
   url?: string;
   description?: string;
+  /** Caller's bound workspace id, when one exists (G6.1). */
+  workspaceId?: string | null;
 }
 
 interface OmniWorkspaceState {

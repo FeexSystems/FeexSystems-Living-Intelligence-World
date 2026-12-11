@@ -23,6 +23,7 @@ import {
   WORKSPACE_RUN_PROFILES,
   type WorkspaceRunProfile,
 } from "./omni-workspace-execution";
+import { omniProjectPolicyService, ProjectPolicyError } from "./omni-project-policy.service";
 import type { OmniWorkspace } from "@prisma/client";
 
 export const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
@@ -43,6 +44,7 @@ export class WorkspaceError extends Error {
       | "NOT_FOUND"
       | "FORBIDDEN"
       | "INVALID_REPO"
+      | "INVALID_PROJECT"
       | "INVALID_SHA"
       | "INVALID_BRANCH"
       | "INVALID_PATH"
@@ -52,6 +54,7 @@ export class WorkspaceError extends Error {
       | "PROVIDER_UNAVAILABLE"
       | "UNPINNED_REVISION"
       | "BUDGET_EXCEEDED"
+      | "PROFILE_DENIED"
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -156,6 +159,36 @@ export const omniWorkspaceService = {
       throw new WorkspaceError("branch contains illegal characters", "INVALID_BRANCH");
     }
 
+    // G6.1: project identity is canonical — projectId must reference a real
+    // WorldModelProject whose repository matches repoFullName. When no
+    // projectId is given, auto-link the canonical project by repository so
+    // workspaces never duplicate project identity.
+    let projectId = input.projectId;
+    if (projectId) {
+      const project = await prisma.worldModelProject.findUnique({
+        where: { id: projectId },
+        select: { id: true, repository: true },
+      });
+      if (!project) {
+        throw new WorkspaceError(
+          "projectId does not reference a canonical World Model project",
+          "INVALID_PROJECT"
+        );
+      }
+      if (project.repository !== input.repoFullName) {
+        throw new WorkspaceError(
+          "repoFullName does not match the canonical project's repository",
+          "INVALID_PROJECT"
+        );
+      }
+    } else {
+      const project = await prisma.worldModelProject.findUnique({
+        where: { repository: input.repoFullName },
+        select: { id: true },
+      });
+      if (project) projectId = project.id;
+    }
+
     // Idempotent create: same key returns the existing workspace.
     if (input.idempotencyKey) {
       const existing = await prisma.omniWorkspace.findFirst({
@@ -168,7 +201,7 @@ export const omniWorkspaceService = {
       data: {
         userId: input.userId,
         tenantId: input.tenantId,
-        projectId: input.projectId,
+        projectId,
         repoFullName: input.repoFullName,
         baseSha: input.baseSha,
         branch: input.branch,
@@ -420,6 +453,16 @@ export const omniWorkspaceService = {
     }
     if (!WORKSPACE_RUN_PROFILES.includes(profile)) {
       throw new WorkspaceError(`profile '${profile}' is not allowed for workspaces`, "INVALID_MODE");
+    }
+
+    // G6.2: project policy may deny specific run profiles for this project.
+    try {
+      await omniProjectPolicyService.assertProfileAllowed(userId, ws.projectId ?? null, profile);
+    } catch (err) {
+      if (err instanceof ProjectPolicyError) {
+        throw new WorkspaceError(err.message, "PROFILE_DENIED");
+      }
+      throw err;
     }
 
     const provider = getWorkspaceExecutionProvider();

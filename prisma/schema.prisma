@@ -1899,3 +1899,19 @@ model OmniWorkspaceEvent {
   @@index([taskId, sequence])
   @@map("omni_workspace_events")
 }
+
+// G6.2: per-user, per-project Omni governance policy. Absence of a row means
+// defaults (all run profiles allowed, no forced task approval).
+model OmniProjectPolicy {
+  id                  String   @id @default(cuid())
+  userId              String   @map("user_id")
+  projectId           String   @map("project_id")
+  allowedRunProfiles  Json     @default("[\"repo-read\",\"repo-test\",\"repo-build\"]") @map("allowed_run_profiles")
+  requireTaskApproval Boolean  @default(false) @map("require_task_approval")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, projectId])
+  @@index([projectId])
+  @@map("omni_project_policies")
+}
