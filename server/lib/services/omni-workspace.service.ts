@@ -24,6 +24,7 @@ import {
   type WorkspaceRunProfile,
 } from "./omni-workspace-execution";
 import { omniProjectPolicyService, ProjectPolicyError } from "./omni-project-policy.service";
+import { Prisma } from "@prisma/client";
 import type { OmniWorkspace } from "@prisma/client";
 
 export const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
@@ -55,6 +56,7 @@ export class WorkspaceError extends Error {
       | "UNPINNED_REVISION"
       | "BUDGET_EXCEEDED"
       | "PROFILE_DENIED"
+      | "INVALID_PREVIEW"
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -102,10 +104,53 @@ function toWorkspaceApiShape(ws: OmniWorkspace) {
     provider: ws.provider,
     providerRef: ws.providerRef ?? undefined,
     status: ws.status,
+    previewUrl: ws.previewUrl ?? undefined,
+    previewLastCheck:
+      ws.previewLastCheck &&
+        typeof ws.previewLastCheck === "object" &&
+        "checkedAt" in ws.previewLastCheck
+        ? (ws.previewLastCheck as Record<string, unknown>)
+        : undefined,
     createdAt: ws.createdAt,
     updatedAt: ws.updatedAt,
     stoppedAt: ws.stoppedAt ?? undefined,
   };
+}
+
+const BLOCKED_PREVIEW_HOSTS = new Set([
+  "localhost",
+  "metadata.google.internal",
+  "169.254.169.254",
+]);
+
+/**
+ * G6.4 — preview URLs must be https and must not target loopback, link-local
+ * or cloud-metadata hosts (server-side fetch = SSRF surface). DNS-rebinding
+ * is out of scope for this gate and noted as a residual risk.
+ */
+function assertPublicHttpsUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new WorkspaceError("preview URL is not a valid URL", "INVALID_PREVIEW");
+  }
+  if (url.protocol !== "https:") {
+    throw new WorkspaceError("preview URL must use https", "INVALID_PREVIEW");
+  }
+  const host = url.hostname.toLowerCase();
+  if (
+    BLOCKED_PREVIEW_HOSTS.has(host) ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host === "::1" ||
+    host.startsWith("127.") ||
+    host.startsWith("0.") ||
+    host.startsWith("169.254.")
+  ) {
+    throw new WorkspaceError("preview URL targets a disallowed host", "INVALID_PREVIEW");
+  }
+  return url;
 }
 
 async function requireOwnedWorkspace(workspaceId: string, userId: string) {
@@ -507,5 +552,93 @@ export const omniWorkspaceService = {
     });
     await auditWorkspace(updated, "workspace.stopped");
     return toWorkspaceApiShape(updated);
+  },
+
+  /**
+   * G6.4 — declare (or clear with null) the workspace's preview URL.
+   * Changing the URL invalidates the previous verification result.
+   */
+  async setPreviewUrl(workspaceId: string, userId: string, rawUrl: string | null) {
+    const ws = await requireOwnedWorkspace(workspaceId, userId);
+    if (ws.status === "STOPPED" || ws.status === "EXPIRED") {
+      throw new WorkspaceError(`workspace is ${ws.status.toLowerCase()}`, "TERMINAL_STATE");
+    }
+    let previewUrl: string | null = null;
+    if (rawUrl !== null) {
+      if (typeof rawUrl !== "string" || rawUrl.length > 2048) {
+        throw new WorkspaceError("preview URL must be a string under 2048 chars", "INVALID_PREVIEW");
+      }
+      previewUrl = assertPublicHttpsUrl(rawUrl).toString();
+    }
+    const updated = await prisma.omniWorkspace.update({
+      where: { id: ws.id },
+      data: { previewUrl, previewLastCheck: Prisma.DbNull },
+    });
+    await auditWorkspace(updated, "workspace.preview_url_set", { previewUrl });
+    return toWorkspaceApiShape(updated);
+  },
+
+  /**
+   * G6.4 — verify the declared preview URL server-side. Performs a bounded
+   * https GET (5s, no body read beyond headers) and persists the honest
+   * result: httpStatus, latency, checkedAt — never a fabricated "healthy".
+   */
+  async verifyPreview(workspaceId: string, userId: string) {
+    const ws = await requireOwnedWorkspace(workspaceId, userId);
+    if (!ws.previewUrl) {
+      throw new WorkspaceError("workspace has no preview URL configured", "INVALID_PREVIEW");
+    }
+    const url = assertPublicHttpsUrl(ws.previewUrl);
+    const started = Date.now();
+    let lastCheck: Record<string, unknown>;
+    try {
+      // Follow redirects manually (max 3) so every hop passes the SSRF guard —
+      // a public URL must not bounce the check onto a disallowed host.
+      let current = url;
+      let res: Response | null = null;
+      for (let hop = 0; hop <= 3; hop++) {
+        res = await fetch(current.toString(), {
+          method: "GET",
+          redirect: "manual",
+          signal: AbortSignal.timeout(5000),
+          headers: { "user-agent": "feex-omni-preview-check/1.0" },
+        });
+        if (res.status >= 300 && res.status < 400) {
+          const location = res.headers.get("location");
+          await res.body?.cancel().catch(() => undefined);
+          if (!location) break;
+          current = assertPublicHttpsUrl(new URL(location, current).toString());
+          res = null;
+          continue;
+        }
+        break;
+      }
+      if (!res) throw new Error("too many redirects");
+      lastCheck = {
+        checkedAt: new Date().toISOString(),
+        ok: res.status >= 200 && res.status < 400,
+        httpStatus: res.status,
+        latencyMs: Date.now() - started,
+      };
+      // Drain/cancel the body — we only need reachability, not content.
+      await res.body?.cancel().catch(() => undefined);
+    } catch (err) {
+      lastCheck = {
+        checkedAt: new Date().toISOString(),
+        ok: false,
+        httpStatus: null,
+        latencyMs: Date.now() - started,
+        error: err instanceof Error ? err.message : "verification failed",
+      };
+    }
+    const updated = await prisma.omniWorkspace.update({
+      where: { id: ws.id },
+      data: { previewLastCheck: lastCheck as Prisma.InputJsonValue },
+    });
+    await auditWorkspace(updated, "workspace.preview_verified", {
+      ok: lastCheck.ok,
+      httpStatus: lastCheck.httpStatus,
+    });
+    return { workspace: toWorkspaceApiShape(updated), lastCheck };
   },
 };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box, GitBranch, Cpu, HardDrive, RefreshCw, Rocket } from "lucide-react";
+import { Box, GitBranch, Cpu, HardDrive, RefreshCw, Rocket, ExternalLink, ShieldCheck } from "lucide-react";
 import { useOmniWorkspaceStore, type WorldModelProjectRef } from "./workspaceStore";
 
 /** Normalize a World Model repository reference to `owner/repo`. */
@@ -37,6 +37,8 @@ export function WorkspaceHeader() {
     workspaceStatus,
     workspace,
     provisionWorkspace,
+    setPreviewUrl,
+    verifyPreview,
     baseSha,
     branch,
     tasksError,
@@ -172,6 +174,49 @@ export function WorkspaceHeader() {
       {project && workspace && (
         <span className="text-white/40 hidden lg:inline truncate max-w-[180px]" title={workspace.repoFullName}>
           {workspace.repoFullName}
+        </span>
+      )}
+
+      {/* G6.4 — preview URL + server-side verification status */}
+      {workspace && (
+        <span className="flex items-center gap-1">
+          {workspace.previewUrl ? (
+            <>
+              <a
+                href={workspace.previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 text-sky-300/90 hover:text-sky-200 border border-sky-400/20 rounded-[8px] px-2 py-1"
+                title={workspace.previewUrl}
+              >
+                <ExternalLink size={11} /> PREVIEW
+              </a>
+              <button
+                onClick={() => void verifyPreview()}
+                className="flex items-center gap-1 text-white/50 hover:text-white/80 border border-white/10 rounded-[8px] px-1.5 py-1"
+                title="Verify preview reachability (server-side check)"
+                aria-label="Verify preview URL"
+              >
+                <ShieldCheck size={11} />
+                {workspace.previewLastCheck
+                  ? workspace.previewLastCheck.ok
+                    ? `${workspace.previewLastCheck.httpStatus ?? "OK"}`
+                    : "FAIL"
+                  : "UNVERIFIED"}
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => {
+                const url = window.prompt("Preview URL (https):");
+                if (url !== null) void setPreviewUrl(url.trim() || null);
+              }}
+              className="flex items-center gap-1 text-white/40 hover:text-white/70 border border-white/10 rounded-[8px] px-2 py-1"
+              title="Declare a preview URL for this workspace"
+            >
+              <ExternalLink size={11} /> SET PREVIEW
+            </button>
+          )}
         </span>
       )}
 

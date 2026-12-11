@@ -1792,6 +1792,8 @@ model OmniWorkspace {
   providerRef    String?   @map("provider_ref")
   status         String    @default("READY")
   idempotencyKey String?   @map("idempotency_key")
+  previewUrl     String?   @map("preview_url")
+  previewLastCheck Json?   @map("preview_last_check")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   stoppedAt      DateTime? @map("stopped_at")

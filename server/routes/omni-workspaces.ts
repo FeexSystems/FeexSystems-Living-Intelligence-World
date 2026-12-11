@@ -77,6 +77,10 @@ const runSchema = z
   })
   .strict();
 
+const previewSchema = z
+  .object({ url: z.string().max(2048).nullable() })
+  .strict();
+
 const writeFileSchema = z
   .object({
     path: z.string().min(1).max(512),
@@ -236,6 +240,49 @@ router.post("/:id/run", workspaceRateLimiter, async (req: Request, res: Response
       return;
     }
     handleError(res, err, "workspace validation submission failed");
+  }
+});
+
+// G6.4 — declare/clear the workspace preview URL.
+router.put("/:id/preview", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = previewSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: "invalid preview payload" });
+      return;
+    }
+    const workspace = await omniWorkspaceService.setPreviewUrl(
+      req.params.id!,
+      req.user!.id,
+      parsed.data.url
+    );
+    res.json({ success: true, workspace });
+  } catch (err) {
+    handleError(res, err, "preview URL update failed");
+  }
+});
+
+// G6.4 — read declared preview URL + last verification result.
+router.get("/:id/preview", async (req: Request, res: Response) => {
+  try {
+    const workspace = await omniWorkspaceService.getWorkspace(req.params.id!, req.user!.id);
+    res.json({
+      success: true,
+      previewUrl: workspace.previewUrl ?? null,
+      lastCheck: workspace.previewLastCheck ?? null,
+    });
+  } catch (err) {
+    handleError(res, err, "preview lookup failed");
+  }
+});
+
+// G6.4 — run server-side reachability verification of the preview URL.
+router.post("/:id/preview/verify", workspaceRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const result = await omniWorkspaceService.verifyPreview(req.params.id!, req.user!.id);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    handleError(res, err, "preview verification failed");
   }
 });
 

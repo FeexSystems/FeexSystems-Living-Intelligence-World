@@ -16,6 +16,14 @@ export interface OmniWorkspaceRecord {
   provider: string;
   providerRef?: string;
   status: string;
+  previewUrl?: string;
+  previewLastCheck?: {
+    checkedAt: string;
+    ok: boolean;
+    httpStatus: number | null;
+    latencyMs: number;
+    error?: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
   stoppedAt?: string;
@@ -121,6 +129,14 @@ export const omniWorkspaceApi = {
 
   stopWorkspace: (id: string) =>
     unwrap<OmniWorkspaceRecord>(apiClient.post(`/omni/workspaces/${id}/stop`, {})),
+
+  setPreviewUrl: (id: string, url: string | null) =>
+    unwrap<OmniWorkspaceRecord>(apiClient.put(`/omni/workspaces/${id}/preview`, { url })),
+
+  verifyPreview: (id: string) =>
+    unwrap<{ workspace: OmniWorkspaceRecord; lastCheck: OmniWorkspaceRecord["previewLastCheck"] }>(
+      apiClient.post(`/omni/workspaces/${id}/preview/verify`, {})
+    ),
 };
 
 export interface OmniMcpCatalog {

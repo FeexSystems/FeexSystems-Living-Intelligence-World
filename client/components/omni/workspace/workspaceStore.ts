@@ -86,6 +86,8 @@ interface OmniWorkspaceState {
   setProjects: (projects: WorldModelProjectRef[], status: OmniWorkspaceState["projectsStatus"], error?: string | null) => void;
   selectProject: (project: WorldModelProjectRef | null) => void;
   provisionWorkspace: (input: { repoFullName: string; projectId?: string }) => Promise<void>;
+  setPreviewUrl: (url: string | null) => Promise<void>;
+  verifyPreview: () => Promise<void>;
   clearWorkspace: () => void;
   refreshTasks: () => Promise<void>;
   selectTask: (taskId: string | null) => void;
@@ -191,6 +193,28 @@ export const useOmniWorkspaceStore = create<OmniWorkspaceState>((set, get) => ({
         workspaceStatus: "failed",
         tasksError: err instanceof Error ? err.message : "workspace provisioning failed",
       });
+    }
+  },
+
+  setPreviewUrl: async (url) => {
+    const ws = get().workspace;
+    if (!ws) return;
+    try {
+      const updated = await omniWorkspaceApi.setPreviewUrl(ws.id, url);
+      set({ workspace: updated });
+    } catch (err) {
+      set({ tasksError: err instanceof Error ? err.message : "preview URL update failed" });
+    }
+  },
+
+  verifyPreview: async () => {
+    const ws = get().workspace;
+    if (!ws?.previewUrl) return;
+    try {
+      const { workspace: updated } = await omniWorkspaceApi.verifyPreview(ws.id);
+      set({ workspace: updated });
+    } catch (err) {
+      set({ tasksError: err instanceof Error ? err.message : "preview verification failed" });
     }
   },
 

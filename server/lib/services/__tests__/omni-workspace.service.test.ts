@@ -419,3 +419,67 @@ describe("omniWorkspaceService project binding (G6.1/G6.2)", () => {
     );
   });
 });
+
+describe("omniWorkspaceService preview (G6.4)", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects non-https and disallowed hosts, accepts https", async () => {
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.setPreviewUrl(ws.id, USER_A, "http://example.com")
+    ).rejects.toMatchObject({ code: "INVALID_PREVIEW" });
+    await expect(
+      omniWorkspaceService.setPreviewUrl(ws.id, USER_A, "https://localhost:3000")
+    ).rejects.toMatchObject({ code: "INVALID_PREVIEW" });
+    await expect(
+      omniWorkspaceService.setPreviewUrl(ws.id, USER_A, "https://169.254.169.254/latest")
+    ).rejects.toMatchObject({ code: "INVALID_PREVIEW" });
+    const updated = await omniWorkspaceService.setPreviewUrl(
+      ws.id,
+      USER_A,
+      "https://preview.example.com/app"
+    );
+    expect(updated.previewUrl).toBe("https://preview.example.com/app");
+    expect(updated.previewLastCheck).toBeUndefined();
+  });
+
+  it("verifies reachability and persists an honest result", async () => {
+    const ws = await omniWorkspaceService.setPreviewUrl(
+      (await makeWorkspace()).id,
+      USER_A,
+      "https://preview.example.com"
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("ok", { status: 200 })
+      )
+    );
+    const result = await omniWorkspaceService.verifyPreview(ws.id, USER_A);
+    expect(result.lastCheck).toMatchObject({ ok: true, httpStatus: 200 });
+    expect(typeof result.lastCheck.latencyMs).toBe("number");
+    const again = await omniWorkspaceService.getWorkspace(ws.id, USER_A);
+    expect(again.previewLastCheck).toMatchObject({ ok: true, httpStatus: 200 });
+  });
+
+  it("records failures honestly instead of claiming healthy", async () => {
+    const ws = await omniWorkspaceService.setPreviewUrl(
+      (await makeWorkspace()).id,
+      USER_A,
+      "https://preview.example.com"
+    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNREFUSED")));
+    const result = await omniWorkspaceService.verifyPreview(ws.id, USER_A);
+    expect(result.lastCheck.ok).toBe(false);
+    expect(result.lastCheck.error).toContain("ECONNREFUSED");
+  });
+
+  it("rejects verification when no preview URL is configured", async () => {
+    const ws = await makeWorkspace();
+    await expect(
+      omniWorkspaceService.verifyPreview(ws.id, USER_A)
+    ).rejects.toMatchObject({ code: "INVALID_PREVIEW" });
+  });
+});
