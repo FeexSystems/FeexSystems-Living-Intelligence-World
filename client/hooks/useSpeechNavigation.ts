@@ -45,6 +45,11 @@ export interface UseSpeechNavigationOptions {
   autoSubmit?: boolean;
   onFinalTranscript?: (text: string) => void;
   onInterimTranscript?: (text: string) => void;
+  /**
+   * P2.13 barge-in: fired on EVERY interim/final recognition result while
+   * the user is speaking — consumers use it to interrupt TTS/visemes.
+   */
+  onSpeechDetected?: () => void;
 }
 
 export function useSpeechNavigation(options: UseSpeechNavigationOptions = {}) {
@@ -53,6 +58,7 @@ export function useSpeechNavigation(options: UseSpeechNavigationOptions = {}) {
     autoSubmit = true,
     onFinalTranscript,
     onInterimTranscript,
+    onSpeechDetected,
   } = options;
 
   const [supported, setSupported] = useState(false);
@@ -69,10 +75,12 @@ export function useSpeechNavigation(options: UseSpeechNavigationOptions = {}) {
   // Stable callbacks
   const onFinalRef = useRef(onFinalTranscript);
   const onInterimRef = useRef(onInterimTranscript);
+  const onSpeechRef = useRef(onSpeechDetected);
   useEffect(() => {
     onFinalRef.current = onFinalTranscript;
     onInterimRef.current = onInterimTranscript;
-  }, [onFinalTranscript, onInterimTranscript]);
+    onSpeechRef.current = onSpeechDetected;
+  }, [onFinalTranscript, onInterimTranscript, onSpeechDetected]);
 
   useEffect(() => {
     const Ctor = getSpeechRecognitionCtor();
@@ -135,6 +143,8 @@ export function useSpeechNavigation(options: UseSpeechNavigationOptions = {}) {
     };
 
     recognition.onresult = (event: any) => {
+      // Barge-in (Req 35.3): any recognized speech interrupts playback.
+      onSpeechRef.current?.();
       let interim = "";
       let final = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {

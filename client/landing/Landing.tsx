@@ -8,7 +8,7 @@ import { SceneController } from "./cinematic/SceneController";
 import { AssetPreloader } from "./cinematic/AssetPreloader";
 
 import { useSceneProgress } from "./motion/useSceneProgress";
-import { SCENE_IDS, type SceneId } from "./registry/landingAssets";
+import { ACTIVE_SCENE_IDS, type SceneId } from "./registry/landingAssets";
 
 import { HumanoidHeroScene } from "./scenes/HumanoidHeroScene";
 import { HeroScene } from "./scenes/HeroScene";
@@ -19,18 +19,23 @@ import { MissionCapabilityScene } from "./scenes/MissionCapabilityScene";
 import { ConvergenceScene } from "./scenes/ConvergenceScene";
 import { UILoopsScene } from "./scenes/UILoopsScene";
 import { SectionArchitectOrigin } from "./scenes/SectionArchitectOrigin";
-import { NoirPrimitivesScene } from "./scenes/NoirPrimitivesScene";
-import { NoirWebGLScene } from "./scenes/NoirWebGLScene";
-import { NoirCapabilitiesScene } from "./scenes/NoirCapabilitiesScene";
+import { PipelineSection } from "./sections/PipelineSection";
+import { FaqSection } from "./sections/FaqSection";
 import { Effect } from "./effects/EffectGate";
 import { playHyperiuxTransition } from "../components/effects/_lib/transition-router";
-import { HoloKaiProvider } from "../../src/context/HoloKaiContext";
+import { HoloKaiProvider } from "@/features/holokai/context/HoloKaiContext";
 import { FeexLabProvider } from "./feex-lab/FeexLabContext";
 
 /**
  * Landing
  *
- * The composition root for the seven-scene cinematic landing (Phase D).
+ * The composition root for the landing (Phase D).
+ *
+ * P2 IA consolidation (Req 26): the three `fx-*` cinematic scenes are
+ * retired — their content lives in the consolidated Pipeline/FAQ sections
+ * below the last scene. `ACTIVE_SCENE_IDS` is the user-facing scene list;
+ * the full registry (including retired entries) stays in `landingAssets.ts`
+ * for rollback.
  *
  * Responsibilities:
  * - register the ambient surfaces (navigation overlay, soundscape)
@@ -70,7 +75,7 @@ export function Landing() {
   }, []);
 
   const { activeIndex: observedIndex } = useSceneProgress({
-    sceneIds: SCENE_IDS,
+    sceneIds: ACTIVE_SCENE_IDS,
     container: scrollContainer,
   });
 
@@ -97,7 +102,7 @@ export function Landing() {
 
   const handleSelectScene = useCallback((_id: SceneId, index: number) => {
     const container = scrollContainerRef.current;
-    const sceneId = SCENE_IDS[index];
+    const sceneId = ACTIVE_SCENE_IDS[index];
     if (!container || !sceneId) return;
 
     const target = container.querySelector<HTMLElement>(`#${CSS.escape(sceneId)}`);
@@ -119,119 +124,121 @@ export function Landing() {
     <FeexLabProvider
       activeStep={scrollTarget != null ? scrollTarget + 1 : activeIndex + 1}
     >
-    <>
-      <AssetPreloader activeIndex={activeIndex} />
+      <>
+        <AssetPreloader activeIndex={activeIndex} />
 
-      <NavigationOverlay activeIndex={activeIndex} />
-      <SoundscapeController />
-      <SceneController activeIndex={activeIndex} onSelectScene={handleSelectScene} />
+        <NavigationOverlay activeIndex={activeIndex} />
+        <SoundscapeController />
+        <SceneController activeIndex={activeIndex} onSelectScene={handleSelectScene} />
 
-      {/* NB: do NOT add <main> here. App.tsx already wraps every route in
+        {/* NB: do NOT add <main> here. App.tsx already wraps every route in
           <div id="main-content" role="main">, so a nested main would be invalid
           (WCAG 1.3.1 / ARIA: landmarks must not nest) and would make the
           #main-content skip link ambiguous. The landing's header/nav landmarks
           come from NavigationOverlay. */}
-      <div data-testid="landing-root">
-        {/* Stack-loader intro: cinematic card spread over noir, then fades.
+        <div data-testid="landing-root">
+          {/* Stack-loader intro: cinematic card spread over noir, then fades.
             Unmounts on completion; gated clients see the scenes directly. */}
-        {!introDone && (
-          <Effect
-            name="stack-loader"
-            backgroundColor="#050505"
-            textColor="#fafafa"
-            duration={0.9}
-            fadeOutDuration={0.7}
-            className="fixed inset-0 z-[90]"
-            onComplete={() => setIntroDone(true)}
-            fallback={null}
-            gate={["reducedMotion", "lowPower", "saveData"]}
-          />
-        )}
+          {!introDone && (
+            <Effect
+              name="stack-loader"
+              backgroundColor="#050505"
+              textColor="#fafafa"
+              duration={0.9}
+              fadeOutDuration={0.7}
+              className="fixed inset-0 z-[90]"
+              onComplete={() => setIntroDone(true)}
+              fallback={null}
+              gate={["reducedMotion", "lowPower", "saveData"]}
+            />
+          )}
 
-        {/* Cursor layer: dot trail + phantom image trail over every scene.
+          {/* Cursor layer: dot trail + phantom image trail over every scene.
             Both track the pointer via window listeners, so the wrapper is
             pointer-events-none and never intercepts scene controls. */}
-        <div className="pointer-events-none fixed inset-0 z-[70]" aria-hidden="true">
-          <Effect
-            name="dotted-trail"
-            transparent
-            dotColor="#a3a3a3"
-            className="!h-screen pointer-events-none"
-            fallback={null}
-            gate={["reducedMotion", "lowPower", "coarsePointer"]}
-          />
-          <Effect
-            name="phantom-image-trail"
-            images={[
-              "/media/landing/scenes/hero-poster.webp",
-              "/media/landing/scenes/galaxy-poster.webp",
-              "/media/landing/scenes/systems-poster.webp",
-              "/media/landing/scenes/worlds-poster.webp",
-              "/media/landing/scenes/missions-poster.webp",
-              "/media/landing/scenes/convergence-poster.webp",
-              "/media/landing/scenes/ui-loops-poster.webp",
-            ]}
-            disableOnMobile
-            imageClassName="opacity-70 saturate-0"
-            className="!h-screen pointer-events-none"
-            fallback={null}
-            gate={["reducedMotion", "lowPower", "coarsePointer", "saveData"]}
-          />
-        </div>
+          <div className="pointer-events-none fixed inset-0 z-[70]" aria-hidden="true">
+            <Effect
+              name="dotted-trail"
+              transparent
+              dotColor="#a3a3a3"
+              className="!h-screen pointer-events-none"
+              fallback={null}
+              gate={["reducedMotion", "lowPower", "coarsePointer"]}
+            />
+            <Effect
+              name="phantom-image-trail"
+              images={[
+                "/media/landing/scenes/hero-poster.webp",
+                "/media/landing/scenes/galaxy-poster.webp",
+                "/media/landing/scenes/systems-poster.webp",
+                "/media/landing/scenes/worlds-poster.webp",
+                "/media/landing/scenes/missions-poster.webp",
+                "/media/landing/scenes/convergence-poster.webp",
+                "/media/landing/scenes/ui-loops-poster.webp",
+              ]}
+              disableOnMobile
+              imageClassName="opacity-70 saturate-0"
+              className="!h-screen pointer-events-none"
+              fallback={null}
+              gate={["reducedMotion", "lowPower", "coarsePointer", "saveData"]}
+            />
+          </div>
 
-        {/* Chess-grid transition wipe: cinematic cover/reveal on mount and
+          {/* Chess-grid transition wipe: cinematic cover/reveal on mount and
             on every scene jump via the `hyperiux:transition` window event.
             Gated off for reduced-motion / low-power clients — in that case
             the fallback renders the scenes directly with no wrapper. */}
-        {(() => {
-          const scenes = (
-            // SectionArchitectOrigin and Section03CoreArchitecture both call
-            // useHoloKai(), which throws outside this provider — it must wrap
-            // the whole scene list, not just the individual consumer.
-            <HoloKaiProvider>
-              <ScrollytellingManager scrollRef={captureScrollContainer}>
-                {/* Scene 01 — Humanoid Hero: rigged glTF character, local
+          {(() => {
+            const scenes = (
+              // SectionArchitectOrigin and Section03CoreArchitecture both call
+              // useHoloKai(), which throws outside this provider — it must wrap
+              // the whole scene list, not just the individual consumer.
+              <HoloKaiProvider>
+                <ScrollytellingManager scrollRef={captureScrollContainer}>
+                  {/* Scene 01 — Humanoid Hero: rigged glTF character, local
                     visual simulation. Must remain the first section. */}
-                <HumanoidHeroScene />
-                {/* Scene 02 — Cinematic: the FEEXSYSTEMS identity film. */}
-                <HeroScene />
-                <GalaxySequenceScene />
-                {/* Section03 (not CoreSystemsScene) owns the `systems` slot: it is
+                  <HumanoidHeroScene />
+                  {/* Scene 02 — Cinematic: the FEEXSYSTEMS identity film. */}
+                  <HeroScene />
+                  <GalaxySequenceScene />
+                  {/* Section03 (not CoreSystemsScene) owns the `systems` slot: it is
                     the HoloKai-wired scene that mounts <HoloKaiRoboticCore /> (the
                     WebGL servo core) plus the pillar tabs. CoreSystemsScene renders
                     only an SVG topology and product cards, so mounting it here left
                     scene 3 with no 3D core at all. Both declare id="systems" and
                     data-testid="core-systems-scene", so only one may be mounted. */}
-                <Section03CoreArchitecture />
-                <WorldsScene />
-                <MissionCapabilityScene />
-                <ConvergenceScene />
-                <UILoopsScene />
-                <SectionArchitectOrigin />
-                <NoirPrimitivesScene />
-                <NoirWebGLScene />
-                <NoirCapabilitiesScene />
-              </ScrollytellingManager>
-            </HoloKaiProvider>
-          );
-          return (
-            <Effect
-              name="chess-grid-transition"
-              gridSize={8}
-              color="#0a0a0a"
-              // Shorter than upstream's 1s default: the wipe is a cover for the
-              // scroll jump, not a set piece. At 0.8s it read as a second intro
-              // stacked on the stack-loader.
-              duration={0.45}
-              gate={['reducedMotion', 'lowPower']}
-              fallback={scenes}
-            >
-              {scenes}
-            </Effect>
-          );
-        })()}
-      </div>
-    </>
+                  <Section03CoreArchitecture />
+                  <WorldsScene />
+                  <MissionCapabilityScene />
+                  <ConvergenceScene />
+                  <UILoopsScene />
+                  <SectionArchitectOrigin />
+                  {/* Consolidated sections — re-homed content from the retired
+                      fx-* scenes (Req 26). Not scrubber scenes: the observer
+                      only tracks ACTIVE_SCENE_IDS. */}
+                  <PipelineSection />
+                  <FaqSection />
+                </ScrollytellingManager>
+              </HoloKaiProvider>
+            );
+            return (
+              <Effect
+                name="chess-grid-transition"
+                gridSize={8}
+                color="#0a0a0a"
+                // Shorter than upstream's 1s default: the wipe is a cover for the
+                // scroll jump, not a set piece. At 0.8s it read as a second intro
+                // stacked on the stack-loader.
+                duration={0.45}
+                gate={['reducedMotion', 'lowPower']}
+                fallback={scenes}
+              >
+                {scenes}
+              </Effect>
+            );
+          })()}
+        </div>
+      </>
     </FeexLabProvider>
   );
 }

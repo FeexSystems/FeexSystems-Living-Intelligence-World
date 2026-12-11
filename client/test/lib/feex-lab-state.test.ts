@@ -13,11 +13,12 @@ import {
 import { LAB_WAYPOINTS } from "@/lib/lab/lab-zone-graph";
 
 describe("feex-lab-state registry", () => {
-  it("covers all 12 timeline steps with unique codes", () => {
-    expect(TIMELINE_STEPS).toHaveLength(12);
-    expect(new Set(TIMELINE_STEPS.map((s) => s.code)).size).toBe(12);
+  it("covers all timeline steps with unique codes", () => {
+    // P2 IA consolidation: 12 → 9 after the fx-* scenes retired (Req 26).
+    expect(TIMELINE_STEPS).toHaveLength(9);
+    expect(new Set(TIMELINE_STEPS.map((s) => s.code)).size).toBe(9);
     expect(TIMELINE_STEPS.map((s) => s.step)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      1, 2, 3, 4, 5, 6, 7, 8, 9,
     ]);
   });
 
@@ -25,7 +26,7 @@ describe("feex-lab-state registry", () => {
     expect(LAB_MODES).toHaveLength(9);
     for (const mode of LAB_MODES) {
       expect(mode.anchorStep).toBeGreaterThanOrEqual(1);
-      expect(mode.anchorStep).toBeLessThanOrEqual(12);
+      expect(mode.anchorStep).toBeLessThanOrEqual(TIMELINE_STEPS.length);
     }
     // Every mapped step resolves back to a declared mode.
     for (const modeId of Object.values(STEP_TO_LAB_MODE)) {
@@ -72,7 +73,7 @@ describe("reduceFeexLabState", () => {
     expect(s.stepIndex).toBe(4);
     expect(s.activeLabMode).toBe("COMMAND");
     s = reduceFeexLabState(s, { type: "SET_STEP", stepIndex: 99 });
-    expect(s.stepIndex).toBe(12);
+    expect(s.stepIndex).toBe(9);
     s = reduceFeexLabState(s, { type: "SET_STEP", stepIndex: -4 });
     expect(s.stepIndex).toBe(1);
   });
@@ -112,8 +113,10 @@ describe("reduceFeexLabState", () => {
       mode: "GALLERY",
     });
     s = reduceFeexLabState(s, { type: "SET_SYNC_MODE", syncMode: "guided" });
-    s = reduceFeexLabState(s, { type: "SET_STEP", stepIndex: 10 });
-    expect(s.activeLabMode).toBe("GALLERY");
+    // GALLERY lost its mapped step in the P2 collapse; guided SET_STEP to a
+    // mapped step restores the registry mapping.
+    s = reduceFeexLabState(s, { type: "SET_STEP", stepIndex: 4 });
+    expect(s.activeLabMode).toBe("COMMAND");
     expect(s.syncMode).toBe("guided");
   });
 

@@ -127,6 +127,7 @@ model Plan {
 model Subscription {
   id                 String             @id @default(cuid())
   userId             String             @map("user_id")
+  tenantKey          String?            @map("tenant_key")
   planId             String             @map("plan_id")
   status             SubscriptionStatus
   currentPeriodStart DateTime           @map("current_period_start")
@@ -143,6 +144,7 @@ model Subscription {
   plan Plan @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([userId])
+  @@index([tenantKey])
   @@index([planId])
   @@index([status])
   @@map("subscriptions")
@@ -151,6 +153,7 @@ model Subscription {
 model AIRequest {
   id             String        @id @default(cuid())
   userId         String        @map("user_id")
+  tenantKey      String?       @map("tenant_key")
   serviceId      String        @map("service_id")
   inputData      Json          @map("input_data")
   outputData     Json?         @map("output_data")
@@ -164,6 +167,7 @@ model AIRequest {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tenantKey])
   @@index([status])
   @@index([createdAt])
   @@map("ai_requests")
@@ -172,6 +176,7 @@ model AIRequest {
 model Repository {
   id                   String      @id @default(cuid())
   userId               String      @map("user_id")
+  tenantKey            String?     @map("tenant_key")
   provider             GitProvider
   repoUrl              String      @map("repo_url")
   branch               String      @default("main")
@@ -186,12 +191,14 @@ model Repository {
   marketingProducts MarketingProduct[]
 
   @@index([userId])
+  @@index([tenantKey])
   @@map("repositories")
 }
 
 model Pipeline {
   id           String         @id @default(cuid())
   repositoryId String         @map("repository_id")
+  tenantKey    String?        @map("tenant_key")
   name         String
   stages       Json
   triggers     Json
@@ -204,12 +211,14 @@ model Pipeline {
   deployments Deployment[]
 
   @@index([repositoryId])
+  @@index([tenantKey])
   @@map("pipelines")
 }
 
 model Deployment {
   id           String           @id @default(cuid())
   repositoryId String           @map("repository_id")
+  tenantKey    String?          @map("tenant_key")
   pipelineId   String?          @map("pipeline_id")
   commit       String
   status       DeploymentStatus @default(PENDING)
@@ -221,6 +230,7 @@ model Deployment {
   pipeline   Pipeline?  @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
 
   @@index([repositoryId])
+  @@index([tenantKey])
   @@index([pipelineId])
   @@index([status])
   @@map("deployments")
@@ -229,6 +239,7 @@ model Deployment {
 model SecurityScan {
   id          String           @id @default(cuid())
   userId      String           @map("user_id")
+  tenantKey   String?          @map("tenant_key")
   targetData  Json             @map("target_data")
   scanType    SecurityScanType @map("scan_type")
   status      ScanStatus       @default(QUEUED)
@@ -241,12 +252,14 @@ model SecurityScan {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tenantKey])
   @@map("security_scans")
 }
 
 model RecurringSecurityScan {
   id             String           @id @default(cuid())
   userId         String           @map("user_id")
+  tenantKey      String?          @map("tenant_key")
   targetData     Json             @map("target_data")
   scanType       SecurityScanType @map("scan_type")
   cronExpression String           @map("cron_expression")
@@ -261,6 +274,7 @@ model RecurringSecurityScan {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tenantKey])
   @@map("recurring_security_scans")
 }
 
@@ -382,8 +396,10 @@ model TeamActivityLog {
 model UsageMetrics {
   id                 String   @id @default(cuid())
   userId             String   @map("user_id")
+  tenantKey          String?  @map("tenant_key")
   period             String
   aiRequestsCount    Int      @default(0) @map("ai_requests_count")
+  aiTokensUsed       BigInt   @default(0) @map("ai_tokens_used")
   deploymentCount    Int      @default(0) @map("deployment_count")
   securityScansCount Int      @default(0) @map("security_scans_count")
   storageUsed        BigInt   @default(0) @map("storage_used")
@@ -394,6 +410,7 @@ model UsageMetrics {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, period])
+  @@index([tenantKey])
   @@map("usage_metrics")
 }
 
@@ -657,19 +674,28 @@ model WorldModelProject {
   @@map("world_model_projects")
 }
 
+enum EvidenceScope {
+  GLOBAL
+  TENANT
+}
+
 model WorldModelEvidence {
-  id           String   @id
-  projectId    String   @map("project_id")
-  evidenceType String   @map("evidence_type")
-  sourceUrl    String   @map("source_url")
-  sourceRef    String?  @map("source_ref")
-  metadata     Json     @default("{}")
-  observedAt   DateTime @default(now()) @map("observed_at")
+  id           String        @id
+  projectId    String        @map("project_id")
+  evidenceType String        @map("evidence_type")
+  sourceUrl    String        @map("source_url")
+  sourceRef    String?       @map("source_ref")
+  metadata     Json          @default("{}")
+  observedAt   DateTime      @default(now()) @map("observed_at")
+  scope        EvidenceScope @default(GLOBAL)
+  tenantKey    String?       @map("tenant_key")
 
   project    WorldModelProject        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   claimLinks MarketingClaimEvidence[]
 
   @@index([projectId])
+  @@index([scope, tenantKey])
+  @@index([tenantKey])
   @@map("world_model_evidence")
 }
 
@@ -1281,20 +1307,32 @@ model WorkflowStep {
 /// distinguishes measured provider usage from estimated/unavailable usage and
 /// carries tenant attribution.
 model PlatformUsageEvent {
-  id            String   @id @default(cuid())
-  tenantId      String   @map("tenant_id")
-  actorId       String?  @map("actor_id")
-  operation     String
-  provider      String?
-  model         String?
-  units         Int      @default(0)
-  measured      Boolean  @default(false)
-  correlationId String?  @map("correlation_id")
-  metadata      Json?
-  createdAt     DateTime @default(now()) @map("created_at")
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  actorId          String?  @map("actor_id")
+  operation        String
+  provider         String?
+  model            String?
+  units            Int      @default(0)
+  measured         Boolean  @default(false)
+  correlationId    String?  @map("correlation_id")
+  metadata         Json?
+  tenantKeySource  String?  @map("tenant_key_source")
+  resourceClass    String   @default("ai_request") @map("resource_class")
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  totalTokens      Int?     @map("total_tokens")
+  requestCount     Int      @default(1) @map("request_count")
+  durationMs       Int?     @map("duration_ms")
+  outcome          String   @default("success")
+  period           String?
+  idempotencyKey   String?  @map("idempotency_key")
+  createdAt        DateTime @default(now()) @map("created_at")
 
   @@index([tenantId, createdAt])
   @@index([operation])
+  @@index([tenantId, period, resourceClass])
+  @@index([idempotencyKey])
   @@map("platform_usage_events")
 }
 
@@ -1308,6 +1346,7 @@ model PlatformUsageEvent {
 model WorldModelInterpretation {
   id                    String   @id @default(cuid())
   projectId             String   @map("project_id")
+  tenantKey             String?  @map("tenant_key")
   question              String
   answer                String
   claims                Json     @default("[]")
@@ -1323,7 +1362,42 @@ model WorldModelInterpretation {
   project WorldModelProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
+  @@index([tenantKey])
   @@map("world_model_interpretations")
+}
+
+/// Pre-aggregated per-tenant usage quantities, recomputed from
+/// PlatformUsageEvent by a scheduled job or admin recompute endpoint.
+model TenantUsageRollup {
+  id            String   @id @default(cuid())
+  tenantKey     String   @map("tenant_key")
+  period        String
+  resourceClass String   @map("resource_class")
+  quantity      BigInt
+  eventCount    Int      @default(0) @map("event_count")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantKey, period, resourceClass])
+  @@index([period])
+  @@map("tenant_usage_rollups")
+}
+
+/// Auditable billing outbox: subscription lifecycle + usage threshold events.
+/// Consumed by billing/notification systems; the platform never processes
+/// payments itself (payment processing is out of scope).
+model BillingEvent {
+  id             String    @id @default(cuid())
+  tenantKey      String    @map("tenant_key")
+  type           String
+  payload        Json      @default("{}")
+  idempotencyKey String    @unique @map("idempotency_key")
+  deliveredAt    DateTime? @map("delivered_at")
+  processedAt    DateTime? @map("processed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantKey, createdAt])
+  @@index([deliveredAt])
+  @@map("billing_events")
 }
 
 

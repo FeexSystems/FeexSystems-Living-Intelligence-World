@@ -256,3 +256,59 @@ first real data. **When real data arrives, run it (dry run first, then `--apply`
 | Full lib + routes suite | ✅ 240 tests, 0 failed |
 | `prisma migrate diff` | ✅ **zero drift** |
 | `migrate status` | ✅ 11/11 applied |
+
+---
+
+## 9. Multi-tenancy-billing Phase B/C status (2026-12)
+
+The `multi-tenancy-billing` spec (`.claude/specs/multi-tenancy-billing/`) extended this
+reconciliation into the billing/metering plane. Status of the phases that touch this doc:
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| Phase A (this doc, steps 1–4) | `Team.id` as sole tenant key, `resolveTenantKey` middleware | ✅ DONE |
+| Phase B — schema | `tenant_key` column on 12 tables, `tenant_usage_rollups`, `billing_events`, `tenant_key_backfill_log`; `EvidenceScope` enum; migration `20261215000000_tenant_billing_additive` applied to Supabase | ✅ DONE (verified: 12 tables keyed, 0 NULL periods) |
+| Phase B — backfill | `scripts/backfill-tenant-keys.ts` extended to all §8.1 billing tables + `--rollup` rebuild mode; dry-run shows 0 candidates (DB empty) | ✅ Code DONE — staging/prod execution pending (3.3/3.4/3.6) |
+| Phase C — enforcement | `ALLOW_LEGACY_UID=false` flip + `tenant_key NOT NULL` | ⏳ GATED on prod backfill verification (4.1/4.2/4.4) |
+
+### Rollback instructions
+
+- **Schema:** the migration is additive (nullable `tenant_key`, new tables, new enum).
+  Rollback = drop `tenant_usage_rollups`, `billing_events`, `tenant_key_backfill_log`,
+  the `EvidenceScope` enum, and the `tenant_key`/`scope` columns via a reverse migration.
+- **Backfill:** `scripts/backfill-tenant-keys.ts --rollback` restores original values
+  from `tenant_key_backfill_log`.
+- **Rollups:** `tenant_usage_rollups` is a derived cache — rebuild anytime with
+  `scripts/backfill-tenant-keys.ts --rollup` (or `POST /api/billing/usage/recompute`
+  for a single tenant, admin-only).
+- **Enforcement flag:** `ALLOW_LEGACY_UID` in `server/lib/middleware/tenant-key.middleware.ts`
+  is the single switch for Phase C; flipping it back to `true` re-opens the legacy-uid
+  acceptance window without a deploy rollback.
+
+See `docs/BILLING-CONTRACT.md` for the metering/entitlement/billing-event contract.
+
+---
+
+## 10. Appendix — raw-SQL / PrismaClient wart audit (task 0.3, 2026-12)
+
+Audit of call sites that bypass the Prisma `$extends` tenant guard
+(`prisma-tenant-extension.ts`). Classification: **tenant-scoped** (must add an
+explicit tenant filter) vs **global** (documented exemption).
+
+| Call site | SQL target | Classification | Disposition |
+| --- | --- | --- | --- |
+| `evidence/github-pinned.evidence.service.ts:22` | `INSERT INTO world_model_events` | **Global** — canonical world-model ledger; table has no `tenant_key` | Exempt. Webhook ingestion is platform-canonical, not tenant data. |
+| `admin.service.ts:346` | `SELECT 1` health check | **Global** | Exempt — no data access. |
+| `agent-observability.service.ts:191,195,206,224` | `agent_interactions` aggregates | **User-scoped, not tenant-keyed** — table has `userId` but no `tenant_key`; not in `TENANT_SCOPED_MODELS` | Exempt for now; app-level `agentId`/`userId` filters apply. Flagged: if `agent_interactions` ever gains tenant scope, these raw queries need explicit `tenant_key` predicates. |
+| `agent-observability.service.ts:323` | `INSERT INTO agent_interactions` | Same as above | Same disposition. |
+| `analytics-agent.service.ts:217` | `world_model_projects` search | **Global** — canonical world-model table | Exempt. |
+| `embedding.service.ts` (lines 24–25, 40–45, 163, 181, 237, 251, 300–392) | DDL + `world_model_embeddings`, `world_model_projects`, `world_model_technologies` | **Global** — canonical world-model/embedding tables | Exempt. |
+
+**`subscription.middleware.ts` PrismaClient wart (task 0.2):** resolved — the
+middleware no longer instantiates its own client; it delegates entitlement
+checks to `entitlement.service.ts` on the shared extended client (Phase 2.10).
+
+**Rule going forward:** any new raw-SQL call site touching a table in
+`TENANT_SCOPED_MODELS` or carrying `tenant_key` MUST add an explicit
+`tenant_key = $n` predicate (or run inside `runWithTenant` on the shared
+client) — the `$extends` guard cannot see `$queryRaw*`/`$executeRaw*`.

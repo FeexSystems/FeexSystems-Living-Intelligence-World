@@ -1,5 +1,7 @@
 import { prisma } from '../database';
 import { EventEmitter } from 'events';
+import { recordUsage } from './usage-metering.service';
+import { getCurrentTenantKey } from '../tenant/als-context';
 import { Deployment, DeploymentLog } from '../types/devops';
 import { repositoryService } from './repository.service';
 import { pipelineService } from './pipeline.service';
@@ -903,12 +905,27 @@ export class DeploymentTrackingService extends EventEmitter {
         deploymentCount: {
           increment: 1,
         },
+        tenantKey: getCurrentTenantKey() ?? userId,
       },
       create: {
         userId,
+        tenantKey: getCurrentTenantKey() ?? userId,
         period: currentPeriod,
         deploymentCount: 1,
       },
+    });
+
+    // Tenant-attributed billable metering (non-blocking).
+    recordUsage({
+      tenantKey: getCurrentTenantKey() ?? userId,
+      actorId: userId,
+      resourceClass: 'deployment',
+      quantity: 1,
+      unit: 'deployments',
+      idempotencyKey: `deployment:${userId}:${currentPeriod}`,
+      metadata: { operation: 'deployment' },
+    }).catch((error) => {
+      console.error('[deployment-tracking] metering failed:', error);
     });
   }
 

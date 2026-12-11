@@ -86,6 +86,15 @@ export class ApiClient {
     return localStorage.getItem('feex_access_token');
   }
 
+  /**
+   * Public accessor for callers that need the resolved Firebase ID token
+   * outside `request()` — e.g. raw `fetch`/SSE streams that manage their
+   * own request lifecycle (Omni-Command streaming).
+   */
+  async getAccessToken(): Promise<string | null> {
+    return this.resolveIdToken();
+  }
+
   /** Backward compatibility: Legacy onError property via getter/setter */
   get onError(): ((error: ApiError) => void) | null {
     return this.errorReporter;

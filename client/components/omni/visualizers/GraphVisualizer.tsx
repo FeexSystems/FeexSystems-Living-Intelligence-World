@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from "react";
 import type { GraphVisualizerProps, GraphNode } from "@shared/orchestration";
-import { useOmniStore } from "@/stores/omniStore";
+import { useOmniStore } from "@/store/omniStore";
 import { Cpu, Database, Terminal, Cloud, Layers, Zap } from "lucide-react";
 
 let ReactFlow: any = null;

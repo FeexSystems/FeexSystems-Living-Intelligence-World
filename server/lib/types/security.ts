@@ -9,6 +9,7 @@ export interface SecurityScan {
   startedAt?: Date;
   completedAt?: Date;
   createdAt: Date;
+  tenantKey?: string;
 }
 
 export interface ScanTarget {
@@ -68,6 +69,9 @@ export interface SecurityScanJob {
   scanType: 'vulnerability' | 'penetration' | 'compliance';
   configuration?: ScanConfiguration;
   priority: 'low' | 'normal' | 'high';
+  /** Tenant key resolved at enqueue time (task 4.3) — workers rebind ALS. */
+  tenantKey?: string;
+  tenantKeySource?: 'team' | 'legacy-uid';
 }
 
 export interface ScanConfiguration {

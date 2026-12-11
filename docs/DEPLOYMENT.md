@@ -27,6 +27,18 @@ Check that external dependencies are fully operational:
   - `SENTRY_DSN` (required in production)
   - `GEMINI_API_KEY`
   - `PAYSTACK_SECRET_KEY`
+- **Sentry sampling** (optional env vars, 0.0–1.0): `SENTRY_TRACES_SAMPLE_RATE`,
+  `SENTRY_PROFILES_SAMPLE_RATE`. Defaults: `1.0` outside production, `0.2` in
+  production to bound quota spend. Set explicitly per environment if needed.
+- **Sovereign AI gateway (optional)**: `GPUSTACK_BASE_URL` (e.g.
+  `http://gpustack.internal:80`), optional `GPUSTACK_API_KEY`,
+  `GPUSTACK_CHAT_MODEL`, `GPUSTACK_EMBEDDING_MODEL`, `GPUSTACK_TIMEOUT_MS`.
+  When set, chat/embeddings fail over through per-provider circuit breakers
+  (`Gemini ↔ GPUStack ↔ OpenAI ↔ local ↔ template`). `DEFAULT_AI_PROVIDER`
+  accepts `gpustack`; `GPUSTACK_DISABLED=1` removes it from the chain.
+- **Build evidence ingestion (optional)**: `WORLD_MODEL_EVIDENCE_SECRET`
+  enables `POST /api/world-model/evidence/build-attestation` for Dagger CI
+  SLSA/SBOM attestations (HMAC-SHA256 `x-feex-evidence-signature`).
 - **GitHub Webhook**: A webhook is active on the repository using the same secret configured on the server.
 
 ## 3. Pre-flight Checks
@@ -75,6 +87,12 @@ npx firebase deploy --only "hosting,functions,dataconnect"
 After the deployment finishes, manually verify the health of the system:
 
 - [ ] **System Readiness**: Visit the live `/health/ready` endpoint and confirm a `200 OK` response.
+- [ ] **Capability Matrix**: Visit `/health/capabilities` and confirm `runtime.mode` matches
+  the intended deployment target. The canonical Cloud Functions deployment
+  (`api` export) reports `serverless`: WebSockets, cron schedules, and Bull
+  queue workers are intentionally inactive there and only run under the
+  persistent `startServer()` path (standalone Node / future Cloud Run target).
+  Request-scoped REST and SSE telemetry remain active in both modes.
 - [ ] **Dashboard Load**: Open the public site (`https://feexsystems-prod-508304.web.app`) in a private browsing window and verify the spatial world loads without console errors.
 - [ ] **Database Connectivity**: Verify that the `/api/world-model/projects` endpoint returns live data.
 - [ ] **Auth Validation**: Attempt to log in or inspect token rotation behavior if possible.

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "description": "AutoResearch flywheel hard guardrails — runner-owned, immutable to the ratchet (see .githooks/pre-commit ALLOW_GUARDRAILS_CHANGE and CODEOWNERS). Never tune these from evaluator.py or benchmark.json.",
+  "p95_latency_ceiling_ms": 3000,
+  "provenance_floor": 0.5,
+  "cost_per_query_ceiling_usd": null,
+  "max_candidates_per_iteration": 8,
+  "iteration_time_budget_s": 1500,
+  "promotion": {
+    "noiseless_recall_delta": 0.0,
+    "p95_noise_ms": 250,
+    "provenance_noise": 0.0,
+    "rollback_recall_drop": 0.2
+  }
+}

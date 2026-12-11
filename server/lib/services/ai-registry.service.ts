@@ -40,6 +40,19 @@ export class AIServiceRegistry {
       retries: 2
     });
 
+    // Sovereign self-hosted inference gateway (OpenAI-compatible /v1).
+    // Active whenever GPUSTACK_BASE_URL is set; apiKey is optional.
+    const gpustackBase = (process.env.GPUSTACK_BASE_URL || '').trim().replace(/\/+$/, '');
+    this.providers.set('gpustack', {
+      name: 'GPUStack (sovereign)',
+      apiKey: process.env.GPUSTACK_API_KEY || '',
+      baseUrl: gpustackBase
+        ? (gpustackBase.endsWith('/v1') ? gpustackBase : `${gpustackBase}/v1`)
+        : '',
+      timeout: Number(process.env.GPUSTACK_TIMEOUT_MS) || 30000,
+      retries: 2
+    });
+
     // Default services
     const defaultServices: AIService[] = [
       {
@@ -339,6 +352,46 @@ export class AIServiceRegistry {
             default: 0.3,
             min: 0,
             max: 1,
+            description: 'Controls randomness in the response'
+          },
+          max_tokens: {
+            name: 'max_tokens',
+            type: 'number',
+            required: false,
+            default: 1024,
+            min: 1,
+            max: 8192,
+            description: 'Maximum number of tokens to generate'
+          }
+        }
+      },
+      // Sovereign GPUStack chat — active whenever GPUSTACK_BASE_URL is set.
+      {
+        id: 'chat-gpustack',
+        name: 'GPUStack Sovereign Chat',
+        description: 'Self-hosted OpenAI-compatible inference via GPUStack. Fallback/primary for Navigator and grounded answers when configured.',
+        category: 'chat',
+        pricing: {
+          type: 'per_token',
+          cost: 0,
+          currency: 'usd'
+        },
+        limits: {
+          maxRequestsPerHour: 500,
+          maxRequestsPerDay: 10000,
+          maxTokensPerRequest: 8192,
+          maxRequestSize: 1024 * 1024
+        },
+        isActive: Boolean(process.env.GPUSTACK_BASE_URL),
+        provider: 'gpustack',
+        parameters: {
+          temperature: {
+            name: 'temperature',
+            type: 'number',
+            required: false,
+            default: 0.3,
+            min: 0,
+            max: 2,
             description: 'Controls randomness in the response'
           },
           max_tokens: {

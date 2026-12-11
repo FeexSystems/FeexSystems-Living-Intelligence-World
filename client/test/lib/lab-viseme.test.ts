@@ -48,6 +48,22 @@ describe("viseme sequencer", () => {
     expect(isVisemeActive()).toBe(false);
   });
 
+  it("maps bilabial consonants to the closed-lip PP class", () => {
+    const t0 = 3500;
+    // "pub" — /p/ opens the sequence; it must be PP (closed lips), not REST.
+    startVisemeSequence("pub", t0);
+    expect(sampleViseme(t0 + 5)?.cls).toBe("PP");
+    // /b/ mid-word is also PP; /n/ alone stays NN.
+    startVisemeSequence("ban", t0);
+    const classes = new Set<string>();
+    for (let dt = 0; dt < 400; dt += 10) {
+      const c = sampleViseme(t0 + dt)?.cls;
+      if (c) classes.add(c);
+    }
+    expect(classes.has("PP")).toBe(true);
+    expect(classes.has("NN")).toBe(true);
+  });
+
   it("weights ramp at segment edges", () => {
     const t0 = 3000;
     startVisemeSequence("aaaa", t0);

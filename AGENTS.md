@@ -4,7 +4,7 @@
 
 ## Tech Stack
 
-- **Frontend**: React 18 + React Router 7 + TypeScript + Vite + TailwindCSS 3 + Three.js (@react-three/fiber & @react-three/drei) + Lucide Icons + Radix UI
+- **Frontend**: React 19 + React Router 7 + TypeScript + Vite + TailwindCSS 4 + Three.js (@react-three/fiber & @react-three/drei) + Lucide Icons + Radix UI
 - **Backend**: Express 5 server integrated with Vite dev server
 - **Database**: PostgreSQL 15+ via Prisma ORM
 - **Cache**: Redis (ioredis) + Bull queue
@@ -22,6 +22,28 @@
 7. **Dual Mode Routing**: Public routes (`/`, `/projects`, `/navigator`, `/world`) are accessible to all users (both guests and authenticated users). Only guest auth routes (`/login`, `/register`) redirect authenticated users.
 8. **Non-Blocking Infrastructure Initialization**: Database and external service connections must never hang the HTTP dev server or readiness checks.
 9. **WebGL & Scrollytelling 60 FPS Safeguards**: Always clamp WebGL canvas pixel ratios with `dpr={[1, 2]}` to protect high-DPI displays from thermal throttling. Register raw GLSL transform plugins in both `vite.config.ts` and `vitest.config.ts`. Telemetry streams must implement resilient procedural fallback loops.
+
+## Engineering Process Gates
+
+Canonical rules: `docs/ENGINEERING-PROCESS-GATES.md`. DoD: `docs/DEFINITION-OF-DONE.md`. Work-order template: `docs/WORK-ORDER-TEMPLATE.md`.
+
+**When a spec is required** — produce `.claude/specs/<feature>/` artifacts (requirements → design → tasks, each approval-gated) BEFORE writing code when a work order:
+
+- modifies **more than 5 files**, OR
+- spans **more than 2 top-level subsystems** (`client/`, `server/`, `shared/`, `prisma/`, `workers/`, `airflow/`, `deploy/`, `terraform/`, `scripts/`, `e2e/`, `packages/`), OR
+- touches **cross-cutting surfaces** regardless of size: `shared/`, `prisma/`, auth/security paths (`firebase.json`, `firestore.rules`, `.githooks/`, `workers/autoresearch/evaluator.py`, auth routes/services).
+
+Exempt: single-file bug fixes, docs-only edits, config tweaks, small refactors — the DoD still applies. If scope grows past a threshold mid-execution, pause and spec first.
+
+**Definition of Done** (canonical text in `docs/DEFINITION-OF-DONE.md`; keep in sync):
+
+- `npm run typecheck` clean; targeted `npx vitest run <files>` green (`npm test` for phase-final); `npm run build` clean for `client/`/`server/` changes; `npm run lint` no new errors.
+- `CHANGELOG.md` updated for user-visible/public-contract changes; relevant `docs/` and spec `tasks.md` synced.
+- Final report separates **verified** outcomes from **environment-bound** ones (live infra, credentials, external services); no commit while locally-verifiable items fail.
+
+**Spec hygiene:** every spec doc carries `**Status:** draft|in-progress|done` + `**Updated:**` under its H1; `tasks.md` is authoritative and updated in the same commit as implementation; parent tasks roll up; completed specs are archived via `git mv` to `.claude/specs/archive/`; spec drift is fixed through KFC sub-agents, never silently.
+
+**Enforcement:** `.githooks/pre-commit` emits an advisory (non-blocking) reminder when a staged change crosses spec thresholds with no `.claude/specs/` artifact. CI lint is a deliberate non-goal.
 
 ## Project Structure
 
@@ -41,9 +63,19 @@ FeexSystems-Living-Intelligence-World/
 ├── server/                  # Express API backend & World Model services
 │   ├── index.ts             # Express server setup, health checks & route wiring
 │   ├── routes/              # Route controllers (world-model, auth, ai, devops, security, etc.)
-│   └── lib/services/        # World Model synchronization, AI service, database & redis clients
+│   ├── lib/services/        # World Model synchronization, AI service, database & redis clients
+│   └── sandbox/             # Firecracker microVM isolation for omni-command / repo-ingestion
 ├── shared/                  # Shared TypeScript types & API contracts
 ├── prisma/                  # Prisma schema (SaaS models + World Model entities)
+├── deploy/                  # Self-hosted production artifacts
+│   ├── caddy/               #   Caddyfile — SPA static + /api reverse proxy with SSE flush
+│   ├── nomad/               #   feex-core + feex-gpu Nomad job specs
+│   └── postgres/            #   PG15+pgvector NVMe tuning + pgBackRest WAL archiving runbook
+├── .dagger/                 # Dagger CI module (validate, build+attest+ingest)
+├── server/sandbox/          # Firecracker microVM client + sandbox manager (code isolation)
+├── workers/autoresearch/    # AutoResearch ratchet: mutable retrieval_config.ts +
+│   │                        #   immutable evaluator.py + benchmark.json + ratchet_runner.py
+├── airflow/dags/            # Airflow DAGs (autoresearch_world_model nightly ratchet)
 ├── docs/                    # Architecture, World Model, Evidence Fabric & Ingestion documentation
 │   ├── SECRET-ROTATION-GUIDE.md     # Complete secret rotation procedures
 │   ├── SECRET-MANAGER-SETUP.md      # GCP Secret Manager configuration
@@ -88,6 +120,19 @@ FeexSystems-Living-Intelligence-World/
 - `GET /api/world-model/telemetry/stream` — Canonical `WorldModelEvent` SSE telemetry stream for the Sovereign Engine HUD (falls back to clearly-labeled procedural feed client-side)
 - `POST /api/world-model/sync/github-pinned` — Trigger GitHub profile sync
 - `POST /api/world-model/webhook` — GitHub webhook receiver with HMAC SHA-256 verification
+- `GET /api/world-model/navigator/shadow` — AutoResearch shadow-canary retrieval path; serves a candidate `RETRIEVAL_CONFIG` resolved from `workers/autoresearch/shadow/active.json` (404 when no pointer; read-only, never falls back to incumbent)
+
+## AutoResearch Flywheel
+
+Nightly retrieval optimizer (`workers/autoresearch/`, DAG `autoresearch_world_model`, spec `.claude/specs/autoresearch-flywheel/`):
+
+- **Mutable surface** — `workers/autoresearch/retrieval_config.ts` (schema v2): `weights.{keyword,vector,graph,recency}`, `recencyDecayHalfLifeDays` ∈ [7,3650], `reranker.{enabled,vectorBoost,provenanceBoost}`. Every knob carries an `// AUTO-MUTABLE` marker. `embeddingModel`/`chunkSize` are deliberately excluded (no model-routed `similaritySearch`, no chunked embeddings — see config header).
+- **Guardrails** — `workers/autoresearch/guardrails.json` (runner-owned, immutable to the ratchet): `p95_latency_ceiling_ms` 3000, `provenance_floor` 0.5, `cost_per_query_ceiling_usd` null, `max_candidates_per_iteration` 8, `iteration_time_budget_s` 1500, plus `promotion.*` canary/rollback thresholds. Guardrails reject before frontier insertion regardless of score.
+- **Search strategy** — `workers/autoresearch/search_space.json` declares every parameter's kind/bounds/anchor; `ratchet_runner.py --strategy random|grid --candidates-per-iteration N --seed S` samples candidates with per-candidate seeded sub-RNGs (`sha256(seed:iter:idx)`), enforces the weight-sum band [0.8,1.2], and early-stops on the iteration time budget.
+- **Pareto frontier** — `best_score.json` v2 keeps `incumbent` + non-dominated `frontier` over `{score, -p95, provenance, -cost}` with deterministic tie-breaks (score → p95 → provenance → config_hash); top-level `score`/`commit` mirrors preserve backward compatibility.
+- **Shadow canary** — candidates are evaluated through `GET /api/world-model/navigator/shadow` via `EVAL_NAVIGATOR_PATH` (evaluator.py untouched); promotion requires an A/B vs incumbent within `guardrails.json promotion.*` noise thresholds; auto-rollback reverts `retrieval_config.ts` on a recall drop > `rollback_recall_drop`.
+- **History** — append-only `history/<utc>-iter<i>-cand<j>.json` v2 records: config_hash, objectives, guardrail verdicts, pareto action, per-case improved/regressed attribution, canary deltas.
+- **Immutable artifacts** (pre-commit `ALLOW_*_CHANGE=1` + CODEOWNERS `@FeexSystems`): `evaluator.py`, `benchmark.json`, `guardrails.json`, `search_space.json`. The runner writes only `retrieval_config.ts`, `best_score.json`, `history/`, `results/` (via evaluator), and gitignored `shadow/`.
 
 ## Development Commands
 

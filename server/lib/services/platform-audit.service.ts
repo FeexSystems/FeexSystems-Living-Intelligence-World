@@ -12,6 +12,7 @@
 
 import { Prisma } from '@prisma/client';
 import { prisma } from '../database';
+import { recordGatewayUsage } from './usage-metering.service';
 
 export type AuditOutcome = 'success' | 'failure' | 'denied';
 
@@ -71,27 +72,45 @@ export class PlatformAuditService {
   }
 
   /**
+   * Record a tenant-scoped audit event and propagate failures to the caller.
+   * Used for security-sensitive reads (e.g. admin cross-tenant evidence access)
+   * where an unaudited read must be denied — fail-closed per design §4.4.
+   */
+  async recordAuditStrict(input: AuditRecordInput): Promise<void> {
+    await prisma.teamActivityLog.create({
+      data: {
+        teamId: input.tenantId,
+        userId: input.actorId,
+        action: input.action,
+        resource: input.resource,
+        resourceId: input.resourceId,
+        metadata: toJson({
+          ...(input.metadata ?? {}),
+          outcome: input.outcome,
+          correlationId: input.correlationId ?? null,
+        }),
+      },
+    });
+  }
+
+  /**
    * Record an append-only usage event. `measured` defaults to false so an
    * unmeasured call is never presented as measured billing data.
+   * @deprecated Use usageMeteringService.recordGatewayUsage instead.
    */
   async recordUsage(input: UsageRecordInput): Promise<void> {
-    try {
-      await prisma.platformUsageEvent.create({
-        data: {
-          tenantId: input.tenantId,
-          actorId: input.actorId ?? null,
-          operation: input.operation,
-          provider: input.provider ?? null,
-          model: input.model ?? null,
-          units: input.measured ? Math.max(0, Math.trunc(input.units ?? 0)) : 0,
-          measured: Boolean(input.measured),
-          correlationId: input.correlationId ?? null,
-          metadata: toJson(input.metadata),
-        },
-      });
-    } catch (error) {
-      console.warn('[platform-usage] failed to record usage event', input.operation, error);
-    }
+    // Delegate to the new metering service for consistency
+    await recordGatewayUsage({
+      tenantKey: input.tenantId,
+      actorId: input.actorId,
+      provider: input.provider,
+      model: input.model,
+      operation: input.operation,
+      totalTokens: input.measured ? input.units : undefined,
+      outcome: 'success',
+      correlationId: input.correlationId,
+      metadata: input.metadata as Record<string, unknown>,
+    });
   }
 }
 

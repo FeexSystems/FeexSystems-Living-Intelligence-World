@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { HoloKaiRoboticCore } from "@/../src/components/holokai/HoloKaiRoboticCore";
+import { HoloKaiRoboticCore } from "@/features/holokai/components/holokai/HoloKaiRoboticCore";
 
 // `vi.mock` is hoisted above the imports, so the Three.js stub must be
 // registered at module scope — a `vi.doMock` inside beforeEach would run after

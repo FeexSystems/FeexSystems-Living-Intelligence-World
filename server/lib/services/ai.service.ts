@@ -3,6 +3,7 @@ import { aiServiceRegistry } from './ai-registry.service';
 import { aiRequestService } from './ai-request.service';
 import { aiQueueService } from './ai-queue.service';
 import { validateAIRequestInput, sanitizeAIRequestParameters, validateRequestSize } from '../validations/ai';
+import { getTenantContext, getCurrentTenantKey } from '../tenant/als-context';
 
 /**
  * Main AI Service - Orchestrates AI request processing
@@ -108,14 +109,18 @@ export class AIServiceManager {
         priority: data.priority || 'normal'
       });
 
-      // Add to processing queue
+      // Add to processing queue — carry the resolved tenant so the worker
+      // rebinds ALS and meters/authorizes under the same key (task 4.3).
+      const tenantContext = getTenantContext();
       const job: AIRequestJob = {
         requestId: request.id,
         userId: data.userId,
         serviceId: data.serviceId,
         input: data.input,
         parameters: sanitizedParameters,
-        priority: data.priority || 'normal'
+        priority: data.priority || 'normal',
+        tenantKey: tenantContext?.tenantKey ?? getCurrentTenantKey() ?? data.userId,
+        tenantKeySource: tenantContext?.tenantKeySource === 'team' ? 'team' : 'legacy-uid',
       };
 
       await aiQueueService.addRequest(job);

@@ -63,14 +63,20 @@ function pinnedCheckout(repo: string, ref: string): string {
   ].join(" && ");
 }
 
-const REPO_READ_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
+const REPO_READ_COMMAND = (p: Record<string, string>) => {
+  const { repo, ref } = repoParams.parse(p);
+  return `${pinnedCheckout(repo, ref)} && echo "=== LOG ===" && git log --oneline -5 && echo "=== FILES ===" && git ls-files | head -300 && echo "=== ROOT ===" && ls -la`;
+};
 
-const REPO_TEST_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
+const REPO_TEST_COMMAND = (p: Record<string, string>) => {
+  const { repo, ref } = repoParams.parse(p);
+  return `${pinnedCheckout(repo, ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm test; elif [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ]; then python3 -m pytest -q; elif [ -f go.mod ]; then go test ./...; elif [ -f Cargo.toml ]; then cargo test; else echo NO_TEST_RUNNER_DETECTED; fi`;
+};
 
-const REPO_BUILD_COMMAND = (p: Record<string, string>) =>
-  `${pinnedCheckout(p.repo, p.ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
+const REPO_BUILD_COMMAND = (p: Record<string, string>) => {
+  const { repo, ref } = repoParams.parse(p);
+  return `${pinnedCheckout(repo, ref)} && if [ -f package.json ]; then npm ci --ignore-scripts --no-audit --no-fund && npm run build; elif [ -f pyproject.toml ]; then python3 -m pip install --quiet build && python3 -m build --wheel --no-isolation; else echo NO_BUILD_RUNNER_DETECTED; fi`;
+};
 
 /**
  * Allowlisted command profiles. Phase 1 shipped `sandbox-smoke`; Phase 3 adds

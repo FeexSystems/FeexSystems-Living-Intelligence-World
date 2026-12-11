@@ -54,6 +54,97 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
 };
 
+/**
+ * Per-asset provenance record (spec feex-experience-surface-audit, Req 3).
+ * Every field is `string | null` — `null` means "genuinely unknown / not yet
+ * verified" and must carry an explanatory comment at the entry, never a
+ * placeholder like "TBD" or a zeroed digest.
+ */
+export interface LabAssetProvenance {
+  /** Authoring/ingest script path, e.g. "scripts/ingest-avatarsdk-move-clip.mjs". */
+  retargetScript: string | null;
+  /** Script version/revision; null until script versioning exists. */
+  retargetScriptVersion: string | null;
+  /** Blender version used for retarget/authoring, e.g. "5.3"; null if unknown. */
+  blenderVersion: string | null;
+  /** ISO timestamp of last visual review; null = not yet visually reviewed. */
+  visualReviewAt: string | null;
+  /** GLB morph/bone inspection outcome recorded by the verifier (Req 8). */
+  morphVerification: "verified" | "partial" | "failed" | null;
+  /** Redistribution/license decision; null until the Req 5 review completes. */
+  license: string | null;
+  /** License terms note (redistribution, commercial use); null = unreviewed. */
+  terms: string | null;
+}
+
+/**
+ * Provenance keyed by asset id — LAB_ASSET_FILES keys, LAB_CHARACTER_ASSETS
+ * ids, and the "humanoid" Evidence-Fabric entry. Fields left null are
+ * explicitly unknown; see per-entry comments.
+ */
+export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
+  // -- Zone props (Tripo generation → Blender MCP authoring; no retarget script)
+  // license/terms stay null: Tripo terms review is PENDING per
+  // docs/FEEX-3D-ANIMATION-INTELLIGENCE.md §8a (Req 5 gate before public promotion).
+  "sorl-cmd-console":        { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-evidence-wall":      { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-workstation":        { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-humanoid-platform":  { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-calibration-rig":    { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-robotic-arm":        { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-sim-platform":       { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-server-rack":        { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-lab-bench":          { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-lab-instrument":     { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-sample-storage":     { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-fab-bench":          { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  "sorl-observation-deck":   { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  // -- Characters
+  // Active AvatarSDK persona: retargeted by retarget_avatarsdk_persona.py
+  // (Blender 5.3 headless per avatarsdk-persona-map.ts), pose clips by
+  // author_avatarsdk_pose_clips.py, Explain/Aware re-authored 2026-12-01 by
+  // author_explain_aware_clips.mjs. Asset-level visual review 2026-12-01;
+  // in-product review still pending (visualReviewAt records asset-level only).
+  "feex-character-avatarsdk": {
+    retargetScript: "scripts/authoring/retarget_avatarsdk_persona.py",
+    retargetScriptVersion: null, // no script versioning yet — tracked as open item
+    blenderVersion: "5.3",
+    visualReviewAt: "2026-12-01",
+    morphVerification: "verified", // 51/51 backed morphs, 7/7 viseme shapes, 40/40 finger joints — verify-feex-humanoid-clips --sorl, 2026-12-09 (see contract doc §9)
+    license: "AvatarSDK — terms confirmed by project owner 2026-11-28",
+    terms: "commercial use confirmed for user-supplied persona export; see docs/FEEX-3D-ANIMATION-INTELLIGENCE.md",
+  },
+  // Evidence-Fabric "humanoid" entry mirrors the active character.
+  "humanoid": {
+    retargetScript: "scripts/authoring/retarget_avatarsdk_persona.py",
+    retargetScriptVersion: null,
+    blenderVersion: "5.3",
+    visualReviewAt: "2026-12-01",
+    morphVerification: "verified", // mirrors feex-character-avatarsdk — same GLB, verified 2026-12-09
+    license: "AvatarSDK — terms confirmed by project owner 2026-11-28",
+    terms: "commercial use confirmed for user-supplied persona export",
+  },
+  // Dormant candidates — pipeline differs; fields honestly null where unknown.
+  "feex-sovereign-synthetic": {
+    retargetScript: "scripts/authoring/feex_sovereign_synthetic.py",
+    retargetScriptVersion: null,
+    blenderVersion: null,
+    visualReviewAt: null, // synthetic rollback asset — never visually approved
+    morphVerification: null,
+    license: null,
+    terms: null,
+  },
+  "feex-character-tripo": {
+    retargetScript: "scripts/authoring/author_feex_tripo_contract.py",
+    retargetScriptVersion: null,
+    blenderVersion: null,
+    visualReviewAt: null, // dormant candidate (active:false) — review pending
+    morphVerification: "verified", // contract GLB passed clip/morph gate at authoring time
+    license: null, // Tripo terms review PENDING — see FEEX-3D-ANIMATION-INTELLIGENCE.md §8a
+    terms: null,
+  },
+};
+
 /** Runtime shell GLB. Procedural (`LabEnvironment`) is the shipped fallback. */
 export const LAB_SHELL_MODEL = {
   src: "/models/feex-sorl/feex_sorl_lab_v001.glb",
@@ -78,12 +169,14 @@ export const LAB_CHARACTER_ASSETS = [
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
     active: true,
+    provenanceKey: "feex-character-avatarsdk",
   },
   {
     id: "feex-sovereign-synthetic",
     src: "/models/feex-sovereign-synthetic.glb",
     kind: "rollback-synthetic",
     active: false,
+    provenanceKey: "feex-sovereign-synthetic",
   },
   {
     id: "feex-character-tripo",
@@ -92,6 +185,7 @@ export const LAB_CHARACTER_ASSETS = [
     src: "/models/feex-sorl/character/feex-character-contract.glb",
     kind: "tripo-candidate",
     active: false,
+    provenanceKey: "feex-character-tripo",
   },
 ] as const;
 
@@ -147,23 +241,31 @@ export interface LabAssetFile {
   src: string;
   /** Real-world target size (m) for the unit-normalized GLB. */
   targetSize: number;
+  /** Zone this prop belongs to (zone-aware loader linkage, Req 38). */
+  zoneId?: LabZoneId;
+  /**
+   * Index of this prop's placement within LAB_ZONE_PROPS[zoneId].
+   * Omitted for assets placed more than once in the same zone
+   * (e.g. "sorl-server-rack" ×3 in ai-research).
+   */
+  propIndex?: number;
 }
 
 export const LAB_ASSET_FILES: Record<string, LabAssetFile> = {
-  "sorl-cmd-console":        { src: "/models/feex-sorl/command-centre/sorl-cmd-console.glb",        targetSize: 2.2 },
-  "sorl-evidence-wall":      { src: "/models/feex-sorl/command-centre/sorl-evidence-wall.glb",      targetSize: 4.5 },
-  "sorl-workstation":        { src: "/models/feex-sorl/command-centre/sorl-workstation.glb",        targetSize: 1.6 },
-  "sorl-humanoid-platform":  { src: "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb",    targetSize: 2.6 },
-  "sorl-calibration-rig":    { src: "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb",      targetSize: 2.4 },
-  "sorl-robotic-arm":        { src: "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb",          targetSize: 1.6 },
-  "sorl-sim-platform":       { src: "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb",         targetSize: 3.2 },
-  "sorl-server-rack":        { src: "/models/feex-sorl/ai-research/sorl-server-rack.glb",          targetSize: 2.2 },
-  "sorl-lab-bench":          { src: "/models/feex-sorl/bio-research/sorl-lab-bench.glb",            targetSize: 2.4 },
-  "sorl-lab-instrument":     { src: "/models/feex-sorl/bio-research/sorl-lab-instrument.glb",       targetSize: 0.8 },
-  "sorl-sample-storage":     { src: "/models/feex-sorl/bio-research/sorl-sample-storage.glb",       targetSize: 2.0 },
-  "sorl-fab-bench":          { src: "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb",    targetSize: 2.4 },
+  "sorl-cmd-console":        { src: "/models/feex-sorl/command-centre/sorl-cmd-console.glb",        targetSize: 2.2, zoneId: "command-centre", propIndex: 0 },
+  "sorl-evidence-wall":      { src: "/models/feex-sorl/command-centre/sorl-evidence-wall.glb",      targetSize: 4.5, zoneId: "command-centre", propIndex: 1 },
+  "sorl-workstation":        { src: "/models/feex-sorl/command-centre/sorl-workstation.glb",        targetSize: 1.6, zoneId: "command-centre", propIndex: 2 },
+  "sorl-humanoid-platform":  { src: "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb",    targetSize: 2.6, zoneId: "humanoid-bay", propIndex: 0 },
+  "sorl-calibration-rig":    { src: "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb",      targetSize: 2.4, zoneId: "humanoid-bay", propIndex: 1 },
+  "sorl-robotic-arm":        { src: "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb",          targetSize: 1.6, zoneId: "robotics-sim", propIndex: 0 },
+  "sorl-sim-platform":       { src: "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb",         targetSize: 3.2, zoneId: "robotics-sim", propIndex: 1 },
+  "sorl-server-rack":        { src: "/models/feex-sorl/ai-research/sorl-server-rack.glb",          targetSize: 2.2, zoneId: "ai-research" }, // placed ×3 — no single propIndex
+  "sorl-lab-bench":          { src: "/models/feex-sorl/bio-research/sorl-lab-bench.glb",            targetSize: 2.4, zoneId: "bio-research", propIndex: 0 },
+  "sorl-lab-instrument":     { src: "/models/feex-sorl/bio-research/sorl-lab-instrument.glb",       targetSize: 0.8, zoneId: "bio-research", propIndex: 1 },
+  "sorl-sample-storage":     { src: "/models/feex-sorl/bio-research/sorl-sample-storage.glb",       targetSize: 2.0, zoneId: "bio-research", propIndex: 2 },
+  "sorl-fab-bench":          { src: "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb",    targetSize: 2.4, zoneId: "engineering-workshop", propIndex: 0 },
   // Real-scale procedural build — already metres, scale = 1.
-  "sorl-observation-deck":   { src: "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb", targetSize: 24.0 },
+  "sorl-observation-deck":   { src: "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb", targetSize: 24.0, zoneId: "observation-gallery", propIndex: 0 },
 };
 
 /** Noir tint ramp — subtle per-asset variation inside the palette. */

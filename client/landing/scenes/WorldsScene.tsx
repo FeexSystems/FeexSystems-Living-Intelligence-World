@@ -8,15 +8,15 @@ import {
   getWorldDomains,
   getWorlds,
   getWorldDomain,
-} from "../world/WorldModel";
-import { RelationshipGraph } from "../world/RelationshipGraph";
-import { WorldInspector } from "../world/WorldInspector";
+  RelationshipGraph,
+  WorldInspector,
+} from "../world";
 import { HoverPlayVideo } from "../components/HoverPlayVideo";
 import { useMotionPaused } from "../components/useMotionPaused";
 import {
   getWorldMedia,
   hasWorldCutaway,
-} from "../../../src/data/canonicalRegistry";
+} from "@/features/holokai/data/canonicalRegistry";
 
 /**
  * WorldsScene — canonical nine-world presentation and inspection.

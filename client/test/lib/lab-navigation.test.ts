@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import {
   getLabNavQuery,
   findLabPath,
@@ -6,6 +6,7 @@ import {
   zoneInspectionAnchor,
   effectiveWalkRects,
   labObstacleRects,
+  resetNavCache,
 } from "@/lib/lab/lab-navigation";
 import { LAB_ZONES, LAB_HUMANOID_STAGING } from "@/lib/lab/lab-zones";
 import { LAB_ZONE_IDS } from "@/lib/lab/lab-zone-graph";
@@ -22,6 +23,12 @@ let query: NavMeshQuery | null = null;
 beforeAll(async () => {
   query = await getLabNavQuery();
 }, 30000);
+
+// Module singletons (effectiveRects / obstacleRects / navMeshPromise) must
+// not leak state into other test files or reordered cases.
+afterEach(() => {
+  resetNavCache();
+});
 
 function nearestDist(
   q: NavMeshQuery,
@@ -62,6 +69,8 @@ describe("lab navmesh", () => {
   });
 
   it("paths from staging to every zone inspection anchor", async () => {
+    // resetNavCache() in afterEach drops the navmesh singleton, so this
+    // test rebuilds it — allow the wasm init + triangulation budget.
     for (const z of LAB_ZONES) {
       const to = zoneInspectionAnchor(z.id);
       const path = await findLabPath(LAB_HUMANOID_STAGING, to);
@@ -70,5 +79,5 @@ describe("lab navmesh", () => {
       const last = path[path.length - 1];
       expect(Math.hypot(last[0] - to[0], last[2] - to[2])).toBeLessThan(0.01);
     }
-  });
+  }, 30000);
 });

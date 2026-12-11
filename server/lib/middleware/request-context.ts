@@ -6,10 +6,37 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { logger } from '../logging';
 
 function generateRequestId(): string {
   return `req_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
+}
+
+/**
+ * Per-request identity scope (AsyncLocalStorage).
+ *
+ * Populated once per request by `requestContext` and enriched by the auth
+ * middlewares (`authMiddleware` / `optionalAuthenticate`) with the resolved
+ * user id. Deep service calls — e.g. AI gateway token accounting — can read
+ * the current principal without threading `req` through every layer.
+ */
+export interface RequestScope {
+  requestId?: string;
+  userId?: string;
+}
+
+export const requestScope = new AsyncLocalStorage<RequestScope>();
+
+/** Record the authenticated principal on the current request scope, if any. */
+export function bindRequestScopeUser(userId: string | undefined | null): void {
+  const store = requestScope.getStore();
+  if (store && userId) store.userId = userId;
+}
+
+/** Current request scope, or undefined outside a request context. */
+export function currentRequestScope(): RequestScope | undefined {
+  return requestScope.getStore();
 }
 
 /**
@@ -25,7 +52,11 @@ export function requestContext(req: Request, res: Response, next: NextFunction) 
   // Propagate the request ID in the response so clients can correlate errors
   res.setHeader('X-Request-Id', requestId);
 
-  next();
+  // Everything downstream (route handlers, services, provider calls) runs
+  // inside this async context, so `requestScope.getStore()` resolves the
+  // per-request identity without explicit parameter threading.
+  const scope: RequestScope = { requestId };
+  requestScope.run(scope, () => next());
 }
 
 /**

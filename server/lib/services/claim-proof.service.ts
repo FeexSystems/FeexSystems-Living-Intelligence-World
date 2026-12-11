@@ -8,6 +8,8 @@
  */
 
 import { prisma } from '../database';
+import { getCurrentTenantKey } from '../tenant/als-context';
+import { evidenceWhereForTenant } from '../evidence/evidence-acl';
 import { logger } from '../logging';
 
 /**
@@ -55,13 +57,21 @@ export async function verifyClaimProofs(
     // keyword pairs two `contains` filters, so they belong in separate `OR`
     // branches. Putting both keys on one object would make Prisma AND them,
     // requiring the keyword to appear in both fields and matching nothing.
+    const tenantKey = getCurrentTenantKey();
+    const evidenceAcl = evidenceWhereForTenant(tenantKey);
+
     const evidence = await prisma.worldModelEvidence.findMany({
       where: {
         projectId,
-        OR: keywords.flatMap((kw) => [
-          { sourceUrl: { contains: kw } },
-          { sourceRef: { contains: kw } },
-        ]),
+        AND: [
+          evidenceAcl,
+          {
+            OR: keywords.flatMap((kw) => [
+              { sourceUrl: { contains: kw } },
+              { sourceRef: { contains: kw } },
+            ]),
+          },
+        ],
       },
       select: { id: true, sourceUrl: true, sourceRef: true, evidenceType: true },
       take: 10,

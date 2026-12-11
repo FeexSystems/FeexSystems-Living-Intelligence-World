@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
@@ -75,27 +75,58 @@ let world: World | null = null;
 let objMovingLayer = 0;
 let objStaticLayer = 0;
 
-function getLabPhysicsWorld(): World {
+/**
+ * crashcat is a 0.0.x pre-release dependency; `createWorld()` can throw on
+ * browsers/WASM configurations where its bindings fail to initialise.
+ * Physics props are ambience-only, so a failure degrades silently to
+ * static shard meshes instead of taking down the whole Canvas via the
+ * character-level error boundary.
+ */
+function getLabPhysicsWorld(): World | null {
   if (world) return world;
-  registerAllShapes();
-  const settings = createWorldSettings();
-  const broadMoving = addBroadphaseLayer(settings);
-  const broadStatic = addBroadphaseLayer(settings);
-  objMovingLayer = addObjectLayer(settings, broadMoving);
-  objStaticLayer = addObjectLayer(settings, broadStatic);
-  enableCollision(settings, objMovingLayer, objStaticLayer);
-  enableCollision(settings, objMovingLayer, objMovingLayer);
-  settings.gravity = [0, -9.81, 0];
-  world = createWorld(settings);
+  try {
+    registerAllShapes();
+    const settings = createWorldSettings();
+    const broadMoving = addBroadphaseLayer(settings);
+    const broadStatic = addBroadphaseLayer(settings);
+    objMovingLayer = addObjectLayer(settings, broadMoving);
+    objStaticLayer = addObjectLayer(settings, broadStatic);
+    enableCollision(settings, objMovingLayer, objStaticLayer);
+    enableCollision(settings, objMovingLayer, objMovingLayer);
+    settings.gravity = [0, -9.81, 0];
+    world = createWorld(settings);
 
-  // Static floor — top surface at y=0.
-  rigidBody.create(world, {
-    motionType: MotionType.STATIC,
-    shape: box.create({ halfExtents: [40, 0.5, 40] }),
-    objectLayer: objStaticLayer,
-    position: [0, -0.5, 0],
-  });
-  return world;
+    // Static floor — top surface at y=0.
+    rigidBody.create(world, {
+      motionType: MotionType.STATIC,
+      shape: box.create({ halfExtents: [40, 0.5, 40] }),
+      objectLayer: objStaticLayer,
+      position: [0, -0.5, 0],
+    });
+    return world;
+  } catch {
+    world = null;
+    return null;
+  }
+}
+
+/**
+ * Error boundary scoped to LabPhysicsProps only: a crashcat failure must
+ * not surface through HumanoidErrorBoundary as "CHARACTER UNAVAILABLE" —
+ * the character is fine, only the ambience props are degraded. Renders
+ * nothing on failure (the shards simply disappear).
+ */
+export class LabPhysicsErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 export function LabPhysicsProps() {
@@ -119,6 +150,7 @@ export function LabPhysicsProps() {
 
   useEffect(() => {
     const w = getLabPhysicsWorld();
+    if (!w) return;
     bodiesRef.current = specs.map((s) => {
       const shape =
         s.kind === "box"

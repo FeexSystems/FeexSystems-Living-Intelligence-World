@@ -40,5 +40,9 @@ export function useLabState() {
     [visited, inspected],
   );
 
-  return { zones, activeZone, markVisited, markInspected };
+  // Stable identity between zone-state changes (see useLabNavigation).
+  return useMemo(
+    () => ({ zones, activeZone, markVisited, markInspected }),
+    [zones, activeZone, markVisited, markInspected],
+  );
 }

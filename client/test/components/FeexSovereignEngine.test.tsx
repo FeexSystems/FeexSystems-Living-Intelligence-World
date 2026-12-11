@@ -71,7 +71,7 @@ describe("FeexSovereignEngine", () => {
     );
 
     // jsdom has no EventSource, so the clearly-labeled procedural fallback drives the HUD
-    expect(screen.getByText(/SIMULATED FEED/i)).toBeInTheDocument();
+    expect(screen.getByText(/PROCEDURAL \/ NOT LIVE TELEMETRY/i)).toBeInTheDocument();
     expect(screen.queryByText(/PROD V3\.8/i)).not.toBeInTheDocument();
     expect(screen.getByText(/DPR 1–2 TARGET/i)).toBeInTheDocument();
     expect(screen.getByText(/REGISTRY: DESIGN_SPEC/i)).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe("FeexSovereignEngine", () => {
     // pre-EIL path. The runtime itself may still be instantiated; this
     // flag disables rendering only, not the EIL runtime.
     await waitFor(() => expect(mockCanvas).toHaveBeenCalled());
-    await act(async () => {});
+    await act(async () => { });
     expect(screen.queryByTestId("eil-humanoid-scene")).not.toBeInTheDocument();
     expect(screen.getByTestId("sovereign-canvas")).toBeInTheDocument();
   });

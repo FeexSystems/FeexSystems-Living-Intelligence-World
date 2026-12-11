@@ -1,6 +1,12 @@
 /** @vitest-environment node */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { gzipSync } from 'node:zlib';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import {
   readTarEntries,
   listPackageAssets,
@@ -141,6 +147,84 @@ describe('avatarsdk-move-clip', () => {
     const v = validateMoveClip(Buffer.from('not a glb'));
     expect(v.ok).toBe(false);
     expect(v.errors[0]).toContain('invalid GLB');
+  });
+});
+
+// ---------- ingest-avatarsdk-move-clip CLI ----------
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const INGEST_SCRIPT = path.join(REPO_ROOT, 'scripts/authoring/ingest-avatarsdk-move-clip.mjs');
+const INCOMING_DIR = path.join(REPO_ROOT, 'assets/feex-sorl/character/incoming');
+const STAGED_FILES: string[] = [];
+
+function runIngest(args: string[]) {
+  return spawnSync(process.execPath, [INGEST_SCRIPT, ...args], {
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+}
+
+afterEach(() => {
+  for (const f of STAGED_FILES.splice(0)) {
+    try { rmSync(f, { force: true }); } catch { /* best effort */ }
+  }
+});
+
+describe('ingest-avatarsdk-move-clip CLI', () => {
+  it('prints usage and exits 2 with no input', () => {
+    const r = runIngest([]);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('usage: ingest-avatarsdk-move-clip.mjs');
+  });
+
+  it('rejects a non-GLB input with exit 1', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ingest-'));
+    const bad = path.join(dir, 'bad.glb');
+    writeFileSync(bad, 'not a glb');
+    const r = runIngest([bad]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('FAIL:');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('dry-run reports clips, joints and rig overlap', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ingest-'));
+    const clip = path.join(dir, 'walk.glb');
+    writeFileSync(clip, glbWith(['Walk'], ['Hips', 'Spine', 'Head']));
+    const r = runIngest([clip]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('clips: 1');
+    expect(r.stdout).toContain('joints=3');
+    expect(r.stdout).toContain('rig overlap');
+    expect(r.stdout).toContain('dry-run only');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('--install stages GLB + provenance sidecar with sha256, never into public/', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ingest-'));
+    const clip = path.join(dir, 'p03-test-clip.glb');
+    const glb = glbWith(['Talk'], ['Hips']);
+    writeFileSync(clip, glb);
+
+    const name = 'p03-vitest-clip';
+    const r = runIngest([clip, '--name', name, '--install']);
+    expect(r.status).toBe(0);
+
+    const dest = path.join(INCOMING_DIR, `${name}.glb`);
+    const prov = path.join(INCOMING_DIR, `${name}.provenance.json`);
+    STAGED_FILES.push(dest, prov);
+
+    expect(existsSync(dest)).toBe(true);
+    expect(existsSync(prov)).toBe(true);
+    expect(readFileSync(dest)).toEqual(glb);
+
+    const meta = JSON.parse(readFileSync(prov, 'utf8'));
+    expect(meta.sha256).toBe(createHash('sha256').update(glb).digest('hex'));
+    expect(meta.clipNames).toEqual(['Talk']);
+    expect(meta.sizeBytes).toBe(glb.length);
+    expect(meta.note).toContain('NOT in the public manifest');
+
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

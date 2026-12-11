@@ -1,19 +1,24 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import express, { NextFunction, Request, Response } from 'express';
 import roboticsRoutes from '../../routes/robotics.js';
 
-// The robotics router reads its Prisma client off globalThis (legacy
-// pattern shared with the world-model facade). Stub it per-test.
-const prismaMock = {
-  worldModelProject: {
-    findMany: vi.fn(),
-    findUnique: vi.fn(),
-    count: vi.fn(),
-    upsert: vi.fn(),
-    update: vi.fn(),
-  },
-};
+const { prismaMock } = vi.hoisted(() => ({
+  prismaMock: {
+    worldModelProject: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      count: vi.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
+    },
+  } as any,
+}));
+
+// The robotics router uses the shared Prisma client; mock the module so the
+// test exercises the same code path production does.
+vi.mock('../../lib/database.js', () => ({ prisma: prismaMock }));
+vi.mock('../../lib/database', () => ({ prisma: prismaMock }));
 
 vi.mock('../../lib/middleware/production-security.js', () => ({
   hardQueryRateLimiter: (_req: Request, _res: Response, next: NextFunction) => next(),
@@ -31,13 +36,8 @@ app.use('/api/robotics', roboticsRoutes);
 describe('Robotics Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (globalThis as any).prisma = prismaMock;
     prismaMock.worldModelProject.findMany.mockResolvedValue([]);
     prismaMock.worldModelProject.count.mockResolvedValue(0);
-  });
-
-  afterEach(() => {
-    delete (globalThis as any).prisma;
   });
 
   it('applies column-backed facet filters to the query', async () => {

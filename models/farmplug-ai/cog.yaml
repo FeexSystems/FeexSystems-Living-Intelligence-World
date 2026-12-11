@@ -1,0 +1,14 @@
+# Cog packaging — farmplug-ai (Agricultural IoT child world)
+# https://cog.run/yaml
+#
+# CPU-pinned build: tabular sensor inference is cheap on CPU; keeps the
+# child world schedulable on non-GPU Nomad nodes. No `cuda:` key = CPU image.
+
+build:
+  python_version: "3.11"
+  python_packages:
+    - "numpy==1.26.4"
+    - "pydantic==2.9.2"
+    - "scikit-learn==1.5.2"
+
+predict: "predict.py:Predictor"

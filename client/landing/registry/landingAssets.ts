@@ -38,6 +38,12 @@ export interface SceneAsset {
    */
   videoSrc?: string;
   posterSrc?: string;
+  /**
+   * Retired scenes stay in `SCENE_ASSETS` (files, `SceneId` union and media
+   * pairs are preserved for instant rollback per Req 26.3) but are filtered
+   * out of every user-facing surface via `ACTIVE_SCENE_ASSETS`.
+   */
+  retired?: boolean;
 }
 
 /**
@@ -113,36 +119,64 @@ export const SCENE_ASSETS: readonly SceneAsset[] = [
   },
   {
     // FeexSystems interface-systems scene: features/services/use cases over
-    // the ui-loops cinematic video.
+    // the ui-loops cinematic video. RETIRED (Req 26): content re-homed into
+    // the consolidated Pipeline/cards sections; entry kept for rollback.
     id: "fx-primitives",
     label: "Interface",
     videoSrc: "/media/landing/scenes/ui-loops.webm",
     posterSrc: "/media/landing/scenes/ui-loops-poster.webp",
+    retired: true,
   },
   {
     // FeexSystems live-surfaces scene: service cards over the ui-loops video.
+    // RETIRED (Req 26): spatial-galaxy projection re-homed into the cards
+    // section; entry kept for rollback.
     id: "fx-webgl",
     label: "Surfaces",
     videoSrc: "/media/landing/scenes/ui-loops.webm",
     posterSrc: "/media/landing/scenes/ui-loops-poster.webp",
+    retired: true,
   },
   {
     // FeexSystems capabilities scene: canonical metrics, world index, stacks,
     // flip deck, pipeline timeline and FAQ — all FeexSystems content only.
+    // RETIRED (Req 26): metrics/pipeline/FAQ re-homed into Pipeline + FAQ
+    // sections; entry kept for rollback.
     id: "fx-capabilities",
     label: "Capabilities",
     videoSrc: "/media/landing/scenes/ui-loops.webm",
     posterSrc: "/media/landing/scenes/ui-loops-poster.webp",
+    retired: true,
   },
 ] as const;
 
 /**
- * Scene ids in authoring order — used for progress tracking and observers.
+ * Scene ids in authoring order — the full registry including retired entries.
+ * User-facing sequencing must use `ACTIVE_SCENE_IDS` instead.
  */
 export const SCENE_IDS: SceneId[] = SCENE_ASSETS.map((asset) => asset.id);
 
+/**
+ * Scenes a visitor can actually reach — `SCENE_ASSETS` minus `retired`
+ * entries. SceneController, the scroll observer, the preloader and every
+ * scene counter derive from this list so a retired scene cannot appear in
+ * navigation, progress, or preload manifests.
+ */
+export const ACTIVE_SCENE_ASSETS: readonly SceneAsset[] = SCENE_ASSETS.filter(
+  (asset) => !asset.retired,
+);
+
+export const ACTIVE_SCENE_IDS: SceneId[] = ACTIVE_SCENE_ASSETS.map(
+  (asset) => asset.id,
+);
+
 export function getSceneAsset(id: SceneId): SceneAsset | undefined {
   return SCENE_ASSETS.find((asset) => asset.id === id);
+}
+
+/** Position of a scene in the user-facing (non-retired) order, 1-based. */
+export function activeSceneIndex(id: SceneId): number {
+  return ACTIVE_SCENE_ASSETS.findIndex((asset) => asset.id === id) + 1;
 }
 
 /**
@@ -151,9 +185,10 @@ export function getSceneAsset(id: SceneId): SceneAsset | undefined {
  * user sees and are far smaller.
  */
 export function getPreloadManifest(): string[] {
-  // Several scenes intentionally share one asset (the three fx scenes all use
-  // ui-loops), so dedupe — otherwise the preloader issues identical requests.
-  const posters = SCENE_ASSETS.map((asset) => asset.posterSrc).filter((src): src is string => Boolean(src));
-  const videos = SCENE_ASSETS.map((asset) => asset.videoSrc).filter((src): src is string => Boolean(src));
+  // Several scenes intentionally share one asset, so dedupe — otherwise the
+  // preloader issues identical requests. Retired scenes are excluded: their
+  // content no longer renders, so their media is never decoded.
+  const posters = ACTIVE_SCENE_ASSETS.map((asset) => asset.posterSrc).filter((src): src is string => Boolean(src));
+  const videos = ACTIVE_SCENE_ASSETS.map((asset) => asset.videoSrc).filter((src): src is string => Boolean(src));
   return [...new Set([...posters, ...videos])];
 }

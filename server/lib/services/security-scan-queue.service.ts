@@ -1,4 +1,5 @@
 import Bull from 'bull';
+import { bullCreateClient } from '../bull-redis';
 import '../redis';
 import { SecurityScanJob, ScanQueueStats } from '../types/security';
 import { securityScanRequestService } from './security-scan-request.service';
@@ -7,6 +8,7 @@ import { securityScanProcessor } from './security-scan-processor.service';
 import { vulnerabilityAlertingService } from './vulnerability-alerting.service';
 
 import { EventEmitter } from 'events';
+import { runWithTenant } from '../tenant/als-context';
 
 /**
  * Security Scan Queue Service - Manages security scan processing queue using Bull
@@ -31,13 +33,11 @@ export class SecurityScanQueueService extends EventEmitter {
       // see `Queue | null` and fail on every `this.queue.…` access. Passing the
       // freshly constructed instance explicitly keeps the field nullable while
       // handing the helpers a definitely-non-null queue.
+      // HA Redis (scale-resilience §5.3): Bull-safe client factory —
+      // maxRetriesPerRequest:null + Sentinel discovery for blocking commands.
+      // db1 keeps the security-scan keyspace separate from ai-requests (db0).
       const queue = new Bull<SecurityScanJob>('security-scans', {
-        redis: {
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379'),
-          password: process.env.REDIS_PASSWORD,
-          db: parseInt(process.env.REDIS_DB || '1') // Use different DB than AI queue
-        },
+        createClient: bullCreateClient(1),
         defaultJobOptions: {
           removeOnComplete: 50, // Keep last 50 completed jobs
           removeOnFail: 25, // Keep last 25 failed jobs
@@ -81,9 +81,19 @@ export class SecurityScanQueueService extends EventEmitter {
    * Setup job processors
    */
   private setupProcessors(queue: Bull.Queue<SecurityScanJob>): void {
-    // Process security scan jobs
+    // Process security scan jobs — rebound under the enqueuing tenant's ALS
+    // context so metering and tenant-scoped queries resolve the same key (4.3).
     queue.process('security-scan', 3, async (job) => {
       const { scanId,  target, scanType, configuration } = job.data;
+      const tenantKey = job.data.tenantKey ?? job.data.userId;
+
+      return runWithTenant(
+        {
+          tenantKey,
+          tenantKeySource: job.data.tenantKeySource ?? 'legacy-uid',
+          actorId: job.data.userId,
+        },
+        async () => {
 
       console.log(`🔍 Processing security scan: ${scanId} (${scanType})`);
 
@@ -154,6 +164,8 @@ export class SecurityScanQueueService extends EventEmitter {
 
         throw error;
       }
+        },
+      );
     });
   }
 
@@ -334,7 +346,9 @@ export class SecurityScanQueueService extends EventEmitter {
             userId: scan.userId,
             target: scan.target,
             scanType: scan.scanType,
-            priority: 'normal'
+            priority: 'normal',
+            tenantKey: scan.tenantKey ?? scan.userId,
+            tenantKeySource: scan.tenantKey ? 'team' : 'legacy-uid',
           };
 
           await this.addScan(scanJob);

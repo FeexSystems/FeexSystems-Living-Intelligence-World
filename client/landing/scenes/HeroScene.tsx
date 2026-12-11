@@ -4,7 +4,7 @@ import { HumanoidHeroOverlay } from '../components/HumanoidHeroOverlay';
 import { getSceneAsset } from '../registry/landingAssets';
 import { Effect } from '../effects/EffectGate';
 import { Link } from 'react-router-dom';
-import { getWorlds } from '../world/WorldModel';
+import { getWorlds } from '../world';
 
 export function HeroScene() {
   const hero = getSceneAsset('hero');

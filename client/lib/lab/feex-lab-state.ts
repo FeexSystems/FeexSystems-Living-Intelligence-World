@@ -25,7 +25,7 @@ export type SyncMode = "guided" | "freeform";
 export type SimulationStatus = "IDLE" | "ACTIVE_CUE";
 
 export interface TimelineStepMeta {
-  step: number; // 1..12
+  step: number; // 1..TIMELINE_STEPS.length (9 after P2 collapse)
   code: string; // "01".."12"
   title: string;
   mappedLabMode: LabModeId | null;
@@ -40,6 +40,11 @@ export interface LabModeConfig {
   availability: "ready" | "preview" | "stub";
 }
 
+// P2 IA consolidation (Req 26): the three retired fx-* scenes
+// (INTERFACE/SURFACES/CAPABILITIES) collapsed — their content lives in the
+// consolidated Pipeline/FAQ/cards sections, which are not scrubber steps.
+// Decision recorded in tasks.md: collapse 12→9 rather than remap labels,
+// because the consolidated sections are content sections, not scenes.
 export const TIMELINE_STEPS: TimelineStepMeta[] = [
   { step: 1, code: "01", title: "HUMANOID", mappedLabMode: "HUMANOID" },
   { step: 2, code: "02", title: "CINEMATIC", mappedLabMode: "OVERVIEW" },
@@ -50,9 +55,6 @@ export const TIMELINE_STEPS: TimelineStepMeta[] = [
   { step: 7, code: "07", title: "CONVERGENCE", mappedLabMode: "ROBOTICS" },
   { step: 8, code: "08", title: "UI LOOPS", mappedLabMode: "BIO-RESEARCH" },
   { step: 9, code: "09", title: "ARCHITECT", mappedLabMode: "WORKSHOP" },
-  { step: 10, code: "10", title: "INTERFACE", mappedLabMode: "GALLERY" },
-  { step: 11, code: "11", title: "SURFACES", mappedLabMode: null },
-  { step: 12, code: "12", title: "CAPABILITIES", mappedLabMode: null },
 ];
 
 export const LAB_MODES: LabModeConfig[] = [
@@ -64,7 +66,9 @@ export const LAB_MODES: LabModeConfig[] = [
   { id: "ROBOTICS", label: "ROBOTICS", anchorStep: 7, cameraPresetId: "cam_robotics", availability: "ready" },
   { id: "BIO-RESEARCH", label: "BIO-RESEARCH", anchorStep: 8, cameraPresetId: "cam_bio", availability: "stub" },
   { id: "WORKSHOP", label: "WORKSHOP", anchorStep: 9, cameraPresetId: "cam_workshop", availability: "stub" },
-  { id: "GALLERY", label: "GALLERY", anchorStep: 10, cameraPresetId: "cam_gallery", availability: "preview" },
+  // GALLERY was anchored to retired step 10 (INTERFACE); re-anchored to the
+  // last surviving scene step (09 ARCHITECT) — see tasks.md P2.3 decision.
+  { id: "GALLERY", label: "GALLERY", anchorStep: 9, cameraPresetId: "cam_gallery", availability: "preview" },
 ];
 
 export const STEP_TO_LAB_MODE: Record<number, LabModeId> = TIMELINE_STEPS.reduce(
@@ -121,7 +125,7 @@ export const INTERACT_ITEMS: InteractItemMeta[] = [
 ];
 
 export interface FeexLabState {
-  stepIndex: number; // 1..12
+  stepIndex: number; // 1..TIMELINE_STEPS.length
   activeLabMode: LabModeId;
   activeInteraction: InteractVerb | null;
   syncMode: SyncMode;

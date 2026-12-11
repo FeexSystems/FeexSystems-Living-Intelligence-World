@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# FeexSystems pre-commit hook.
+#
+# Installed with:  git config core.hooksPath .githooks   (repo-local)
+#
+# Guards the AutoResearch IMMUTABLE artifacts: any staged change to a
+# guarded file is rejected unless the committer explicitly opts in with the
+# per-file ALLOW_*_CHANGE=1 env var (e.g. benchmark metric version bumps
+# reviewed by @FeexSystems per CODEOWNERS). Guarded files are listed
+# EXPLICITLY — no broad globs that could mask the mutable config
+# (workers/autoresearch/retrieval_config.ts stays unguarded: it IS the
+# ratchet target).
+#
+# Also emits an ADVISORY (never-blocking) engineering-process-gates
+# reminder when a staged change crosses spec thresholds (>5 files or
+# cross-cutting paths like shared//prisma//auth surfaces) without a
+# .claude/specs/ artifact. Heuristic only — false positives are expected;
+# the warning never aborts the commit. Opt-out: ignore the warning.
+# See docs/ENGINEERING-PROCESS-GATES.md.
+
+set -e
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+# path|env-var pairs — explicit paths only (REQ-34, REQ-35).
+declare -a GUARDED=(
+  "workers/autoresearch/evaluator.py|ALLOW_EVALUATOR_CHANGE"
+  "workers/autoresearch/benchmark.json|ALLOW_BENCHMARK_CHANGE"
+  "workers/autoresearch/guardrails.json|ALLOW_GUARDRAILS_CHANGE"
+  "workers/autoresearch/search_space.json|ALLOW_SEARCH_SPACE_CHANGE"
+)
+
+STAGED_FILES="$(git diff --cached --name-only || true)"
+
+for entry in "${GUARDED[@]}"; do
+  guarded_path="${entry%%|*}"
+  env_var="${entry##*|}"
+  if printf '%s\n' "$STAGED_FILES" | grep -qx "$guarded_path"; then
+    if [ "${!env_var:-0}" = "1" ]; then
+      echo "pre-commit: ${env_var}=1 — ${guarded_path} change permitted"
+    else
+      echo "pre-commit: BLOCKED — ${guarded_path} is IMMUTABLE (AutoResearch contract)."
+      echo "  Tune workers/autoresearch/retrieval_config.ts instead."
+      echo "  To change this file: ${env_var}=1 git commit ..."
+      exit 1
+    fi
+  fi
+done
+
+# --- Advisory: engineering-process gates (non-blocking) ---
+STAGED="$STAGED_FILES"
+COUNT="$(printf '%s\n' "$STAGED" | grep -c . || true)"
+CROSS="$(printf '%s\n' "$STAGED" | grep -E '^(shared/|prisma/|firebase\.json|firestore\.rules|\.githooks/|workers/autoresearch/evaluator\.py)' || true)"
+SPEC="$(printf '%s\n' "$STAGED" | grep -c '^\.claude/specs/' || true)"
+if [ "$SPEC" -eq 0 ] && { [ "$COUNT" -gt 5 ] || [ -n "$CROSS" ]; }; then
+  echo "pre-commit: advisory — this change crosses spec thresholds"
+  echo "  (>5 files or shared//prisma//auth surface) with no .claude/specs/"
+  echo "  artifact staged. See docs/ENGINEERING-PROCESS-GATES.md."
+  echo "  This is a reminder only; the commit is allowed."
+fi
