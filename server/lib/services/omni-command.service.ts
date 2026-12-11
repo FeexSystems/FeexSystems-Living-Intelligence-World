@@ -14,11 +14,12 @@ import type {
   GraphVisualizerProps,
   MarkdownViewerProps,
   MetricsDashboardProps,
+  EvidencePanelProps,
   EvidenceAnchor,
   OmniComponent,
 } from "../../../shared/orchestration";
 import { createEmptyStageResponse } from "../../../shared/orchestration";
-import { validateOmniResponse } from "../../../shared/orchestration-schema";
+import { validateOmniResponse, isOmniComponent } from "../../../shared/orchestration-schema";
 import { getWorldModelGraph } from "./github-pinned.service";
 import { retrieveWorldHybrid } from "./hybrid-retrieval.service";
 import { generateGroundedAnswer } from "./llm-grounded.service";
@@ -53,9 +54,9 @@ function classifyIntent(query: string, context?: OmniCommandRequest["context"]) 
   const preferMetrics = /health|latency|uptime|status|metrics|live|dashboard/.test(q);
 
   let intent = context?.previousIntent || "EXPLORE_WORLD_MODEL";
-  
+
   const isMarketing = /marketing|campaign|content gap|claim|messaging|brand|audience|digital twin|spatial/.test(q);
-  
+
   if (isMarketing) intent = "EXPLORE_MARKETING_GRAPH";
   else if (preferMetrics) intent = "SHOW_METRICS";
   else if (preferGraph) intent = "VISUALIZE_ARCHITECTURE";
@@ -272,8 +273,21 @@ export async function executeOmniCommand(
       context: req.context,
     });
 
-    let component: OmniComponent =
-      (llmChoice?.component as OmniComponent) ||
+    // The model's component choice is an untrusted proposal: only accept it
+    // when it names a component the contract and registry can actually render.
+    const proposedComponent = llmChoice?.component;
+    const trustedLlmComponent = isOmniComponent(proposedComponent) ? proposedComponent : null;
+    if (llmChoice && !trustedLlmComponent) {
+      push(
+        step(
+          "decide",
+          `Rejected invalid component directive "${String(proposedComponent)}" — falling back to heuristic`
+        )
+      );
+    }
+
+    const component: OmniComponent =
+      trustedLlmComponent ||
       (classified.isMarketing
         ? "CommandCenterShell"
         : classified.preferMetrics
@@ -284,10 +298,10 @@ export async function executeOmniCommand(
               ? "GraphVisualizer"
               : "MarkdownViewer");
 
-    if (llmChoice) {
-      push(step("decide", `LLM selected ${component} (confidence ${llmChoice.confidence ?? "?"})`));
+    if (trustedLlmComponent) {
+      push(step("decide", `LLM selected ${component} (confidence ${llmChoice?.confidence ?? "?"})`));
     } else {
-      push(step("decide", `Heuristic selected ${component} (no LLM keys or provider error)`));
+      push(step("decide", `Heuristic selected ${component} (no LLM keys, provider error, or rejected directive)`));
     }
 
     let response: OmniCommandResponse;
@@ -305,7 +319,7 @@ export async function executeOmniCommand(
       else if (/evidence/.test(q)) shellType = "EVIDENCE";
 
       const metadata: Record<string, unknown> = {};
-      
+
       // Attempt to enrich with graph data if relevant
       if (marketingContext && (shellType === "WORLD" || shellType === "CAMPAIGNS" || shellType === "CONTENT")) {
         metadata.nodes = [
@@ -337,16 +351,17 @@ export async function executeOmniCommand(
         layoutHint: "full",
       });
     } else if (component === "EvidencePanel" && !classified.preferGraph) {
-      const props: MarkdownViewerProps = {
+      const props: EvidencePanelProps = {
         title: `Evidence for “${query}”`,
         content: buildEvidenceMarkdown(navigatorResult),
         evidence_anchors,
       };
       response = baseResponse(requestId, classified.intent, llmChoice?.confidence ?? 0.85, evidence_anchors, trace, req, {
-        component: "MarkdownViewer",
+        component: "EvidencePanel",
         props,
         layoutHint: "full",
       });
+      push(step("render", "Rendering EvidencePanel with provenance ledger"));
     } else if (component === "GraphVisualizer" || classified.preferGraph || classified.focusFollowUp) {
       const focusOverride = req.context?.focusedNodeIds?.[0];
       const props = mapGraphToVisualizerProps(graph, navigatorResult, focusOverride);
@@ -457,8 +472,32 @@ export async function executeOmniCommand(
 
     const validated = validateOmniResponse(response);
     if (!validated.success) {
-      console.warn("[omni] Response failed Zod validation:", validated.error);
-      response.status = "partial";
+      // Contract boundary enforcement: never emit a payload that fails the
+      // Orchestration Contract. Fall back to a typed, schema-valid error
+      // surface while preserving trace and evidence anchors for debugging.
+      const validationError = validated.error ?? "unknown contract violation";
+      console.warn("[omni] Response failed Zod validation:", validationError);
+      push(step("tool", `Contract validation failed: ${validationError}`));
+      response = {
+        ...response,
+        status: "partial",
+        ui_directive: {
+          component: "ErrorStage",
+          props: {
+            message: `Omni produced an invalid UI directive (${validationError}). Showing a safe fallback.`,
+          },
+        },
+        error: {
+          code: "CONTRACT_VALIDATION_FAILED",
+          message: validationError,
+          recoverable: true,
+        },
+      };
+      const revalidated = validateOmniResponse(response);
+      if (!revalidated.success) {
+        // Last resort: the contract itself guarantees this shape.
+        return createContractFailureResponse(requestId, trace, req, validationError);
+      }
     }
 
     return response;
@@ -507,6 +546,36 @@ function baseResponse(
     },
     suggestions: [],
     evidence_anchors,
+  };
+}
+
+/** Guaranteed schema-valid fallback when even the sanitized response fails validation. */
+function createContractFailureResponse(
+  requestId: string,
+  trace: ReasoningStep[],
+  req: OmniCommandRequest,
+  detail: string
+): OmniCommandResponse {
+  return {
+    version: "1.0",
+    requestId,
+    intent: "CONTRACT_ERROR",
+    status: "partial",
+    confidence: 0,
+    groundedEvidenceCount: 0,
+    reasoning_trace: trace,
+    ui_directive: {
+      component: "ErrorStage",
+      props: { message: "Omni response failed contract validation." },
+    },
+    context: { ...(req.context ?? {}), lastQuery: req.query },
+    suggestions: ["Try a simpler query", "Show all projects", "Run a health check"],
+    evidence_anchors: [],
+    error: {
+      code: "CONTRACT_VALIDATION_FAILED",
+      message: detail,
+      recoverable: true,
+    },
   };
 }
 
@@ -583,21 +652,36 @@ function buildEvidenceMarkdown(navigatorResult: any): string {
   return lines.join("\n");
 }
 
+// Rolling in-process samples of real process metrics, appended on each
+// metrics request. Values are measured, never synthesized.
+const processMetricSamples: Array<{ timestamp: string; rssMb: number; heapMb: number }> = [];
+const MAX_METRIC_SAMPLES = 24;
+
 async function buildMetricsProps(): Promise<MetricsDashboardProps> {
-  const points: MetricsDashboardProps["data_points"] = [];
-  const now = Date.now();
-  for (let i = 9; i >= 0; i--) {
-    points.push({
-      timestamp: new Date(now - i * 1000).toISOString().slice(11, 19),
-      value: Math.round(process.uptime() % 200) + 20 + Math.floor(Math.random() * 15),
-      label: "uptime_proxy_ms",
-    });
-  }
   const mem = process.memoryUsage();
+  const rssMb = Math.round(mem.rss / 1024 / 1024);
+  const heapMb = Math.round(mem.heapUsed / 1024 / 1024);
+  processMetricSamples.push({
+    timestamp: new Date().toISOString(),
+    rssMb,
+    heapMb,
+  });
+  if (processMetricSamples.length > MAX_METRIC_SAMPLES) {
+    processMetricSamples.splice(0, processMetricSamples.length - MAX_METRIC_SAMPLES);
+  }
+
+  const data_points = processMetricSamples.map((s) => ({
+    timestamp: s.timestamp.slice(11, 19),
+    value: s.rssMb,
+    label: "process_rss_mb",
+  }));
+
   return {
     widget_type: "health",
     status: "LIVE",
-    data_points: points,
-    summary: `Process uptime ${Math.round(process.uptime())}s · RSS ${Math.round(mem.rss / 1024 / 1024)}MB · Heap ${Math.round(mem.heapUsed / 1024 / 1024)}MB. Query /health for full DB/Redis status.`,
+    data_points,
+    summary:
+      `Live process metrics: RSS ${rssMb}MB · heap ${heapMb}MB · uptime ${Math.round(process.uptime())}s. ` +
+      `Service health (PostgreSQL/Redis) is fetched live from /health by the dashboard.`,
   };
 }

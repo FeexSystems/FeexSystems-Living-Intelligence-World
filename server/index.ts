@@ -34,6 +34,9 @@ import worldIntelligenceRoutes from "./routes/world-model-intelligence";
 import roboticsRoutes from "./routes/robotics";
 import worldModelTelemetryStreamRoutes from "./routes/world-model-telemetry-stream";
 import omniCommandRoutes from "./routes/omni-command";
+import omniWorkspaceRoutes from "./routes/omni-workspaces";
+import omniTaskRoutes from "./routes/omni-tasks";
+import omniProjectsRoutes from "./routes/omni-projects";
 import marketingRoutes from "./routes/marketing";
 import marketingTelemetryRoutes from "./routes/marketing-telemetry";
 import marketingIntelligenceRoutes from "./routes/marketing-intelligence";
@@ -97,9 +100,9 @@ validateEnv();
 
 export function createServer(): express.Application {
   const app = express();
-  
+
   app.use(compression());
-  
+
   // Lazy infrastructure initialization for Firebase Functions (Invariant #3)
   app.use((_req, _res, next) => {
     const isFirebaseFunction = process.env.FUNCTIONS_EMULATOR === "true" || !!process.env.FUNCTION_TARGET;
@@ -110,7 +113,7 @@ export function createServer(): express.Application {
     }
     next();
   });
-  
+
   // Security middleware
   //
   // CSP is environment-specific. Production receives the full, explicit policy
@@ -226,6 +229,9 @@ export function createServer(): express.Application {
   // by the /api/world-model router.
   app.use("/api/world-model/intelligence", worldIntelligenceRoutes);
   app.use("/api/world-model/omni-command", omniCommandRoutes);
+  app.use("/api/omni/workspaces", omniWorkspaceRoutes);
+  app.use("/api/omni/tasks", omniTaskRoutes);
+  app.use("/api/omni/projects", omniProjectsRoutes);
   // Canonical WorldModelEvent SSE telemetry stream for the Feex Sovereign Engine HUD.
   // Mounted as a dedicated sub-router so it is reachable without auth and never
   // blocked by the blanket marketing middleware (same pattern as /omni-command).
@@ -302,7 +308,7 @@ let isInfrastructureInitialized = false;
 export async function initializeInfrastructure() {
   if (isInfrastructureInitialized) return;
   isInfrastructureInitialized = true;
-  
+
   logger.info("Initializing infrastructure...");
   requireValidEnv();
   try {

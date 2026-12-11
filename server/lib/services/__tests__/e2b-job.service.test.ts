@@ -43,7 +43,7 @@ function fakeSandbox(): E2BSandboxLike {
 
 async function waitForStatus(svc: E2BJobService, id: string, statuses: string[], timeoutMs = 3000) {
   const deadline = Date.now() + timeoutMs;
-  for (;;) {
+  for (; ;) {
     const job = await svc.getJob(id, 'user-1');
     if (job && statuses.includes(job.status)) return job;
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${statuses}; last=${job?.status}`);
@@ -206,21 +206,27 @@ describe('E2BJobService', () => {
     await expect(svc.cancelJob(job.id, 'user-2')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('reconciles orphaned active jobs older than the cutoff', async () => {
+  it('reconciles orphaned QUEUED jobs older than the cutoff', async () => {
     runProfileMock.mockImplementation(() => new Promise(() => undefined));
     const job = await svc.submitJob({ userId: 'user-1', profile: 'sandbox-smoke' });
     await waitForStatus(svc, job.id, ['RUNNING']);
 
-    // Age the row past the 10-minute cutoff.
+    // A RUNNING row with a live lease is legitimately executing — the
+    // executor may renew it. Only QUEUED rows age out via createdAt.
+    const queued = await prismaMock.executionJob.create({
+      data: { userId: 'user-1', profile: 'sandbox-smoke', status: 'QUEUED' },
+    });
     await prismaMock.executionJob.update({
-      where: { id: job.id },
+      where: { id: queued.id },
       data: { createdAt: new Date(Date.now() - 11 * 60 * 1000) },
     });
 
     const n = await svc.reconcileOrphanedJobs();
     expect(n).toBe(1);
-    const done = await svc.getJob(job.id, 'user-1');
+    const done = await svc.getJob(queued.id, 'user-1');
     expect(done?.status).toBe('FAILED');
     expect(done?.error).toContain('orphaned');
+    // The RUNNING job with its live lease is untouched.
+    expect((await svc.getJob(job.id, 'user-1'))?.status).toBe('RUNNING');
   });
 });

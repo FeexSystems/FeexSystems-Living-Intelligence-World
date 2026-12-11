@@ -16,7 +16,7 @@
  *  - Every sandbox is killed in `finally`; a leaked sandbox is a cost leak.
  */
 
-import { Sandbox, CommandExitError, TimeoutError } from "e2b";
+import { Sandbox, CommandExitError, TimeoutError, type SandboxOpts } from "e2b";
 import { createHash, randomUUID } from "crypto";
 import { z } from "zod";
 
@@ -43,7 +43,14 @@ const REPO_ID = z
 /** Pinned commit only — Phase 3 does not resolve branches/tags. */
 const PINNED_SHA = z.string().regex(/^[0-9a-f]{40}$/);
 
-const repoParams = z.object({ repo: REPO_ID, ref: PINNED_SHA }).strict();
+const repoParams = z
+  .object({
+    repo: REPO_ID,
+    ref: PINNED_SHA,
+    /** Optional back-reference to the OmniWorkspace that submitted the run. */
+    workspaceId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
 
 /**
  * Shallow pinned checkout. GitHub allows fetching a reachable SHA directly;
@@ -168,6 +175,10 @@ export type SandboxFactory = (opts: {
   apiKey: string;
   timeoutMs: number;
   metadata: Record<string, string>;
+  /** G2.7 egress posture — undefined leaves the provider default. */
+  allowInternetAccess?: boolean;
+  /** G2.7 domain allowlist — passed through as network.allowOut. */
+  allowOut?: string[];
 }) => Promise<E2BSandboxLike>;
 
 const defaultSandboxFactory: SandboxFactory = async (opts) => {
@@ -175,7 +186,13 @@ const defaultSandboxFactory: SandboxFactory = async (opts) => {
     apiKey: opts.apiKey,
     timeoutMs: opts.timeoutMs,
     metadata: opts.metadata,
-  });
+    ...(opts.allowInternetAccess === undefined
+      ? {}
+      : { allowInternetAccess: opts.allowInternetAccess }),
+    ...(opts.allowOut && opts.allowOut.length > 0
+      ? { network: { allowOut: opts.allowOut } }
+      : {}),
+  } as SandboxOpts);
   return sandbox as unknown as E2BSandboxLike;
 };
 
@@ -198,7 +215,7 @@ export class E2BNotConfiguredError extends Error {
 }
 
 export class E2BExecutionService {
-  constructor(private readonly sandboxFactory: SandboxFactory = defaultSandboxFactory) {}
+  constructor(private readonly sandboxFactory: SandboxFactory = defaultSandboxFactory) { }
 
   /** Non-secret configuration diagnostic — never creates a sandbox. */
   getConfigStatus(): { configured: boolean; profiles: string[] } {
@@ -213,6 +230,10 @@ export class E2BExecutionService {
     opts?: {
       params?: Record<string, string>;
       onSandboxCreated?: (sandbox: E2BSandboxLike) => void;
+      /** G2.7 — resolved egress posture for this run. */
+      allowInternetAccess?: boolean;
+      /** G2.7 — domain allowlist for restricted egress. */
+      allowOut?: string[];
     }
   ): Promise<E2BRunResult> {
     const taskId = randomUUID();
@@ -255,6 +276,10 @@ export class E2BExecutionService {
         apiKey,
         timeoutMs: profile.timeoutMs + SANDBOX_TIMEOUT_BUFFER_MS,
         metadata: { app: "feex-foundry", profile: profile.id, task: taskId },
+        ...(opts?.allowInternetAccess === undefined
+          ? {}
+          : { allowInternetAccess: opts.allowInternetAccess }),
+        ...(opts?.allowOut && opts.allowOut.length > 0 ? { allowOut: opts.allowOut } : {}),
       });
       opts?.onSandboxCreated?.(sandbox);
 

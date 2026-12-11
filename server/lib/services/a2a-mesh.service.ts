@@ -2,6 +2,8 @@
 /// This file has been enhanced to support dynamic plugin and connector agent routing
 import { analyticsAgentService } from "./analytics-agent.service";
 import { mcpToolRegistry } from "./mcp-tool-registry.service";
+import { retrieveWorldHybrid } from "./hybrid-retrieval.service";
+import { enrichNavigatorResult } from "./navigator-enrichment.service";
 import type { A2AAgentInfo, A2AAgentDiscovery, A2ASendMessageRequest, A2ASendMessageResponse } from "../../../shared/a2a-protocol";
 
 const KNOWN_AGENTS: A2AAgentInfo[] = [
@@ -40,14 +42,24 @@ const KNOWN_AGENTS: A2AAgentInfo[] = [
 ];
 
 class A2AMeshService {
-  /** Discover all available agents including plugin/provided ones */
-  discoverAgents(): A2AAgentDiscovery {
+  /**
+   * Discover all available agents. Plugin/connector-provided agents come
+   * from the caller's own MCP catalog (G5.1 owner scoping) — one user
+   * never sees another user's registrations.
+   */
+  async discoverAgents(ownerId?: string): Promise<A2AAgentDiscovery> {
     // Start with known built-in agents
     const customAgents = [...KNOWN_AGENTS];
+    if (!ownerId) return { agents: customAgents };
 
-    // Add agents from registered plugins via MCP tool registry
-    const plugins = mcpToolRegistry.getAllPlugins();
+    const [plugins, connectors] = await Promise.all([
+      mcpToolRegistry.listPlugins(ownerId),
+      mcpToolRegistry.listConnectors(ownerId),
+    ]);
+
+    // Add agents from the caller's registered plugins
     for (const plugin of plugins) {
+      if (!plugin.isActive) continue;
       // Each plugin capability could map to an agent
       for (const cap of plugin.capabilities) {
         // Check if an agent with this capability already exists
@@ -64,9 +76,9 @@ class A2AMeshService {
       }
     }
 
-    // Add agents from registered connectors via MCP tool registry
-    const connectors = mcpToolRegistry.getAllConnectors();
+    // Add agents from the caller's registered connectors
     for (const connector of connectors) {
+      if (!connector.isActive) continue;
       for (const cap of connector.capabilities) {
         // Check if an agent with this capability already exists
         if (!customAgents.some((a) => a.capabilities.includes(cap))) {
@@ -85,16 +97,17 @@ class A2AMeshService {
     return { agents: customAgents };
   }
 
-  /** Get agent info by ID, including plugin/provided agents */
-  getAgentInfo(agentId: string): A2AAgentInfo | undefined {
+  /** Get agent info by ID, including the caller's plugin/connector agents */
+  async getAgentInfo(agentId: string, ownerId?: string): Promise<A2AAgentInfo | undefined> {
     // First check known built-in agents
     const builtInAgent = KNOWN_AGENTS.find((a) => a.id === agentId);
     if (builtInAgent) return builtInAgent;
+    if (!ownerId) return undefined;
 
-    // Check plugins
-    const plugins = mcpToolRegistry.getAllPlugins();
+    // Check the caller's plugins
+    const plugins = await mcpToolRegistry.listPlugins(ownerId);
     for (const plugin of plugins) {
-      if (plugin.capabilities.includes(agentId)) {
+      if (plugin.isActive && plugin.capabilities.includes(agentId)) {
         return {
           id: `plugin-${plugin.name}-${agentId}`,
           name: `Plugin Agent: ${plugin.name} - ${agentId}`,
@@ -106,10 +119,10 @@ class A2AMeshService {
       }
     }
 
-    // Check connectors
-    const connectors = mcpToolRegistry.getAllConnectors();
+    // Check the caller's connectors
+    const connectors = await mcpToolRegistry.listConnectors(ownerId);
     for (const connector of connectors) {
-      if (connector.capabilities.includes(agentId)) {
+      if (connector.isActive && connector.capabilities.includes(agentId)) {
         return {
           id: `connector-${connector.name}-${agentId}`,
           name: `Connector Agent: ${connector.name} - ${agentId}`,
@@ -125,18 +138,21 @@ class A2AMeshService {
   }
 
   /** Send message to an agent, supporting plugin/connector routing */
-  async sendMessage(request: A2ASendMessageRequest): Promise<A2ASendMessageResponse> {
+  async sendMessage(
+    request: A2ASendMessageRequest,
+    ownerId?: string
+  ): Promise<A2ASendMessageResponse> {
     // Try to find the target agent
     let targetAgent = KNOWN_AGENTS.find((a) => a.id === request.to);
 
-    // If not found, check plugin agents
+    // If not found, check the caller's plugin agents
     if (!targetAgent) {
-      targetAgent = await this.findPluginAgent(request.to);
+      targetAgent = await this.findPluginAgent(request.to, ownerId);
     }
 
-    // If still not found, check connector agents
+    // If still not found, check the caller's connector agents
     if (!targetAgent) {
-      targetAgent = await this.findConnectorAgent(request.to);
+      targetAgent = await this.findConnectorAgent(request.to, ownerId);
     }
 
     if (!targetAgent) {
@@ -154,11 +170,16 @@ class A2AMeshService {
 
       switch (targetAgent.type) {
         case "grounded-qna": {
-          const result = await fetch(
-            `/api/world-model/navigator?q=${encodeURIComponent(request.payload.query || "")}`
-          );
-          const data = await result.json();
-          payload = { ...payload, response: data };
+          // Call the retrieval services directly — a relative fetch() has no
+          // base URL in Node and previously always threw.
+          const q = String(request.payload.query || "").trim();
+          if (!q) {
+            payload = { ...payload, error: "payload.query is required" };
+            break;
+          }
+          const result = await retrieveWorldHybrid(q);
+          const enriched = await enrichNavigatorResult(result as any, {});
+          payload = { ...payload, response: enriched };
           break;
         }
         case "analytics": {
@@ -176,32 +197,42 @@ class A2AMeshService {
           break;
         }
         case "execution": {
-          if (request.payload.command) {
-            payload = { ...payload, status: "received", command: request.payload.command };
-          }
+          // No executor is bound to this agent in the A2A mesh. A command
+          // payload is recorded as an accepted proposal only — it is never
+          // executed here, and echoing it back is not proof of execution.
+          // Real execution flows through the Omni command / E2B job services.
+          payload = {
+            ...payload,
+            execution: {
+              status: "accepted",
+              executed: false,
+              reason:
+                "Command recorded as a proposal. The omni agent has no bound executor in the A2A mesh; nothing was run.",
+            },
+          };
           break;
         }
         case "plugin": {
-          // Execute plugin through MCP tool registry
+          // Plugin/connector tools are catalog-only (G5.4) — invokeTool
+          // returns an honest rejection rather than executing.
           if (request.payload.toolName && request.payload.arguments) {
             const result = await mcpToolRegistry.invokeTool({
               toolName: request.payload.toolName,
               arguments: request.payload.arguments,
               pluginName: request.payload.pluginName,
-              userId: request.from,
+              userId: ownerId ?? request.from,
             } as any);
             payload = { ...payload, result };
           }
           break;
         }
         case "connector": {
-          // Execute connector through MCP tool registry
           if (request.payload.toolName && request.payload.arguments) {
             const result = await mcpToolRegistry.invokeTool({
               toolName: request.payload.toolName,
               arguments: request.payload.arguments,
               connectorName: request.payload.connectorName,
-              userId: request.from,
+              userId: ownerId ?? request.from,
             } as any);
             payload = { ...payload, result };
           }
@@ -227,10 +258,12 @@ class A2AMeshService {
     }
   }
 
-/** Find a plugin agent by ID */
-  private async findPluginAgent(agentId: string): Promise<A2AAgentInfo | undefined> {
-    const plugins = mcpToolRegistry.getAllPlugins();
+  /** Find a plugin agent by ID within the caller's catalog */
+  private async findPluginAgent(agentId: string, ownerId?: string): Promise<A2AAgentInfo | undefined> {
+    if (!ownerId) return undefined;
+    const plugins = await mcpToolRegistry.listPlugins(ownerId);
     for (const plugin of plugins) {
+      if (!plugin.isActive) continue;
       // Check if the agent ID matches a plugin capability
       if (plugin.capabilities.includes(agentId)) {
         return {
@@ -246,10 +279,12 @@ class A2AMeshService {
     return undefined;
   }
 
-  /** Find a connector agent by ID */
-  private async findConnectorAgent(agentId: string): Promise<A2AAgentInfo | undefined> {
-    const connectors = mcpToolRegistry.getAllConnectors();
+  /** Find a connector agent by ID within the caller's catalog */
+  private async findConnectorAgent(agentId: string, ownerId?: string): Promise<A2AAgentInfo | undefined> {
+    if (!ownerId) return undefined;
+    const connectors = await mcpToolRegistry.listConnectors(ownerId);
     for (const connector of connectors) {
+      if (!connector.isActive) continue;
       // Check if the agent ID matches a connector capability
       if (connector.capabilities.includes(agentId)) {
         return {
