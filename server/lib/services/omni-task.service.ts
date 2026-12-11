@@ -668,18 +668,26 @@ export const omniTaskService = {
     const hasPrivileged = plan.steps.some(
       (s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool)
     );
-    // G6.2: project policy may force every task into AWAITING_APPROVAL.
-    const forcedApproval = await omniProjectPolicyService.requiresTaskApproval(
-      input.userId,
-      ws.projectId ?? null
-    );
-    const needsApproval = hasPrivileged || forcedApproval;
+    // G6.2: fetch the project policy once — it gates approval, run profiles
+    // and the agent roster allowlist for this task.
+    const projectPolicy = ws.projectId
+      ? await omniProjectPolicyService.getPolicy(input.userId, ws.projectId)
+      : null;
+    const rosterAllowlist = projectPolicy?.agentRoster ?? null;
+    const needsApproval = hasPrivileged || (projectPolicy?.requireTaskApproval ?? false);
 
     // G3.2: bind each step to a registered roster agent via owns_paths.
+    // G6.2: a project agentRoster allowlist overrides suggestions that name
+    // an unlisted agent (deterministic fallback to the first allowlisted id).
     // Binding is advisory metadata — execution still uses allowlisted tools.
     const stepAgents: Record<string, string> = {};
+    const policyOverrides: Record<string, { suggested: string; assigned: string }> = {};
     for (const step of plan.steps) {
-      const agentId = suggestAgentForStep(step);
+      let agentId = suggestAgentForStep(step);
+      if (agentId && rosterAllowlist && !rosterAllowlist.includes(agentId)) {
+        policyOverrides[step.id] = { suggested: agentId, assigned: rosterAllowlist[0]! };
+        agentId = rosterAllowlist[0]!;
+      }
       if (agentId) {
         step.agentId = agentId;
         stepAgents[step.id] = agentId;
@@ -688,7 +696,8 @@ export const omniTaskService = {
     const primaryAgent =
       plan.steps.map((s) => s.agentId).find((a): a is string => Boolean(a)) ?? null;
     const assignedRole = primaryAgent ?? "omni-coding-agent";
-    const reviewerRole = suggestReviewerFor(primaryAgent) ?? "omni-review-agent";
+    const reviewerRole =
+      suggestReviewerFor(primaryAgent, rosterAllowlist) ?? "omni-review-agent";
 
     // G3.3: persist the full context bundle (World Model + inventory +
     // excerpts of files the plan touches) for reviewer auditability.
@@ -753,6 +762,10 @@ export const omniTaskService = {
         reviewerRole,
         stepAgents,
         contextSources: contextBundle.sources,
+        ...(rosterAllowlist ? { policyAgentRoster: rosterAllowlist } : {}),
+        ...(Object.keys(policyOverrides).length > 0
+          ? { policyOverrides }
+          : {}),
       },
     });
     if (dependsOn.length > 0) {
@@ -768,9 +781,10 @@ export const omniTaskService = {
         taskId: task.id,
         type: "approval.requested",
         payload: {
-          reason: forcedApproval
-            ? "project policy requires approval for all tasks"
-            : "plan contains privileged tools",
+          reason:
+            !hasPrivileged && projectPolicy?.requireTaskApproval
+              ? "project policy requires approval for all tasks"
+              : "plan contains privileged tools",
         },
       });
     }

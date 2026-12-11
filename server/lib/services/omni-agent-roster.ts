@@ -124,13 +124,20 @@ export function suggestAgentForStep(step: {
  * Reviewer must differ from the assignee (G3.7). Preference order favors
  * verification-oriented agents, then any other registered agent.
  */
-export function suggestReviewerFor(agentId: string | null): string | null {
+export function suggestReviewerFor(
+  agentId: string | null,
+  allowedIds?: string[] | null
+): string | null {
   const roster = loadAgentRoster();
   if (roster.length === 0) return null;
+  const permitted = allowedIds ? new Set(allowedIds) : null;
+  const candidates = permitted
+    ? roster.filter((a) => permitted.has(a.id))
+    : roster;
   const preferred = ["G1", "E1", "A1", "PRIME"];
   for (const id of preferred) {
-    if (id !== agentId && roster.some((a) => a.id === id)) return id;
+    if (id !== agentId && candidates.some((a) => a.id === id)) return id;
   }
-  const other = roster.find((a) => a.id !== agentId);
+  const other = candidates.find((a) => a.id !== agentId);
   return other ? other.id : null;
 }

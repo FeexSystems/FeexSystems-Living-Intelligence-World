@@ -1910,6 +1910,9 @@ model OmniProjectPolicy {
   projectId           String   @map("project_id")
   allowedRunProfiles  Json     @default("[\"repo-read\",\"repo-test\",\"repo-build\"]") @map("allowed_run_profiles")
   requireTaskApproval Boolean  @default(false) @map("require_task_approval")
+  agentRoster         Json?    @map("agent_roster")
+  skills              Json?    @map("skills")
+  environmentTemplate Json?    @map("environment_template")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 

@@ -41,13 +41,24 @@ const projectRateLimiter = rateLimit({
   },
 });
 
+const envTemplateSchema = z
+  .object({
+    name: z.string().max(128).optional(),
+    secretRefs: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{0,127}$/)).max(16).optional(),
+    defaultRunProfile: z.enum(WORKSPACE_RUN_PROFILES).optional(),
+  })
+  .strict();
+
 const policySchema = z
   .object({
     allowedRunProfiles: z.array(z.enum(WORKSPACE_RUN_PROFILES)).max(8).optional(),
     requireTaskApproval: z.boolean().optional(),
+    agentRoster: z.array(z.string().min(1).max(32)).max(16).nullable().optional(),
+    skills: z.array(z.string().min(1).max(128)).max(32).optional(),
+    environmentTemplate: envTemplateSchema.nullable().optional(),
   })
   .strict()
-  .refine((v) => v.allowedRunProfiles !== undefined || v.requireTaskApproval !== undefined, {
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
     message: "at least one policy field is required",
   });
 

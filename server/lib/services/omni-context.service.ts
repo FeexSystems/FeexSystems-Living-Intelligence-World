@@ -13,12 +13,14 @@
 
 import { prisma } from "../database";
 import { omniWorkspaceService } from "./omni-workspace.service";
+import { omniProjectPolicyService } from "./omni-project-policy.service";
 import type { TaskPlanStep } from "../../../shared/omni-tasks";
 
 /** Minimal workspace shape — accepts both the Prisma row and the API shape. */
 export interface OmniWorkspaceRef {
   id: string;
   repoFullName: string;
+  projectId?: string | null;
   baseSha?: string | null;
   branch?: string | null;
 }
@@ -56,6 +58,13 @@ export interface OmniContextBundle {
     excerpt: string;
     truncated: boolean;
   }>;
+  /** G6.2 — project policy facts the planner/executor must respect. */
+  projectPolicy: {
+    agentRoster: string[] | null;
+    skills: string[];
+    environmentTemplate: { name?: string; secretRefs: string[] } | null;
+    requireTaskApproval: boolean;
+  } | null;
 }
 
 /** Path-like tokens in free text (e.g. "server/lib/foo.ts"). */
@@ -75,6 +84,41 @@ function stepPaths(steps: TaskPlanStep[]): string[] {
 
 const MAX_PLANNER_TREE = 120;
 
+/** G6.2 — project policy slice safe to feed the planner prompt. */
+async function plannerPolicy(
+  workspace: OmniWorkspaceRef,
+  userId: string
+): Promise<{
+  agentRoster: string[] | null;
+  skills: string[];
+  environmentTemplate: { name?: string; secretRefs: string[] } | null;
+  requireTaskApproval: boolean;
+} | null> {
+  if (!workspace.projectId) return null;
+  try {
+    const policy = await omniProjectPolicyService.getPolicy(userId, workspace.projectId);
+    const hasContent =
+      policy.agentRoster !== null ||
+      policy.skills.length > 0 ||
+      policy.environmentTemplate !== null ||
+      policy.requireTaskApproval;
+    if (!hasContent) return null;
+    return {
+      agentRoster: policy.agentRoster,
+      skills: policy.skills,
+      environmentTemplate: policy.environmentTemplate
+        ? {
+          name: policy.environmentTemplate.name,
+          secretRefs: policy.environmentTemplate.secretRefs,
+        }
+        : null,
+      requireTaskApproval: policy.requireTaskApproval,
+    };
+  } catch {
+    return null; // policy lookup failure must not block planning
+  }
+}
+
 export const omniContextService = {
   /**
    * Compact context for the plan-generation prompt: World Model identity +
@@ -86,6 +130,7 @@ export const omniContextService = {
   ): Promise<{
     repoFullName: string;
     worldModel: { name: string; verificationVerdict: string; technologies: string[] } | null;
+    projectPolicy: Awaited<ReturnType<typeof plannerPolicy>>;
     fileCount: number;
     tree: string[];
   }> {
@@ -113,9 +158,11 @@ export const omniContextService = {
     } catch {
       // World Model unavailable — planner proceeds without it.
     }
+    const projectPolicy = await plannerPolicy(workspace, userId);
     return {
       repoFullName: workspace.repoFullName,
       worldModel,
+      projectPolicy,
       fileCount: files.length,
       tree: paths.slice(0, MAX_PLANNER_TREE),
     };
@@ -199,12 +246,17 @@ export const omniContextService = {
     }
     if (fileSections.length > 0) sources.add("workspace-file-excerpts");
 
+    // ── G6.2 project policy facts (roster/skills/env template) ──────────
+    const projectPolicy = await plannerPolicy(ws, userId);
+    if (projectPolicy) sources.add("project-policy");
+
     return {
       generatedAt: new Date().toISOString(),
       sources: [...sources].sort(),
       workspace: workspaceSection,
       worldModel,
       files: fileSections,
+      projectPolicy,
     };
   },
 };

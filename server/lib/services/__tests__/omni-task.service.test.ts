@@ -4,6 +4,7 @@ import type { OmniTaskPlan } from "../../../../shared/omni-tasks";
 import { prismaMock } from "../../../test/prisma-mock";
 import { omniWorkspaceService } from "../omni-workspace.service";
 import { omniTaskService, TaskError } from "../omni-task.service";
+import { omniProjectPolicyService } from "../omni-project-policy.service";
 import { aiGateway } from "../ai-gateway.service";
 
 vi.mock("../ai-gateway.service", () => ({
@@ -642,5 +643,101 @@ describe("omniTaskService project policy (G6.2)", () => {
       goal: "inspect the repo layout",
     });
     expect(task.status).toBe("PLANNED");
+  });
+});
+
+describe("omniTaskService project policy roster/skills/env (G6.2)", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGenerateObject.mockResolvedValue(null);
+    await prismaMock.omniWorkspaceEvent.deleteMany({});
+    await prismaMock.omniPatchArtifact.deleteMany({});
+    await prismaMock.omniTask.deleteMany({});
+    await prismaMock.omniProjectPolicy.deleteMany({});
+    await prismaMock.omniWorkspaceFile.deleteMany({});
+    await prismaMock.omniWorkspace.deleteMany({});
+    await prismaMock.worldModelProject.deleteMany({});
+  });
+
+  async function seedBoundWorkspace() {
+    const project = await prismaMock.worldModelProject.create({
+      data: {
+        id: "github:FeexSystems/FeexSystems-Living-Intelligence-World",
+        repository: "FeexSystems/FeexSystems-Living-Intelligence-World",
+        name: "LIW",
+        owner: "FeexSystems",
+        url: "https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World",
+      },
+    });
+    const ws = await makeWorkspace();
+    expect(ws.projectId).toBe(project.id);
+    return { project, ws };
+  }
+
+  it("enforces the agentRoster allowlist and records overrides honestly", async () => {
+    const { project, ws } = await seedBoundWorkspace();
+    await omniProjectPolicyService.upsertPolicy(USER_A, project.id, {
+      agentRoster: ["A2", "G1"],
+      skills: ["ts-style", "evidence-first"],
+      environmentTemplate: { name: "node22", secretRefs: ["GITHUB_TOKEN"] },
+    });
+
+    // Path owned by B2 per the registry — not in the allowlist.
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.write_file",
+          args: { path: "server/lib/services/foo.ts", content: "x" },
+        },
+      ]),
+    } as never);
+
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "edit service",
+    });
+    const detail = await omniTaskService.getTask(task.id, USER_A);
+    const plan = detail.plan as OmniTaskPlan;
+    expect(plan.steps[0]!.agentId).toBe("A2"); // deterministic allowlist fallback
+    expect(detail.assignedRole).toBe("A2");
+    expect(detail.reviewerRole).toBe("G1"); // reviewer respects allowlist
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    const bound = events.find((e) => e.type === "task.agents_bound");
+    const payload = bound?.payload as {
+      policyAgentRoster?: string[];
+      policyOverrides?: Record<string, { suggested: string; assigned: string }>;
+    };
+    expect(payload.policyAgentRoster).toEqual(["A2", "G1"]);
+    expect(payload.policyOverrides?.s1).toEqual({ suggested: "B2", assigned: "A2" });
+
+    // Skills + env template land in the persisted context bundle.
+    const bundle = detail.contextBundle as {
+      projectPolicy?: { skills: string[]; environmentTemplate?: { name?: string } | null };
+      sources: string[];
+    };
+    expect(bundle.projectPolicy?.skills).toEqual(["ts-style", "evidence-first"]);
+    expect(bundle.projectPolicy?.environmentTemplate?.name).toBe("node22");
+    expect(bundle.sources).toContain("project-policy");
+  });
+
+  it("rejects invalid roster/skills/env-template policy values", async () => {
+    const { project } = await seedBoundWorkspace();
+    await expect(
+      omniProjectPolicyService.upsertPolicy(USER_A, project.id, { agentRoster: ["ZZ9"] })
+    ).rejects.toMatchObject({ code: "INVALID_POLICY" });
+    await expect(
+      omniProjectPolicyService.upsertPolicy(USER_A, project.id, { skills: ["bad skill!"] })
+    ).rejects.toMatchObject({ code: "INVALID_POLICY" });
+    await expect(
+      omniProjectPolicyService.upsertPolicy(USER_A, project.id, {
+        environmentTemplate: { secretRefs: ["lowercase-ref"] },
+      })
+    ).rejects.toMatchObject({ code: "INVALID_POLICY" });
+    await expect(
+      omniProjectPolicyService.upsertPolicy(USER_A, project.id, { agentRoster: [] })
+    ).rejects.toMatchObject({ code: "INVALID_POLICY" });
   });
 });
