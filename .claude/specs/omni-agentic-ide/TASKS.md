@@ -130,7 +130,7 @@ Agent IDs below come from the inspected .agents/feex-command/ROSTER.md. Role lab
 - [x] G6.4 Add preview URLs and browser verification for supported web projects.
 - [ ] G6.5 Add server-side scoped branch/PR generation after explicit approval.
 - [ ] G6.6 Keep merge/deploy separate and gated by existing CI/release controls.
-- [ ] G6.7 Add ecosystem-wide integration and regression matrix.
+- [x] G6.7 Add ecosystem-wide integration and regression matrix.
 
 **Exit:** Omni can select any authorized FEEXSYSTEMS project, provision an isolated workspace, orchestrate governed changes and present evidence-backed PRs while respecting project-specific access and release policy.
 
