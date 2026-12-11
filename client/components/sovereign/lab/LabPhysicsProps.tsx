@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
@@ -131,9 +131,24 @@ export class LabPhysicsErrorBoundary extends Component<
 
 export function LabPhysicsProps() {
   const specs = useMemo(shardLayout, []);
-  const meshesRef = useRef<THREE.Object3D[]>([]);
   const bodiesRef = useRef<RigidBody[]>([]);
   const accumulator = useRef(0);
+  const boxMeshRef = useRef<THREE.InstancedMesh>(null);
+  const octaMeshRef = useRef<THREE.InstancedMesh>(null);
+
+  // P1.8: 20 shard meshes → 2 instanced draws (one per geometry kind).
+  // "sphere" shards render as octahedra, matching the previous per-mesh JSX.
+  const { boxEntries, octaEntries } = useMemo(() => {
+    const boxEntries: Array<{ spec: ShardSpec; specIndex: number }> = [];
+    const octaEntries: Array<{ spec: ShardSpec; specIndex: number }> = [];
+    specs.forEach((spec, specIndex) => {
+      (spec.kind === "box" ? boxEntries : octaEntries).push({ spec, specIndex });
+    });
+    return { boxEntries, octaEntries };
+  }, [specs]);
+
+  const boxGeometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const octaGeometry = useMemo(() => new THREE.OctahedronGeometry(1, 0), []);
 
   // Shared noir shard material — graphite with a dim rim emissive.
   const material = useMemo(
@@ -147,6 +162,50 @@ export function LabPhysicsProps() {
       }),
     []
   );
+
+  const composeInstanceMatrix = (
+    mesh: THREE.InstancedMesh | null,
+    entries: Array<{ spec: ShardSpec; specIndex: number }>,
+    getTransform: (specIndex: number) =>
+      | { position: readonly [number, number, number] | number[]; quaternion: readonly [number, number, number, number] | number[] }
+      | null,
+    scaleFor: (size: number) => number,
+  ) => {
+    // In jsdom (no R3F reconciler) refs are plain DOM elements — the real
+    // THREE.InstancedMesh only exists inside a Canvas.
+    if (!mesh || !(mesh as THREE.InstancedMesh).isInstancedMesh) return;
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    entries.forEach(({ spec, specIndex }, i) => {
+      const t = getTransform(specIndex);
+      if (t) {
+        p.set(t.position[0], t.position[1], t.position[2]);
+        q.set(t.quaternion[0], t.quaternion[1], t.quaternion[2], t.quaternion[3]);
+      } else {
+        p.set(spec.position[0], spec.position[1], spec.position[2]);
+        q.identity();
+      }
+      const sc = scaleFor(spec.size);
+      s.set(sc, sc, sc);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+
+  // Static fallback matrices (spec positions) so shards render even when
+  // the crashcat world fails to initialise.
+  useLayoutEffect(() => {
+    for (const mesh of [boxMeshRef.current, octaMeshRef.current]) {
+      if (mesh && (mesh as THREE.InstancedMesh).isInstancedMesh) {
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      }
+    }
+    composeInstanceMatrix(boxMeshRef.current, boxEntries, () => null, (size) => size * 2);
+    composeInstanceMatrix(octaMeshRef.current, octaEntries, () => null, (size) => size * 1.6);
+  }, [boxEntries, octaEntries]);
 
   useEffect(() => {
     const w = getLabPhysicsWorld();
@@ -178,8 +237,7 @@ export function LabPhysicsProps() {
   useFrame((_, delta) => {
     const w = world;
     const bodies = bodiesRef.current;
-    const meshes = meshesRef.current;
-    if (!w || bodies.length === 0 || meshes.length === 0) return;
+    if (!w || bodies.length === 0) return;
 
     // Kick shards the actor walks through — radial impulse + tumble.
     const ap = labActor.position;
@@ -208,39 +266,31 @@ export function LabPhysicsProps() {
       accumulator.current -= PHYSICS_DT;
       stepped += 1;
     }
-    for (let i = 0; i < bodies.length; i++) {
-      const body = bodies[i];
-      const mesh = meshes[i];
-      if (!mesh) continue;
-      mesh.position.set(body.position[0], body.position[1], body.position[2]);
-      mesh.quaternion.set(
-        body.quaternion[0],
-        body.quaternion[1],
-        body.quaternion[2],
-        body.quaternion[3],
-      );
-    }
+    // Sync instanced matrices to body transforms (2 draw calls total).
+    const bodyTransform = (specIndex: number) => {
+      const body = bodies[specIndex];
+      return body ? { position: body.position, quaternion: body.quaternion } : null;
+    };
+    composeInstanceMatrix(boxMeshRef.current, boxEntries, bodyTransform, (size) => size * 2);
+    composeInstanceMatrix(octaMeshRef.current, octaEntries, bodyTransform, (size) => size * 1.6);
   });
 
   return (
     <group name="sorl-physics-props">
-      {specs.map((s, i) => (
-        <mesh
-          key={i}
-          ref={(m) => {
-            if (m) meshesRef.current[i] = m;
-          }}
-          position={s.position}
-          material={material}
-          castShadow
-        >
-          {s.kind === "box" ? (
-            <boxGeometry args={[s.size * 2, s.size * 2, s.size * 2]} />
-          ) : (
-            <octahedronGeometry args={[s.size * 1.6, 0]} />
-          )}
-        </mesh>
-      ))}
+      <instancedMesh
+        ref={boxMeshRef}
+        args={[boxGeometry, material, boxEntries.length]}
+        name="sorl-physics-boxes"
+        frustumCulled={false}
+        castShadow
+      />
+      <instancedMesh
+        ref={octaMeshRef}
+        args={[octaGeometry, material, octaEntries.length]}
+        name="sorl-physics-octahedra"
+        frustumCulled={false}
+        castShadow
+      />
     </group>
   );
 }

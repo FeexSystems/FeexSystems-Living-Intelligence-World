@@ -56,8 +56,12 @@ describe("LabPhysicsProps", () => {
 
     const group = container.querySelector('group[name="sorl-physics-props"]');
     expect(group).not.toBeNull();
-    // 7 zones × 2 anchor-flanking shards + 6 atrium scatter = 20.
-    expect(group!.querySelectorAll("mesh")).toHaveLength(20);
+    // P1.8: 20 shards render as 2 instanced draws (box + octahedron
+    // instancedMesh elements) instead of 20 individual meshes.
+    const instanced = group!.querySelectorAll("instancedmesh");
+    expect(instanced).toHaveLength(2);
+    expect(group!.querySelector('instancedmesh[name="sorl-physics-boxes"]')).not.toBeNull();
+    expect(group!.querySelector('instancedmesh[name="sorl-physics-octahedra"]')).not.toBeNull();
   });
 
   it("degrades silently when the crashcat world fails to initialise", async () => {
