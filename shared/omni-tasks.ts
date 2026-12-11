@@ -48,6 +48,8 @@ export const TaskPlanStepSchema = z
     args: z.record(z.string(), z.unknown()),
     rationale: z.string().max(500).optional(),
     requiresApproval: z.boolean().optional(),
+    /** Roster agent id (.agents/feex-command/agents.registry.json) bound to this step. */
+    agentId: z.string().min(1).max(32).optional(),
   })
   .strict();
 export type TaskPlanStep = z.infer<typeof TaskPlanStepSchema>;
@@ -78,6 +80,7 @@ export type OmniTaskPlan = z.infer<typeof OmniTaskPlanSchema>;
 export const OMNI_TASK_EVENT_TYPES = [
   "task.created",
   "plan.created",
+  "task.agents_bound",
   "approval.requested",
   "approval.granted",
   "approval.rejected",

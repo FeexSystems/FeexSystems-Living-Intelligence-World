@@ -1832,6 +1832,7 @@ model OmniTask {
   plan           Json
   planVersion    Int       @default(1) @map("plan_version")
   planSource     String    @map("plan_source")
+  contextBundle  Json?     @map("context_bundle")
   status         String    @default("PLANNED")
   assignedRole   String?   @map("assigned_role")
   reviewerRole   String?   @map("reviewer_role")

@@ -19,6 +19,11 @@ import { createHash } from "crypto";
 import { prisma } from "../database";
 import { writeAuditLog } from "./audit-log.service";
 import { omniWorkspaceService } from "./omni-workspace.service";
+import { omniContextService } from "./omni-context.service";
+import {
+  suggestAgentForStep,
+  suggestReviewerFor,
+} from "./omni-agent-roster";
 import { unifiedDiff } from "./omni-diff";
 import { aiGateway } from "./ai-gateway.service";
 import {
@@ -64,6 +69,7 @@ function toTaskApiShape(task: OmniTask) {
     plan: task.plan,
     planVersion: task.planVersion,
     planSource: task.planSource,
+    contextBundle: task.contextBundle ?? undefined,
     status: task.status,
     assignedRole: task.assignedRole ?? undefined,
     reviewerRole: task.reviewerRole ?? undefined,
@@ -121,10 +127,15 @@ function heuristicPlan(goal: string): OmniTaskPlan {
   };
 }
 
-async function buildPlan(goal: string, workspaceId: string): Promise<OmniTaskPlan> {
+async function buildPlan(
+  goal: string,
+  workspaceId: string,
+  context?: Awaited<ReturnType<typeof omniContextService.plannerContext>>
+): Promise<OmniTaskPlan> {
   const user = JSON.stringify({
     goal,
     workspaceId,
+    context: context ?? null,
     allowedTools: [
       "workspace.list_files",
       "workspace.read_file",
@@ -499,10 +510,36 @@ export const omniTaskService = {
       throw new TaskError(`workspace is ${ws.status.toLowerCase()}`, "INVALID_TRANSITION");
     }
 
-    const plan = await buildPlan(input.goal, input.workspaceId);
+    // G3.3: planner sees canonical World Model + workspace inventory.
+    const plannerCtx = await omniContextService.plannerContext(ws, input.userId);
+    const plan = await buildPlan(input.goal, input.workspaceId, plannerCtx);
     const hasPrivileged = plan.steps.some(
       (s) => s.requiresApproval || PRIVILEGED_TASK_TOOLS.has(s.tool)
     );
+
+    // G3.2: bind each step to a registered roster agent via owns_paths.
+    // Binding is advisory metadata — execution still uses allowlisted tools.
+    const stepAgents: Record<string, string> = {};
+    for (const step of plan.steps) {
+      const agentId = suggestAgentForStep(step);
+      if (agentId) {
+        step.agentId = agentId;
+        stepAgents[step.id] = agentId;
+      }
+    }
+    const primaryAgent =
+      plan.steps.map((s) => s.agentId).find((a): a is string => Boolean(a)) ?? null;
+    const assignedRole = primaryAgent ?? "omni-coding-agent";
+    const reviewerRole = suggestReviewerFor(primaryAgent) ?? "omni-review-agent";
+
+    // G3.3: persist the full context bundle (World Model + inventory +
+    // excerpts of files the plan touches) for reviewer auditability.
+    const contextBundle = await omniContextService.buildContextBundle({
+      workspace: ws,
+      userId: input.userId,
+      goal: input.goal,
+      steps: plan.steps,
+    });
 
     let task: OmniTask;
     try {
@@ -514,9 +551,10 @@ export const omniTaskService = {
           goal: input.goal,
           plan: plan as unknown as object,
           planSource: plan.source,
+          contextBundle: contextBundle as unknown as object,
           status: hasPrivileged ? "AWAITING_APPROVAL" : "PLANNED",
-          assignedRole: "omni-coding-agent",
-          reviewerRole: "omni-review-agent",
+          assignedRole,
+          reviewerRole,
           idempotencyKey: input.idempotencyKey,
         },
       });
@@ -541,6 +579,17 @@ export const omniTaskService = {
       taskId: task.id,
       type: "plan.created",
       payload: { version: plan.version, steps: plan.steps.length, source: plan.source },
+    });
+    await appendEvent({
+      workspaceId: input.workspaceId,
+      taskId: task.id,
+      type: "task.agents_bound",
+      payload: {
+        assignedRole,
+        reviewerRole,
+        stepAgents,
+        contextSources: contextBundle.sources,
+      },
     });
     if (hasPrivileged) {
       await appendEvent({

@@ -359,4 +359,71 @@ describe("omniTaskService", () => {
       code: "CONFLICT",
     });
   });
+
+  it("binds plan steps to roster agents and persists a context bundle", async () => {
+    const ws = await makeWorkspace();
+    await omniWorkspaceService.writeFile(
+      ws.id,
+      USER_A,
+      "server/lib/services/foo.ts",
+      "export {};\n"
+    );
+    await prismaMock.worldModelProject.create({
+      data: {
+        id: "wp-1",
+        repository: ws.repoFullName,
+        name: "Living Intelligence World",
+        owner: "FeexSystems",
+        url: "https://example.com",
+        metadata: { language: "TypeScript" },
+      },
+    });
+    mockGenerateObject.mockResolvedValue({
+      object: modelPlan([
+        {
+          id: "s1",
+          tool: "workspace.read_file",
+          args: { path: "server/lib/services/foo.ts" },
+        },
+        {
+          id: "s2",
+          tool: "workspace.apply_patch",
+          args: {
+            path: "server/lib/services/foo.ts",
+            edits: [{ oldText: "export {};", newText: "export const x = 1;" }],
+          },
+        },
+      ]),
+    } as never);
+
+    const task = await omniTaskService.createTask({
+      userId: USER_A,
+      workspaceId: ws.id,
+      goal: "update foo.ts",
+    });
+    const detail = await omniTaskService.getTask(task.id, USER_A);
+    const plan = detail.plan as OmniTaskPlan;
+
+    // G3.2: every step carries a registered roster agent; roles are roster ids.
+    expect(plan.steps.every((s) => typeof s.agentId === "string")).toBe(true);
+    expect(plan.steps[0]!.agentId).toBe("B2"); // owns server/lib/services/
+    expect(detail.assignedRole).toBe("B2");
+    expect(detail.reviewerRole).toBeTruthy();
+    expect(detail.reviewerRole).not.toBe("B2");
+
+    // G3.3: context bundle has World Model facts + file excerpt + provenance.
+    const bundle = detail.contextBundle as {
+      worldModel: { name: string } | null;
+      files: { path: string }[];
+      sources: string[];
+      workspace: { fileCount: number };
+    };
+    expect(bundle.worldModel?.name).toBe("Living Intelligence World");
+    expect(bundle.files.map((f) => f.path)).toContain("server/lib/services/foo.ts");
+    expect(bundle.sources).toContain("world-model-project");
+    expect(bundle.workspace.fileCount).toBe(1);
+
+    const events = await omniTaskService.listEvents(task.id, USER_A);
+    expect(events.map((e) => e.type)).toContain("task.agents_bound");
+  });
 });

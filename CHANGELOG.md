@@ -17,6 +17,8 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 - Agentic coding tasks (gate 3 slice): `OmniTask`/`OmniPatchArtifact`/`OmniWorkspaceEvent` models + migration, typed `OmniTaskPlan` contract (`shared/omni-tasks.ts`), and `/api/omni/tasks` API — plan generation via the AI gateway with honest heuristic fallback, approval gate, step-wise execution of allowlisted coding tools (list/read/search/write/patch/run-profile), unified-diff patch artifacts for review, per-workspace single-active-task enforcement, and a replayable per-workspace event log (`GET /:id/events?after=`) plus SSE tail (`GET /:id/stream`, reconnect via sequence ids)
 - IDE cockpit wiring: workspace provisioning from the header (real `/api/omni/workspaces` records), Plan/Approvals/Activity cockpit tabs backed by the tasks API — plan steps, approval actions, live event tail and patch-artifact diffs
 - Task retry (`POST /api/omni/tasks/:id/retry` + cockpit RETRY action): FAILED tasks re-enter the same plan; `workspace.apply_patch` is idempotent on replay — skips re-application when an identical artifact exists and the file still matches the post-patch hash (`skipped: "idempotent-replay"`)
+- Agent roster binding (G3.2): plan steps are stamped with registered agent ids from `.agents/feex-command/agents.registry.json` via `owns_paths` matching; `assignedRole`/`reviewerRole` become distinct roster ids; `task.agents_bound` event records the binding
+- Repository context bundles (G3.3): `OmniTask.contextBundle` persists a provenance-labelled bundle — canonical World Model project facts, workspace file inventory, and bounded excerpts of plan-referenced files; a compact planner context (World Model + tree) feeds plan generation
 
 ### Changed
 
