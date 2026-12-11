@@ -33,35 +33,35 @@ export function HumanoidLighting() {
         color="#d4d4d0"
         distance={12}
       />
-      <ambientLight intensity={0.9} color="#9c9c98" />
-      <hemisphereLight args={["#3d3d3a", "#050505", 0.55]} />
+      <ambientLight intensity={0.5} color="#9c9c98" />
+      <hemisphereLight args={["#3d3d3a", "#050505", 0.35]} />
 
       {/* Baked studio environment — gives the metallic/obsidian PBR
           materials something real to reflect. Static single bake. */}
       <Environment resolution={256} frames={1}>
         <color attach="background" args={["#050505"]} />
         <Lightformer
-          intensity={3.2}
+          intensity={2.2}
           position={[0, 4, 3]}
           rotation-x={Math.PI / 3}
           scale={[5, 2.5, 1]}
           color="#f2f2ef"
         />
         <Lightformer
-          intensity={1.4}
+          intensity={1.0}
           position={[-4, 2, 1]}
           rotation-y={Math.PI / 3}
           scale={[3, 1.6, 1]}
           color="#8f8f8c"
         />
         <Lightformer
-          intensity={3.6}
+          intensity={2.4}
           position={[0, 3.5, -4]}
           scale={[4, 2, 1]}
           color="#d4d4d0"
         />
         <Lightformer
-          intensity={0.5}
+          intensity={0.35}
           position={[0, -1.5, 2]}
           rotation-x={-Math.PI / 3}
           scale={[7, 3, 1]}
