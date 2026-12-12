@@ -38,6 +38,7 @@ model User {
   errorLogs              ErrorLog[]
   userEvents             UserEvent[]
   executionJobs          ExecutionJob[]
+  omniWorkspaces         OmniWorkspace[]
 
   @@map("users")
 }
@@ -1781,11 +1782,14 @@ model MCPPlugin {
   dependencies  Json?     @map("dependencies")
   hooks         Json?     @map("hooks")
   isActive      Boolean   @default(true) @map("is_active")
+  ownerId       String?   @map("owner_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@index([name])
   @@index([isActive])
+  @@index([ownerId])
   @@map("mcp_plugins")
 }
 
@@ -1802,12 +1806,15 @@ model MCPConnector {
   retryBackoffMs  Int?    @default(1000) @map("retry_backoff_ms")
   hooks         Json?     @map("hooks")
   isActive      Boolean   @default(true) @map("is_active")
+  ownerId       String?   @map("owner_id")
+  tenantId      String?   @map("tenant_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@index([name])
   @@index([type])
   @@index([isActive])
+  @@index([ownerId])
   @@map("mcp_connectors")
 }
 
@@ -1834,10 +1841,162 @@ model ExecutionJob {
   createdAt      DateTime  @default(now()) @map("created_at")
   startedAt      DateTime? @map("started_at")
   finishedAt     DateTime? @map("finished_at")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@index([status])
+  @@index([status, leaseExpiresAt])
   @@map("execution_jobs")
+}
+
+// OMNI Agentic IDE workspace (spec gate G2 / PR-2).
+// Provider-neutral workspace record: canonical project identity + pinned
+// revision + lifecycle. File contents live in OmniWorkspaceFile until a
+// sandbox-backed adapter materializes them (Gate 2/3).
+// See .claude/specs/omni-agentic-ide/ARCHITECTURE.md §5.
+model OmniWorkspace {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  tenantId       String?   @map("tenant_id")
+  projectId      String?   @map("project_id")
+  repoFullName   String    @map("repo_full_name")
+  baseSha        String?   @map("base_sha")
+  branch         String?
+  provider       String    @default("db-store")
+  providerRef    String?   @map("provider_ref")
+  status         String    @default("READY")
+  idempotencyKey String?   @map("idempotency_key")
+  previewUrl     String?   @map("preview_url")
+  previewLastCheck Json?   @map("preview_last_check")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  stoppedAt      DateTime? @map("stopped_at")
+
+  user  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files OmniWorkspaceFile[]
+  tasks OmniTask[]
+  patches OmniPatchArtifact[]
+  events  OmniWorkspaceEvent[]
+
+  @@index([userId, status])
+  @@index([projectId])
+  @@map("omni_workspaces")
+}
+
+model OmniWorkspaceFile {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  path        String
+  content     String   @db.Text
+  sha256      String
+  sizeBytes   Int      @map("size_bytes")
+  mode        String   @default("100644")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, path])
+  @@index([workspaceId])
+  @@map("omni_workspace_files")
+}
+
+// OMNI Agentic IDE task (spec gate G3).
+// Durable coding-task record: goal, typed plan (shared/omni-tasks.ts),
+// lifecycle status and reviewer separation. Execution is step-wise through
+// the typed coding tools in omni-task.service.ts — never raw shell strings.
+model OmniTask {
+  id             String    @id @default(cuid())
+  workspaceId    String    @map("workspace_id")
+  userId         String    @map("user_id")
+  tenantId       String?   @map("tenant_id")
+  goal           String    @db.Text
+  plan           Json
+  planVersion    Int       @default(1) @map("plan_version")
+  planSource     String    @map("plan_source")
+  contextBundle  Json?     @map("context_bundle")
+  status         String    @default("PLANNED")
+  assignedRole   String?   @map("assigned_role")
+  reviewerRole   String?   @map("reviewer_role")
+  dependsOn      Json      @default("[]")
+  idempotencyKey String?   @unique @map("idempotency_key")
+  error          String?   @db.Text
+  publishResult  Json?     @map("publish_result")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  startedAt      DateTime? @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
+
+  workspace OmniWorkspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  events    OmniWorkspaceEvent[]
+  patches   OmniPatchArtifact[]
+
+  @@index([workspaceId, status])
+  @@index([userId, status])
+  @@map("omni_tasks")
+}
+
+// Reviewable patch artifact produced by workspace.apply_patch task steps.
+// Stores the unified diff so reviewers see exactly what changed (G3.5).
+model OmniPatchArtifact {
+  id           String   @id @default(cuid())
+  workspaceId  String   @map("workspace_id")
+  taskId       String?  @map("task_id")
+  path         String
+  baseSha256   String   @map("base_sha256")
+  resultSha256 String   @map("result_sha256")
+  diffText     String   @db.Text
+  edits        Json
+  status       String   @default("APPLIED")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task      OmniTask?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, path, status])
+  @@index([taskId])
+  @@map("omni_patch_artifacts")
+}
+
+// Persisted workspace/task event log — the replayable source of truth for
+// SSE publication and reconnect (spec G3.8). Sequence is per-workspace.
+model OmniWorkspaceEvent {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  taskId      String?  @map("task_id")
+  sequence    Int
+  type        String
+  payload     Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace OmniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task      OmniTask?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, sequence])
+  @@index([taskId, sequence])
+  @@map("omni_workspace_events")
+}
+
+// G6.2: per-user, per-project Omni governance policy. Absence of a row means
+// defaults (all run profiles allowed, no forced task approval).
+model OmniProjectPolicy {
+  id                  String   @id @default(cuid())
+  userId              String   @map("user_id")
+  projectId           String   @map("project_id")
+  allowedRunProfiles  Json     @default("[\"repo-read\",\"repo-test\",\"repo-build\"]") @map("allowed_run_profiles")
+  requireTaskApproval Boolean  @default(false) @map("require_task_approval")
+  agentRoster         Json?    @map("agent_roster")
+  skills              Json?    @map("skills")
+  environmentTemplate Json?    @map("environment_template")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, projectId])
+  @@index([projectId])
+  @@map("omni_project_policies")
 }

@@ -40,11 +40,10 @@ export function MetricsDashboard(props: MetricsDashboardProps) {
             </p>
           </div>
           <span
-            className={`text-xs font-mono px-3 py-1 rounded-[10px] border self-start sm:self-center ${
-              status === "LIVE"
-                ? "border-white/30 text-white bg-white/10"
-                : "border-white/10 text-white/60 bg-white/5"
-            }`}
+            className={`text-xs font-mono px-3 py-1 rounded-[10px] border self-start sm:self-center ${status === "LIVE"
+              ? "border-white/30 text-white bg-white/10"
+              : "border-white/10 text-white/60 bg-white/5"
+              }`}
           >
             ● {status}
           </span>
@@ -63,7 +62,9 @@ export function MetricsDashboard(props: MetricsDashboardProps) {
               <h3 className="text-xs font-mono uppercase tracking-widest text-white/50">
                 // TELEMETRY INGESTION SERIES
               </h3>
-              <span className="text-[10px] text-white/50 font-mono">2.4M EVENTS/SEC</span>
+              <span className="text-[10px] text-white/50 font-mono">
+                {data_points.length} SAMPLE{data_points.length === 1 ? "" : "S"} · PROCESS RSS MB
+              </span>
             </div>
             <div className="flex items-end gap-1.5 h-36 border-b border-white/10 pb-2">
               {data_points.map((d, i) => (
@@ -94,14 +95,14 @@ export function MetricsDashboard(props: MetricsDashboardProps) {
             <HealthCard
               icon={<Database size={16} />}
               label="PostgreSQL Database"
-              value={liveHealth.services?.database?.status || "ONLINE"}
-              ok={liveHealth.services?.database?.status === "healthy" || true}
+              value={liveHealth.services?.database?.status || "UNKNOWN"}
+              ok={liveHealth.services?.database?.status === "healthy"}
             />
             <HealthCard
               icon={<Wifi size={16} />}
               label="Redis Cache & Queue"
-              value={liveHealth.services?.redis?.status || "ONLINE"}
-              ok={liveHealth.services?.redis?.status === "healthy" || true}
+              value={liveHealth.services?.redis?.status || "UNKNOWN"}
+              ok={liveHealth.services?.redis?.status === "healthy"}
             />
           </div>
         )}
@@ -109,7 +110,7 @@ export function MetricsDashboard(props: MetricsDashboardProps) {
         {liveHealth?.uptime != null && (
           <div className="text-[11px] font-mono text-white/50 px-2 flex items-center justify-between">
             <span>UPTIME {Math.round(liveHealth.uptime)}s · MEM RSS {liveHealth.memory?.rss ? `${Math.round(liveHealth.memory.rss / 1024 / 1024)}MB` : "—"}</span>
-            <span>SOC 2 TYPE II AUDITED</span>
+            <span>SOURCE /health · MEASURED</span>
           </div>
         )}
       </div>

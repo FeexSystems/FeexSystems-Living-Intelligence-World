@@ -11,7 +11,9 @@ on:
     branches: [main, develop]
 
 env:
-  DAGGER_VERSION: "0.13.4"
+  # Must match .dagger/dagger.json engineVersion and the @dagger.io/dagger SDK
+  # pin in .dagger/package.json — a CLI/SDK mismatch fails module load.
+  DAGGER_VERSION: "0.21.12"
 
 jobs:
   validate-and-attest:
