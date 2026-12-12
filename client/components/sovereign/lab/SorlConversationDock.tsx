@@ -715,7 +715,7 @@ export function SorlConversationDock({
       role="region"
       aria-label="SORL conversation dock"
       data-testid="sorl-conversation-dock"
-      className="relative z-10 border-t border-white/15 bg-black/85 backdrop-blur-md"
+      className="relative z-10 border-t border-white/15 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
     >
       {/* Status + intent row — the single conversation surface (Req 27).
           The retired INTERACT verb cluster lives here now. */}

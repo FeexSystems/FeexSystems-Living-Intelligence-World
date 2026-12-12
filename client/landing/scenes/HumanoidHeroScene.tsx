@@ -53,12 +53,11 @@ import {
 
 type ModelStatus = "loading" | "ready" | "error";
 
-/** Dark-glass scrim backing for HUD clusters (spec §3 — contrast).
- *  Translucent + blurred so the character, floor grid and props stay
- *  visible behind the cards; text-shadow keeps labels legible over
- *  moving 3D geometry. */
+/** Transparent HUD cluster backing — no fill, no blur, so the rigged
+ *  character and lab props stay fully visible behind the cards;
+ *  text-shadow keeps labels legible over moving 3D geometry. */
 const SCRIM =
-  "border border-white/15 bg-[rgba(10,15,23,0.38)] backdrop-blur-[10px] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]";
+  "border border-white/15 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]";
 
 const STATE_LABELS: Record<HumanoidState, string> = {
   idle: "IDLE",
@@ -289,10 +288,11 @@ export function HumanoidHeroScene() {
           lab={labConfig}
         />
 
-        {/* Legibility gradient behind the content zones only. */}
+        {/* Faint legibility gradient behind the content zones only —
+            kept minimal so the character and lab remain clearly visible. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/55 via-black/15 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/25 via-black/5 to-transparent"
         />
 
         {/* ── Left zone: identity, headline, actions ─────────────────────── */}
@@ -320,14 +320,14 @@ export function HumanoidHeroScene() {
               <Link
                 to="/world"
                 title="Opens the full Spatial World — interactive 3D knowledge galaxy"
-                className="border border-white/40 bg-white/10 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20 hover:border-white/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+                className="border border-white/40 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white transition-all duration-300 hover:bg-white/20 hover:border-white/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
               >
                 ENTER FEEX WORLD
               </Link>
               <a
                 href="#systems"
                 title="Scrolls to the Systems architecture section on this page"
-                className="border border-white/25 bg-black/40 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white/80 backdrop-blur-md transition-all duration-300 hover:bg-white/10 hover:border-white/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+                className="border border-white/25 px-6 py-3 font-mono text-xs font-semibold tracking-widest text-white/80 transition-all duration-300 hover:bg-white/10 hover:border-white/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
               >
                 EXPLORE THE SYSTEMS
               </a>
@@ -429,7 +429,7 @@ export function HumanoidHeroScene() {
         {/* ── Right zone: contextual world inspector ────────────────────── */}
         <aside
           aria-label="Humanoid world inspector"
-          className="absolute right-5 top-1/2 z-10 hidden w-64 -translate-y-1/2 border border-white/15 bg-[rgba(10,15,23,0.38)] p-5 backdrop-blur-[10px] [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] xl:right-8 xl:block 2xl:w-72"
+          className="absolute right-5 top-1/2 z-10 hidden w-64 -translate-y-1/2 border border-white/15 p-5 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] xl:right-8 xl:block 2xl:w-72"
         >
           <p className="font-mono text-[9px] tracking-[0.3em] text-white/50">
             WORLD INSPECTOR

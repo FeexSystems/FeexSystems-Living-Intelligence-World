@@ -29,7 +29,7 @@ export function LabAtmosphere() {
     // Subtle: metals pick up shape, dielectrics stay noir.
     // (environmentIntensity exists at runtime in three r163+; the pinned
     // @types/three predates it.)
-    (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.25;
+    (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.15;
     return () => {
       scene.environment = null;
       (scene as unknown as { environmentIntensity: number }).environmentIntensity = 1;
@@ -42,12 +42,12 @@ export function LabAtmosphere() {
     <EffectComposer multisampling={4}>
       <Bloom
         mipmapBlur
-        intensity={0.55}
+        intensity={0.4}
         luminanceThreshold={0.72}
         luminanceSmoothing={0.25}
         radius={0.6}
       />
-      <Vignette darkness={0.5} offset={0.28} />
+      <Vignette darkness={0.65} offset={0.28} />
     </EffectComposer>
   );
 }

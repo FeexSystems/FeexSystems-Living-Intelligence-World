@@ -1,7 +1,7 @@
 # Design Document
 
-**Status:** draft
-**Updated:** 2026-12-09
+**Status:** done
+**Updated:** 2026-12-12
 
 ## Overview
 

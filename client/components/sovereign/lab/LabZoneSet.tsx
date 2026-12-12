@@ -5,6 +5,7 @@ import { LAB_ZONES, zoneCenterToScene, type LabZone } from "../../../lib/lab/lab
 import { LAB_ZONE_PROPS } from "../../../lib/lab/lab-manifest";
 import { LabZonePropsBoundary } from "./LabZoneProps";
 import { LabZoneAmbienceLayer } from "./LabZoneAmbience";
+import { InstancedBoxes, type LabBoxSpec } from "./InstancedBoxes";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
 import type { LabZoneId } from "../../../lib/lab/lab-zones";
 
@@ -27,20 +28,27 @@ function B({ p, s, c, m = 0.1, r = 0.85, e, ei = 0 }: {
   );
 }
 
-function Workstation({ x, z, rotY }: { x: number; z: number; rotY: number }) {
-  return (
-    <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
-      <B p={[0, 0.74, 0]} s={[1.6, 0.06, 0.8]} c={FEEX_NOIR.panel} />
-      <B p={[-0.7, 0.37, 0]} s={[0.08, 0.74, 0.7]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-      <B p={[0.7, 0.37, 0]} s={[0.08, 0.74, 0.7]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-      <B p={[0, 1.15, -0.28]} s={[0.55, 0.35, 0.05]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-      <B p={[0, 0.95, -0.28]} s={[0.06, 0.4, 0.06]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-      <B p={[0, 1.15, -0.315]} s={[0.48, 0.28, 0.01]} c={FEEX_NOIR.signal} e={FEEX_NOIR.signal} ei={0.9} />
-      <B p={[0, 0.48, 0.55]} s={[0.5, 0.08, 0.5]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-      <B p={[0, 0.85, 0.78]} s={[0.5, 0.6, 0.08]} c={FEEX_NOIR.graphite} m={0.4} r={0.7} />
-    </group>
-  );
-}
+// Workstation furniture as local-space box specs (P1.8): 8 boxes per
+// workstation × 2 per zone × 7 zones = 112 meshes → one InstancedBoxes
+// draw call per material (~3 total) after yaw flattening.
+const MAT_PANEL = { color: FEEX_NOIR.panel } as const;
+const MAT_GRAPHITE = { color: FEEX_NOIR.graphite, metalness: 0.4, roughness: 0.7 } as const;
+const MAT_SIGNAL = { color: FEEX_NOIR.signal, emissive: FEEX_NOIR.signal, emissiveIntensity: 0.9 } as const;
+
+const WORKSTATION_LOCAL: ReadonlyArray<{
+  p: [number, number, number];
+  s: [number, number, number];
+  mat: Pick<LabBoxSpec, "color" | "metalness" | "roughness" | "emissive" | "emissiveIntensity">;
+}> = [
+    { p: [0, 0.74, 0], s: [1.6, 0.06, 0.8], mat: MAT_PANEL },
+    { p: [-0.7, 0.37, 0], s: [0.08, 0.74, 0.7], mat: MAT_GRAPHITE },
+    { p: [0.7, 0.37, 0], s: [0.08, 0.74, 0.7], mat: MAT_GRAPHITE },
+    { p: [0, 1.15, -0.28], s: [0.55, 0.35, 0.05], mat: MAT_GRAPHITE },
+    { p: [0, 0.95, -0.28], s: [0.06, 0.4, 0.06], mat: MAT_GRAPHITE },
+    { p: [0, 1.15, -0.315], s: [0.48, 0.28, 0.01], mat: MAT_SIGNAL },
+    { p: [0, 0.48, 0.55], s: [0.5, 0.08, 0.5], mat: MAT_GRAPHITE },
+    { p: [0, 0.85, 0.78], s: [0.5, 0.6, 0.08], mat: MAT_GRAPHITE },
+  ];
 
 function SignatureEquipment({ zone }: { zone: LabZone }) {
   const [cx, cz] = zoneCenterToScene(zone.center);
@@ -208,17 +216,43 @@ export function LabZoneSet({
     });
   }, []);
 
+  // P1.8: all workstation furniture flattened into scene-space box specs —
+  // yaw rotation baked into each instance matrix by InstancedBoxes.
+  const stationBoxes = useMemo<LabBoxSpec[]>(() => {
+    const out: LabBoxSpec[] = [];
+    for (const z of LAB_ZONES) {
+      const [cx, cz] = zoneCenterToScene(z.center);
+      const [wx] = z.size;
+      const wsZ = cz < 0 ? cz + z.size[1] / 2 - 1.6 : cz - z.size[1] / 2 + 1.6;
+      for (const sx of [-1, 1]) {
+        const x = cx + (sx * wx) / 4;
+        const rotY = (z.faceDeg * Math.PI) / 180 + Math.PI;
+        const cos = Math.cos(rotY);
+        const sin = Math.sin(rotY);
+        for (const b of WORKSTATION_LOCAL) {
+          out.push({
+            position: [
+              x + b.p[0] * cos + b.p[2] * sin,
+              b.p[1],
+              wsZ - b.p[0] * sin + b.p[2] * cos,
+            ],
+            size: b.s,
+            rotation: [0, rotY, 0],
+            ...b.mat,
+          });
+        }
+      }
+    }
+    return out;
+  }, []);
+
   return (
     <group name="sorl-lab-zones">
+      {/* P1.8: 112 workstation boxes → ~3 material-grouped instanced draws */}
+      <InstancedBoxes boxes={stationBoxes} />
       {LAB_ZONES.map((z) => {
-        const [cx, cz] = zoneCenterToScene(z.center);
-        const [wx] = z.size;
-        // workstations flanking centre toward atrium edge
-        const wsZ = cz < 0 ? cz + z.size[1] / 2 - 1.6 : cz - z.size[1] / 2 + 1.6;
         return (
-          <group key={z.id}>
-            <Workstation x={cx - wx / 4} z={wsZ} rotY={z.faceDeg * Math.PI / 180 + Math.PI} />
-            <Workstation x={cx + wx / 4} z={wsZ} rotY={z.faceDeg * Math.PI / 180 + Math.PI} />
+          <group key={z.id} name={`sorl-zone-${z.id}`}>
             {/* Gate 7: GLB props replace procedural signature where assets exist */}
             {LAB_ZONE_PROPS[z.id]?.length ? (
               <LabZonePropsBoundary zone={z} active={z.id === activeZoneId} />
