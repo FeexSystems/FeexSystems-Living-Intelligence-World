@@ -26,9 +26,15 @@ export const OmniComponentSchema = z.enum([
   "MetricsDashboard",
   "CodeViewer",
   "EvidencePanel",
+  "CommandCenterShell",
   "EmptyStage",
   "ErrorStage",
 ]);
+
+/** True when `value` is a component the contract and registry can render. */
+export function isOmniComponent(value: unknown): value is import("./orchestration").OmniComponent {
+  return OmniComponentSchema.safeParse(value).success;
+}
 
 export const OmniCommandContextSchema = z.object({
   focusedNodeIds: z.array(z.string()).optional(),

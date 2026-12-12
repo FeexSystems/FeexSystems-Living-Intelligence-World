@@ -71,9 +71,16 @@ export interface MarkdownViewerProps {
 
 export interface MetricsDashboardProps {
   widget_type: "latency_chart" | "health" | "usage" | "custom";
-  status: "LIVE" | "CACHED" | "STALE";
+  status: "LIVE" | "CACHED" | "STALE" | "UNAVAILABLE";
   data_points: Array<{ timestamp: string; value: number; label?: string }>;
   summary?: string;
+}
+
+export interface EvidencePanelProps {
+  title: string;
+  content: string;
+  evidence_anchors?: EvidenceAnchor[];
+  source_node_id?: string;
 }
 
 export interface CodeViewerProps {
@@ -128,12 +135,13 @@ export interface OmniCommandResponse {
   ui_directive: {
     component: OmniComponent;
     props:
-      | GraphVisualizerProps
-      | MarkdownViewerProps
-      | MetricsDashboardProps
-      | CodeViewerProps
-      | CommandCenterShellProps
-      | Record<string, unknown>;
+    | GraphVisualizerProps
+    | MarkdownViewerProps
+    | MetricsDashboardProps
+    | CodeViewerProps
+    | EvidencePanelProps
+    | CommandCenterShellProps
+    | Record<string, unknown>;
     layoutHint?: "full" | "split" | "sidebar";
   };
   secondary_directive?: {
