@@ -8,7 +8,7 @@ import { ConsoleDock } from "./ConsoleDock";
 import { PanelLeft, PanelRight } from "lucide-react";
 
 /**
- * OmniWorkspaceShell — persistent five-region IDE layout mounted at /omni.
+ * OmniWorkspaceShell â€” persistent five-region IDE layout mounted at /omni.
  * The existing Stage visualizers remain available as the "STAGE" tab inside
  * the editor canvas; command behavior, deep links and voice navigation are
  * unchanged. Workspace/explorer/cockpit panels collapse responsively.
@@ -30,7 +30,7 @@ export function OmniWorkspaceShell({
       <WorkspaceHeader />
 
       <div className="flex-1 flex min-h-0 min-w-0">
-        {/* Explorer rail — collapses on smaller screens */}
+        {/* Explorer rail â€” collapses on smaller screens */}
         {explorerOpen ? (
           <div className="hidden lg:flex min-h-0">
             <ExplorerPanel />
@@ -43,14 +43,14 @@ export function OmniWorkspaceShell({
             <button
               onClick={() => setExplorerOpen(!explorerOpen)}
               aria-label={explorerOpen ? "Hide explorer" : "Show explorer"}
-              className="p-1 text-white/40 hover:text-white"
+              className="p-1 text-white/50 hover:text-white"
             >
               <PanelLeft size={13} />
             </button>
             <button
               onClick={() => setCockpitOpen(!cockpitOpen)}
               aria-label={cockpitOpen ? "Hide agent cockpit" : "Show agent cockpit"}
-              className="p-1 text-white/40 hover:text-white"
+              className="p-1 text-white/50 hover:text-white"
             >
               <PanelRight size={13} />
             </button>
@@ -63,7 +63,7 @@ export function OmniWorkspaceShell({
           </div>
         </div>
 
-        {/* Agent cockpit — collapses on smaller screens */}
+        {/* Agent cockpit â€” collapses on smaller screens */}
         {cockpitOpen ? (
           <div className="hidden xl:flex min-h-0">
             <AgentCockpit payload={payload} isProcessing={isProcessing} trace={trace} />

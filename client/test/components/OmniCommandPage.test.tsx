@@ -23,7 +23,7 @@ vi.mock("@/landing/cinematic", () => ({
 }));
 
 import OmniCommandPage from "@/pages/OmniCommand";
-import { useOmniStore } from "@/stores/omniStore";
+import { useOmniStore } from "@/store/omniStore";
 
 const VALID_RESPONSE = {
   version: "1.0",

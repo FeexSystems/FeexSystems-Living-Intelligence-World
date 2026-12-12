@@ -21,7 +21,7 @@ interface ProjectRecord {
 }
 
 /**
- * Workspace header — project identity comes from canonical World Model
+ * Workspace header â€” project identity comes from canonical World Model
  * records (GET /api/world-model/projects). Branch/SHA/executor reflect the
  * current preview adapter honestly: no workspace is bound until Gate 2.
  */
@@ -96,14 +96,14 @@ export function WorkspaceHeader() {
       <div className="flex items-center gap-2 text-white/90 shrink-0">
         <Box size={14} className="text-white" />
         <span className="font-bold tracking-widest hidden sm:inline">FEEX OMNI</span>
-        <span className="text-white/30 hidden md:inline">// AGENTIC IDE</span>
+        <span className="text-white/50 hidden md:inline">// AGENTIC IDE</span>
       </div>
 
       <div className="h-5 w-px bg-white/10" />
 
       {/* Canonical project selector */}
       <label className="flex items-center gap-2 min-w-0">
-        <span className="text-white/40 uppercase tracking-wider hidden lg:inline">Project</span>
+        <span className="text-white/50 uppercase tracking-wider hidden lg:inline">Project</span>
         <select
           aria-label="Select World Model project"
           className="bg-black/60 border border-white/15 rounded-[8px] px-2 py-1 text-white/90 max-w-[220px] truncate focus:outline-none focus:border-white/40"
@@ -116,10 +116,10 @@ export function WorkspaceHeader() {
         >
           <option value="">
             {projectsStatus === "loading"
-              ? "Loading World Model…"
+              ? "Loading World Modelâ€¦"
               : projectsStatus === "error"
                 ? "World Model unavailable"
-                : "Select project…"}
+                : "Select projectâ€¦"}
           </option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -131,7 +131,7 @@ export function WorkspaceHeader() {
 
       {project && (
         <>
-          <span className="text-white/30 hidden xl:inline truncate max-w-[180px]">
+          <span className="text-white/50 hidden xl:inline truncate max-w-[180px]">
             {project.repository ?? project.name}
           </span>
           {project.workspaceId && (
@@ -142,12 +142,12 @@ export function WorkspaceHeader() {
               BOUND
             </span>
           )}
-          <span className="hidden md:flex items-center gap-1 text-white/40">
+          <span className="hidden md:flex items-center gap-1 text-white/50">
             <GitBranch size={11} />
-            {branch ?? "—"}
+            {branch ?? "â€”"}
           </span>
-          <span className="hidden md:inline text-white/40" title="Pinned base SHA">
-            @{baseSha ? baseSha.slice(0, 8) : "——"}
+          <span className="hidden md:inline text-white/50" title="Pinned base SHA">
+            @{baseSha ? baseSha.slice(0, 8) : "â€”â€”"}
           </span>
         </>
       )}
@@ -167,17 +167,17 @@ export function WorkspaceHeader() {
           className="flex items-center gap-1 text-emerald-300/90 hover:text-emerald-200 border border-emerald-400/20 rounded-[8px] px-2 py-1 disabled:opacity-40"
         >
           <Rocket size={11} />
-          {workspaceStatus === "creating" ? "PROVISIONING…" : "PROVISION"}
+          {workspaceStatus === "creating" ? "PROVISIONINGâ€¦" : "PROVISION"}
         </button>
       )}
 
       {project && workspace && (
-        <span className="text-white/40 hidden lg:inline truncate max-w-[180px]" title={workspace.repoFullName}>
+        <span className="text-white/50 hidden lg:inline truncate max-w-[180px]" title={workspace.repoFullName}>
           {workspace.repoFullName}
         </span>
       )}
 
-      {/* G6.4 — preview URL + server-side verification status */}
+      {/* G6.4 â€” preview URL + server-side verification status */}
       {workspace && (
         <span className="flex items-center gap-1">
           {workspace.previewUrl ? (
@@ -211,7 +211,7 @@ export function WorkspaceHeader() {
                 const url = window.prompt("Preview URL (https):");
                 if (url !== null) void setPreviewUrl(url.trim() || null);
               }}
-              className="flex items-center gap-1 text-white/40 hover:text-white/70 border border-white/10 rounded-[8px] px-2 py-1"
+              className="flex items-center gap-1 text-white/50 hover:text-white/70 border border-white/10 rounded-[8px] px-2 py-1"
               title="Declare a preview URL for this workspace"
             >
               <ExternalLink size={11} /> SET PREVIEW
@@ -240,7 +240,7 @@ export function WorkspaceHeader() {
         <HardDrive size={11} />
         {statusLabel}
         {executor === "local-readonly" && (
-          <span className="text-white/30">· SIMULATED</span>
+          <span className="text-white/50">Â· SIMULATED</span>
         )}
       </span>
       {projectsError && (

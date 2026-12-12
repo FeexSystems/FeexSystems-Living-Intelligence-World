@@ -12,11 +12,11 @@ const TABS: { id: ConsoleTab; label: string }[] = [
 ];
 
 function PanelNote({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] text-white/40 leading-relaxed">{children}</p>;
+  return <p className="text-[11px] text-white/50 leading-relaxed">{children}</p>;
 }
 
 /**
- * Console dock — bottom panel with honest per-tab states. No executor is
+ * Console dock â€” bottom panel with honest per-tab states. No executor is
  * bound in the preview adapter, so Terminal/Tests/Build report that rather
  * than simulating runs. Output streams the real reasoning trace; Problems
  * counts actual dirty buffers; Git Diff states the Gate 2 dependency.
@@ -41,7 +41,7 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
               className={`px-3 py-1.5 text-[9px] font-mono uppercase tracking-wider rounded-t-[8px] border border-b-0 ${
                 selected
                   ? "bg-black/60 border-white/15 text-white"
-                  : "border-transparent text-white/40 hover:text-white/70"
+                  : "border-transparent text-white/50 hover:text-white/70"
               }`}
             >
               {t.label}
@@ -85,7 +85,7 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
                   .filter(isBufferDirty)
                   .map((b) => (
                     <li key={b.path} className="text-[11px] text-amber-200/90 font-mono">
-                      ● UNSAVED BUFFER — {b.path}
+                      â— UNSAVED BUFFER â€” {b.path}
                     </li>
                   ))}
               </ul>
@@ -94,18 +94,18 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
           {consoleTab === "build" && (
             <PanelNote>
               No build runs recorded. Builds execute as named profiles inside the isolated
-              workspace once Gate 2 lands — never on the host.
+              workspace once Gate 2 lands â€” never on the host.
             </PanelNote>
           )}
           {consoleTab === "output" && (
             trace.length === 0 ? (
-              <PanelNote>No output yet — submit a command to stream the reasoning trace here.</PanelNote>
+              <PanelNote>No output yet â€” submit a command to stream the reasoning trace here.</PanelNote>
             ) : (
               <ol className="space-y-1 font-mono text-[11px]">
                 {trace.map((s) => (
                   <li key={s.id} className="text-white/60">
-                    <span className="text-white/30">[{s.timestamp.slice(11, 19)}]</span>{" "}
-                    <span className="text-white/35 uppercase">{s.type}</span>{" "}
+                    <span className="text-white/50">[{s.timestamp.slice(11, 19)}]</span>{" "}
+                    <span className="text-white/50 uppercase">{s.type}</span>{" "}
                     {s.message}
                   </li>
                 ))}

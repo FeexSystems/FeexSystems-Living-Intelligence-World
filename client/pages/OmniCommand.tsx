@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { OmniWorkspaceShell } from "@/components/omni/workspace/OmniWorkspaceShell";
 import { OmniCommandBar } from "@/components/omni/OmniCommandBar";
-import { ReasoningTrace } from "@/components/omni/ReasoningTrace";
 import { useOmniStore } from "@/store/omniStore";
 import { apiClient } from "@/lib/api-client";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
