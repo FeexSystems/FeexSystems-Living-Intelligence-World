@@ -301,7 +301,7 @@ violation · **P2** = debt that compounds · **P3** = hygiene.
 
 | ID | P | Task | Evidence |
 | --- | --- | --- | --- |
-| **T-09** | P1 | Add `dpr={[1,2]}` to 3 canvases: `LutPipelineCanvas.tsx` (×2), `EarthGlobeBackdrop.tsx` | §5.3 |
+| **T-09** | P1 | ~~Add `dpr={[1,2]}` to 3 canvases~~ **RETRACTED — no violation exists.** All 12 real `<Canvas>` elements clamp dpr; the 3 hits were comments. See §8. | §5.3 | — |
 | **T-13** | P1 | Verify the Dagger fix actually runs. **ENVIRONMENT-BOUND** — needs Dagger CLI + `DAGGER_CLOUD_TOKEN`. | §4.1 |
 | **T-03** | P1 | Remove the orphan gitlink `.worktrees/pr115-fix` (no `.gitmodules`). Use `git rm --cached` + `.gitignore`. | §3.4 |
 
@@ -349,6 +349,7 @@ Recorded so no one re-investigates them.
 | Labeler is missing repo labels | **FALSE.** All 7 required labels exist. |
 | Missing npm scripts (`migrate.ts`, `release-gate.mjs`, etc.) | **FALSE.** All 13 spot-checked scripts exist. |
 | `verify:feex-sorl` is broken | **FALSE.** All 6 sub-gates pass, including SHA256 (18/18) and GLB clip verification. |
+| **T-09: 3 canvases missing `dpr={[1,2]}`** | **FALSE — RETRACTED.** A robust re-scan found all 3 are `<Canvas>` mentions **inside code comments**, not JSX. `LutPipelineCanvas.tsx` has `dpr={[1, 2]}` on its real canvas; `EarthGlobeBackdrop.tsx` renders *inside a parent* Canvas and has 0 JSX `<Canvas>` elements. **12 of 12 real canvases clamp dpr. No violation exists.** |
 
 **Process note:** the redaction artifact is a genuine trap — `git diff`/`Get-Content` render
 `SI_SECRET_*`, so file content must be verified from raw bytes before reporting a corruption finding.

@@ -7,8 +7,26 @@
  * - Environment configuration
  */
 
-import { vi } from 'vitest';
+import { vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
+import { cleanup } from '@testing-library/react';
+
+// Explicit DOM teardown between tests.
+//
+// RTL only auto-registers its `afterEach(cleanup)` when `globals` is enabled AND
+// the module is loaded through RTL's own entrypoint. The `unit` project does set
+// `globals: true`, but relying on that implicit registration is fragile: if it
+// ever stops applying, containers accumulate inside a file and role queries
+// resolve to MULTIPLE elements. That is exactly the failure seen as
+// `getMultipleElementsFoundError` on getByRole("button", {name:"LAB OVERVIEW"})
+// in HumanoidLabAudit.test.tsx, which describes two humanoid scenes rendered
+// into one document.
+//
+// Calling cleanup unconditionally makes the isolation explicit and independent
+// of the globals flag.
+afterEach(() => {
+  if (typeof document !== 'undefined') cleanup();
+});
 
 // This setup file is registered globally in vitest.config.ts, so it also runs
 // for ``// @vitest-environment node`` suites (e.g. server route tests). Those
