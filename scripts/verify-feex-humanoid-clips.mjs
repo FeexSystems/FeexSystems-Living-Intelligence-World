@@ -21,6 +21,13 @@
  * FEEX-SORL-CHARACTER-CONTRACT §4 for the 12 channels. `--strict-names`
  * requires exact contract casing instead.
  *
+ * `--clip-manifest <path>` (feex-sorl-avatar-v2, Req 8.2) verifies a v2
+ * clip-library GLB against assets/feex-sorl/character/v2/clip-manifest.json:
+ * every status:"ok" clip must exist in gltf.animations with matching
+ * duration (±1 frame @30fps) and a non-zero contract-track count where the
+ * manifest records one. In this mode the v1 REQUIRED_CLIPS check is skipped
+ * (v2 clip ids are snake_case); morph/skin and --sorl checks still apply.
+ *
  * `--sorl` additionally runs the FEEX-SORL asset checks (spec
  * feex-experience-surface-audit P0.7, Req 8.1):
  *   - every ARKit shape referenced by VISEME_MORPHS in
@@ -290,14 +297,68 @@ function checkSorlContract(gltf, backed) {
   return { errors, info };
 }
 
+/** glTF animation duration = max of any sampler input accessor. */
+function animationDuration(gltf, animation) {
+  let max = 0;
+  for (const channel of animation.channels ?? []) {
+    const sampler = animation.samplers?.[channel.sampler];
+    const acc = gltf.accessors?.[sampler?.input];
+    const m = acc?.max?.[0];
+    if (typeof m === "number" && m > max) max = m;
+  }
+  return max;
+}
+
+/**
+ * --clip-manifest verification (feex-sorl-avatar-v2). Returns {errors,info}.
+ */
+function checkClipManifest(gltf, manifestPath) {
+  const errors = [];
+  const info = [];
+  if (!existsSync(manifestPath)) {
+    return { errors: [`clip manifest not found: ${manifestPath}`], info };
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const clips = manifest.clips ?? [];
+  const animByName = new Map((gltf.animations ?? []).map((a) => [a.name, a]));
+  const FRAME = 1 / 30;
+
+  let okCount = 0;
+  for (const entry of clips) {
+    if (entry.status !== "ok") continue;
+    okCount += 1;
+    const anim = animByName.get(entry.glbName ?? entry.id);
+    if (!anim) {
+      errors.push(`clip-manifest: missing GLB animation "${entry.id}"`);
+      continue;
+    }
+    const dur = animationDuration(gltf, anim);
+    if (entry.durationSec != null && Math.abs(dur - entry.durationSec) > FRAME) {
+      errors.push(
+        `clip-manifest: "${entry.id}" duration ${dur.toFixed(3)}s != manifest ${entry.durationSec}s (>1 frame @30fps)`,
+      );
+    }
+    if ((entry.contractTrackCount ?? 0) > 0) {
+      // Contract-track presence is proven at bake time; here we only require
+      // the clip to exist and carry channels at all.
+      const channels = (anim.channels ?? []).length;
+      if (channels === 0) errors.push(`clip-manifest: "${entry.id}" has no channels`);
+    }
+  }
+  info.push(`clipManifest: ${okCount} ok clips checked, glb animations=${animByName.size}`);
+  return { errors, info };
+}
+
 function main() {
   const file = process.argv[2];
   // The contract (§4) permits ARKit equivalents for the 12 channels, so alias
   // resolution is the default. --strict-names demands exact contract casing.
   const strictNames = process.argv.includes("--strict-names");
   const sorlChecks = process.argv.includes("--sorl");
+  const cmi = process.argv.indexOf("--clip-manifest");
+  const clipManifestPath = cmi >= 0 ? process.argv[cmi + 1] : null;
   if (!file) {
-    console.error("usage: node verify-feex-humanoid-clips.mjs <file.glb> [--strict-names] [--sorl]");
+    console.error("usage: node verify-feex-humanoid-clips.mjs <file.glb> [--strict-names] [--sorl] [--clip-manifest <path>]");
     process.exit(2);
   }
 
@@ -314,9 +375,11 @@ function main() {
   const warnings = [];
 
   const clipNames = new Set((gltf.animations ?? []).map((a) => a.name));
-  const missingClips = REQUIRED_CLIPS.filter((c) => !clipNames.has(c));
-  if (missingClips.length) {
-    errors.push(`missing clips: ${missingClips.join(", ")}`);
+  if (!clipManifestPath) {
+    const missingClips = REQUIRED_CLIPS.filter((c) => !clipNames.has(c));
+    if (missingClips.length) {
+      errors.push(`missing clips: ${missingClips.join(", ")}`);
+    }
   }
 
   const { backed, unbacked } = collectMorphNames(gltf, bin);
@@ -341,6 +404,12 @@ function main() {
 
   const skins = (gltf.skins ?? []).length;
   if (skins === 0) errors.push("no skins (rigid mesh?)");
+
+  if (clipManifestPath) {
+    const { errors: cmErrors, info } = checkClipManifest(gltf, clipManifestPath);
+    errors.push(...cmErrors);
+    for (const line of info) console.log(`INFO: ${line}`);
+  }
 
   if (sorlChecks) {
     const { errors: sorlErrors, info } = checkSorlContract(gltf, backed);

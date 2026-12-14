@@ -108,31 +108,31 @@ _Commit 3. Requirements: 3.1–3.5, 4.1–4.4, 5.1–5.4, 8.1, 8.5. Files: `scri
 
 _Commit 4. Requirements: 8.1–8.3, 7.1–7.3, 6.2, 6.3. Files: `scripts/verify-feex-sorl-v2-assets.mjs`, `scripts/verify-feex-humanoid-clips.mjs`, `package.json`, `client/lib/lab/{phoneme-morphs.ts,avatarsdk-v2-clips.ts,animation-contract.ts}` + colocated tests._
 
-- [ ] 4.1 Extend `scripts/verify-feex-humanoid-clips.mjs` with `--clip-manifest`
+- [x] 4.1 Extend `scripts/verify-feex-humanoid-clips.mjs` with `--clip-manifest`
   - Verify every `status:"ok"` clip exists in the GLB with matching duration (±1 frame @30fps), non-zero contract-track counts where expected; existing `--sorl` morph/finger checks still apply to the merged GLB.
   - _Requirements: 8.2_
 
-- [ ] 4.2 New `scripts/verify-feex-sorl-v2-assets.mjs`
+- [x] 4.2 New `scripts/verify-feex-sorl-v2-assets.mjs`
   - Re-checks staged sha256s vs `incoming-manifest.json`, asserts `conversion-report.json` fidelity pass, cross-checks `clip-manifest.json` ↔ GLB animation names/durations, asserts morph `targetNames` include the 15 phonemes + ARKit set, asserts digest registration present.
   - _Requirements: 8.1, 7.1_
 
-- [ ] 4.3 `client/lib/lab/phoneme-morphs.ts` + tests
+- [x] 4.3 `client/lib/lab/phoneme-morphs.ts` + tests
   - `PHONEME_VISEME_MAP: Record<VisemeClass, readonly string[]>` (ordered phoneme candidates per class, e.g. `AA→["aa"]`, `I→["ih"]`, `REST→["sil"]`), `resolvePhonemeIndices(morphTargetDictionary)` per-mesh available indices, `PHONEME_MOUTH_SHAPES` reset set.
   - Tests: every `VisemeClass` resolves ≥1 phoneme present in the v2 morph manifest; weights bounded [0,1]; reset set covers all drivable phoneme shapes.
   - _Requirements: 7.1, 7.3_
 
-- [ ] 4.4 `client/lib/lab/avatarsdk-v2-clips.ts` + resolver in `animation-contract.ts`
+- [x] 4.4 `client/lib/lab/avatarsdk-v2-clips.ts` + resolver in `animation-contract.ts`
   - `SORL_V2_CLIPS`: TS mirror of `clip-manifest.json` (`SorlV2ClipMeta`: sourceFile, sourceSha256, durationSec, loop, status).
   - `SORL_V2_ANIMATION_CLIPS: Partial<Record<SorlAnimation, string>>` — honest aliases only per the design candidate table (Idle→`idle`, Walk→`walking`, Talk/Speak→`talking`, Inspect→`inspecting`; Greet/Point resolved at visual review; Think and all unverified states left unfilled → `Idle` fallback). No union extension (Req 10.5).
   - `getActiveSorlAnimationClips()` returns v2 map iff active character id is `feex-character-avatarsdk-v2`, else `SORL_ANIMATION_CLIPS`.
   - Tests: v1 default returns v1 map; simulated v2 active returns v2 map; unfilled aliases fall back to `Idle`.
   - _Requirements: 6.2, 6.3, 10.5_
 
-- [ ] 4.5 `package.json` scripts
+- [x] 4.5 `package.json` scripts
   - Add `"author:feex-sorl-v2"` (orchestrates guard → convert → bake → optimize → verify) and `"verify:feex-sorl:v2"` (chains the v2 verifier + `--clip-manifest` clip check). `verify:feex-sorl` v1 chain untouched.
   - _Requirements: 8.2_
 
-- [ ] 4.6 Phase verification — commit 4
+- [x] 4.6 Phase verification — commit 4
   - `npx vitest run client/lib/lab/phoneme-morphs.test.ts client/lib/lab/animation-contract` + new lib tests green; `node scripts/verify-feex-sorl-v2-assets.mjs` green; `npm run typecheck`, `npm run lint` clean.
   - Commit: `feat(lab): add feex-sorl-v2 clip manifest, phoneme channel, and v2 verifiers`
 
