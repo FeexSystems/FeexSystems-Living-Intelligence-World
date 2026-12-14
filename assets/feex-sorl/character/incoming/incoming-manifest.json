@@ -1,0 +1,810 @@
+{
+ "generatedAt": "2026-12-14T17:36:02.043Z",
+ "source": "C:UsersRamosDownloadsavatar 2avatar",
+ "files": [
+  {
+   "file": "Acknowledging.fbx",
+   "bytes": 81767712,
+   "sha256": "c47b820840f625d75d24b72373bdc7d6c277a837d2b9e1fa5ccf803ae047c0b7",
+   "sizeMB": 77.98,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 1.567
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Closing.fbx",
+   "bytes": 82041600,
+   "sha256": "019dc54f37fbcb685ef8578ade20f9b437f875332a28662391ac09369ef8719b",
+   "sizeMB": 78.24,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 5.9
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarEyelashes",
+    "AvatarBody",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Cocky Head Turn.fbx",
+   "bytes": 81820848,
+   "sha256": "f3f126d0219528c11737b62e7d9ad9165467b9f015f70799fed02316d80a698e",
+   "sizeMB": 78.03,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 2.233
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Helping Out.fbx",
+   "bytes": 82134528,
+   "sha256": "cc474ddb462bfd36a276b280b05914977b310f3f293d461b995c1fe777f449fc",
+   "sizeMB": 78.33,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 7.467
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Inspecting.fbx",
+   "bytes": 81849424,
+   "sha256": "15fc0e8006a7f5cc357022d16935566a1f35635c798c07abd94461dd12ace1bf",
+   "sizeMB": 78.06,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 3.167
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Look Around.fbx",
+   "bytes": 82465408,
+   "sha256": "109a5bded76887395e5b7222563d48a6e989f144e3b7dec7660e1975a95cecd3",
+   "sizeMB": 78.65,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 12.633
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "haircut",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Picking Up Object.fbx",
+   "bytes": 81950064,
+   "sha256": "b99c23dce40d6689a6eeb2da2fd0883f2538e9fd3116be3bcba57cde6ade0d16",
+   "sizeMB": 78.15,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 3.433
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Pointing Forward.fbx",
+   "bytes": 81946880,
+   "sha256": "aa760253bd6b284cbe8deeac43dccd5753e7a7f0901f1edcc7d27ae5a887ce40",
+   "sizeMB": 78.15,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 3.767
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Pointing.fbx",
+   "bytes": 81874080,
+   "sha256": "f7645e89b6f97c2fe5e6b56a2267ab6d3703a310b0ead3e8aa409ec1607edf5e",
+   "sizeMB": 78.08,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 3.067
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Quick Formal Bow.fbx",
+   "bytes": 81814512,
+   "sha256": "f980d2c778d8b7af11ad15bfc5a4b2cb3d61435b801d679eb9099b8d86d9fe22",
+   "sizeMB": 78.02,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 2.533
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Salute.fbx",
+   "bytes": 81864656,
+   "sha256": "df654c205cb30e14a0acfcbc20a581f4760c10b8cb4f973c48d063beb210b4bb",
+   "sizeMB": 78.07,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 2.833
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Searching Files High.fbx",
+   "bytes": 82328000,
+   "sha256": "d83fde11466d97fcbe510b1fdebda3ebaefdbd5c5945cacd520ad2c0d26090f6",
+   "sizeMB": 78.51,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 9.7
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Standing Torch Light Torch.fbx",
+   "bytes": 81920848,
+   "sha256": "df14a5c26b31974e36e4522e16ed09f26630bbfa5fbb04dafa4fa2155148c0e8",
+   "sizeMB": 78.13,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 3.967
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Start Walking.fbx",
+   "bytes": 81869008,
+   "sha256": "76e70b8837d50525c4d3fab7d77d9a61493cc996d42af3c8a8b6a12159aa339a",
+   "sizeMB": 78.08,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 2.9
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Talking At Watercooler.fbx",
+   "bytes": 83791664,
+   "sha256": "c7b238ca53e11493f79bca866e3d9a926013ea7bc561483006985424ffb6b0bf",
+   "sizeMB": 79.91,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 44.5
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Talking.fbx",
+   "bytes": 81959936,
+   "sha256": "391899b64ca37bda64c0cfd55b271bdbc1b44a02690628f90c346456975fc61b",
+   "sizeMB": 78.16,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 5.1
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarEyelashes",
+    "AvatarBody",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "Waving.fbx",
+   "bytes": 81935840,
+   "sha256": "929358cd3fbcf9f04901254b842b3265c3c7788c267aaa9a8f6d0ef32fd4cf89",
+   "sizeMB": 78.14,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 4.567
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "avatar.fbx",
+   "bytes": 81620033,
+   "sha256": "28a6ec4ed85ca19094b498dcf78846c21f5e851c35f94232f3d569f0e0df4d39",
+   "sizeMB": 77.84,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 0.033
+    },
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "idle.fbx",
+   "bytes": 754721,
+   "sha256": "f05473bfce736103d94c2c170f3e9fd2444d4763fcdf9625cbb5a00054d4c290",
+   "sizeMB": 0.72,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 8.167
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  },
+  {
+   "file": "jump.fbx",
+   "bytes": 519041,
+   "sha256": "b0dfe644a6776cf4c55148a5d134b6fef33dcee24e1aac37062cc52b1636b4eb",
+   "sizeMB": 0.49,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 2.167
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  },
+  {
+   "file": "left strafe walking.fbx",
+   "bytes": 399377,
+   "sha256": "1364a7a69cdc36523c2f376208789b70aa629975c185bbb61c38575de72472db",
+   "sizeMB": 0.38,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 1.033
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  },
+  {
+   "file": "left turn 90.fbx",
+   "bytes": 382209,
+   "sha256": "b3b9afca24c1cba3fa01d6427535a1141db2d23272eeb897385eaef4b511af9c",
+   "sizeMB": 0.36,
+   "parseError": "THREE.FBXLoader: Unknown property type "
+  },
+  {
+   "file": "model.fbx",
+   "bytes": 64724144,
+   "sha256": "ffcbf187ddf04c702534ee36e537e858a165a39e940ab7d22f8a9883cf70754f",
+   "sizeMB": 61.73,
+   "animations": [
+    {
+     "name": "Male_Animation_Walk",
+     "durationSec": 1.2
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 9,
+   "bones": 93,
+   "vertices": 169998,
+   "morphTargets": 298,
+   "meshNames": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarHead",
+    "AvatarLeftEyeball",
+    "AvatarRightEyeball",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "haircut",
+    "outfit"
+   ],
+   "avatarHeadGeomFp": "ebae016f457f2141"
+  },
+  {
+   "file": "right strafe walking.fbx",
+   "bytes": 401249,
+   "sha256": "81b93b9b696fb246d1f34bdde4f7fb6e70f478952fa1d303db92626daad363cc",
+   "sizeMB": 0.38,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 1.033
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  },
+  {
+   "file": "right turn 90.fbx",
+   "bytes": 384321,
+   "sha256": "2abc2f030af85f38d0ec26b3d8995b24c536e56dd2c541da31a17e116aba1711",
+   "sizeMB": 0.37,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 0.933
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  },
+  {
+   "file": "walking.fbx",
+   "bytes": 401313,
+   "sha256": "9fe1571e62a7331a55a7a674c1a920b7646ed88ea15bbff5863a09a7bf4d8d2a",
+   "sizeMB": 0.38,
+   "animations": [
+    {
+     "name": "mixamo.com",
+     "durationSec": 1.033
+    }
+   ],
+   "meshes": 9,
+   "skinnedMeshes": 0,
+   "bones": 73,
+   "vertices": 0,
+   "morphTargets": 0,
+   "meshNames": [
+    "mixamoAvatarBody",
+    "mixamoAvatarEyelashes",
+    "mixamoAvatarHead",
+    "mixamoAvatarLeftEyeball",
+    "mixamoAvatarRightEyeball",
+    "mixamoAvatarTeethLower",
+    "mixamoAvatarTeethUpper",
+    "mixamohaircut",
+    "mixamooutfit"
+   ],
+   "avatarHeadGeomFp": null
+  }
+ ]
+}

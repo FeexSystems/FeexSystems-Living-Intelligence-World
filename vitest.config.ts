@@ -48,14 +48,14 @@ export default defineConfig({
         setupFiles: ['./client/test/setup.ts', './client/test/canvas-polyfill.ts', './server/test/prisma-mock.ts'],
         include: ['client/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'server/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
         exclude: ['node_modules', 'dist', '.git', '.cache',
-        // Guard against compiled test artifacts. A stale build previously emitted
-        // `.test.js` copies alongside the `.test.ts` sources; Vitest collected
-        // BOTH, so every suite ran (and failed) twice. Test sources are TypeScript
-        // only — see the cleanup in the 2026-10-03 audit.
-        '**/*.test.js', '**/*.spec.js',
-        // Live infrastructure tests (Firecracker/KVM etc.) run only via
-        // `--project live` / `npm run validate:firecracker` — never in npm test.
-        'server/test/live/**'],
+          // Guard against compiled test artifacts. A stale build previously emitted
+          // `.test.js` copies alongside the `.test.ts` sources; Vitest collected
+          // BOTH, so every suite ran (and failed) twice. Test sources are TypeScript
+          // only — see the cleanup in the 2026-10-03 audit.
+          '**/*.test.js', '**/*.spec.js',
+          // Live infrastructure tests (Firecracker/KVM etc.) run only via
+          // `--project live` / `npm run validate:firecracker` — never in npm test.
+          'server/test/live/**'],
         env: {
           NODE_ENV: 'test',
           DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb',
@@ -69,11 +69,11 @@ export default defineConfig({
     }, {
       extends: true,
       plugins: [
-      // The plugin will run tests for the stories defined in your Storybook config
-      // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
-      storybookTest({
-        configDir: path.join(dirname, '.storybook')
-      })],
+        // The plugin will run tests for the stories defined in your Storybook config
+        // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
+        storybookTest({
+          configDir: path.join(dirname, '.storybook')
+        })],
       test: {
         name: 'storybook',
         browser: {
@@ -89,6 +89,17 @@ export default defineConfig({
         fileParallelism: false,
       },
       cacheDir: path.resolve(dirname, 'node_modules/.vite-storybook')
+    }, {
+      extends: true,
+      test: {
+        name: 'authoring',
+        environment: 'node',
+        // Authoring-pipeline unit tests (scripts/authoring/**). Node env —
+        // no jsdom/prisma setup; these exercise FBX/GLB conversion helpers.
+        include: ['scripts/**/*.test.{js,mjs,cjs,ts,mts,cts}'],
+        exclude: ['node_modules', 'dist', '.git', '.cache'],
+      },
+      cacheDir: path.resolve(dirname, 'node_modules/.vite-authoring')
     }, {
       extends: true,
       test: {
