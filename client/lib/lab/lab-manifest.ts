@@ -53,10 +53,11 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
   "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
-  // feex-sorl-avatar-v2 (spec .claude/specs/feex-sorl-avatar-v2): optimized
+  // feex-sorl-avatar-v2 (spec .claude/specs/archive/feex-sorl-avatar-v2): optimized
   // merged character+clips GLB, sha256 over file bytes 2026-12-14. ACTIVE —
-  // promoted after the owner visual-review approval on 2026-12-14.
-  "feex-character-avatarsdk-v2": "22aa97a41cd54b606c3fb6af21ea83348d3b73f418b965537d983e9552303539",
+  // promoted after the owner visual-review approval on 2026-12-14. Right-leg
+  // UV fix (white-leg texture defect) applied 2026-12-14 — digest updated.
+  "feex-character-avatarsdk-v2": "501603a0a0482e2923b47f8df1ae5af423e84c456a1775333283f2c056101fa5",
 };
 
 /**
@@ -154,7 +155,8 @@ export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
   // (15/15 phonemes, 161 backed morphs, 24/24 clips ok, 2026-12-14).
   // license/terms: AvatarSDK basis confirmed for user-supplied persona
   // export; Quaternius UAL clips carry CC0 — formal confirmation recorded
-  // as pending Req 1.3 until owner sign-off.
+  // as pending Req 1.3 until owner sign-off. UV fix (right-leg white-leg
+  // texture defect) applied 2026-12-14 via fix-outfit-uvs.mjs.
   "feex-character-avatarsdk-v2": {
     retargetScript: "scripts/authoring/convert-feex-sorl-v2-avatar.mjs + scripts/authoring/bake-feex-sorl-v2-clips.mjs",
     retargetScriptVersion: null,
