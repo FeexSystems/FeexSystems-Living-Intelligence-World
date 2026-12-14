@@ -192,7 +192,18 @@ describe("lab manifest — runtime contract", () => {
     expect(active).toHaveLength(1);
     expect(active[0].kind).toBe("avatarsdk-candidate");
     for (const asset of LAB_CHARACTER_ASSETS) {
-      expect(existsSync(resolve(repoRoot, "public", asset.src.replace(/^\//, "")))).toBe(true);
+      const publicPath = resolve(repoRoot, "public", asset.src.replace(/^\//, ""));
+      if (existsSync(publicPath)) continue;
+      // Dormant candidates may keep canonical bytes outside public/ until
+      // the activation review promotes them (spec feex-sorl-avatar-v2).
+      const canonical =
+        asset.id === "feex-character-avatarsdk-v2"
+          ? resolve(repoRoot, "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb")
+          : null;
+      expect(
+        canonical !== null && existsSync(canonical),
+        `${asset.id} has neither served nor canonical bytes`,
+      ).toBe(true);
     }
   });
 

@@ -77,9 +77,14 @@ the named clip (`mixamo.com`, duration = real clip length) and a stray
 
 - Source family: AvatarSDK persona export — same license basis as the
   active `feex-character-avatarsdk` entry ("terms confirmed by project
-  owner 2026-11-28" per `LAB_ASSET_PROVENANCE`). The UAL locomotion set is
-  Quaternius (CC0) per `docs/FEEX-3D-ANIMATION-INTELLIGENCE.md` — confirm
-  before promotion.
+  owner 2026-11-28" per `LAB_ASSET_PROVENANCE`).
+- **Quaternius UAL CC0 — CONFIRMED 2026-12-14 (spec task 6.5):** the
+  Universal Animation Library pack page states "Free to use in personal,
+  educational and commercial projects. (CC0 License)" — verified at
+  quaternius.com/packs/universalanimationlibrary.html (CC0 1.0 badge) and
+  mirrored on itch.io/Godot Asset Store listings. The 7 locomotion FBX
+  (`idle`, `jump`, `walking`, strafes, turn-90s) carry no attribution
+  requirement; credit optional.
 - Morph upgrade note: new avatar adds phoneme visemes; `viseme.ts` /
   `voice-morphs.ts` can move from 7 ARKit visemes to 15 phoneme shapes.
 

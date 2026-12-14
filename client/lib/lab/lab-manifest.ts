@@ -159,7 +159,7 @@ export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
     blenderVersion: null, // Node-only pipeline — honest null
     visualReviewAt: null, // Phase-6 visual review pending (STOP gate)
     morphVerification: "verified", // verify-feex-sorl-v2-assets.mjs + --clip-manifest, 2026-12-14
-    license: "AvatarSDK persona + Quaternius UAL (CC0) clips — Quaternius CC0 confirmation pending owner sign-off (Req 1.3)",
+    license: "AvatarSDK persona (owner-confirmed 2026-11-28) + Quaternius Universal Animation Library clips — CC0 1.0 confirmed at quaternius.com 2026-12-14",
     terms: "see assets/feex-sorl/character/incoming/PROVENANCE.md",
   },
 };

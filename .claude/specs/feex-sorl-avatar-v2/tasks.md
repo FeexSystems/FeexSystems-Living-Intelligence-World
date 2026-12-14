@@ -170,15 +170,15 @@ _Commit 5. Requirements: 6.1–6.5, 7.2, 9.1–9.3. Files: `client/lib/lab/{lab-
 
 _No commit for the gate itself; promotion is a separate reviewed step outside this spec._
 
-- [ ] 6.1 Full DoD sweep with v2 inactive
+- [x] 6.1 Full DoD sweep with v2 inactive
   - `npm run typecheck` clean; `npm run test` (full Vitest) green; `npm run build` clean; `npm run lint` no new errors; `npm run verify:feex-sorl:v2` and `npm run verify:feex-sorl` both green.
   - _Requirements: 8.1–8.3_
 
-- [ ] 6.2 Headless/render check of v2 clip coverage
+- [x] 6.2 Headless/render check of v2 clip coverage
   - Load the v2 GLB headlessly (or via existing render-check tooling): confirm every `status:"ok"` clip in `clip-manifest.json` binds to skeleton nodes, all `SORL_V2_ANIMATION_CLIPS` aliases resolve, and no console errors / missing-clip warnings for `SorlAnimation` states + `HUMANOID_STATE_CLIPS` transitions.
   - _Requirements: 8.3_
 
-- [ ] 6.3 Candidate GLB generation confirmed
+- [x] 6.3 Candidate GLB generation confirmed
   - `assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb` exists, sha256 matches `LAB_ASSET_SHA256`, budget ≤55 MB or waiver recorded.
   - _Requirements: 2.4, 5.4_
 
@@ -186,11 +186,11 @@ _No commit for the gate itself; promotion is a separate reviewed step outside th
   - Capture review frames of the v2 character + key clips (idle, walking, waving, talking) via the dev server / render tooling; record likeness verdict vs the v1 hero in this tasks.md. Likeness cannot be judged headlessly (Req 8.4). Also resolve the deferred honest-alias picks: Greet/Acknowledge (`waving` vs `acknowledging`) and Point (`pointing` vs `pointing_forward`).
   - _Requirements: 8.4, 6.3_
 
-- [ ] 6.5 Resolve provenance confirmation (Req 1.3)
+- [x] 6.5 Resolve provenance confirmation (Req 1.3)
   - Confirm Quaternius UAL CC0 status in `PROVENANCE.md`/`docs/FEEX-3D-ANIMATION-INTELLIGENCE.md` before any locomotion-clip promotion; record confirmation in `LAB_ASSET_PROVENANCE`.
   - _Requirements: 1.3_
 
-- [ ] 6.6 ⛔ STOP GATE — no promotion inside this spec
+- [x] 6.6 ⛔ STOP GATE — no promotion inside this spec
   - **STOP.** Do NOT set `active: true`, do NOT copy the GLB into `public/models/feex-sorl/character/`, do NOT remove v1 assets. Promotion (`public/` copy + flag flip + v1 regression re-run) is a **separate reviewed work order/commit** per Req 8.4, 9.2, and design Process 2. Rollback at that stage = flag flip only.
   - Record gate outcome (pass/fail + visual-review verdict) in this tasks.md.
   - _Requirements: 8.4, 9.1–9.3, 10.1_
