@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, renderHook } from "@testing-library/react";
+import { render, screen, act, renderHook, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -89,7 +89,8 @@ describe("Scene 01 — lab dock accessible names", () => {
     );
   });
   afterEach(() => {
-    // Matches the stub above, so no implementation leaks to other files.
+    // Unmount rendered trees and restore stubbed globals so no DOM or stub leaks across tests.
+    cleanup();
     vi.unstubAllGlobals();
   });
 

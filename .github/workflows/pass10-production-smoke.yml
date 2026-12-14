@@ -33,35 +33,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
-        # `--with-deps` shells out to apt-get, which intermittently fails on
-        # shared runners when the dpkg lock is held by another job (this step
-        # has failed on a commit where it previously succeeded). Split the
-        # browser download from the OS deps and retry each, so a transient apt
-        # lock costs a retry instead of the whole smoke run.
         run: |
-          set -uo pipefail
-          retry() {
-            local n=0 max=3
-            until "$@"; do
-              n=$((n + 1))
-              if [ "$n" -ge "$max" ]; then
-                echo "::error::command failed after $max attempts: $*"
-                return 1
-              fi
-              echo "::warning::attempt $n failed: $* — retrying in $((n * 15))s"
-              sleep $((n * 15))
-            done
-          }
-          retry npx playwright install chromium
-
-          # OS deps are best-effort: the browser binary is what the suite needs.
-          # On ubuntu-24.04 the runner image already ships the core shared libs.
-          if ! retry sudo npx playwright install-deps chromium; then
-            echo "::warning::install-deps failed; continuing — runner image should provide shared libraries"
-          fi
-
-      - name: Verify Chromium is usable
-        run: npx playwright --version && node -e "const{chromium}=require('playwright');chromium.launch().then(b=>{console.log('chromium launch OK');return b.close()}).catch(e=>{console.error(e.message);process.exit(1)})"
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "Playwright Chromium install failed (attempt $attempt/3), retrying in 10s..."
+            sleep 10
+          done
+          exit 1
 
 
       - name: Run Pass 10 against production

@@ -1,7 +1,11 @@
 /**
- * Server Modules
+ * Server Modules (Target Modular-Monolith Scaffold — UNMOUNTED AT RUNTIME)
  *
- * Modular monolith structure. Each module contains:
+ * NOTE: Active HTTP routes are currently mounted from `server/routes/` in
+ * `server/index.ts`. Do not expect edits inside `server/modules/` to serve
+ * live traffic unless the corresponding domain router is explicitly wired.
+ *
+ * Each module contains:
  * - domain/: Entities, value objects, domain events
  * - application/: Use cases, application services
  * - infrastructure/: Repositories, external service adapters

@@ -1,8 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "../database";
-import { processMarketingSignalFromWebhook } from "../marketing/github-marketing.service";
 import { cacheService, CacheService } from "./cache.service";
-import { publishEvent } from "../world-model/world-model-event-bus";
+import { emitWebhookSignal, publishEvent } from "../world-model/world-model-event-bus";
 
 export type PinnedRepository={name:string;fullName:string;url:string;description:string|null;source:"github-profile-pinned"|"environment"};
 type Repo={id:number;name:string;full_name:string;html_url:string;default_branch:string;description:string|null;language:string|null;stargazers_count:number;topics?:string[];pushed_at:string;updated_at:string};
@@ -27,19 +26,9 @@ export async function discoverPinnedRepositories():Promise<PinnedRepository[]>{
 
 export async function ensureWorldModelTables(){
   try {
-    const sql=[
-      `CREATE TABLE IF NOT EXISTS world_model_projects (id TEXT PRIMARY KEY, repository TEXT NOT NULL UNIQUE, name TEXT NOT NULL, owner TEXT NOT NULL, url TEXT NOT NULL, description TEXT, visibility TEXT, is_pinned BOOLEAN NOT NULL DEFAULT FALSE, source TEXT NOT NULL DEFAULT 'github', metadata JSONB NOT NULL DEFAULT '{}'::jsonb, first_observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `ALTER TABLE world_model_projects ADD COLUMN IF NOT EXISTS repo_id BIGINT`,
-      `CREATE TABLE IF NOT EXISTS world_model_evidence (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES world_model_projects(id) ON DELETE CASCADE, evidence_type TEXT NOT NULL, source_url TEXT NOT NULL, source_ref TEXT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `CREATE TABLE IF NOT EXISTS world_model_artifacts (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES world_model_projects(id) ON DELETE CASCADE, path TEXT NOT NULL, sha TEXT NOT NULL, kind TEXT NOT NULL, size BIGINT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(project_id,path))`,
-      `CREATE TABLE IF NOT EXISTS world_model_technologies (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, category TEXT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb)`,
-      `CREATE TABLE IF NOT EXISTS world_model_relationships (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, target_id TEXT NOT NULL, relation TEXT NOT NULL, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, UNIQUE(source_id,target_id,relation))`,
-      `CREATE TABLE IF NOT EXISTS world_model_events (id TEXT PRIMARY KEY, project_id TEXT REFERENCES world_model_projects(id) ON DELETE CASCADE, event_type TEXT NOT NULL, commit_sha TEXT, changed_paths JSONB NOT NULL DEFAULT '[]', payload JSONB NOT NULL DEFAULT '{}', occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `CREATE INDEX IF NOT EXISTS world_model_projects_pinned_idx ON world_model_projects(is_pinned)`,`CREATE INDEX IF NOT EXISTS world_model_evidence_project_idx ON world_model_evidence(project_id)`,`CREATE INDEX IF NOT EXISTS world_model_artifacts_project_idx ON world_model_artifacts(project_id)`,`CREATE INDEX IF NOT EXISTS world_model_events_project_idx ON world_model_events(project_id,occurred_at DESC)`,
-    ];
-    for(const statement of sql) await prisma.$executeRawUnsafe(statement);
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM world_model_projects LIMIT 1`);
   } catch (dbErr) {
-    // Database may be offline during dev startup; non-blocking fallback
+    // Database tables managed by Prisma migrations — non-blocking probe fallback
   }
 }
 
@@ -512,4 +501,4 @@ export async function retrieveWorld(query: string, limit = 12) {
 }
 
 export function verifyGitHubSignature(raw:string,signature:string|undefined){const secret=process.env.GITHUB_WEBHOOK_SECRET;if(!secret||!signature)return false;const expected=`sha256=${createHmac("sha256",secret).update(raw).digest("hex")}`,a=Buffer.from(expected),b=Buffer.from(signature);return a.length===b.length&&timingSafeEqual(a,b);}
-export async function processWebhook(payload:any){if(!payload?.repository?.full_name)throw new Error("Webhook payload missing repository");const repo=await gh(`/repos/${payload.repository.full_name}`)as Repo;const changed=[...new Set<string>((payload.commits||[]).flatMap((c:any)=>[...(c.added||[]),...(c.modified||[]),...(c.removed||[])]))];const result=await syncRepository(repo,undefined,changed.filter(p=>TEXT.test(p)));await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`,key("webhook",`${repo.full_name}:${payload.after||Date.now()}`),result.projectId,payload.after||null,JSON.stringify(changed),JSON.stringify({action:payload.action,ref:payload.ref}));processMarketingSignalFromWebhook(payload, result.projectId);return result;}
+export async function processWebhook(payload:any){if(!payload?.repository?.full_name)throw new Error("Webhook payload missing repository");const repo=await gh(`/repos/${payload.repository.full_name}`)as Repo;const changed=[...new Set<string>((payload.commits||[]).flatMap((c:any)=>[...(c.added||[]),...(c.modified||[]),...(c.removed||[])]))];const result=await syncRepository(repo,undefined,changed.filter(p=>TEXT.test(p)));await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`,key("webhook",`${repo.full_name}:${payload.after||Date.now()}`),result.projectId,payload.after||null,JSON.stringify(changed),JSON.stringify({action:payload.action,ref:payload.ref}));emitWebhookSignal(payload, result.projectId);return result;}

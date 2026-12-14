@@ -4,34 +4,25 @@ import dotenv from 'dotenv';
 // dotenv.config() inside createServer(), which is too late.)
 dotenv.config();
 
-import { createServer, initializeInfrastructure, api } from './index';
+import { startServer as startCoreServer, api } from './index';
 import { disconnectDatabase } from './lib/database';
 import { disconnectRedis } from './lib/redis';
+import { evidenceIngestQueue } from './lib/services/evidence/evidence-ingest-queue';
 
 export { api };
 
-const PORT = process.env.PORT || 3001;
-
 async function startServer() {
   try {
-    // Create and start the server FIRST so health checks & startup probes immediately succeed
-    const app = createServer();
-    
-    const server = app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
-      console.log(`📊 Health check: http://localhost:${PORT}/health`);
-      console.log(`🔗 API endpoint: http://localhost:${PORT}/api/ping`);
-    });
-
-    // Initialize infrastructure asynchronously in the background (Non-Blocking Invariant)
-    initializeInfrastructure().catch(err => {
-      console.error('⚠️ Infrastructure background initialization warning:', err);
-    });
+    // Delegate to core startServer() with deferred infra init so health probes
+    // succeed immediately while all 5 WebSocket servers and evidenceIngestQueue
+    // are attached identically to server/index.ts.
+    const server = await startCoreServer({ deferInfraInit: true });
 
     // Graceful shutdown handling
     const gracefulShutdown = async (signal: string) => {
       console.log(`\n🛑 Received ${signal}. Starting graceful shutdown...`);
-      
+      evidenceIngestQueue.stop();
+
       server.close(async () => {
         console.log('🔌 HTTP server closed');
         
@@ -65,8 +56,6 @@ async function startServer() {
     process.on('unhandledRejection', (reason, promise) => {
       console.error('💥 Unhandled Rejection at (handled):', promise, 'reason:', reason);
     });
-
-
   } catch (error) {
     console.error('❌ Failed to start server:', error);
     process.exit(1);

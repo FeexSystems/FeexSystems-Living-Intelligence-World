@@ -67,6 +67,7 @@ import { securityCronService } from "./lib/services/security-cron.service";
 import { initializeDeploymentWebSocket } from "./lib/services/deployment-websocket.service";
 import { syncPinnedProjects } from "./lib/services/github-pinned.service";
 import { startWorldModelMaintenanceScheduler } from "./lib/services/world-model-maintenance.service";
+import { registerMarketingWebhookListener } from "./lib/marketing/github-marketing.service";
 import { initializeTelemetryWebSocket } from "./lib/services/telemetry-websocket.service";
 import { initializeSecurityWebSocket } from "./lib/services/security-websocket.service";
 import { initializeTeamActivityWebSocket } from "./lib/services/team-activity.websocket";
@@ -336,6 +337,8 @@ export async function initializeInfrastructure() {
       logger.warn("World Model maintenance scheduler skipped", { reason: e });
     }
 
+    registerMarketingWebhookListener();
+
     // Non-blocking APM initialization (invariant #3)
     setImmediate(() => {
       try { monitoringService.initialize(); } catch { /* graceful degradation */ }
@@ -360,9 +363,19 @@ export async function initializeInfrastructure() {
   }
 }
 
-export async function startServer() {
+export async function startServer(options?: { deferInfraInit?: boolean }) {
   const port = process.env.APP_PORT || process.env.PORT || 3001;
-  await initializeInfrastructure();
+  if (options?.deferInfraInit) {
+    // Non-blocking invariant: start listening first so health probes succeed
+    // immediately, while database/Redis/AI/GitHub sync initialize in background.
+    initializeInfrastructure().catch((err) => {
+      logger.warn("Infrastructure background initialization warning", {
+        error: err instanceof Error ? err.message : err,
+      });
+    });
+  } else {
+    await initializeInfrastructure();
+  }
   const httpServer = createHttpServer(app);
   try {
     initializeDeploymentWebSocket(httpServer);

@@ -14,6 +14,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../database';
+import { getTenantColumnForModel } from '../tenant/tenant-models';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -26,25 +27,6 @@ declare global {
     }
   }
 }
-
-/**
- * Models that carry a tenant-scoping column and their column name.
- */
-const TENANT_COLUMNS: Record<string, string> = {
-  OperationsEnquiry: 'tenantId',
-  OperationsEnquiryEvent: 'tenantId', // derived via enquiry relation
-  Property: 'teamId',
-  PropertyUnit: 'propertyId', // validated via Property
-  Tenancy: 'propertyId', // validated via Property
-  MaintenanceRequest: 'propertyId', // validated via Property
-  KnowledgeDocument: 'teamId',
-  KnowledgeDocumentChunk: 'documentId', // validated via KnowledgeDocument
-  FarmObservation: 'plotId', // validated via CropPlot/team
-  AdvisoryRequest: 'plotId', // validated via CropPlot/team
-  WorkflowRun: 'tenantId',
-  WorkflowStep: 'runId', // validated via WorkflowRun
-  WorldModelInterpretation: 'projectId', // validated via WorldModelProject
-};
 
 /**
  * Middleware that attaches a tenant-scoped Prisma proxy to `req.prisma`.
@@ -79,7 +61,7 @@ export function tenantIsolationMiddleware(
       if (
         typeof model === 'object' &&
         model !== null &&
-        TENANT_COLUMNS[prop as keyof typeof TENANT_COLUMNS]
+        Boolean(getTenantColumnForModel(prop))
       ) {
         return new Proxy(model, {
           get(modelTarget, modelProp: string) {
@@ -88,12 +70,12 @@ export function tenantIsolationMiddleware(
 
             // Wrap query methods to inject tenantKey where clause.
             if (
-              ['findUnique', 'findFirst', 'findMany', 'update', 'delete', 'upsert'].includes(
+              ['create', 'findUnique', 'findFirst', 'findMany', 'update', 'delete', 'upsert'].includes(
                 modelProp
               )
             ) {
               return async (args: any) => {
-                const tenantColumn = TENANT_COLUMNS[prop as keyof typeof TENANT_COLUMNS];
+                const tenantColumn = getTenantColumnForModel(prop);
                 // The outer guard already proved this model is tenant-scoped;
                 // narrow once so the index writes below are type-safe.
                 if (!tenantColumn) return (method as any).call(modelTarget, args);
@@ -148,7 +130,7 @@ export function tenantIsolationMiddleware(
 export async function ensureResourceOwnership(
   req: Request,
   res: Response,
-  modelName: keyof typeof TENANT_COLUMNS,
+  modelName: string,
   _idParam: string,
   resourceId: string
 ): Promise<void> {
@@ -158,11 +140,13 @@ export async function ensureResourceOwnership(
     return;
   }
 
-  // TENANT_COLUMNS is keyed by modelName, which is a keyof above — so the
-  // column always resolves.
-  const tenantColumn = TENANT_COLUMNS[modelName];
+  const tenantColumn = getTenantColumnForModel(modelName);
+  if (!tenantColumn) {
+    res403(req, res, 'UNKNOWN_TENANT_MODEL');
+    return;
+  }
   const record = await (req.prisma as any)[modelName].findFirst({
-    where: { id: resourceId, [tenantColumn!]: tenantKey },
+    where: { id: resourceId, [tenantColumn]: tenantKey },
   });
 
   if (!record) {

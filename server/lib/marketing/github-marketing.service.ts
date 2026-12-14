@@ -1,4 +1,15 @@
 import { prisma } from "../database";
+import { registerWebhookSignalHandler } from "../world-model/world-model-event-bus";
+
+let unregisterListener: (() => void) | null = null;
+
+/** Register Marketing Intelligence as a decoupled listener on World Model webhook signals. */
+export function registerMarketingWebhookListener(): void {
+  if (unregisterListener) return;
+  unregisterListener = registerWebhookSignalHandler((payload, projectId) =>
+    processMarketingSignalFromWebhook(payload, projectId)
+  );
+}
 
 /**
  * Process a verified GitHub webhook payload to extract marketing signals.
