@@ -1,16 +1,5 @@
 import { getCurrentTenantKey } from './als-context';
-
-const TENANT_SCOPED_MODELS = new Set([
-  'aIRequest',
-  'repository',
-  'pipeline',
-  'deployment',
-  'securityScan',
-  'recurringSecurityScan',
-  'usageMetrics',
-  'subscription',
-  'worldModelInterpretation',
-]);
+import { TENANT_SCOPED_MODEL_NAMES, getTenantColumnForModel } from './tenant-models';
 
 const GLOBAL_TENANT = 'global';
 
@@ -20,7 +9,7 @@ export function createTenantExtension() {
       $allModels: {
         async $allOperations({ model, operation, args, query }: any) {
           // Only apply to tenant-scoped models
-          if (!TENANT_SCOPED_MODELS.has(model)) {
+          if (!TENANT_SCOPED_MODEL_NAMES.has(model)) {
             return query(args);
           }
 
@@ -36,13 +25,15 @@ export function createTenantExtension() {
             return query(args);
           }
 
+          const tenantColumn = getTenantColumnForModel(model) || 'tenantKey';
+
           // Inject tenantKey filter
           const where = args.where ?? {};
           const modifiedArgs = {
             ...args,
             where: {
               ...where,
-              tenantKey,
+              [tenantColumn]: tenantKey,
             },
           };
 

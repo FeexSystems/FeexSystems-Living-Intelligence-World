@@ -27,19 +27,9 @@ export async function discoverPinnedRepositories():Promise<PinnedRepository[]>{
 
 export async function ensureWorldModelTables(){
   try {
-    const sql=[
-      `CREATE TABLE IF NOT EXISTS world_model_projects (id TEXT PRIMARY KEY, repository TEXT NOT NULL UNIQUE, name TEXT NOT NULL, owner TEXT NOT NULL, url TEXT NOT NULL, description TEXT, visibility TEXT, is_pinned BOOLEAN NOT NULL DEFAULT FALSE, source TEXT NOT NULL DEFAULT 'github', metadata JSONB NOT NULL DEFAULT '{}'::jsonb, first_observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `ALTER TABLE world_model_projects ADD COLUMN IF NOT EXISTS repo_id BIGINT`,
-      `CREATE TABLE IF NOT EXISTS world_model_evidence (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES world_model_projects(id) ON DELETE CASCADE, evidence_type TEXT NOT NULL, source_url TEXT NOT NULL, source_ref TEXT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `CREATE TABLE IF NOT EXISTS world_model_artifacts (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES world_model_projects(id) ON DELETE CASCADE, path TEXT NOT NULL, sha TEXT NOT NULL, kind TEXT NOT NULL, size BIGINT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(project_id,path))`,
-      `CREATE TABLE IF NOT EXISTS world_model_technologies (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, category TEXT, metadata JSONB NOT NULL DEFAULT '{}'::jsonb)`,
-      `CREATE TABLE IF NOT EXISTS world_model_relationships (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, target_id TEXT NOT NULL, relation TEXT NOT NULL, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, UNIQUE(source_id,target_id,relation))`,
-      `CREATE TABLE IF NOT EXISTS world_model_events (id TEXT PRIMARY KEY, project_id TEXT REFERENCES world_model_projects(id) ON DELETE CASCADE, event_type TEXT NOT NULL, commit_sha TEXT, changed_paths JSONB NOT NULL DEFAULT '[]', payload JSONB NOT NULL DEFAULT '{}', occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      `CREATE INDEX IF NOT EXISTS world_model_projects_pinned_idx ON world_model_projects(is_pinned)`,`CREATE INDEX IF NOT EXISTS world_model_evidence_project_idx ON world_model_evidence(project_id)`,`CREATE INDEX IF NOT EXISTS world_model_artifacts_project_idx ON world_model_artifacts(project_id)`,`CREATE INDEX IF NOT EXISTS world_model_events_project_idx ON world_model_events(project_id,occurred_at DESC)`,
-    ];
-    for(const statement of sql) await prisma.$executeRawUnsafe(statement);
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM world_model_projects LIMIT 1`);
   } catch (dbErr) {
-    // Database may be offline during dev startup; non-blocking fallback
+    // Database tables managed by Prisma migrations — non-blocking probe fallback
   }
 }
 
