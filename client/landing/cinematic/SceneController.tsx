@@ -69,7 +69,7 @@ export function SceneController({
       data-active-index={activeIndex}
       aria-label="Landing scenes"
       className={cn(
-        "pointer-events-auto fixed bottom-5 left-5 right-5 z-40 flex-col gap-2 border-white/15 bg-black/80 p-3 text-white backdrop-blur-md max-md:pe-16 md:bottom-auto md:left-auto md:right-6 md:top-1/2 md:w-44 md:-translate-y-1/2 md:p-4",
+        "pointer-events-auto fixed bottom-5 left-5 right-5 z-40 flex-col gap-2 border border-white/15 p-3 text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] max-md:pe-16 md:bottom-auto md:left-auto md:right-6 md:top-1/2 md:w-44 md:-translate-y-1/2 md:p-4",
         className
       )}
     >

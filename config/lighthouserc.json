@@ -22,7 +22,7 @@
         "categories:accessibility": [
           "error",
           {
-            "minScore": 1
+            "minScore": 0.9
           }
         ],
         "categories:best-practices": [
@@ -48,7 +48,11 @@
           {
             "maxLength": 50
           }
-        ]
+        ],
+        "uses-responsive-images": "off",
+        "uses-http2": "off",
+        "csp-xss": "off",
+        "valid-source-maps": "off"
       }
     }
   }

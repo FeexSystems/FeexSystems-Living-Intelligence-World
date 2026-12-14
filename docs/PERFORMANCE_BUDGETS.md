@@ -11,7 +11,7 @@ Dependency budgets configured using `size-limit` to enforce bundle size limits a
 File: `.size-limit.json`
 
 | Bundle | Path | Limit (gzipped) | Current (gzipped) | Status |
-|--------|------|----------------|-------------------|--------|
+| -------- | ------ | ---------------- | ------------------- | -------- |
 | Landing Entry Chunk | `dist/spa/assets/index-*.js` | 850 kB | 822.01 kB | ✅ Within budget |
 | Client CSS Bundle | `dist/spa/assets/index-*.css` | 100 kB | 23.11 kB | ✅ Within budget |
 | Three.js Vendor Chunk | `dist/spa/assets/three-vendor-*.js` | 200 kB | 173.31 kB | ✅ Within budget |
@@ -62,6 +62,7 @@ Budgets are set based on the current bundle analysis (see `docs/BUNDLE_ANALYSIS.
 ## Enforcement
 
 Currently enforced manually via `npm run size-limit`. Future work:
+
 - Add to CI workflow to fail PRs that exceed budgets
 - Add automated PR comments with bundle size diffs
 - Configure size-limit to compare against a baseline commit

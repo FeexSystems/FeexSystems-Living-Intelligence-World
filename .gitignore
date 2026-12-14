@@ -160,3 +160,6 @@ workers/autoresearch/shadow/*
 
 # Stray local diagnostics (e.g. redirected `tsc` output) — never source
 /*.txt
+
+# Vitest JSON reporter output (scratch)
+.vitest-report.json

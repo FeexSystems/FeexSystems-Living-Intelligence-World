@@ -50,6 +50,7 @@
     "typecheck:all": "npm run typecheck && tsc --noEmit --project tsconfig.json",
     "typecheck:server": "tsc --noEmit --project server/tsconfig.json",
     "check:shadows": "node scripts/check-shadow-js.mjs",
+    "check:modules-frozen": "node scripts/check-modules-frozen.mjs",
     "size-limit": "size-limit",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:init": "tsx scripts/migrate.ts init",

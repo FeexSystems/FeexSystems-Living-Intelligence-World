@@ -97,21 +97,72 @@ function DrawCallProfiler({
 }) {
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
   const lastLog = useRef(0);
   const zoneRef = useRef(activeZoneId ?? null);
   zoneRef.current = activeZoneId ?? null;
+  // The lab renders through EffectComposer (Bloom + Vignette): every composer
+  // pass calls renderer.render(), which auto-resets gl.info.render — so a
+  // naive read only ever sees the final ~1-call blit pass. Disable autoReset
+  // and report per-frame deltas across all passes instead.
+  const frameCount = useRef(0);
+  const lastCalls = useRef(0);
+  const lastTriangles = useRef(0);
+  const lastFrames = useRef(0);
+  useEffect(() => {
+    if (!PROFILE_ENABLED) return;
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = true;
+      gl.info.reset();
+    };
+  }, [gl]);
   useFrame(() => {
     if (!PROFILE_ENABLED) return;
+    frameCount.current += 1;
     const now = performance.now();
     if (now - lastLog.current < 2000) return;
     lastLog.current = now;
     const info = gl.info.render;
+    const frames = frameCount.current - lastFrames.current;
+    const calls = info.calls - lastCalls.current;
+    const triangles = info.triangles - lastTriangles.current;
+    lastFrames.current = frameCount.current;
+    lastCalls.current = info.calls;
+    lastTriangles.current = info.triangles;
+    // Attribute visible meshes to their nearest named ancestor so the
+    // profile shows which subtree owns the draw calls.
+    const byGroup = new Map<string, number>();
+    let meshTotal = 0;
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.visible) return;
+      meshTotal += 1;
+      let node: THREE.Object3D | null = mesh;
+      let label = "(unnamed)";
+      while (node) {
+        if (node.name) {
+          label = node.name;
+          break;
+        }
+        node = node.parent;
+      }
+      byGroup.set(label, (byGroup.get(label) ?? 0) + 1);
+    });
+    const topGroups = [...byGroup.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([k, v]) => `${k}:${v}`)
+      .join(",");
     const payload = JSON.stringify({
       zone: zoneRef.current ?? "none",
-      calls: info.calls,
-      triangles: info.triangles,
+      calls: frames > 0 ? Math.round((calls / frames) * 10) / 10 : 0,
+      callsTotal: calls,
+      frames,
+      triangles: frames > 0 ? Math.round((triangles / frames) * 10) / 10 : 0,
+      meshes: meshTotal,
+      topGroups,
     });
-    // eslint-disable-next-line no-console
     console.info("[sorl-profile]", payload);
     // Machine-readable mirror for automated profiling (Playwright/P3.4).
     const w = window as unknown as { __sorlProfile?: unknown; __sorlCamera?: unknown };
