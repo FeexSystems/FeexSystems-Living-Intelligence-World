@@ -1,8 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "../database";
-import { processMarketingSignalFromWebhook } from "../marketing/github-marketing.service";
 import { cacheService, CacheService } from "./cache.service";
-import { publishEvent } from "../world-model/world-model-event-bus";
+import { emitWebhookSignal, publishEvent } from "../world-model/world-model-event-bus";
 
 export type PinnedRepository={name:string;fullName:string;url:string;description:string|null;source:"github-profile-pinned"|"environment"};
 type Repo={id:number;name:string;full_name:string;html_url:string;default_branch:string;description:string|null;language:string|null;stargazers_count:number;topics?:string[];pushed_at:string;updated_at:string};
@@ -502,4 +501,4 @@ export async function retrieveWorld(query: string, limit = 12) {
 }
 
 export function verifyGitHubSignature(raw:string,signature:string|undefined){const secret=process.env.GITHUB_WEBHOOK_SECRET;if(!secret||!signature)return false;const expected=`sha256=${createHmac("sha256",secret).update(raw).digest("hex")}`,a=Buffer.from(expected),b=Buffer.from(signature);return a.length===b.length&&timingSafeEqual(a,b);}
-export async function processWebhook(payload:any){if(!payload?.repository?.full_name)throw new Error("Webhook payload missing repository");const repo=await gh(`/repos/${payload.repository.full_name}`)as Repo;const changed=[...new Set<string>((payload.commits||[]).flatMap((c:any)=>[...(c.added||[]),...(c.modified||[]),...(c.removed||[])]))];const result=await syncRepository(repo,undefined,changed.filter(p=>TEXT.test(p)));await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`,key("webhook",`${repo.full_name}:${payload.after||Date.now()}`),result.projectId,payload.after||null,JSON.stringify(changed),JSON.stringify({action:payload.action,ref:payload.ref}));processMarketingSignalFromWebhook(payload, result.projectId);return result;}
+export async function processWebhook(payload:any){if(!payload?.repository?.full_name)throw new Error("Webhook payload missing repository");const repo=await gh(`/repos/${payload.repository.full_name}`)as Repo;const changed=[...new Set<string>((payload.commits||[]).flatMap((c:any)=>[...(c.added||[]),...(c.modified||[]),...(c.removed||[])]))];const result=await syncRepository(repo,undefined,changed.filter(p=>TEXT.test(p)));await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`,key("webhook",`${repo.full_name}:${payload.after||Date.now()}`),result.projectId,payload.after||null,JSON.stringify(changed),JSON.stringify({action:payload.action,ref:payload.ref}));emitWebhookSignal(payload, result.projectId);return result;}

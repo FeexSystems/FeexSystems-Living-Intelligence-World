@@ -286,3 +286,29 @@ export function subscribeOmni(requestId: string, handler: OmniHandler): () => vo
     }
   };
 }
+
+/**
+ * In-process domain hook for GitHub webhook signals (decouples World Model
+ * ingestion from downstream consumers such as Marketing Intelligence).
+ */
+export type WebhookSignalHandler = (payload: unknown, projectId: string) => Promise<void> | void;
+
+const webhookSignalHandlers = new Set<WebhookSignalHandler>();
+
+export function registerWebhookSignalHandler(handler: WebhookSignalHandler): () => void {
+  webhookSignalHandlers.add(handler);
+  return () => {
+    webhookSignalHandlers.delete(handler);
+  };
+}
+
+export function emitWebhookSignal(payload: unknown, projectId: string): void {
+  for (const handler of webhookSignalHandlers) {
+    Promise.resolve(handler(payload, projectId)).catch((err) => {
+      logger.warn('Webhook signal handler failed (non-blocking)', {
+        projectId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  }
+}

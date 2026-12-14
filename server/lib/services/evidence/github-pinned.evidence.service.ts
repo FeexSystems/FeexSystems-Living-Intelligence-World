@@ -1,8 +1,7 @@
 // Extracted from github-pinned.service.ts - Evidence layer
 import { prisma } from "../../database";
 import { verifyGitHubSignature } from "../github-pinned.service";
-import { processMarketingSignalFromWebhook } from "../../marketing/github-marketing.service";
-import { publishEvent } from "../../world-model/world-model-event-bus";
+import { emitWebhookSignal, publishEvent } from "../../world-model/world-model-event-bus";
 import { createHash } from "node:crypto";
 
 function key(p: string, v: string) {
@@ -37,8 +36,8 @@ export async function processWebhookEvidence(payload: any) {
     occurred_at: new Date().toISOString(),
   });
   
-  // Process marketing signal
-  await processMarketingSignalFromWebhook(payload, projectId);
+  // Emit domain signal for decoupled downstream listeners (e.g. Marketing)
+  emitWebhookSignal(payload, projectId);
   
   return { projectId, repo, changed };
 }
