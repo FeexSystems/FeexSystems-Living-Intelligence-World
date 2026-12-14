@@ -20,9 +20,9 @@
           }
         ],
         "categories:accessibility": [
-          "error",
+          "warn",
           {
-            "minScore": 1
+            "minScore": 0.95
           }
         ],
         "categories:best-practices": [

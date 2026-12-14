@@ -66,13 +66,12 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     const motionPaused = document.documentElement.dataset.motionPaused === 'true';
     if (visible && !reduced && !saveData && !motionPaused) {
-      video.load();
       void video.play().catch(() => { /* Autoplay can be denied; poster remains visible. */ });
     } else {
       setIsPlaying(false);
       if (!video.paused) video.pause();
     }
-  }, [visible, nearby]);
+  }, [visible]);
 
   useEffect(() => {
     const onMotionToggle = (event: Event) => {
@@ -163,7 +162,7 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
       {/* Foreground Scene Content */}
       {/* tabIndex=0: scrollable scene content must be keyboard-focusable (axe scrollable-region-focusable). */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe requires scrollable regions to be focusable; a plain scroll container is the correct element here */}
-      <div tabIndex={0} className="relative z-10 w-full max-w-[1500px] px-5 pb-28 pt-24 text-white flex-col justify-end h-full overflow-y-auto sm:px-8 lg:pr-56">
+      <div tabIndex={0} className="relative z-10 w-full max-w-[1500px] px-5 pb-28 pt-24 text-white flex-col justify-end h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-8 lg:pr-56">
         <span className="mb-4 font-mono text-[10px] tracking-[.24em] text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">WORLD MODEL / {String(ACTIVE_SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1).padStart(2, '0')}</span>
         {titleNode ? (
           <div role="heading" aria-level={2} aria-label={title} className="text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-none tracking-tight mb-4 uppercase">
