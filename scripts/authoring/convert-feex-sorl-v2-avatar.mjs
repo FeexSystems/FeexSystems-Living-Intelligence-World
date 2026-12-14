@@ -23,9 +23,9 @@ import {
   loadFbx,
   loadIncomingManifest,
   assertListedSource,
-  mapBoneName,
   collectMaterialTextures,
   stripTextures,
+  renameSceneBones,
   exportGlbBinary,
   injectGlbTextures,
   readGlb,
@@ -95,24 +95,9 @@ avatar.animations = [];
 // wrong node. DFS preorder visits the canonical (parent-side) bone first, so
 // first occurrence keeps the mapped name; later duplicates get __leafN.
 
-const seenNames = new Set();
-const leafCounters = new Map();
-avatar.traverse((node) => {
-  if (!node.name) return;
-  const mapped = mapBoneName(node.name);
-  if (!seenNames.has(mapped)) {
-    node.name = mapped;
-    seenNames.add(mapped);
-    return;
-  }
-  const n = (leafCounters.get(mapped) ?? 0) + 1;
-  leafCounters.set(mapped, n);
-  const deduped = `${node.name}__leaf${n}`;
-  node.name = deduped;
-  seenNames.add(deduped);
-  report.dedup.push({ from: mapped, to: deduped });
-});
-check("bone-name dedup recorded", true, `${report.dedup.length} leaf bones renamed`);
+const { deduped } = renameSceneBones(avatar);
+report.dedup = deduped;
+check("bone-name dedup recorded", true, `${deduped.length} leaf bones renamed`);
 
 // Collect embedded textures BEFORE stripping (material -> slot -> blob).
 const matTex = collectMaterialTextures(avatar);

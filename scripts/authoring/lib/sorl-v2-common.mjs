@@ -38,6 +38,7 @@ export function installNodeShims() {
   const blobMap = new Map();
   let blobSeq = 0;
 
+  if (typeof globalThis.self === "undefined") globalThis.self = globalThis;
   if (typeof globalThis.window === "undefined") {
     globalThis.window = {
       innerWidth: 1920,
@@ -102,14 +103,17 @@ export function loadIncomingManifest(dir = INCOMING_DIR) {
   return JSON.parse(readFileSync(manifestPath, "utf8"));
 }
 
-/** Fail-closed: file must be listed in the manifest with a matching sha256. */
-export function assertListedSource(fileName, { dir = INCOMING_DIR, manifest } = {}) {
+/** Fail-closed: file must be listed in the manifest with a matching sha256.
+ *  `allowParseError` skips the recorded-parseError rejection — used by the
+ *  clip baker for files routed through the fbx2gltf fallback (e.g.
+ *  left turn 90.fbx). */
+export function assertListedSource(fileName, { dir = INCOMING_DIR, manifest, allowParseError = false } = {}) {
   const m = manifest ?? loadIncomingManifest(dir);
   const entry = (m.files ?? []).find((f) => f.file === fileName);
   if (!entry) {
     throw new Error(`source not listed in incoming-manifest.json: ${fileName}`);
   }
-  if (entry.parseError) {
+  if (entry.parseError && !allowParseError) {
     throw new Error(`source ${fileName} has recorded parseError: ${entry.parseError}`);
   }
   const actual = sha256File(path.join(dir, fileName));
@@ -331,6 +335,38 @@ export function rewriteClipTracks(clip, mapFn = mapBoneName) {
     return copy;
   });
   return new THREE.AnimationClip(clip.name, clip.duration, newTracks, clip.blendMode);
+}
+
+/**
+ * Rename every node in `root` through mapBoneName, deduping collisions.
+ * avatar.fbx carries ~20 leaf/end bones sharing their parent's name
+ * (Head×5, Neck×2, …); DFS preorder visits the canonical parent-side bone
+ * first, so the first occurrence keeps the mapped contract name and later
+ * duplicates get `<original>__leaf<N>` (unanimated, provenance-preserving).
+ * Returns { renamed: string[], deduped: {from,to}[] }.
+ */
+export function renameSceneBones(root, contractMap = SORL_V2_MAPS.contractBoneMap) {
+  const seen = new Set();
+  const leafCounters = new Map();
+  const renamed = [];
+  const deduped = [];
+  root.traverse((node) => {
+    if (!node.name) return;
+    const mapped = mapBoneName(node.name, contractMap);
+    if (!seen.has(mapped)) {
+      if (mapped !== node.name) renamed.push({ from: node.name, to: mapped });
+      node.name = mapped;
+      seen.add(mapped);
+      return;
+    }
+    const n = (leafCounters.get(mapped) ?? 0) + 1;
+    leafCounters.set(mapped, n);
+    const next = `${node.name}__leaf${n}`;
+    node.name = next;
+    seen.add(next);
+    deduped.push({ from: mapped, to: next });
+  });
+  return { renamed, deduped };
 }
 
 /** Select animation takes: drop stray takes, require exactly one candidate. */

@@ -75,7 +75,7 @@ _Commit 2. Requirements: 2.1–2.5, 1.2, 1.5. Files: `scripts/authoring/convert-
 
 _Commit 3. Requirements: 3.1–3.5, 4.1–4.4, 5.1–5.4, 8.1, 8.5. Files: `scripts/authoring/bake-feex-sorl-v2-clips.mjs`, `assets/feex-sorl/character/v2/{clip-manifest.json,conversion-report.json,feex-character-avatarsdk-v2.glb}`._
 
-- [ ] 3.1 Implement `scripts/authoring/bake-feex-sorl-v2-clips.mjs` — per-file bake
+- [x] 3.1 Implement `scripts/authoring/bake-feex-sorl-v2-clips.mjs` — per-file bake
   - For each of the 24 clip FBX (17 gesture + 7 UAL): guard sha256 vs manifest + `clipNameMap` membership.
   - Take selection: `obj.animations` minus `Male_Animation_Walk`; require exactly 1 candidate else fail the file and record (never guess). UAL files use their single `mixamo.com` take.
   - `clip.name = clipNameMap[fileStem]` (semantic id from filename, never take name); `rewriteClipTracks(clip, mapBoneName)`.
@@ -84,21 +84,21 @@ _Commit 3. Requirements: 3.1–3.5, 4.1–4.4, 5.1–5.4, 8.1, 8.5. Files: `scri
   - `Talking At Watercooler` (44.5 s): `loop: "candidate"`, `loopCandidate: true`; runtime LoopRepeat decision deferred to activation review.
   - _Requirements: 3.1–3.5, 4.1–4.4, 5.2_
 
-- [ ] 3.2 `left turn 90.fbx` fallback path
+- [x] 3.2 `left turn 90.fbx` fallback path
   - FBXLoader throws "Unknown property type" → `npx fbx2gltf <in> <out.glb>` (add `fbx2gltf` as pinned devDependency in `package.json`, build-time only — justified: sole fallback for one FBXLoader-incompatible file; no runtime dep), then `GLTFLoader` in Node → identical bake steps.
   - If fallback also fails → `status: "unavailable"` + reason recorded; bake continues; never silent (runtime impact nil — turn states alias `Idle`).
   - _Requirements: 8.5, 10.3_
 
-- [ ] 3.3 Merge clips onto avatar skeleton → single GLB
+- [x] 3.3 Merge clips onto avatar skeleton → single GLB
   - Load converted avatar `THREE.Group`, set `group.animations = [bakedClip…]`, `GLTFExporter` → `feex-character-avatarsdk-v2.merged.glb` (bone tracks are ~150 KB each; dedup of the shared character is inherent to the merged format — Req 5.3 satisfied by design).
   - _Requirements: 5.1, 5.3_
 
-- [ ] 3.4 Optimize via existing pipeline + budget gate
+- [x] 3.4 Optimize via existing pipeline + budget gate
   - Feed merged GLB through `scripts/authoring/optimize_feex_assets.mjs` (`--compress draco --texture-compress webp`) → `feex-character-avatarsdk-v2.glb` (Draco decoder already wired at `/draco/` via `HumanoidModel.tsx`).
   - Budget: ≤ 55 MB post-optimize. Exceed → non-zero exit; `--waiver <reason>` required and recorded in `conversion-report.json` + cited in this tasks.md (fallback ordering per design Risk 2: texture WebP resize → draco tuning → meshopt only with evidence).
   - _Requirements: 2.4, 5.3, 5.4_
 
-- [ ] 3.5 Phase verification — commit 3
+- [x] 3.5 Phase verification — commit 3
   - `node scripts/authoring/bake-feex-sorl-v2-clips.mjs` + optimize run green; `clip-manifest.json` has entries for all 24 sources (ok or honestly unavailable); `npm run typecheck` clean.
   - Commit: `feat(authoring): bake feex-sorl-v2 clip library and optimize merged GLB`
 
