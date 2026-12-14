@@ -45,6 +45,16 @@ export default defineConfig({
         name: 'unit',
         globals: true,
         environment: 'jsdom',
+        // The `unit` project runs 232 files / ~2350 tests. Under that parallel
+        // load a jsdom instance routinely takes >5 s to spin up, so Vitest's
+        // 5000 ms default timeout fired on tests that pass in isolation
+        // (observed: `tabs.interaction.test.tsx` failing at exactly
+        // "Test timed out in 5000ms", and `HumanoidLabAudit` failing only in
+        // the full suite). Both are load flakes, not regressions — the fix is
+        // to give the jsdom project the same generous budget the `live`
+        // project already uses.
+        testTimeout: 60_000,
+        hookTimeout: 30_000,
         setupFiles: ['./client/test/setup.ts', './client/test/canvas-polyfill.ts', './server/test/prisma-mock.ts'],
         include: ['client/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'server/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
         exclude: ['node_modules', 'dist', '.git', '.cache',
