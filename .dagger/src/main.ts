@@ -36,7 +36,12 @@ export class FeexBuild {
       .from(NODE_IMAGE)
       .withMountedDirectory("/src", src)
       .withWorkdir("/src")
+      // `--ignore-scripts` skips @prisma/client's postinstall, which would
+      // otherwise leave a stub client. 27 server modules import
+      // `@prisma/client` types, so the client MUST be generated before
+      // typecheck or it fails with TS2339 on every model delegate.
       .withExec(["npm", "ci", "--ignore-scripts"])
+      .withExec(["npx", "prisma", "generate"])
       .withExec(["npm", "run", "typecheck"])
       .withExec(["npm", "run", "verify:feex-sorl"])
       .withExec(["npm", "run", "test:unit"]);
