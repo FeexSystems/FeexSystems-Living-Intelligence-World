@@ -9,12 +9,13 @@
  * it against the manifest.
  *
  * `SORL_V2_ANIMATION_CLIPS` is deliberately PARTIAL: only states with a
- * verified clip equivalent are filled (design honest-alias candidate
- * table). Unfilled states resolve to "idle" through
- * getActiveSorlAnimationClips() — never a silent placeholder. Aliases
- * pending Phase-6 visual review (Greet/Acknowledge waving-vs-acknowledging,
- * Point pointing-vs-pointing_forward, Think, Run, turns, etc.) stay
- * unfilled until a human review picks them.
+ * reviewed clip equivalent are filled. Unfilled states resolve to "idle"
+ * through getActiveSorlAnimationClips() — never a silent placeholder.
+ * Aliases picked at the 2026-12-14 owner visual review: Greet/Acknowledge
+ * → `acknowledging`, Point → `pointing`. All other candidates (Think, Run,
+ * turns, Listen, Explain, Unavailable, Type, PickUp, Place, Reach,
+ * ObserveScreen, HeadShake, Nod) stay unfilled → idle until a future
+ * review promotes them.
  *
  * `getActiveSorlAnimationClips()` is the ONLY surface runtime code should
  * call: it resolves the clip vocabulary from the active
@@ -83,11 +84,13 @@ export const SORL_V2_ANIMATION_CLIPS: Partial<Record<SorlAnimation, SorlV2ClipId
   Talk: "talking", // gesture take
   Speak: "talking", // ALIAS: Talk
   Inspect: "inspecting", // gesture take
-  // Pending visual review (design candidate table):
-  //   Greet/Acknowledge → waving XOR acknowledging (pick one)
-  //   Point → pointing XOR pointing_forward
+  // Owner visual-review picks, 2026-12-14 (spec feex-sorl-avatar-v2):
+  Greet: "acknowledging",
+  Acknowledge: "acknowledging",
+  Point: "pointing",
+  // Still unfilled → idle fallback pending future review:
   //   Think, Run, TurnLeft/Right, Listen, Explain, Unavailable, Type,
-  //   PickUp, Place, Reach, ObserveScreen, HeadShake, Nod → unfilled → idle
+  //   PickUp, Place, Reach, ObserveScreen, HeadShake, Nod
 };
 
 /** Clip map keyed by LAB_CHARACTER_ASSETS id. */

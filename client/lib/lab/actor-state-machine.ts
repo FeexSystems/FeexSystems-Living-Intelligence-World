@@ -68,8 +68,9 @@ const MODE_BASE_ANIMATION: Record<ActorMode, SorlAnimation> = {
 function clipFor(a: SorlAnimation): string {
   // feex-sorl-avatar-v2: resolve through the ACTIVE character's clip
   // vocabulary — v1 returns SORL_ANIMATION_CLIPS unchanged, v2 returns its
-  // snake_case map with unfilled states falling back to "idle".
-  return getActiveSorlAnimationClips()[a] ?? "Idle";
+  // snake_case map with unfilled states already fallen back to "idle".
+  const clips = getActiveSorlAnimationClips();
+  return clips[a] ?? clips.Idle;
 }
 
 export function initialAnimationState(mode: ActorMode = "idle"): AnimationMachineState {

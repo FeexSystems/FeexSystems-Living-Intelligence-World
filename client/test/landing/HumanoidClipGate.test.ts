@@ -172,13 +172,25 @@ describe("verify-feex-humanoid-clips — glTF morph target discovery", () => {
 });
 
 describe("verify-feex-humanoid-clips — shipped character assets", () => {
-  const active = resolve(repoRoot, "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
+  const v1 = resolve(repoRoot, "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
+  const v2 = resolve(repoRoot, "public/models/feex-sorl/character/feex-character-avatarsdk-v2.glb");
+  const v2Manifest = resolve(repoRoot, "assets/feex-sorl/character/v2/clip-manifest.json");
 
-  it("passes on the active character GLB", () => {
-    // Sanity: the file the runtime loads must satisfy the contract gate.
-    readFileSync(active);
-    const { code, stdout } = runVerifier(active);
+  it("passes on the dormant v1 rollback GLB (contract clip names)", () => {
+    // v1 stays in public/ as the flag-flip rollback; its PascalCase contract
+    // clip set must keep satisfying the v1 gate.
+    readFileSync(v1);
+    const { code, stdout } = runVerifier(v1);
     expect(stdout).toMatch(/clips=17 morphs=\d+ declared=\d+ skins=1/);
+    expect(code).toBe(0);
+  });
+
+  it("passes on the active v2 GLB via --clip-manifest", () => {
+    // v2 ships snake_case clip ids — the contract gate runs in
+    // clip-manifest mode (feex-sorl-avatar-v2, Req 8.2).
+    readFileSync(v2);
+    const { code, stdout } = runVerifier(v2, "--clip-manifest", v2Manifest);
+    expect(stdout).toMatch(/clipManifest: 24 ok clips checked/);
     expect(code).toBe(0);
   });
 });

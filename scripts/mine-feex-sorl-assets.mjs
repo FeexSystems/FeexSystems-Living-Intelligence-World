@@ -327,8 +327,9 @@ auditParse(
  * mismatch, as long as the canonical file exists and its sha256 matches.
  */
 const DORMANT_CANONICAL_PATHS = {
-  "feex-character-avatarsdk-v2":
-    "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb",
+  // feex-character-avatarsdk-v2 was promoted to public/ 2026-12-14 —
+  // intentionally empty; the mechanism remains for future dormant
+  // candidates whose canonical bytes live under assets/ pre-promotion.
 };
 
 const mismatch = [];

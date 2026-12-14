@@ -1,6 +1,6 @@
 {
   "schema": "feex-sorl.mined-inventory/1",
-  "generatedAt": "2026-12-14T18:46:38.799Z",
+  "generatedAt": "2026-12-14T22:02:03.473Z",
   "source": "scripts/mine-feex-sorl-assets.mjs",
   "summary": {
     "glbCount": 17,
@@ -9,7 +9,7 @@
     "zonePropBytes": 6326688,
     "zonePropMegabytes": 6.03,
     "activeCharacter": [
-      "feex-character-avatarsdk"
+      "feex-character-avatarsdk-v2"
     ],
     "digestMatches": 17,
     "digestDeclaredKeys": 19,
@@ -42,7 +42,7 @@
       "id": "feex-character-avatarsdk",
       "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
       "kind": "avatarsdk-candidate",
-      "active": true,
+      "active": false,
       "digestKey": "feex-character-avatarsdk-animated",
       "exists": true,
       "declaredSha256": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
@@ -296,11 +296,9 @@
       "id": "feex-character-avatarsdk-v2",
       "src": "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb",
       "kind": "avatarsdk-candidate-v2",
-      "active": false,
+      "active": true,
       "digestKey": "feex-character-avatarsdk-v2",
-      "exists": false,
-      "promotedToPublic": false,
-      "canonicalPath": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb",
+      "exists": true,
       "declaredSha256": "22aa97a41cd54b606c3fb6af21ea83348d3b73f418b965537d983e9552303539",
       "digestMatch": true,
       "bytes": 17145736,
@@ -1754,14 +1752,14 @@
       {
         "key": "humanoid",
         "id": "humanoid",
-        "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb"
+        "src": "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb"
       }
     ],
     "resolvableToBytes": [
       {
         "key": "humanoid",
         "id": "humanoid",
-        "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb"
+        "src": "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb"
       }
     ]
   },

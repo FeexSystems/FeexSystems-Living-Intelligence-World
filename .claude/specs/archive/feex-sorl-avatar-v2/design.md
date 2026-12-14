@@ -1,6 +1,6 @@
 # Design Document — feex-sorl-avatar-v2
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-14
 
 ## Overview

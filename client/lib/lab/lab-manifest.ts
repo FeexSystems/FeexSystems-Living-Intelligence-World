@@ -15,8 +15,9 @@
  *
  * The lab shell is procedural (`LabEnvironment`) and has no tracked GLB, so
  * `lab_shell` stays `src: null`. The lab character's runtime asset is the
- * AvatarSDK contract-rig export (`LAB_CHARACTER_ASSETS[0]`, `active: true`),
- * and `LAB_ASSETS.humanoid` pins its verified digest.
+ * single `active: true` entry in `LAB_CHARACTER_ASSETS` (the AvatarSDK v2
+ * persona since 2026-12-14), and `LAB_ASSETS.humanoid` pins its verified
+ * digest.
  */
 
 import type { LabAssetEntry } from "./lab-contracts";
@@ -53,8 +54,8 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
   "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
   // feex-sorl-avatar-v2 (spec .claude/specs/feex-sorl-avatar-v2): optimized
-  // merged character+clips GLB, sha256 over file bytes 2026-12-14. Dormant —
-  // active:false until the Phase-6 STOP-gate review promotes it.
+  // merged character+clips GLB, sha256 over file bytes 2026-12-14. ACTIVE —
+  // promoted after the owner visual-review approval on 2026-12-14.
   "feex-character-avatarsdk-v2": "22aa97a41cd54b606c3fb6af21ea83348d3b73f418b965537d983e9552303539",
 };
 
@@ -118,15 +119,16 @@ export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
     license: "AvatarSDK — terms confirmed by project owner 2026-11-28",
     terms: "commercial use confirmed for user-supplied persona export; see docs/FEEX-3D-ANIMATION-INTELLIGENCE.md",
   },
-  // Evidence-Fabric "humanoid" entry mirrors the active character.
+  // Evidence-Fabric "humanoid" entry mirrors the ACTIVE character — v2
+  // since 2026-12-14 promotion (v1 provenance kept on its own key).
   "humanoid": {
-    retargetScript: "scripts/authoring/retarget_avatarsdk_persona.py",
+    retargetScript: "scripts/authoring/convert-feex-sorl-v2-avatar.mjs + scripts/authoring/bake-feex-sorl-v2-clips.mjs",
     retargetScriptVersion: null,
-    blenderVersion: "5.3",
-    visualReviewAt: "2026-12-01",
-    morphVerification: "verified", // mirrors feex-character-avatarsdk — same GLB, verified 2026-12-09
-    license: "AvatarSDK — terms confirmed by project owner 2026-11-28",
-    terms: "commercial use confirmed for user-supplied persona export",
+    blenderVersion: null,
+    visualReviewAt: "2026-12-14", // owner approval via spec feex-sorl-avatar-v2 review gate
+    morphVerification: "verified", // mirrors feex-character-avatarsdk-v2 — same GLB
+    license: "AvatarSDK persona (owner-confirmed 2026-11-28) + Quaternius UAL CC0 1.0 (confirmed 2026-12-14)",
+    terms: "see assets/feex-sorl/character/incoming/PROVENANCE.md",
   },
   // Dormant candidates — pipeline differs; fields honestly null where unknown.
   "feex-sovereign-synthetic": {
@@ -157,7 +159,7 @@ export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
     retargetScript: "scripts/authoring/convert-feex-sorl-v2-avatar.mjs + scripts/authoring/bake-feex-sorl-v2-clips.mjs",
     retargetScriptVersion: null,
     blenderVersion: null, // Node-only pipeline — honest null
-    visualReviewAt: null, // Phase-6 visual review pending (STOP gate)
+    visualReviewAt: "2026-12-14", // owner approval — spec feex-sorl-avatar-v2 promotion gate
     morphVerification: "verified", // verify-feex-sorl-v2-assets.mjs + --clip-manifest, 2026-12-14
     license: "AvatarSDK persona (owner-confirmed 2026-11-28) + Quaternius Universal Animation Library clips — CC0 1.0 confirmed at quaternius.com 2026-12-14",
     terms: "see assets/feex-sorl/character/incoming/PROVENANCE.md",
@@ -172,22 +174,21 @@ export const LAB_SHELL_MODEL = {
 } as const;
 
 /**
- * Lab character candidates, ordered. Only the first (`active: true`) entry may
- * be used by the landing loader — currently the AvatarSDK MetaPerson persona
- * (contract rig, 17 clips, 84 ARKit morphs, visual-review passed). The Tripo
- * and synthetic entries stay `active: false` as fallbacks until their own
- * review gates clear.
+ * Lab character candidates, ordered. Only the `active: true` entry may
+ * be used by the landing loader — currently the AvatarSDK v2 persona
+ * (24 clips, 298 morphs incl. phoneme visemes; promoted 2026-12-14 after
+ * owner visual review). The v1 AvatarSDK, Tripo and synthetic entries
+ * stay `active: false` as fallbacks/rollback.
  */
 export const LAB_CHARACTER_ASSETS = [
   {
     id: "feex-character-avatarsdk",
-    // AvatarSDK MetaPerson persona retargeted to the 19-joint contract rig.
-    // 17 clips: the 11 contract states, plus Run/Sneak/Dance/Sit/Death and
-    // Xbot HeadShake; 84 ARKit morphs; 14,081,748 B post-Draco.
-    // Static contract variant at docs/assets/feex-sorl/source/ (not served).
+    // AvatarSDK MetaPerson persona, contract rig. 17 clips, 51 backed
+    // morphs, 14,081,748 B. DORMANT since 2026-12-14 — superseded by v2;
+    // bytes retained in public/ as the flag-flip rollback path.
     src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
     kind: "avatarsdk-candidate",
-    active: true,
+    active: false,
     provenanceKey: "feex-character-avatarsdk",
   },
   {
@@ -207,15 +208,14 @@ export const LAB_CHARACTER_ASSETS = [
     provenanceKey: "feex-character-tripo",
   },
   {
-    // feex-sorl-avatar-v2 (spec feex-sorl-avatar-v2): AvatarSDK persona +
-    // 24 baked clips merged into one Draco+WebP GLB (17.1 MB). Dormant —
-    // canonical bytes under assets/feex-sorl/character/v2/, NOT yet served
-    // from public/. Activation = copy bytes to public/ + flip active
-    // (Phase-6 STOP gate; see spec tasks.md).
+    // feex-sorl-avatar-v2: AvatarSDK persona + 24 baked clips, one
+    // Draco+WebP GLB (17.1 MB). ACTIVE since 2026-12-14 — promoted after
+    // owner visual-review approval. Canonical bytes:
+    // assets/feex-sorl/character/v2/ (served copy is byte-identical).
     id: "feex-character-avatarsdk-v2",
     src: "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb",
     kind: "avatarsdk-candidate-v2",
-    active: false,
+    active: true,
     provenanceKey: "feex-character-avatarsdk-v2",
   },
 ] as const;
@@ -229,18 +229,11 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
   },
   humanoid: {
     id: "humanoid",
-    // Active runtime character: AvatarSDK MetaPerson persona retargeted to
-    // the contract rig (17 clips, 73 joints incl. fingers, 84 morphs).
-    // Binary-inspected 2026-11-28 (skeleton/clips/morphs enumerated,
-    // sha256 recorded) — see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md.
-    // Explain and Aware were re-authored 2026-12-01 by
-    // scripts/authoring/author_explain_aware_clips.mjs: Explain is now a
-    // palms-up, open-hand two-handed gesture with the figure upright, and Aware
-    // is a gentle head/eye turn with the arms at Idle. Point was clean and is
-    // unchanged. Asset-level visual review complete; the in-product review
-    // (HumanoidStage framing/blending) is still outstanding.
-    src: "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
-    sha256: LAB_ASSET_SHA256["feex-character-avatarsdk-animated"],
+    // Active runtime character: AvatarSDK v2 persona + 24 baked clips
+    // (298 morphs incl. 15 phoneme visemes, verified 2026-12-14 by
+    // verify-feex-sorl-v2-assets.mjs; promoted after owner visual review).
+    src: "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb",
+    sha256: LAB_ASSET_SHA256["feex-character-avatarsdk-v2"],
   },
 };
 

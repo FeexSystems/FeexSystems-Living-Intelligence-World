@@ -6,9 +6,13 @@
  * name that MUST exist in the active character GLB; missing clips fall
  * back to "Idle" (HumanoidModel already implements that fallback).
  *
- * Clip names verified present in
- * public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb
- * (17 clips; see docs/program/FEEX-SORL-PHASE0-REPOSITORY-AUDIT.md §2).
+ * This map is the v1 (`feex-character-avatarsdk`) clip vocabulary —
+ * PascalCase contract names verified in
+ * public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb.
+ * It remains the SEMANTIC contract (state names + honest aliases); the
+ * GLB clip names a runtime actually requests come from
+ * getActiveSorlAnimationClips() in avatarsdk-v2-clips.ts, which resolves
+ * v2's snake_case ids when the v2 asset is active.
  */
 
 export type SorlAnimation =

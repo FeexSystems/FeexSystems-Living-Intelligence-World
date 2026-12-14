@@ -25,13 +25,12 @@ export type HumanoidState =
   | "explain"
   | "disabled";
 
-/** Contract clips used by the state machine, shipped inside the active rig
- *  public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb.
- *  Gate-verified set (verify-feex-humanoid-clips.mjs): all 11 contract clips
- *  plus the 12 required ARKit morph targets are present in the GLB, alongside
- *  Run/Sneak/Dance/Sit/Death/HeadShake. State→clip mapping below exercises
- *  four of them (Idle, Aware, Acknowledge, Explain); the rest are available
- *  for direct clip triggers. */
+/** Contract clips used by the v1 state machine, shipped inside the v1 rig
+ *  public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb
+ *  (dormant rollback asset since the v2 promotion). These PascalCase names
+ *  are the v1 clip vocabulary AND the semantic keys of
+ *  HUMANOID_STATE_CLIPS; the ACTIVE character's GLB clip names are resolved
+ *  by activeHumanoidStateClips() — v2 ships snake_case ids instead. */
 export const HUMANOID_CLIP_NAMES = [
   "Acknowledge",
   "Aware",
@@ -98,10 +97,14 @@ export const HUMANOID_MODEL = {
   /**
    * Active character GLB. Resolved from the lab manifest so the character has
    * ONE source of truth: `LAB_CHARACTER_ASSETS` marks exactly one entry
-   * `active`. Today that is the AvatarSDK persona retargeted to the contract
-   * rig (17 clips, 73 joints, 51 unique ARKit morph channels — verified by
-   * `verify-feex-humanoid-clips.mjs --sorl`, see
-   * docs/program/FEEX-SORL-CHARACTER-CONTRACT.md §9).
+   * `active`. Since 2026-12-14 that is the AvatarSDK v2 persona
+   * (`feex-character-avatarsdk-v2`): 24 baked clips, 298 morph targets
+   * including 15 phoneme visemes — verified by
+   * `verify:feex-sorl:v2` (see .claude/specs/feex-sorl-avatar-v2/).
+   * The v1 rig (`feex-character-avatarsdk`, 17 clips / 51 ARKit morphs,
+   * verified by `verify-feex-humanoid-clips.mjs --sorl`, see
+   * docs/program/FEEX-SORL-CHARACTER-CONTRACT.md §9) stays on disk as the
+   * dormant rollback asset.
    *
    * `feex-sovereign-synthetic` and `feex-character-tripo` stay `active: false`
    * and are NOT runtime fallbacks — the loader has no automatic fallback

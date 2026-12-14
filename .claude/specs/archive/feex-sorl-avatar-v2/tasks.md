@@ -1,6 +1,6 @@
 # Implementation Plan — feex-sorl-avatar-v2
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-14
 
 Ordered, executable tasks for converting the staged AvatarSDK v2 persona + 24 clip FBX into a verified, provenance-attested GLB + clip library, wired into the runtime **behind manifest flags** with v1 remaining active. One phase = one commit; every phase ends with its DoD verification. No `active: true` flip and no `public/` promotion happens inside this plan — the final task is an explicit STOP gate.
@@ -258,3 +258,14 @@ flowchart TD
     style T66 fill:#ffcdd2
     style T64 fill:#fff9c4
 ```
+
+## Post-gate promotion (separate reviewed work order, 2026-12-14)
+
+The ⛔ STOP gate held through Phase 6. Promotion was then authorized by the
+owner after the visual review (likeness approved; aliases Greet/Acknowledge
+→ `acknowledging`, Point → `pointing`):
+
+- GLB copied byte-identical to `public/models/feex-sorl/character/feex-character-avatarsdk-v2.glb` (sha256 `22aa97a4…` unchanged).
+- `LAB_CHARACTER_ASSETS`: v2 `active: true`, v1 `active: false` (rollback = flag flip).
+- `SORL_V2_ANIMATION_CLIPS` filled with the reviewed aliases; `useHumanoidState` and the actor state machine now resolve clip names through `getActiveSorlAnimationClips()`/`activeHumanoidStateClips()` so v2 snake_case ids reach the mixer.
+- Verifiers green: `verify:feex-sorl:v2`, `verify:feex-sorl` (v1 chain), targeted vitest 116/116, typecheck clean.

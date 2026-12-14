@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  HUMANOID_STATE_CLIPS,
   ONE_SHOT_STATES,
+  activeHumanoidStateClips,
   type HumanoidState,
 } from "../config/humanoid.config";
 
@@ -118,8 +118,11 @@ export function useHumanoidState(
     }
   }, [reducedMotion, clearTimer]);
 
-  const clip =
-    state === "disabled" ? null : (HUMANOID_STATE_CLIPS[state] ?? "Idle");
+  // Resolve through the ACTIVE character's clip vocabulary — v2 uses
+  // snake_case ids and idle-fallbacks, so the raw HUMANOID_STATE_CLIPS
+  // contract names would miss every v2 clip and pin the actor on idle.
+  // Non-disabled states always resolve to a clip id in both vocabularies.
+  const clip = state === "disabled" ? null : activeHumanoidStateClips()[state];
 
   return {
     state,

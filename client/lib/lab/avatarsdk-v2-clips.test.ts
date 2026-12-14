@@ -72,15 +72,19 @@ describe("SORL_V2_CLIP_IDS", () => {
 });
 
 describe("SORL_V2_ANIMATION_CLIPS", () => {
-  it("only fills the design-verified states (partial map)", () => {
-    // Design honest-alias table: only these five are verified.
+  it("fills verified states + owner-reviewed aliases only (partial map)", () => {
+    // Verified at bake + owner visual review 2026-12-14.
     expect(SORL_V2_ANIMATION_CLIPS.Idle).toBe("idle");
     expect(SORL_V2_ANIMATION_CLIPS.Walk).toBe("walking");
     expect(SORL_V2_ANIMATION_CLIPS.Talk).toBe("talking");
     expect(SORL_V2_ANIMATION_CLIPS.Speak).toBe("talking");
     expect(SORL_V2_ANIMATION_CLIPS.Inspect).toBe("inspecting");
-    // Review-pending states must stay unfilled → idle fallback.
-    for (const s of ["Greet", "Acknowledge", "Point", "Think", "Run", "TurnLeft", "PickUp", "Place"] as SorlAnimation[]) {
+    // Review picks: Greet/Acknowledge → acknowledging, Point → pointing.
+    expect(SORL_V2_ANIMATION_CLIPS.Greet).toBe("acknowledging");
+    expect(SORL_V2_ANIMATION_CLIPS.Acknowledge).toBe("acknowledging");
+    expect(SORL_V2_ANIMATION_CLIPS.Point).toBe("pointing");
+    // Unreviewed states must stay unfilled → idle fallback.
+    for (const s of ["Think", "Run", "TurnLeft", "TurnRight", "Listen", "Explain", "Unavailable", "Type", "PickUp", "Place", "Reach", "ObserveScreen", "HeadShake", "Nod"] as SorlAnimation[]) {
       expect(SORL_V2_ANIMATION_CLIPS[s], `${s} should stay unfilled pending review`).toBeUndefined();
     }
   });
@@ -94,10 +98,16 @@ describe("SORL_V2_ANIMATION_CLIPS", () => {
 });
 
 describe("getActiveSorlAnimationClips", () => {
-  it("returns the v1 map while the v2 asset is inactive/absent", () => {
-    const v2 = LAB_CHARACTER_ASSETS.find((a) => a.id === "feex-character-avatarsdk-v2");
-    if (v2) expect(v2.active).toBe(false);
-    expect(getActiveSorlAnimationClips()).toBe(SORL_ANIMATION_CLIPS);
+  it("returns the v2 map now that feex-character-avatarsdk-v2 is active", () => {
+    const active = LAB_CHARACTER_ASSETS.find((a) => a.active);
+    expect(active?.id).toBe("feex-character-avatarsdk-v2");
+    const clips = getActiveSorlAnimationClips();
+    expect(clips.Idle).toBe("idle");
+    expect(clips.Walk).toBe("walking");
+    expect(clips.Greet).toBe("acknowledging");
+    // Unfilled v2 states resolve to the v2 idle clip, never a v1 name.
+    expect(clips.PickUp).toBe("idle");
+    expect(clips.TurnLeft).toBe("idle");
   });
 
   it("every state resolves to a real clip id under either map", () => {
