@@ -52,7 +52,7 @@ _Commit 1. Requirements: 1.1–1.5, 10.6. Files: `scripts/authoring/lib/*`, `pac
 
 _Commit 2. Requirements: 2.1–2.5, 1.2, 1.5. Files: `scripts/authoring/convert-feex-sorl-v2-avatar.mjs`, `assets/feex-sorl/character/v2/` (generated)._
 
-- [ ] 2.1 Implement `scripts/authoring/convert-feex-sorl-v2-avatar.mjs`
+- [x] 2.1 Implement `scripts/authoring/convert-feex-sorl-v2-avatar.mjs`
   - Guard: `avatar.fbx` sha256 == `incoming-manifest.json`; reject unlisted siblings (fail closed, report expected/actual digests).
   - `loadFbx` → `THREE.Group`; strip ALL `group.animations` (0.033 s `mixamo.com` stub + `Male_Animation_Walk` are not character data).
   - Rename all bone node names via `mapBoneName` (19 contract joints renamed; `Spine1`, `Neck1/2`, `ForeArm1/2`, eyes, toes, ~40 finger bones keep AvatarSDK names). Pre-flight: assert uniqueness of animated-node names; record duplicate-name collisions in the report (fatal only if an animated node collides).
@@ -60,12 +60,12 @@ _Commit 2. Requirements: 2.1–2.5, 1.2, 1.5. Files: `scripts/authoring/convert-
   - Emit `assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.raw.glb`, `assets/feex-sorl/character/v2/skeleton-names.json` (exported skeleton name set for bake coverage checks), and per-mesh fidelity metrics.
   - _Requirements: 1.2, 1.4, 1.5, 2.1, 2.2, 2.3_
 
-- [ ] 2.2 Fidelity gate for the character GLB
+- [x] 2.2 Fidelity gate for the character GLB
   - Assert and record in `conversion-report.json`: 9 meshes (`AvatarBody`, `AvatarHead`, `AvatarEyelashes`, `AvatarTeethUpper`, `AvatarTeethLower`, `AvatarLeftEyeball`, `AvatarRightEyeball`, `haircut`, `outfit`), per-mesh + total vertex counts (target 169,998), index counts, skin joint count (93 pre-map / post-map equivalent), ~298 morph targets with `targetNames` preserved (all 15 phonemes `CH DD E FF PP RR SS TH aa ih kk nn oh ou sil` + ARKit set), 13 images.
   - Any failing metric → no promotable artifact; report names the failing metric and exits non-zero (Req 2.5). If `targetNames` are dropped by the exporter, stop and extend the injector/report path before proceeding (design Risk 3).
   - _Requirements: 2.1, 2.2, 2.4, 2.5_
 
-- [ ] 2.3 Phase verification — commit 2
+- [x] 2.3 Phase verification — commit 2
   - `node scripts/authoring/convert-feex-sorl-v2-avatar.mjs` exits 0; `conversion-report.json` fidelity `pass: true`; `npm run typecheck` clean.
   - Commit: `feat(authoring): convert feex-sorl avatar.fbx to verified raw GLB`
 

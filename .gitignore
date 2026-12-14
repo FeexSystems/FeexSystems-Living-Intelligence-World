@@ -165,3 +165,7 @@ workers/autoresearch/shadow/*
 # untracked (see .claude/specs/feex-sorl-avatar-v2 + incoming/PROVENANCE.md).
 # Manifests/provenance docs in the same dir remain committable.
 assets/feex-sorl/character/incoming/*.fbx
+
+# feex-sorl-avatar-v2 generated GLB intermediates — regenerable via
+# scripts/authoring/convert|bake; reports/manifests stay tracked.
+assets/feex-sorl/character/v2/*.glb
