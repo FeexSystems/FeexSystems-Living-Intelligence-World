@@ -33,7 +33,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "Playwright Chromium install failed (attempt $attempt/3), retrying in 10s..."
+            sleep 10
+          done
+          exit 1
 
 
       - name: Run Pass 10 against production
