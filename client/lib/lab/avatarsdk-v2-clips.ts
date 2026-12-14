@@ -107,8 +107,9 @@ const V2_IDLE_DEFAULTS = Object.fromEntries(
  */
 export function getActiveSorlAnimationClips(): Record<SorlAnimation, string> {
   const active = LAB_CHARACTER_ASSETS.find((a) => a.active);
-  // Cast: the v2 entry lands in Phase 5; until then the literal union has
-  // no overlap with this id and tsc flags the comparison.
+  // `as string`: while v2 is active:false the inferred find() predicate
+  // narrows the union to v1-only ids; the cast keeps this forward-compatible
+  // with the Phase-6 activation flip.
   if ((active?.id as string) === "feex-character-avatarsdk-v2") {
     return { ...V2_IDLE_DEFAULTS, ...SORL_V2_ANIMATION_CLIPS };
   }

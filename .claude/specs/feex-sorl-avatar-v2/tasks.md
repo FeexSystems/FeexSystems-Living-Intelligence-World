@@ -142,19 +142,19 @@ _Commit 4. Requirements: 8.1–8.3, 7.1–7.3, 6.2, 6.3. Files: `scripts/verify-
 
 _Commit 5. Requirements: 6.1–6.5, 7.2, 9.1–9.3. Files: `client/lib/lab/{lab-manifest.ts,actor-state-machine.ts,voice-morphs.ts}`, `client/landing/components/humanoid/HumanoidModel.tsx`, `client/landing/config/humanoid.config.ts`, `scripts/verify-feex-lab-sha256.mjs`, `CHANGELOG.md`, docs._
 
-- [ ] 5.1 `lab-manifest.ts` v2 entry (inactive)
+- [x] 5.1 `lab-manifest.ts` v2 entry (inactive)
   - Append `LAB_CHARACTER_ASSETS` entry `{ id: "feex-character-avatarsdk-v2", src: "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb", kind: "avatarsdk-candidate-v2", active: false, provenanceKey: "feex-character-avatarsdk-v2" }` — appended, never reordered; v1 `active: true` untouched.
   - `LAB_ASSET_SHA256["feex-character-avatarsdk-v2"]` = sha256 of the optimized GLB bytes; `LAB_ASSET_PROVENANCE` with `retargetScript`, `blenderVersion: null`, `morphVerification` post-verifier, `license`/`terms` carrying AvatarSDK basis + Quaternius CC0 note pending Req 1.3 confirmation.
   - `verify-feex-lab-sha256.mjs` `EXTRA_PATHS` gains `"feex-character-avatarsdk-v2": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb"`.
   - _Requirements: 6.1, 1.3, 1.5_
 
-- [ ] 5.2 Clip/state resolution wiring
+- [x] 5.2 Clip/state resolution wiring
   - `actor-state-machine.ts` `clipFor` switches to `getActiveSorlAnimationClips()` — the only behavioral change (justified in design §9).
   - `humanoid.config.ts` exports `activeHumanoidStateClips()`; `HumanoidModel.tsx` consumes it for `HUMANOID_STATE_CLIPS` lookups. `clip-transition.ts`, `SorlAnimation` union, `HUMANOID_CLIP_NAMES` unchanged.
   - EIL boundary copy (`LOCAL VISUAL SIMULATION / NO PHYSICAL ACTUATION`) untouched.
   - _Requirements: 6.2, 6.4, 6.5, 9.1_
 
-- [ ] 5.3 Phoneme-aware face drive
+- [x] 5.3 Phoneme-aware face drive
   - `voice-morphs.ts`: add `mouthTargetsForVisemePhoneme(viseme, weight, indices)` — same bounded [0,1] contract, mouth channel only.
   - `HumanoidModel.tsx`: `FaceMesh` resolution extended — mesh enters `faceMeshesRef` if it resolves ARKit OR phoneme indices; per-frame mouth drive prefers phoneme morphs when present, else existing `VISEME_MORPHS` path (v1 unchanged → Req 7.2). Touch `viseme.ts` only if a phoneme passthrough is needed (flagged for review).
   - Tests: phoneme path drives correct indices on a mock mesh; v1-resolution path unchanged.

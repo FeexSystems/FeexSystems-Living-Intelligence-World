@@ -10,6 +10,8 @@
  */
 
 import { LAB_CHARACTER_ASSETS } from "../../lib/lab/lab-manifest";
+import { getActiveSorlAnimationClips } from "../../lib/lab/avatarsdk-v2-clips";
+import type { SorlAnimation } from "../../lib/lab/animation-contract";
 
 /** The single production-approved character entry from the lab manifest. */
 const LAB_ACTIVE_CHARACTER =
@@ -63,6 +65,34 @@ export const HUMANOID_STATE_CLIPS: Record<HumanoidState, HumanoidClipName | null
 
 /** States that hold a one-shot clip, then return to idle automatically. */
 export const ONE_SHOT_STATES: ReadonlySet<HumanoidState> = new Set(["welcome", "explain"]);
+
+/** HumanoidState → SorlAnimation semantic state, for active-clip resolution. */
+const HUMANOID_STATE_SORL: Record<Exclude<HumanoidState, "disabled">, SorlAnimation> = {
+  idle: "Idle",
+  attention: "Aware",
+  observe: "Idle",
+  welcome: "Acknowledge",
+  explain: "Explain",
+};
+
+/**
+ * Active character's state→clip map (feex-sorl-avatar-v2, Req 6.4).
+ * v1 (`feex-character-avatarsdk`) returns HUMANOID_STATE_CLIPS verbatim —
+ * byte-identical behaviour. Any other active asset resolves each state's
+ * SorlAnimation through getActiveSorlAnimationClips(), so v2's snake_case
+ * clip ids and idle-fallbacks apply automatically. `disabled` stays null.
+ */
+export function activeHumanoidStateClips(): Record<HumanoidState, string | null> {
+  if (LAB_ACTIVE_CHARACTER.id === "feex-character-avatarsdk") {
+    return HUMANOID_STATE_CLIPS;
+  }
+  const clips = getActiveSorlAnimationClips();
+  const out = {} as Record<HumanoidState, string | null>;
+  for (const s of Object.keys(HUMANOID_STATE_CLIPS) as HumanoidState[]) {
+    out[s] = s === "disabled" ? null : clips[HUMANOID_STATE_SORL[s]];
+  }
+  return out;
+}
 
 export const HUMANOID_MODEL = {
   /**

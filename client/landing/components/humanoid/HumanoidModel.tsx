@@ -13,13 +13,20 @@ import { sampleVoiceTimeline } from "@/lib/lab/voice-timeline";
 import {
   VISEME_MORPHS,
   mouthTargetsForViseme,
+  mouthTargetsForVisemePhoneme,
   MOUTH_CHANNEL_SHAPES,
 } from "@/lib/lab/voice-morphs";
 import {
+  PHONEME_MOUTH_SHAPES,
+  resolvePhonemeIndices,
+  type PhonemeMorphName,
+} from "@/lib/lab/phoneme-morphs";
+import { getActiveSorlAnimationClips } from "@/lib/lab/avatarsdk-v2-clips";
+import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
-  HUMANOID_STATE_CLIPS,
   ONE_SHOT_STATES,
+  activeHumanoidStateClips,
   type HumanoidState,
 } from "../../config/humanoid.config";
 
@@ -71,11 +78,27 @@ interface LoadedGltf {
   animations: THREE.AnimationClip[];
 }
 
-/** A mesh carrying ARKit morph targets plus its resolved shape→index map. */
+/** A mesh carrying morph targets plus its resolved shape→index maps.
+ *  `indices` = ARKit shapes (v1 path); `phonemeIndices` = AvatarSDK v2
+ *  phoneme shapes. A mesh enters faceMeshes when EITHER resolves — the v2
+ *  GLB carries both sets, and the phoneme channel takes precedence for
+ *  the mouth when present (spec feex-sorl-avatar-v2, Req 7.2). */
 interface FaceMesh {
   mesh: THREE.Mesh;
   indices: Partial<Record<ArkitShapeName, number>>;
+  phonemeIndices: Partial<Record<PhonemeMorphName, number>>;
 }
+
+/**
+ * Active character's clip vocabularies, resolved once at module load from
+ * LAB_CHARACTER_ASSETS (static manifest — a flag flip requires reload).
+ * v1 yields the PascalCase contract names; v2 yields snake_case ids with
+ * unfilled states already fallen back to "idle".
+ */
+const ACTIVE_CLIPS = getActiveSorlAnimationClips();
+const ACTIVE_STATE_CLIPS = activeHumanoidStateClips();
+const IDLE_CLIP = ACTIVE_CLIPS.Idle;
+const WALK_CLIP = ACTIVE_CLIPS.Walk;
 
 /**
  * Spec §7.3 viseme → ARKit morph weights now live in
@@ -214,11 +237,15 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
             glyphMats.push(mat as THREE.MeshStandardMaterial);
           }
         }
-        // ARKit morph targets (AvatarHead et al.) — resolve once, drive per-frame.
+        // Morph targets — resolve ARKit and phoneme indices once, drive
+        // per-frame. Mesh qualifies on either set (v1 ARKit-only, v2 both).
         if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
           const indices = resolveMorphIndices(mesh.morphTargetDictionary);
-          if (indices.jawOpen !== undefined || indices.eyeBlinkLeft !== undefined) {
-            faceMeshes.push({ mesh, indices });
+          const phonemeIndices = resolvePhonemeIndices(mesh.morphTargetDictionary);
+          const hasArkit =
+            indices.jawOpen !== undefined || indices.eyeBlinkLeft !== undefined;
+          if (hasArkit || Object.keys(phonemeIndices).length > 0) {
+            faceMeshes.push({ mesh, indices, phonemeIndices });
           }
         }
       }
@@ -251,7 +278,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       if (
         current !== null &&
         ONE_SHOT_STATES.has(s) &&
-        current === HUMANOID_STATE_CLIPS[s] &&
+        current === ACTIVE_STATE_CLIPS[s] &&
         e.action === actionsRef.current.get(current)
       ) {
         onOneShotFinishedRef.current?.();
@@ -309,18 +336,18 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     }
     const actorClip = actorDriven
       ? labActor.isMoving && moving
-        ? "Walk"
+        ? WALK_CLIP
         : labActor.isSpeaking
-          ? "Speak"
+          ? ACTIVE_CLIPS.Speak
           : labActor.mode === "listening"
-            ? "Listen"
+            ? ACTIVE_CLIPS.Listen
             : // P2.9: semantic clip channel — discrete beats (arrival
             // inspect) and sustained intents (task think) set by
             // emitActorEvent. Null when no semantic clip is active.
             labActor.semanticClip
       : null;
     const requested = actorClip ?? clip;
-    const resolved = requested && actionsRef.current.has(requested) ? requested : requested ? "Idle" : null;
+    const resolved = requested && actionsRef.current.has(requested) ? requested : requested ? IDLE_CLIP : null;
     // P2.9 safety: a semantic one-shot whose clip can't resolve (missing
     // from the GLB → Idle fallback) would never emit `finished` — clear
     // the channel immediately instead of pinning a stale request.
@@ -335,7 +362,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     if (
       import.meta.env?.DEV &&
       requested &&
-      requested !== "Idle" &&
+      requested !== IDLE_CLIP &&
       !actionsRef.current.has(requested) &&
       !warnedClips.current.has(requested)
     ) {
@@ -358,7 +385,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
             labActor.semanticClipOneShot &&
             resolved === labActor.semanticClip) ||
           (ONE_SHOT_STATES.has(state) &&
-            resolved === HUMANOID_STATE_CLIPS[state]));
+            resolved === ACTIVE_STATE_CLIPS[state]));
       applyClipTransition({
         previous: prev ?? null,
         next: next ?? null,
@@ -371,8 +398,8 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       }
       currentClip.current = resolved;
     }
-    if (resolved === "Walk") {
-      actionsRef.current.get("Walk")?.setEffectiveTimeScale(walkTimeScale);
+    if (resolved === WALK_CLIP) {
+      actionsRef.current.get(WALK_CLIP)?.setEffectiveTimeScale(walkTimeScale);
     }
     mixer.update(delta);
 
@@ -477,6 +504,11 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
         const idx = fm.indices[shape];
         if (idx !== undefined) influences[idx] = 0;
       }
+      // v2 phoneme channel reset (Req 7.3) — same assignment semantics.
+      for (const shape of PHONEME_MOUTH_SHAPES) {
+        const idx = fm.phonemeIndices[shape];
+        if (idx !== undefined) influences[idx] = 0;
+      }
     };
     if (voiceWasActiveRef.current && !voiceSample) {
       for (const fm of faceMeshesRef.current) resetMouthChannel(fm);
@@ -488,6 +520,14 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     // the synthetic syllable envelope above remains the fallback.
     const vis = voiceSample ? null : sampleViseme(performance.now());
     const visemeTargets: Partial<Record<ArkitShapeName, number>> = {};
+    // Phoneme channel source (v2): same viseme/voice timeline feeds both
+    // mouth channels; the per-mesh resolution below picks which applies.
+    const mouthCls = voiceSample
+      ? voiceSample.viseme
+      : vis && vis.weight > 0.01
+        ? vis.cls
+        : null;
+    const mouthW = voiceSample ? voiceSample.weight : (vis?.weight ?? 0);
     if (voiceSample) {
       Object.assign(
         visemeTargets,
@@ -518,14 +558,44 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     };
 
     for (const fm of faceMeshesRef.current) {
+      const phonemeCount = Object.keys(fm.phonemeIndices).length;
+      const usePhoneme = phonemeCount > 0;
+      const phonemeActive = usePhoneme && mouthCls !== null;
       drive(fm, "eyeBlinkLeft", blinkTarget);
       drive(fm, "eyeBlinkRight", blinkTarget);
-      drive(fm, "jawOpen", jawTarget);
+      // v2 phoneme meshes: the phoneme shapes own the mouth while a
+      // viseme/voice frame is live; the ARKit jaw decays to 0 so the two
+      // channels never double-articulate. With no phoneme frame the
+      // synthetic syllable envelope still drives jawOpen as fallback.
+      drive(fm, "jawOpen", phonemeActive ? 0 : jawTarget);
       drive(fm, "mouthSmileLeft", smileTarget);
       drive(fm, "mouthSmileRight", smileTarget);
-      for (const shape of Object.keys(visemeTargets) as ArkitShapeName[]) {
-        if (shape === "jawOpen") continue;
-        drive(fm, shape, visemeTargets[shape] ?? 0);
+      if (!usePhoneme) {
+        for (const shape of Object.keys(visemeTargets) as ArkitShapeName[]) {
+          if (shape === "jawOpen") continue;
+          drive(fm, shape, visemeTargets[shape] ?? 0);
+        }
+      } else {
+        // Phoneme drive: index→weight targets; every resolvable shape is
+        // damped each frame so un-targeted phonemes — and the whole channel
+        // once the viseme/voice frame ends — decay to neutral.
+        const influences = fm.mesh.morphTargetInfluences;
+        if (influences) {
+          const pTargets =
+            mouthCls !== null
+              ? mouthTargetsForVisemePhoneme(mouthCls, mouthW, fm.phonemeIndices)
+              : null;
+          for (const shape of PHONEME_MOUTH_SHAPES) {
+            const idx = fm.phonemeIndices[shape];
+            if (idx === undefined) continue;
+            influences[idx] = THREE.MathUtils.damp(
+              influences[idx] ?? 0,
+              pTargets?.[idx] ?? 0,
+              18,
+              delta,
+            );
+          }
+        }
       }
       // Decay viseme-only shapes back to neutral once the sequence ends.
       if ((!vis || vis.weight <= 0.01) && !voiceSample) {

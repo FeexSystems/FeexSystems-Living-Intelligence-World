@@ -6,6 +6,7 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ### Added
 
+- FEEX-SORL AvatarSDK v2 character asset (spec `.claude/specs/feex-sorl-avatar-v2`, dormant): new `feex-character-avatarsdk-v2` lab-manifest entry (`active: false`) backed by a verified 17.1 MB merged character+clips GLB under `assets/feex-sorl/character/v2/` — 24 baked clips (18 AvatarSDK gesture takes + 7 Quaternius UAL locomotion clips), 298 morph targets incl. 15 phoneme visemes, sha256-pinned in `LAB_ASSET_SHA256`/`LAB_ASSET_PROVENANCE`. Node-only authoring pipeline (`scripts/authoring/convert-feex-sorl-v2-avatar.mjs`, `bake-feex-sorl-v2-clips.mjs`) with `author:feex-sorl:v2` / `verify:feex-sorl:v2` npm chains; `verify-feex-humanoid-clips.mjs --clip-manifest` and `verify-feex-sorl-v2-assets.mjs` gates. Runtime wiring is flag-gated: `getActiveSorlAnimationClips()` resolves the active character's clip vocabulary (v1 unchanged while v2 is inactive), `activeHumanoidStateClips()` feeds `HumanoidModel`, and a phoneme mouth channel (`phoneme-morphs.ts`, `mouthTargetsForVisemePhoneme`) prefers the v2 phoneme shapes when present with the ARKit path as fallback. Activation (copy to `public/` + `active: true`) is deferred to the spec's Phase-6 review gate — v1 remains the active character.
 - Initial CHANGELOG creation for the FeexSystems repository
 - OMNI Agentic IDE specification package under `.claude/specs/omni-agentic-ide/` (spec-only)
 - Dedicated `EvidencePanel` Omni visualizer with a traceable Evidence Fabric ledger

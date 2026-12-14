@@ -11,6 +11,11 @@
 
 import type { ArkitShapeName } from "@/components/arkitMorphMapper";
 import type { VisemeClass } from "./viseme";
+import {
+  PHONEME_MOUTH_SHAPES,
+  phonemeTargetsForViseme,
+  type PhonemeMorphName,
+} from "./phoneme-morphs";
 
 /**
  * Spec §7.3 viseme set → ARKit morph weights. Each class drives a small
@@ -81,5 +86,46 @@ export function mouthTargetsForViseme(
 export function neutralMouthTargets(): Record<ArkitShapeName, number> {
   const out = {} as Record<ArkitShapeName, number>;
   for (const shape of MOUTH_CHANNEL_SHAPES) out[shape] = 0;
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Phoneme channel (feex-sorl-avatar-v2, Req 7.3)
+// ---------------------------------------------------------------------------
+
+/**
+ * Phoneme-channel variant of mouthTargetsForViseme: same bounded [0,1]
+ * contract and mouth-channel-only scope, but resolves through the
+ * per-mesh phoneme index map (`resolvePhonemeIndices` output) so callers
+ * can write `morphTargetInfluences` directly.
+ *
+ * @returns morph-target INDEX → weight, for phoneme shapes this mesh has.
+ */
+export function mouthTargetsForVisemePhoneme(
+  viseme: VisemeClass,
+  weight: number,
+  indices: Partial<Record<PhonemeMorphName, number>>,
+): Partial<Record<number, number>> {
+  const named = phonemeTargetsForViseme(viseme, weight);
+  const out: Partial<Record<number, number>> = {};
+  for (const [name, w] of Object.entries(named) as [PhonemeMorphName, number][]) {
+    const idx = indices[name];
+    if (idx !== undefined) out[idx] = w;
+  }
+  return out;
+}
+
+/**
+ * Neutral reset for the phoneme channel on one mesh — every resolvable
+ * phoneme index → 0. Assignment semantics, same as neutralMouthTargets.
+ */
+export function neutralPhonemeIndexTargets(
+  indices: Partial<Record<PhonemeMorphName, number>>,
+): Partial<Record<number, number>> {
+  const out: Partial<Record<number, number>> = {};
+  for (const shape of PHONEME_MOUTH_SHAPES) {
+    const idx = indices[shape];
+    if (idx !== undefined) out[idx] = 0;
+  }
   return out;
 }

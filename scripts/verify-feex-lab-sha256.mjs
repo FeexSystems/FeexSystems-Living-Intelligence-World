@@ -32,6 +32,9 @@ const EXTRA_PATHS = {
   // the inspected bytes under docs/assets/feex-sorl/source/.
   "feex-sorl-humanoid-bay-avatar": "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar.glb",
   "feex-sorl-humanoid-bay-avatar-contract": "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar-contract.glb",
+  // feex-sorl-avatar-v2: dormant candidate — canonical bytes live under
+  // assets/ (not yet promoted to public/; promotion copies bytes unchanged).
+  "feex-character-avatarsdk-v2": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb",
 };
 
 const PLACEHOLDER_RE = /^(.)\1{63}$/; // 64 identical hex chars (e.g. "0".repeat(64))
