@@ -26,6 +26,12 @@ import {
 const NODE_IMAGE = "node:22-bookworm-slim";
 const EMPTY_CYCLONEDX = JSON.stringify({ bomFormat: "CycloneDX", specVersion: "1.5", components: [] });
 
+interface BuildAttestation {
+  provenanceJson: string;
+  sbomJson: string;
+  imageDigest: string;
+}
+
 @object()
 export class FeexBuild {
   /** Install deps and run typecheck + unit tests against the repo source. */
@@ -59,7 +65,7 @@ export class FeexBuild {
     commitSha: string,
     repository: string,
     npmToken: Secret,
-  ): Promise<{ provenanceJson: string; sbomJson: string; imageDigest: string }> {
+  ): Promise<BuildAttestation> {
     // Re-wrap under the BuildKit secret id the Dockerfile expects
     // (--mount=type=secret,id=npm_token).
     const npmSecret = dag.setSecret("npm_token", await npmToken.plaintext());
