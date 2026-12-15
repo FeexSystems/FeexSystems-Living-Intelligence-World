@@ -41,10 +41,13 @@ jobs:
         run: |
           set -euo pipefail
           # Fails loudly here rather than deep inside `call` if the module or its
-          # codegen is broken.
-          dagger functions
-          dagger functions | grep -q "validate"
-          dagger functions | grep -q "build-attest-and-ingest"
+          # codegen is broken. NOTE: exactly ONE `dagger` invocation — every CLI
+          # call restarts the engine, and engine v0.21.12 dies on restart with
+          # unclean dagql state ("unexpected EOF"). Capture output once and grep it.
+          OUT="$(dagger functions)"
+          echo "$OUT"
+          echo "$OUT" | grep -q "validate"
+          echo "$OUT" | grep -q "build-attest-and-ingest"
           echo "module loaded: validate + build-attest-and-ingest present"
         env:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
