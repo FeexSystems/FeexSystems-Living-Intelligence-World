@@ -161,11 +161,5 @@ workers/autoresearch/shadow/*
 # Stray local diagnostics (e.g. redirected `tsc` output) — never source
 /*.txt
 
-# feex-sorl-avatar-v2 staged FBX evidence — 1.5GB intermediates stay
-# untracked (see .claude/specs/feex-sorl-avatar-v2 + incoming/PROVENANCE.md).
-# Manifests/provenance docs in the same dir remain committable.
-assets/feex-sorl/character/incoming/*.fbx
-
-# feex-sorl-avatar-v2 generated GLB intermediates — regenerable via
-# scripts/authoring/convert|bake; reports/manifests stay tracked.
-assets/feex-sorl/character/v2/*.glb
+# Vitest JSON reporter output (scratch)
+.vitest-report.json

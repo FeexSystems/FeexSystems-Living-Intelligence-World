@@ -28,25 +28,48 @@ jobs:
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
           dagger version
 
+      # `dagger call` resolves the module from the CURRENT DIRECTORY. The module
+      # config lives at .dagger/dagger.json, and the workflow previously ran
+      # `dagger call` from the repo root — so no module was found and Dagger fell
+      # back to its built-in Query object. The failure surfaced as:
+      #   Error: unknown command "validate" for "dagger call"
+      #   main_object=Query query_function_count=0
+      # Running from .dagger/ (with --src=.. pointing at the repo root) is what
+      # actually loads FeexBuild.
+      - name: Verify the Dagger module loads
+        working-directory: .dagger
+        run: |
+          set -euo pipefail
+          # Fails loudly here rather than deep inside `call` if the module or its
+          # codegen is broken.
+          dagger functions
+          dagger functions | grep -q "validate"
+          dagger functions | grep -q "build-attest-and-ingest"
+          echo "module loaded: validate + build-attest-and-ingest present"
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+
       - name: Validate (typecheck + unit tests)
-        run: dagger call validate --src=.
+        working-directory: .dagger
+        run: dagger call validate --src=..
         env:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
 
       - name: Build, attest & ingest into World Model
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: .dagger
         run: |
           ENDPOINT="${{ vars.WORLD_MODEL_EVIDENCE_URL }}"
           ENDPOINT="${ENDPOINT:-https://feexsystems.codes/api/world-model/evidence/build-attestation}"
-          mkdir -p attestations
+          mkdir -p ../attestations
           dagger call build-attest-and-ingest \
-            --src=. \
+            --src=.. \
             --endpoint="$ENDPOINT" \
             --repository=${{ github.repository }} \
             --commit-sha=${{ github.sha }} \
             --npm-token=env:NPM_TOKEN \
             --evidence-secret=env:WORLD_MODEL_EVIDENCE_SECRET \
-            | tee attestations/report.json
+            | tee ../attestations/report.json
         env:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

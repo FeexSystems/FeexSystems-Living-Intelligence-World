@@ -36,6 +36,13 @@ jobs:
         # stale code. See scripts/check-shadow-js.mjs.
         run: npm run check:shadows
 
+      - name: Freeze the unmounted server/modules scaffold
+        # server/modules/ is 147 files that nothing imports; live routes are in
+        # server/routes/. Until ADR-001 resolves (delete vs migrate), the dead
+        # tree must not grow — a feature added there silently never serves
+        # traffic. See docs/adr/ADR-001-server-module-topology.md.
+        run: npm run check:modules-frozen
+
       - name: Verify FEEX-SORL assets and invariants
         # No continue-on-error: manifest/inventory/clip/invariant drift must
         # fail the job. A runner missing a required binary gets fixed, not skipped.
