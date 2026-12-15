@@ -282,3 +282,50 @@ export const LAB_ZONE_PROPS: Record<LabZoneId, readonly LabPropSpec[]> = {
     { asset: "sorl-observation-deck", offset: [0, 0, 1.2], scale: 1, tint: undefined }, // own materials, real-scale
   ],
 };
+
+// ---------------------------------------------------------------------------
+// v2 — FEEX-SORL environment assets (spec .claude/specs/feex-sorl-env-assets).
+// Donor-extracted zone shells, discrete props, and corridor modules.
+// EMPTY until the Phase-6 STOP gate: population happens only in the
+// post-approval promotion commit (design §Registry, Req 5.1/7.2).
+// ---------------------------------------------------------------------------
+
+/** v2 environment asset — merged zone shell, discrete prop, or corridor module. */
+export interface LabEnvAssetFile {
+  /** e.g. "/models/feex-sorl/env/ai-research/sorl-env-ai-research.glb" */
+  src: string;
+  /** Selects loader/material path: baked-palette shells/modules vs runtime-prop. */
+  kind: "zone-shell" | "prop" | "corridor-module";
+  zoneId?: LabZoneId;
+  /** Declared triangle budget enforced by verify-feex-sorl-env. */
+  maxTriangles: number;
+  /** Declared byte budget (compressed GLB on disk). */
+  maxBytes: number;
+}
+
+export const LAB_ENV_ASSETS: Record<string, LabEnvAssetFile> = {};
+
+/** Placement of a merged zone-shell GLB: single instance per zone,
+ *  anchored at zone centre, feet on floor (y=0 → scene y=0). */
+export interface LabEnvPlacement {
+  asset: keyof typeof LAB_ENV_ASSETS;
+  zoneId: LabZoneId;
+  /** Scene-coord offset from zone centre [dx, y, dz]. */
+  offset: readonly [number, number, number];
+  rotY?: number;
+}
+
+export const LAB_ENV_ZONE_PLACEMENTS: readonly LabEnvPlacement[] = [];
+
+/** Corridor module instance — positions derived from zone atrium edges.
+ *  `run` groups segments so a corridor reads as one authored run. */
+export interface LabEnvCorridorRun {
+  asset: keyof typeof LAB_ENV_ASSETS; // the corridor-module GLB
+  zoneId: LabZoneId;                  // owning zone (for zone streaming)
+  segments: readonly {
+    offset: readonly [number, number, number]; // scene coords, absolute
+    rotY: number;                            // yaw radians
+  }[];
+}
+
+export const LAB_ENV_CORRIDOR_RUNS: readonly LabEnvCorridorRun[] = [];

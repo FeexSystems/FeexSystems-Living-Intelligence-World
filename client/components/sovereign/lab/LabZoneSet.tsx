@@ -4,6 +4,7 @@ import { FEEX_NOIR } from "../../../landing/config/noir";
 import { LAB_ZONES, zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
 import { LAB_ZONE_PROPS } from "../../../lib/lab/lab-manifest";
 import { LabZonePropsBoundary } from "./LabZoneProps";
+import { LabEnvAssets } from "./LabEnvAssets";
 import { LabZoneAmbienceLayer } from "./LabZoneAmbience";
 import { InstancedBoxes, type LabBoxSpec } from "./InstancedBoxes";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
@@ -259,6 +260,9 @@ export function LabZoneSet({
             ) : (
               <SignatureEquipment zone={z} />
             )}
+            {/* v2 env assets (spec feex-sorl-env-assets): zone shells, env
+                props, corridor runs. Empty registries ⇒ renders nothing. */}
+            <LabEnvAssets zone={z} />
             {/* Spec §6: procedural atmosphere — particles + holo displays.
                 Prop-level motion is applied inside LabZoneProps. */}
             <LabZoneAmbienceLayer zone={z} focused={z.id === activeZoneId} />
