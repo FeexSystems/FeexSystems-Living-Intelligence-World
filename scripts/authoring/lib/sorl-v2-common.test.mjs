@@ -6,6 +6,9 @@
 
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   mapBoneName,
   rewriteClipTracks,
@@ -13,6 +16,7 @@ import {
   readGlb,
   writeGlb,
   assertListedSource,
+  sha256Buffer,
   INCOMING_DIR,
   SORL_V2_MAPS,
 } from "./sorl-v2-common.mjs";
@@ -95,10 +99,42 @@ describe("readGlb/writeGlb roundtrip", () => {
 });
 
 describe("assertListedSource", () => {
+  const withTmpDir = (fn) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "sorl-v2-src-"));
+    try {
+      return fn(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
   it("accepts a manifest-listed file with matching sha256", () => {
-    const entry = assertListedSource("idle.fbx", { dir: INCOMING_DIR });
-    expect(entry.file).toBe("idle.fbx");
-    expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
+    withTmpDir((dir) => {
+      const bytes = Buffer.from("fake fbx bytes");
+      writeFileSync(path.join(dir, "idle.fbx"), bytes);
+      writeFileSync(
+        path.join(dir, "incoming-manifest.json"),
+        JSON.stringify({
+          files: [{ file: "idle.fbx", sha256: sha256Buffer(bytes) }],
+        }),
+      );
+      const entry = assertListedSource("idle.fbx", { dir });
+      expect(entry.file).toBe("idle.fbx");
+      expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
+    });
+  });
+
+  it("rejects a sha256 mismatch", () => {
+    withTmpDir((dir) => {
+      writeFileSync(path.join(dir, "idle.fbx"), Buffer.from("actual bytes"));
+      writeFileSync(
+        path.join(dir, "incoming-manifest.json"),
+        JSON.stringify({
+          files: [{ file: "idle.fbx", sha256: "0".repeat(64) }],
+        }),
+      );
+      expect(() => assertListedSource("idle.fbx", { dir })).toThrow(/sha256 mismatch/);
+    });
   });
 
   it("rejects unlisted filenames (fail closed)", () => {
