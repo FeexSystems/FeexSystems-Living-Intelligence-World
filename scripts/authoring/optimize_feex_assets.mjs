@@ -23,6 +23,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { buildOptimizeArgs } from "./lib/optimize-args.mjs";
 
 const args = process.argv.slice(2);
 const mi = args.indexOf("--manifest");
@@ -47,10 +48,7 @@ function isGlb(path) {
 const report = { manifest: manifestPath, results: [], ok: true };
 
 for (const entry of inputs) {
-  const { path: input, output, compress = "draco" } = entry;
-  if (!["draco", "meshopt"].includes(compress)) {
-    throw new Error(`unsupported compress '${compress}' (draco|meshopt)`);
-  }
+  const { path: input, output, compress = "draco", instance } = entry;
   const result = { input, output, status: "pending" };
   try {
     if (!input || !existsSync(input)) throw new Error("missing input");
@@ -70,14 +68,12 @@ for (const entry of inputs) {
       result.inspect = "unavailable-or-warnings";
     }
 
-    // Optimize: weld, simplify(aggressive off by default), compress, texture compress
+    // Optimize: weld, simplify(aggressive off by default), compress, texture compress.
+    // `instance: false` entries pass --instance false so env GLBs never emit
+    // EXT_mesh_gpu_instancing (bounds gate cannot measure instanced meshes).
     execFileSync(
       "npx",
-      [
-        "gltf-transform", "optimize", input, output,
-        "--compress", compress,
-        "--texture-compress", "webp",
-      ],
+      ["gltf-transform", ...buildOptimizeArgs({ input, output, compress, instance })],
       { stdio: "pipe", shell: process.platform === "win32" },
     );
 

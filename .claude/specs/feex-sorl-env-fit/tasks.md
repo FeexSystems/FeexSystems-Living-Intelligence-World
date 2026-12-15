@@ -20,45 +20,45 @@ Commit map (mirrors design §Commit sequencing):
 
 _Commit 1. Requirements: 5.1–5.4, 6.1–6.5, 1.1–1.4, 2.1–2.4, 3.1–3.3, 4.1–4.4, 8.3, 9.1–9.4. Files: `scripts/authoring/env-normalization-manifest.json` (+ test), `scripts/authoring/lib/lab-keepouts.mjs` (+ parity test), `scripts/authoring/extract_feex_sorl_env.py`, `scripts/authoring/export_feex_sorl_env_glb.py`, `scripts/authoring/optimize_feex_assets.mjs`, `scripts/authoring/layout_feex_sorl_corridors.mjs` (+ test), `scripts/verify-feex-sorl-env.mjs`, `scripts/verify-feex-sorl-env.knownbad.json` (new), `scripts/capture-env-fit-review.mjs` (new), `package.json`, `client/lib/lab/*` (read-only references)._
 
-- [ ] 1.1 Author `scripts/authoring/env-normalization-manifest.json` — schema + all-`pending` dispositions
+- [x] 1.1 Author `scripts/authoring/env-normalization-manifest.json` — schema + all-`pending` dispositions
   - Implement the full schema from design §New machine-readable normalization manifest: `version`, `spec`, `coordinateSpace`, `defaults.tolerances` (all values from design §Tolerance values), `defaults.pivot`, `protected` (labShell AABB, actorStaging, the two protected `sightlines` — `humanoid-anchor` `(0,1.7,3.2)→(0,1.2,-6.8)` and `overview-anchor` `(-13.5,7.2,10.5)→(0,1.2,-0.5)` — plus `walkableRectsRef`/`inspectionPadRef`), `zoneContractRef`, `corridorPolicy` (moduleAsset `env-corridor-module-sc1`, `moduleLocalBounds` `[-2.25,0,-1.2]→[2.25,3.2,1.2]`, `edgeStandoffM` 0.60, `centralGapM` 1.60, `maxSegments` 40, envelope kinds), and `assets[]`.
   - Populate one entry per of the 16 promoted assets (`env-shell-*` ×7, `env-prop-*` ×6, `env-corridor-module-sc1`/`sc2`) with `id`, `kind`, `output` (matching `env-extraction-map.json` outputs), and `status:"pending"` — pending entries require only id/kind/output per design; do NOT pre-fill final `zoneId`/`worldRegion`/`fit`/`pivot` beyond what pending schema allows.
   - Record the known measured bounds/evidence for each asset in a sibling staging note or as `evidence` on entries where the schema permits, so Phase 2 dispositions cite design §Asset disposition.
   - _Requirements: 5.1, 5.4_
 
-- [ ] 1.2 `env-normalization-manifest.test.mjs` — schema tests
+- [x] 1.2 `env-normalization-manifest.test.mjs` — schema tests
   - Colocated `node --test`/vitest file mirroring `env-extraction-map.test.mjs` conventions: pending entries need only `id`/`kind`/`output`; final-status entries (`reexport`/`manifest-only`) require `status`, `output`, `worldRegion`, `pivot`, `fit`, `tolerance`-compatible fields; `exclude` entries require `reason` + `evidence.measuredLocalBounds`; every `zoneId` is a canonical `LabZoneId` (duplicate constant, no client runtime dep); manifest `output` paths agree 1:1 with `env-extraction-map.json` asset outputs.
   - _Requirements: 5.1, 5.3_
 
-- [ ] 1.3 Implement `scripts/authoring/lib/lab-keepouts.mjs` — shared scene contract + geometry predicates
+- [x] 1.3 Implement `scripts/authoring/lib/lab-keepouts.mjs` — shared scene contract + geometry predicates
   - Single module consumed by BOTH `layout_feex_sorl_corridors.mjs` and `verify-feex-sorl-env.mjs`: `zoneFootprintAABB(zoneId)`, `walkableRects()`/`inspectionPads()` (parsing `LAB_WALKABLE_RECTS`, `INSPECTION_PAD_DEPTH=2.6`, `INSPECTION_PAD_HALF_W=1.7`, `INSPECTION_PAD_ATRIUM=2.2` from `client/lib/lab/lab-navigation.ts`), `STAGING_SPHERE` `(0,0,-6.8,r=0.8)`, `SIGHTLINE_SEGMENTS` derived from `LAB_WAYPOINTS` (`lab-zone-graph.ts`: `CAM_HEIGHT=3.4`, `ZONE_CAM_DISTANCE=7.0`), `LAB_SHELL` AABB `[-15,0,-15]→[15,5.5,15]`, plus predicates `pointInAABB`, `aabbIntersectsSphere`, `aabbIntersectsSegment` (3D segment↔AABB clearance), `aabbInsideAABB`.
   - _Requirements: 1.1–1.4, 4.2–4.3_
 
-- [ ] 1.4 `lab-keepouts` parity test
+- [x] 1.4 `lab-keepouts` parity test
   - Vitest parity test asserting the duplicated constants match the TS sources: parse `lab-zones.ts` zone footprints/centers, `lab-navigation.ts` rects/pads, `lab-zone-graph.ts` waypoints/camera constants, `SorlCameraRig.ts` anchor/inspect/follow constants; assert `zoneCenterToScene`/`zoneSizeToScene` `(x,y)→(x,−y)` mapping is reproduced.
   - _Requirements: 5.3, 6.1_
 
-- [ ] 1.5 Extend `extract_feex_sorl_env.py` — optional `cropLocal` + normalization stage
+- [x] 1.5 Extend `extract_feex_sorl_env.py` — optional `cropLocal` + normalization stage
   - Add a normalization stage that reads `env-normalization-manifest.json`: optional Blender bisect `cropLocal` (before decimation) for `corridor-module-fit` entries; deterministic transform application per `fit` policy (`inscribe-uniform-xz`, `target-largest-dim`, `corridor-module-fit`) and `pivot` (`floor-center` default); write the resolved transform record (`scale`, `translate`, `crop`, `localBoundsAfter`, `manifestHash`) into `extraction-report.json` and the GLB sidecar per design §Resolved transform record.
   - Deterministic: identical inputs → identical outputs; no manual per-asset fiddling (Req 5.2).
   - _Requirements: 2.1–2.4, 3.1–3.3, 4.1, 5.2_
 
-- [ ] 1.6 Extend `export_feex_sorl_env_glb.py` — emit normalized GLBs + sidecars
+- [x] 1.6 Extend `export_feex_sorl_env_glb.py` — emit normalized GLBs + sidecars
   - Export staged normalized `.blend`s so GLB local bounds already equal the manifest `targetBounds`/fit policy; sidecars carry the resolved transform record + manifest hash. No code path may apply scale at runtime.
   - _Requirements: 5.2, 7.1_
 
-- [ ] 1.7 `optimize_feex_assets.mjs` — `--instance false` for env GLBs
+- [x] 1.7 `optimize_feex_assets.mjs` — `--instance false` for env GLBs
   - Ensure env GLB optimization passes `--instance false` so `EXT_mesh_gpu_instancing` is never emitted for env assets (public `sorl-env-syd-monitors.glb`/`sorl-corridor-module-sc2.glb` currently do; `getBounds(scene)` ignores instance transforms). Add a guard/test asserting no env GLB under `public/models/feex-sorl/env/` declares `EXT_mesh_gpu_instancing`.
   - _Requirements: 6.1, 6.2_
 
-- [ ] 1.8 Rewrite `layout_feex_sorl_corridors.mjs` as constraint-solved layout v2
+- [x] 1.8 Rewrite `layout_feex_sorl_corridors.mjs` as constraint-solved layout v2
   - Consume `scripts/authoring/lib/lab-keepouts.mjs`; generate candidate segment placements on declared edge polylines (`zone-edge`, `atrium-ring`, `zone-return`, `portal-flank`) using the canonical module local bounds from `corridorPolicy.moduleLocalBounds`.
   - Accept a candidate only when its world AABB: stays inside lab shell + `maxEnvHeightM`; stays inside its declared corridor envelope; does not intersect other zone footprints beyond `fitEpsilonM`; does not intersect `LAB_WALKABLE_RECTS`/inspection pads inflated by `navClearanceM=0.60`; does not intersect staging sphere `(0,0,-6.8,r=0.8)`; does not intersect protected sightline segments inflated by `sightlineClearanceM=0.50`; respects `centralGapM=1.60` around each zone's atrium portal axis.
   - Emit deterministically (edge order → along-edge parameter → rotY) to `assets/feex-sorl/env/staging/corridor-runs.json` (`runs` + `rejected[]` with `{ runId, zoneId, candidate, reason }` — never silently dropped); enforce `maxSegments` 40; concrete consequence per design: 9 m zones use two flank modules with protected central gap; center zones use `zone-return`/`portal-flank` runs; gallery uses side flanks leaving `|x| < centralGap` clear.
   - Extend `layout_feex_sorl_corridors.test.mjs`: runs satisfy `LabEnvCorridorRun`, ≤40 segments, inside envelopes, clear staging/walkable/sightlines, `rejected[]` audit present with reasons, golden snapshot.
   - _Requirements: 4.1–4.4, 9.5_
 
-- [ ] 1.9 Extend `verify-feex-sorl-env.mjs` — world-bounds gate (dormant under `pending`)
+- [x] 1.9 Extend `verify-feex-sorl-env.mjs` — world-bounds gate (dormant under `pending`)
   - GLB resolution: `src` → `public/models/feex-sorl/env/**.glb`; parse with `@gltf-transform/core` `NodeIO` + `ALL_EXTENSIONS` + `MeshoptDecoder`; fail on `EXT_mesh_gpu_instancing`.
   - Bounds pipeline per design §World-bounds computation: local bounds via `getBounds(scene)` vs manifest `targetBounds`/fit policy within `localBoundsToleranceM`; upgrade the placement parsers to a shared manifest parser that reads `LAB_ENV_ZONE_PLACEMENTS`/`LAB_ENV_CORRIDOR_RUNS` **with offsets and rotY** (current regex parsers only count segments); world AABB = local bounds × placement transform (zone placements via `zoneCenterToScene(zone.center)+offset`; corridor segments absolute `offset`; yaw transforms the 8 AABB corners).
   - Region checks via `lab-keepouts.mjs`: zone-footprint containment + no intersection with other zones/atrium band beyond `fitEpsilonM`; corridor envelope + nav/staging/sightline clearance; all assets `minY ≥ -floorEpsilonM`, `maxY ≤ maxEnvHeightM` and ≤5.5 shell, inside lab shell unless manifest declares an explicit outside region.
@@ -68,24 +68,24 @@ _Commit 1. Requirements: 5.1–5.4, 6.1–6.5, 1.1–1.4, 2.1–2.4, 3.1–3.3, 
   - Violation report shape per design §Report format: `FAIL <assetId> <constraint>: measured world bounds min(...) max(...) exceed region min(...) max(...) by <tolerance> (constraint=..., assetId=...)`; write tracked `assets/feex-sorl/env/env-bounds-report.json`.
   - _Requirements: 1.1–1.4, 2.1–2.4, 3.1–3.3, 4.2–4.3, 5.3, 6.1–6.4, 6.5_
 
-- [ ] 1.10 `scripts/verify-feex-sorl-env.knownbad.json` fixture + `--self-test` extension
+- [x] 1.10 `scripts/verify-feex-sorl-env.knownbad.json` fixture + `--self-test` extension
   - Commit a static fixture containing the 16 measured pre-fix records (bounds from design §Measured defect evidence) plus the pre-fix placements/runs — bounds injected, bad GLBs not required on disk; optional `--known-bad-dir <path>` mode for a real-parse proof against preserved pre-fix GLBs.
   - Extend `--self-test`: bounds layer must FAIL and name **all 16** violating assets: `env-shell-command-centre`, `env-shell-ai-research`, `env-shell-engineering-workshop`, `env-shell-humanoid-bay`, `env-shell-robotics-sim`, `env-shell-bio-research`, `env-shell-observation-gallery`, `env-prop-door-leaf`, `env-prop-syd-monitors`, `env-prop-hologram-table`, `env-prop-lamp-cluster`, `env-prop-equipment-rack`, `env-prop-storage-cabinet`, `env-prop-buffet-door`, `env-corridor-module-sc1`, `env-corridor-module-sc2`.
   - Also assert dormant mode: with all-pending manifest the gate passes (with note) against the current bad GLBs, and non-vacuously fails on missing GLB/manifest drift.
   - _Requirements: 6.2, 6.5_
 
-- [ ] 1.11 Implement `scripts/capture-env-fit-review.mjs` — Playwright in-scene review capture
+- [x] 1.11 Implement `scripts/capture-env-fit-review.mjs` — Playwright in-scene review capture
   - New script using existing `playwright`/`@playwright/test` dev deps: open `/` (landing Scene 01 — `data-testid="humanoid-hero"` / `id="humanoid-hero"` on `client/landing/scenes/HumanoidHeroScene.tsx`, NOT `/world`), ensure the humanoid-hero scene is active (`scene-controller-item-humanoid-hero` if needed), wait for LAB dock + model-ready state.
   - Drive the real DOM LAB pills (`button` accessible names beginning `LAB <mode.label>`, mode→node via `LAB_MODE_TO_NODE`) so captures reflect the real `SorlCameraRig`/actor path — no synthetic camera.
   - Shot list: one anchor shot per `LAB_WAYPOINTS` node (`overview`, `humanoid`, seven zone ids) plus atrium-aperture shots per accepted corridor run framed from the facing zone waypoint or `LAB_ATRIUM_TRANSIT` (`position [0,4.5,6.5]`, `target [0,1.0,0]`) covering portal flanks, staging sphere, and the humanoid anchor sightline.
   - Output `artifacts/env-fit-review/<UTC-date>/` with `zone-<nodeId>.png`, `anchor-<nodeId>.png`, `atrium-<runId>-<n>.png`, and committed `REVIEW.md` checklist (per-zone footprint/floor/ceiling/atrium-bleed; per-run envelope/staging/sightline; noir palette — normalization is rigid transform only).
   - _Requirements: 8.1_
 
-- [ ] 1.12 Wire `package.json` scripts + docs touch-ups
+- [x] 1.12 Wire `package.json` scripts + docs touch-ups
   - Add/adjust npm scripts for the new tooling (e.g., `verify:feex-sorl:env` unchanged entry point, `author:feex-sorl-env` covering normalize stage, `review:env-fit` for the capture script); update `scripts/authoring/` README or spec docs only if conventions require — no CHANGELOG yet (no user-visible change lands until promotion).
   - _Requirements: 5.1, 6.1_
 
-- [ ] 1.13 Phase 1 verification — commit 1
+- [x] 1.13 Phase 1 verification — commit 1
   - `node --test scripts/authoring/env-normalization-manifest.test.mjs` + `node --test scripts/authoring/layout_feex_sorl_corridors.test.mjs` green; `npx vitest run` on parity/LabEnvAssets tests green; `node scripts/verify-feex-sorl-env.mjs --self-test` green (known-bad fixture fails naming all 16); `npm run verify:feex-sorl` green with dormant note; `npm run typecheck`, `npm run build`, `npm run lint` clean; `git status` confirms no `public/models/feex-sorl/env/` or `lab-manifest.ts` registry changes.
   - This commit MUST stay green: bounds gate dormant, all existing GLBs untouched.
   - Commit: `feat(authoring): add env normalization manifest, keep-out contract, and dormant world-bounds gate`

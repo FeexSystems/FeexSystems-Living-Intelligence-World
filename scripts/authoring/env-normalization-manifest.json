@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "spec": ".claude/specs/feex-sorl-env-fit",
+  "coordinateSpace": {
+    "runtime": "glTF/R3F Y-up; floor y=0; zoneCenterToScene(center)=[center.x,-center.y]",
+    "blenderToGlb": "Blender (x,y,z) -> glTF (x,z,-y)"
+  },
+  "defaults": {
+    "tolerances": {
+      "fitEpsilonM": 0.10,
+      "centerToleranceM": 0.05,
+      "floorEpsilonM": 0.05,
+      "localBoundsToleranceM": 0.03,
+      "propLargestDimToleranceM": 0.02,
+      "maxEnvHeightM": 4.4,
+      "ceilingHeightM": 5.5,
+      "zoneInsetM": 0.25,
+      "zoneShellCoverageMin": 0.55,
+      "navClearanceM": 0.60,
+      "stagingRadiusM": 0.80,
+      "sightlineClearanceM": 0.50
+    },
+    "pivot": { "type": "floor-center" }
+  },
+  "protected": {
+    "labShell": { "min": [-15, 0, -15], "max": [15, 5.5, 15] },
+    "actorStaging": { "position": [0, 0, -6.8], "radiusM": 0.8 },
+    "sightlines": [
+      { "id": "humanoid-anchor", "camera": [0, 1.7, 3.2], "target": [0, 1.2, -6.8] },
+      { "id": "overview-anchor", "camera": [-13.5, 7.2, 10.5], "target": [0, 1.2, -0.5] }
+    ],
+    "walkableRectsRef": "client/lib/lab/lab-navigation.ts",
+    "inspectionPadRef": "client/lib/lab/lab-navigation.ts"
+  },
+  "zoneContractRef": "client/lib/lab/lab-zones.ts",
+  "corridorPolicy": {
+    "moduleAsset": "env-corridor-module-sc1",
+    "moduleLocalBounds": { "min": [-2.25, 0, -1.2], "max": [2.25, 3.2, 1.2] },
+    "edgeStandoffM": 0.6,
+    "centralGapM": 1.6,
+    "maxSegments": 40,
+    "envelopeKinds": ["zone-edge", "atrium-ring", "zone-return", "portal-flank"]
+  },
+  "assets": [
+    {
+      "id": "env-corridor-module-sc1",
+      "kind": "corridor-module",
+      "status": "pending",
+      "output": "env/corridors/sorl-corridor-module-sc1.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-4.56, -2.04, -4.09], "max": [4.56, 2.04, 0] } }
+    },
+    {
+      "id": "env-corridor-module-sc2",
+      "kind": "corridor-module",
+      "status": "pending",
+      "output": "env/corridors/sorl-corridor-module-sc2.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-2.01, -1.03, -14.74], "max": [1.98, 1.05, 1.0] } }
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-door-leaf.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-0.64, -0.92, -2.4], "max": [0.64, 0.92, 0] } }
+    },
+    {
+      "id": "env-prop-syd-monitors",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-syd-monitors.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-17.52, -0.03, -7.94], "max": [17.52, 0.03, 0] } }
+    },
+    {
+      "id": "env-prop-hologram-table",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-hologram-table.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-1.2, -0.34, -1.89], "max": [1.2, 0.34, 0] } }
+    },
+    {
+      "id": "env-prop-lamp-cluster",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-lamp-cluster.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-0.83, -1.03, -1.23], "max": [0.87, 0.95, -0.12] } }
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-equipment-rack.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-11.05, -0.86, -11.72], "max": [11.05, 0.86, 0] } }
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-storage-cabinet.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-8.5, -0.5, -15.89], "max": [8.5, 0.5, 0] } }
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "kind": "prop",
+      "status": "pending",
+      "output": "env/props/sorl-env-buffet-door.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-0.54, -2.26, -8.89], "max": [0.54, 2.26, 0] } }
+    },
+    {
+      "id": "env-shell-command-centre",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/command-centre/sorl-env-command-centre.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-5.53, -2.58, -14.33], "max": [5.53, 2.58, 0] } }
+    },
+    {
+      "id": "env-shell-ai-research",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/ai-research/sorl-env-ai-research.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-2.17, -0.4, -12.07], "max": [2.17, 0.4, 0] } }
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-6.41, -4.1, -18.85], "max": [6.41, 4.1, 0] } }
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-9.27, -3.32, -15.71], "max": [9.27, 3.39, 4.48] } }
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-11.98, -4.23, -29.94], "max": [10.12, 2.92, 0] } }
+    },
+    {
+      "id": "env-shell-bio-research",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/bio-research/sorl-env-bio-research.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-0.67, -0.57, -9.0], "max": [0.67, 0.57, 0] } }
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "kind": "zone-shell",
+      "status": "pending",
+      "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
+      "evidence": { "measuredLocalBounds": { "min": [-7.41, -1.92, -5.96], "max": [7.41, 1.92, 0] } }
+    }
+  ]
+}

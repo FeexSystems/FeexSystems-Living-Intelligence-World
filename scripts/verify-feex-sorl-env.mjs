@@ -26,9 +26,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { NodeIO, getBounds } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { MeshoptDecoder } from "meshoptimizer";
+import { runWorldBoundsGate, reportJson, DORMANT_NOTE } from "./authoring/lib/env-bounds.mjs";
 
 const ROOT = process.cwd();
 const MANIFEST_TS = "client/lib/lab/lab-manifest.ts";
@@ -48,6 +52,10 @@ const BUDGETS = {
   textureBytes: 32 * 1024 * 1024,
 };
 const REQUIRED_BLENDER_VERSION = "5.3.1";
+const NORM_MANIFEST_JSON = "scripts/authoring/env-normalization-manifest.json";
+const KNOWNBAD_JSON = "scripts/verify-feex-sorl-env.knownbad.json";
+const BOUNDS_REPORT = "assets/feex-sorl/env/env-bounds-report.json";
+const CANDIDATE_GLB_ROOT = "assets/feex-sorl/env/staging/glb";
 
 const failures = [];
 const notes = [];
@@ -145,30 +153,62 @@ function parseEnvAssets(src) {
   return out;
 }
 
+const NUM = "(-?[\\d.eE+-]+)";
+const OFFSET_RE = new RegExp(`offset\\s*:\\s*\\[\\s*${NUM}\\s*,\\s*${NUM}\\s*,\\s*${NUM}\\s*\\]`);
+const ROTY_RE = /rotY\s*:\s*(-?[\d.eE+-]+)/;
+
+function parseOffsetRot(entry) {
+  const off = entry.match(OFFSET_RE);
+  if (!off) return null;
+  const rot = entry.match(ROTY_RE);
+  return {
+    offset: [+off[1], +off[2], +off[3]],
+    rotY: rot ? +rot[1] : 0,
+  };
+}
+
+/** LAB_ENV_ZONE_PLACEMENTS entries carry offset:[x,y,z] + optional rotY.
+ *  Placement objects contain no nested braces — safe to match per-entry. */
 function parseEnvPlacements(src) {
   const block = extractArrayBlock(src, "LAB_ENV_ZONE_PLACEMENTS");
   if (block == null) return null;
   const out = [];
-  const re = /asset\s*:\s*"([^"]+)"[\s\S]*?zoneId\s*:\s*"([^"]+)"/g;
-  let m;
-  while ((m = re.exec(block))) out.push({ asset: m[1], zoneId: m[2] });
+  for (const m of block.matchAll(/\{[^{}]*\}/g)) {
+    const e = m[0];
+    const asset = fieldStr(e, "asset");
+    const zoneId = fieldStr(e, "zoneId");
+    const t = parseOffsetRot(e);
+    if (asset && zoneId && t) out.push({ asset, zoneId, ...t });
+  }
   return out;
 }
 
+/** LAB_ENV_CORRIDOR_RUNS entries nest {offset,rotY} segment objects inside
+ *  a segments array — bracket-match the array, then parse each segment. */
 function parseEnvRuns(src) {
   const block = extractArrayBlock(src, "LAB_ENV_CORRIDOR_RUNS");
   if (block == null) return null;
   const out = [];
-  const re = /asset\s*:\s*"([^"]+)"[\s\S]*?zoneId\s*:\s*"([^"]+)"[\s\S]*?segments\s*:\s*\[/g;
+  const runRe = /asset\s*:\s*"([^"]+)"[\s\S]*?zoneId\s*:\s*"([^"]+)"[\s\S]*?segments\s*:\s*\[/g;
   let m;
-  while ((m = re.exec(block))) {
-    // count segment objects in this run's segments array
-    const segStart = block.indexOf("segments", m.index);
-    const segBlock = block.slice(segStart);
-    const segEnd = segBlock.indexOf("],");
-    const segText = segBlock.slice(0, segEnd === -1 ? undefined : segEnd);
-    const segCount = (segText.match(/offset\s*:/g) || []).length;
-    out.push({ asset: m[1], zoneId: m[2], segments: segCount });
+  while ((m = runRe.exec(block))) {
+    const segStart = m.index + m[0].length - 1; // position of '['
+    let depth = 0;
+    let j = segStart;
+    for (; j < block.length; j += 1) {
+      if (block[j] === "[") depth += 1;
+      else if (block[j] === "]") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    const segText = block.slice(segStart, j + 1);
+    const segments = [];
+    for (const sm of segText.matchAll(/\{[^{}]*\}/g)) {
+      const t = parseOffsetRot(sm[0]);
+      if (t) segments.push(t);
+    }
+    out.push({ asset: m[1], zoneId: m[2], segments });
   }
   return out;
 }
@@ -252,6 +292,109 @@ function* walkGlb(dir) {
     const p = join(dir, e.name);
     if (e.isDirectory()) yield* walkGlb(p);
     else if (e.name.endsWith(".glb")) yield p;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// World-bounds gate (feex-sorl-env-fit task 1.9) — GLB local bounds via
+// @gltf-transform getBounds; world AABB = local × placement transform;
+// constraints via scripts/authoring/lib/{lab-keepouts,env-bounds}.mjs.
+// ---------------------------------------------------------------------------
+
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+
+/** Parse a GLB's JSON chunk (chunk 0) — cheap instancing check without decode. */
+function glbJsonChunk(absPath) {
+  const buf = readFileSync(absPath);
+  if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67) return null;
+  const jsonLen = buf.readUInt32LE(12);
+  if (buf.readUInt32LE(16) !== 0x4e4f534a) return null;
+  try {
+    return JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function declaresInstancing(json) {
+  const ext = json?.extensionsUsed ?? [];
+  const req = json?.extensionsRequired ?? [];
+  return ext.includes("EXT_mesh_gpu_instancing") || req.includes("EXT_mesh_gpu_instancing");
+}
+
+/**
+ * Build a boundsFor(assetId) provider over real GLBs. Resolution order:
+ * candidate mode tries staging GLBs first (assets/feex-sorl/env/staging/glb/
+ * <output>), then the registered public src. Returns {min,max} local bounds,
+ * or null when uncomputable (missing/instancing/parse failure — each recorded
+ * as a note/failure by the caller through `problems`).
+ */
+async function makeGlbBoundsProvider({ envAssets, normAssets, candidate }) {
+  const cache = new Map();
+  const problems = new Map();
+  const outById = new Map((normAssets ?? []).map((a) => [a.id, a.output]));
+  for (const [id, a] of envAssets) {
+    const candidates = [];
+    if (candidate) {
+      const out = outById.get(id);
+      if (out) candidates.push(join(ROOT, CANDIDATE_GLB_ROOT, out));
+    }
+    candidates.push(join(ROOT, "public", a.src.replace(/^\//, "")));
+    const abs = candidates.find((p) => existsSync(p));
+    if (!abs) {
+      problems.set(id, `GLB missing on disk (${candidates.map((p) => relative(ROOT, p)).join(" | ")})`);
+      continue;
+    }
+    const json = glbJsonChunk(abs);
+    if (json && declaresInstancing(json)) {
+      problems.set(id, `GLB declares EXT_mesh_gpu_instancing — bounds uncomputable (${relative(ROOT, abs)})`);
+      continue;
+    }
+    try {
+      const doc = await io.read(abs);
+      const scene = doc.getRoot().listScenes()[0];
+      if (!scene) throw new Error("GLB has no scenes");
+      const b = getBounds(scene);
+      cache.set(id, { min: [...b.min], max: [...b.max] });
+    } catch (e) {
+      problems.set(id, `GLB parse/bounds failed: ${e.message} (${relative(ROOT, abs)})`);
+    }
+  }
+  return {
+    boundsFor: (id) => cache.get(id) ?? null,
+    problems,
+    glbPathFor: (id) => {
+      const a = envAssets.get(id);
+      return a ? `public${a.src}` : null;
+    },
+  };
+}
+
+/**
+ * Run the world-bounds layer and fold results into the shared accumulators.
+ * `placements`/`runs`/`normManifest` may be overridden by --candidate data.
+ */
+function gateWorldBounds({ envAssets, placements, runs, normManifest, boundsFor, glbPathFor }) {
+  const res = runWorldBoundsGate({ normManifest, envAssets, placements, runs, boundsFor, glbPathFor });
+  for (const f of res.failures) fail(f);
+  for (const n of res.notes) note(n);
+  return res;
+}
+
+/** Load + validate the normalization manifest (committed or --candidate). */
+function loadNormManifest(path) {
+  const abs = join(ROOT, path);
+  if (!existsSync(abs)) {
+    fail(`${path} missing — world-bounds gate cannot run`);
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(abs, "utf8"));
+  } catch (e) {
+    fail(`${path} is not valid JSON: ${e.message}`);
+    return null;
   }
 }
 
@@ -406,13 +549,13 @@ function gateRegisteredAssets({ envAssets, placements, runs, sha, prov }) {
   // corridor runs: segments ≤40 total, module primitives × segments ≤30/zone
   let totalSegments = 0;
   for (const run of runs) {
-    totalSegments += run.segments;
+    totalSegments += run.segments.length;
     const a = envAssets.get(run.asset);
     if (!a) { fail(`corridor run references unregistered asset '${run.asset}'`); continue; }
     const rel = join("public", a.src.replace(/^\//, ""));
     if (existsSync(join(ROOT, rel))) {
       const st = parseGlbStats(join(ROOT, rel));
-      if (st.ok) addDraws(run.zoneId, run.segments * Math.max(1, st.primitives));
+      if (st.ok) addDraws(run.zoneId, run.segments.length * Math.max(1, st.primitives));
     }
   }
   if (totalSegments > 40) fail(`corridor segments total ${totalSegments} > 40 (Req 6.2)`);
@@ -547,21 +690,170 @@ function selfTest() {
     process.exit(1);
   }
   console.log(`self-test OK: non-vacuous fixture flagged ${failures.length} violation(s) as expected`);
+
+  // --- world-bounds layer self-tests (feex-sorl-env-fit tasks 1.9/1.10) ---
+  failures.length = 0;
+  notes.length = 0;
+
+  // (a) Dormant mode: committed manifest is all-pending -> the bounds layer
+  // must emit the dormant note and produce ZERO bounds failures against the
+  // current (known-bad) promoted GLBs — boundsFor is never consulted for
+  // pending entries, so a throwing provider proves the skip is real.
+  {
+    const norm = loadNormManifest(NORM_MANIFEST_JSON);
+    const throwingBounds = () => {
+      throw new Error("boundsFor must not be called for pending assets");
+    };
+    const res = runWorldBoundsGate({
+      normManifest: norm,
+      envAssets: reg.envAssets,
+      placements: reg.placements,
+      runs: reg.runs,
+      boundsFor: throwingBounds,
+    });
+    const dormant = res.notes.some((n) => n.includes(DORMANT_NOTE));
+    if (!dormant) {
+      console.error("SELF-TEST FAIL: dormant note missing with pending manifest");
+      process.exit(1);
+    }
+    if (res.failures.length) {
+      console.error("SELF-TEST FAIL (dormant path produced bounds failures):");
+      for (const f of res.failures) console.error(`  - ${f}`);
+      process.exit(1);
+    }
+    console.log("self-test OK: dormant bounds gate green (all manifest entries pending — bounds layer skipped)");
+  }
+
+  // (b) Manifest-drift non-vacuity: a registered asset with no manifest
+  // entry MUST fail even while everything else is pending.
+  {
+    const norm = loadNormManifest(NORM_MANIFEST_JSON);
+    const drifted = new Map(reg.envAssets);
+    drifted.set("env-ghost-unregistered", { src: "/models/feex-sorl/env/x.glb", kind: "prop" });
+    const res = runWorldBoundsGate({
+      normManifest: norm,
+      envAssets: drifted,
+      placements: reg.placements,
+      runs: reg.runs,
+      boundsFor: () => null,
+    });
+    if (!res.failures.some((f) => f.includes("env-ghost-unregistered"))) {
+      console.error("SELF-TEST FAIL: manifest-drift check did not flag unregistered asset");
+      process.exit(1);
+    }
+    console.log("self-test OK: manifest-drift flagged unregistered asset");
+  }
+
+  // (c) Known-bad fixture: the committed pre-fix records MUST fail the
+  // bounds layer and name all 16 violating assets (Req 6.5).
+  {
+    const kbPath = join(ROOT, KNOWNBAD_JSON);
+    if (!existsSync(kbPath)) {
+      console.error(`SELF-TEST FAIL: ${KNOWNBAD_JSON} missing`);
+      process.exit(1);
+    }
+    const kb = JSON.parse(readFileSync(kbPath, "utf8"));
+    const fixtureAssets = new Map(
+      (kb.assets ?? []).map((a) => [
+        a.id,
+        { src: `/models/feex-sorl/${a.output}`, kind: a.kind, zoneId: a.zoneId },
+      ]),
+    );
+    const res = runWorldBoundsGate({
+      normManifest: kb,
+      envAssets: fixtureAssets,
+      placements: kb.placements ?? [],
+      runs: kb.runs ?? [],
+      boundsFor: (id) => kb.localBounds?.[id] ?? null,
+    });
+    const EXPECTED_BAD = [
+      "env-shell-command-centre", "env-shell-ai-research",
+      "env-shell-engineering-workshop", "env-shell-humanoid-bay",
+      "env-shell-robotics-sim", "env-shell-bio-research",
+      "env-shell-observation-gallery", "env-prop-door-leaf",
+      "env-prop-syd-monitors", "env-prop-hologram-table",
+      "env-prop-lamp-cluster", "env-prop-equipment-rack",
+      "env-prop-storage-cabinet", "env-prop-buffet-door",
+      "env-corridor-module-sc1", "env-corridor-module-sc2",
+    ];
+    const unnamed = EXPECTED_BAD.filter(
+      (id) => !res.failures.some((f) => f.includes(`assetId=${id}`) || f.startsWith(`FAIL ${id} `)),
+    );
+    if (unnamed.length) {
+      console.error(`SELF-TEST FAIL: known-bad fixture did not flag: ${unnamed.join(", ")}`);
+      for (const f of res.failures.slice(0, 20)) console.error(`  - ${f}`);
+      process.exit(1);
+    }
+    console.log(
+      `self-test OK: known-bad fixture flagged all ${EXPECTED_BAD.length} assets ` +
+      `(${res.failures.length} violation(s))`,
+    );
+  }
 }
 
-function main() {
-  if (process.argv.includes("--self-test")) {
-    // reset module-level accumulators by re-running in-process is fine —
-    // selfTest is the only consumer.
-    selfTest();
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--self-test")) {
+    await selfTest();
     return;
   }
+  const candIdx = args.indexOf("--candidate");
+  const candidatePath = candIdx !== -1 ? args[candIdx + 1] : null;
+  if (candIdx !== -1 && !candidatePath) {
+    fail("--candidate requires a manifest path");
+  }
+
   gateExtractionMap();
   const src = readFileSync(join(ROOT, MANIFEST_TS), "utf8");
   const reg = gateRegistries(src);
   gateRegisteredAssets(reg);
   gateInvariants();
   gateStagingArtifacts();
+
+  // --- world-bounds gate (feex-sorl-env-fit) ------------------------------
+  const normManifest = loadNormManifest(candidatePath ?? NORM_MANIFEST_JSON);
+  if (normManifest) {
+    // --candidate manifests may embed placements/corridorRuns overrides so
+    // Phase 3 can verify candidate dispositions non-vacuously; they never
+    // write back to the committed manifest or registry.
+    const placements = normManifest.placements ?? reg.placements;
+    const runs = normManifest.corridorRuns ?? reg.runs;
+    const provider = await makeGlbBoundsProvider({
+      envAssets: reg.envAssets,
+      normAssets: normManifest.assets ?? [],
+      candidate: Boolean(candidatePath),
+    });
+    // GLB problems (missing/instancing/unparseable) fail only for
+    // non-pending dispositions — pending assets are re-exported/excluded
+    // in Phase 2 and their pre-fix GLBs are expected to be unmeasurable.
+    const pendingIds = new Set(
+      (normManifest.assets ?? []).filter((a) => a.status === "pending").map((a) => a.id),
+    );
+    for (const [id, p] of provider.problems) {
+      if (pendingIds.has(id)) {
+        note(`FAIL-deferred ${id}: ${p} (pending disposition — ${DORMANT_NOTE})`);
+      } else {
+        fail(`FAIL ${id} ${p} (constraint=bounds-uncomputable, assetId=${id})`);
+      }
+    }
+    const res = gateWorldBounds({
+      envAssets: reg.envAssets,
+      placements,
+      runs,
+      normManifest,
+      boundsFor: provider.boundsFor,
+      glbPathFor: provider.glbPathFor,
+    });
+    // Write tracked evidence report (committed manifest path only —
+    // candidate runs are staging evidence, not canonical).
+    if (!candidatePath) {
+      const reportPath = join(ROOT, BOUNDS_REPORT);
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, reportJson(res.report) + "\n");
+      note(`env-bounds-report.json written (${res.report.assets.length} assets checked, dormant=${res.report.dormant})`);
+    }
+  }
+
   for (const n of notes) console.log(`note: ${n}`);
   if (failures.length) {
     console.error(`verify:feex-sorl:env FAILED — ${failures.length} violation(s):`);

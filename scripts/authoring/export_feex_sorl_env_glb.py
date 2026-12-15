@@ -126,6 +126,10 @@ def main():
             "maxTriangles": asset.get("maxTriangles"),
             "maxBytes": asset.get("maxBytes"),
             "extractionReport": f"staging/{asset['donor']}/extraction-report.json",
+            # feex-sorl-env-fit: resolved transform record (policy/scale/
+            # translate/crop/localBoundsAfter/manifestHash) when the
+            # normalization stage ran; null on the legacy targetSize path.
+            "normalization": rec.get("normalization"),
         }
         mpath = glb_path + ".manifest.json"
         with open(mpath, "w", encoding="utf-8") as f:

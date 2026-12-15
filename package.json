@@ -91,6 +91,8 @@
     "author:feex-sorl:v2": "node scripts/authoring/convert-feex-sorl-v2-avatar.mjs && node scripts/authoring/bake-feex-sorl-v2-clips.mjs && node scripts/authoring/optimize_feex_assets.mjs --manifest assets/feex-sorl/character/v2/optimize-manifest.json",
     "author:feex-sorl-env": "node scripts/authoring/run-env-extraction.mjs",
     "author:feex-sorl-env:glb": "node scripts/authoring/run-env-glb-pipeline.mjs",
+    "author:feex-sorl-env:corridors": "node scripts/authoring/layout_feex_sorl_corridors.mjs",
+    "review:env-fit": "node scripts/capture-env-fit-review.mjs",
     "verify:feex-sorl:v2": "node scripts/verify-feex-sorl-v2-assets.mjs && node scripts/verify-feex-humanoid-clips.mjs assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb --clip-manifest assets/feex-sorl/character/v2/clip-manifest.json",
     "smoke:e2b": "node scripts/e2b-smoke.mjs",
     "verify:feex-sorl:env": "node scripts/verify-feex-sorl-env.mjs"

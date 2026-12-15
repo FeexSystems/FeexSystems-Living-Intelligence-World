@@ -68,6 +68,7 @@ for (const glb of walkGlb(join(GLB_OUT, "env"))) {
     path: glb,
     output: join(OPT_OUT, rel),
     compress: "meshopt",
+    instance: false, // env GLBs must never emit EXT_mesh_gpu_instancing
   });
 }
 if (!manifest.inputs.length) {

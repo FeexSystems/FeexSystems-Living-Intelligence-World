@@ -18,12 +18,14 @@
 # the named selector in the report — never a silent partial extract.
 
 import bpy
+import bmesh
 import fnmatch
 import hashlib
 import json
 import os
 import sys
-from mathutils import Vector
+import numpy as np
+from mathutils import Vector, Matrix
 
 DONOR_FILES = {
     "space-corridor": "space-corridor.blend",
@@ -45,9 +47,9 @@ PALETTE = {
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    out = {"map": None, "donor": None, "out": None}
+    out = {"map": None, "donor": None, "out": None, "norm": None, "contract": None}
     for i, a in enumerate(argv):
-        if a in ("--map", "--donor", "--out") and i + 1 < len(argv):
+        if a in ("--map", "--donor", "--out", "--norm", "--contract") and i + 1 < len(argv):
             out[a[2:]] = argv[i + 1]
     return out
 
@@ -255,6 +257,266 @@ def normalize_and_scale(copies, target_size):
     return scale_applied
 
 
+# ---------------------------------------------------------------------------
+# env-fit normalization stage (spec .claude/specs/feex-sorl-env-fit, task 1.5)
+#
+# When the normalization manifest entry for an asset carries a `fit` policy,
+# extraction takes the deterministic normalize path instead of the legacy
+# targetSize path:
+#   bake world transforms -> recenter to floor-center local frame ->
+#   optional cropLocal bisect (pre-decimation) -> policy fit scale ->
+#   resolved transform record in extraction-report.json (+ GLB sidecar via
+#   export_feex_sorl_env_glb.py).
+#
+# Frames: staged Blender space is Z-up; glTF export maps (x,y,z)->(x,z,-y),
+# so Blender XY is the footprint plane and Z is height. cropLocal is
+# expressed in the post-recenter asset-local frame (floor-center origin,
+# meters, Blender axes). Entries without `fit` (all-pending manifests)
+# keep the legacy path so tooling commits stay byte-identical.
+# ---------------------------------------------------------------------------
+
+def load_normalization_manifest(path):
+    """Returns (entries_by_id, manifest_hash, doc)."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    doc = json.loads(raw.decode("utf-8"))
+    entries = {a["id"]: a for a in doc.get("assets", [])}
+    return entries, "sha256:" + hashlib.sha256(raw).hexdigest(), doc
+
+
+def load_zone_contract(path):
+    """Zone footprints generated from scripts/authoring/lib/lab-keepouts.mjs
+    by run-env-extraction.mjs — single source, no TS duplication in Python."""
+    with open(path, "r", encoding="utf-8") as f:
+        doc = json.load(f)
+    return {z["id"]: z for z in doc.get("zones", [])}
+
+
+def ensure_unique_mesh(ob):
+    """duplicate_objects() shares mesh data; normalization mutates meshes,
+    so every copy needs private data before bake/crop/scale writes."""
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+
+
+def _co_array(me):
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    return co.reshape(-1, 3)
+
+
+def _write_co(me, co):
+    me.vertices.foreach_set("co", np.ascontiguousarray(co.reshape(-1)))
+    me.update()
+
+
+def bake_world_into_mesh(ob):
+    """Bake matrix_world into mesh verts; reset object transform to identity
+    so every staged object shares one coordinate frame for crop/bounds."""
+    mw = ob.matrix_world
+    me = ob.data
+    if len(me.vertices):
+        co = _co_array(me)
+        r = np.array(mw.to_3x3(), dtype=np.float64)
+        co = co @ r.T + np.array(mw.translation, dtype=np.float64)
+        _write_co(me, co)
+    ob.matrix_world = Matrix.Identity(4)
+
+
+def translate_verts(copies, offset):
+    off = np.array(offset, dtype=np.float64)
+    for ob in copies:
+        me = ob.data
+        if len(me.vertices):
+            _write_co(me, _co_array(me) + off)
+
+
+def transform_verts(copies, offset, scale):
+    """v' = scale * v + offset (component-wise), applied to mesh verts."""
+    off = np.array(offset, dtype=np.float64)
+    scl = np.array(scale, dtype=np.float64)
+    for ob in copies:
+        me = ob.data
+        if len(me.vertices):
+            _write_co(me, _co_array(me) * scl + off)
+
+
+def union_mesh_bounds(copies):
+    """Base-mesh union bounds (Blender coords). Returns (Vector min, Vector max)
+    or (None, None) when every mesh is empty."""
+    mins = np.array([1e18] * 3)
+    maxs = np.array([-1e18] * 3)
+    found = False
+    for ob in copies:
+        me = ob.data
+        if not len(me.vertices):
+            continue
+        co = _co_array(me)
+        mins = np.minimum(mins, co.min(axis=0))
+        maxs = np.maximum(maxs, co.max(axis=0))
+        found = True
+    if not found:
+        return None, None
+    return Vector(mins), Vector(maxs)
+
+
+def evaluated_union_bounds(copies):
+    """Evaluated-mesh (post-modifier) union bounds — what the GLB sees."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    mins = np.array([1e18] * 3)
+    maxs = np.array([-1e18] * 3)
+    found = False
+    for ob in copies:
+        ev = ob.evaluated_get(deps)
+        me = ev.to_mesh()
+        n = len(me.vertices)
+        if n:
+            co = _co_array(me)
+            mins = np.minimum(mins, co.min(axis=0))
+            maxs = np.maximum(maxs, co.max(axis=0))
+            found = True
+        ev.to_mesh_clear()
+    if not found:
+        return None, None
+    return Vector(mins), Vector(maxs)
+
+
+def crop_mesh_to_aabb(ob, cmin, cmax):
+    """Bisect mesh to AABB (6 planes, keep-inside) via bmesh. Cut faces are
+    not capped — acceptable for corridor module end bays (design §cropLocal)."""
+    me = ob.data
+    if not len(me.vertices):
+        return
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    EPS = 1e-5
+    for axis in range(3):
+        for bound, is_min in ((cmin[axis], True), (cmax[axis], False)):
+            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+            if not geom:
+                break
+            plane_co = [0.0, 0.0, 0.0]
+            plane_no = [0.0, 0.0, 0.0]
+            plane_co[axis] = float(bound)
+            plane_no[axis] = 1.0
+            # plane_no=+axis: negative side is coord<bound -> clear_inner for
+            # min bounds; positive side is coord>bound -> clear_outer for max.
+            bmesh.ops.bisect_plane(
+                bm, geom=geom, dist=EPS,
+                plane_co=plane_co, plane_no=plane_no,
+                clear_inner=is_min, clear_outer=not is_min,
+            )
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
+def apply_crop_local(copies, crop_local):
+    """Returns (kept_copies, crop_record)."""
+    removed = []
+    kept = []
+    for ob in copies:
+        crop_mesh_to_aabb(ob, crop_local["min"], crop_local["max"])
+        if len(ob.data.vertices) == 0:
+            removed.append(ob.name)
+            bpy.data.objects.remove(ob, do_unlink=True)
+        else:
+            kept.append(ob)
+    record = {
+        "min": crop_local["min"],
+        "max": crop_local["max"],
+        "removedObjects": removed,
+        "note": "bmesh bisect_plane; cut faces uncapped",
+    }
+    return kept, record
+
+
+def compute_fit_scale(fit, entry, zones, corridor_policy, dims):
+    """dims = Vector(dx,dy,dz) in Blender axes (x,y footprint; z up).
+    Returns (scale Vector, info dict). Height cap folds into the uniform
+    scale as an extra min() term — uniform scale is never broken."""
+    policy = fit.get("policy")
+    max_y = fit.get("maxY", 4.4)
+    info = {"policy": policy}
+    if policy == "inscribe-uniform-xz":
+        zone_id = (entry.get("worldRegion") or {}).get("zoneId") or entry.get("zoneId")
+        zone = zones.get(zone_id)
+        if not zone:
+            raise ValueError(f"inscribe-uniform-xz: unknown zoneId '{zone_id}'")
+        inset = fit.get("zoneInsetM", 0.25)
+        tw = zone["size"][0] - 2 * inset
+        td = zone["size"][1] - 2 * inset
+        s = min(tw / dims.x, td / dims.y, max_y / dims.z)
+        scale = Vector((s, s, s))
+        info["coverage"] = (dims.x * s) * (dims.y * s) / (tw * td)
+        info["anisotropy"] = 1.0
+        info["targetFootprint"] = [round(tw, 4), round(td, 4)]
+    elif policy == "target-largest-dim":
+        s = min(fit["largestDimM"] / max(dims.x, dims.y, dims.z), max_y / dims.z)
+        scale = Vector((s, s, s))
+        info["coverage"] = None
+        info["anisotropy"] = 1.0
+    elif policy == "corridor-module-fit":
+        mlb = corridor_policy.get("moduleLocalBounds")
+        if not mlb:
+            raise ValueError("corridor-module-fit: corridorPolicy.moduleLocalBounds missing")
+        # GLB (x,y,z) -> Blender dims: x->x, y(height)->z, z(width)->-y.
+        tgt = Vector((
+            mlb["max"][0] - mlb["min"][0],
+            mlb["max"][2] - mlb["min"][2],
+            mlb["max"][1] - mlb["min"][1],
+        ))
+        scale = Vector((tgt.x / dims.x, tgt.y / dims.y, tgt.z / dims.z))
+        comps = [scale.x, scale.y, scale.z]
+        info["anisotropy"] = max(comps) / min(comps)
+        info["coverage"] = None
+    else:
+        raise ValueError(f"unknown fit policy '{policy}'")
+    return scale, info
+
+
+def finalize_fit_normalization(copies, fit, entry, zones, corridor_policy,
+                              manifest_hash, crop_record):
+    """Compute policy scale from evaluated bounds, apply floor-center pivot
+    transform to mesh verts, and return the resolved transform record."""
+    pivot_type = ((entry.get("pivot") or {}).get("type")) or "floor-center"
+    if pivot_type != "floor-center":
+        raise ValueError(f"pivot type '{pivot_type}' not implemented (floor-center only)")
+    bmin, bmax = evaluated_union_bounds(copies)
+    if bmin is None:
+        raise ValueError("no evaluated geometry for normalization bounds")
+    pivot = Vector(((bmin.x + bmax.x) / 2, (bmin.y + bmax.y) / 2, bmin.z))
+    dims = bmax - bmin
+    scale, info = compute_fit_scale(fit, entry, zones, corridor_policy, dims)
+    # v' = scale * (v - pivot): offset = -scale * pivot (component-wise)
+    offset = Vector((-pivot.x * scale.x, -pivot.y * scale.y, -pivot.z * scale.z))
+    transform_verts(copies, offset, scale)
+    bpy.context.view_layer.update()
+    nmin, nmax = evaluated_union_bounds(copies)
+    if nmin is None:
+        raise ValueError("geometry lost during normalization transform")
+    # Blender (x,y,z) -> glTF (x, z, -y) for the recorded local bounds.
+    norm = {
+        "policy": info["policy"],
+        "scale": [scale.x, scale.y, scale.z],
+        "translate": [offset.x, offset.y, offset.z],
+        "crop": crop_record,
+        "localBoundsAfter": {
+            "min": [nmin.x, nmin.z, -nmax.y],
+            "max": [nmax.x, nmax.z, -nmin.y],
+        },
+        "manifestHash": manifest_hash,
+    }
+    if info.get("coverage") is not None:
+        norm["coverage"] = round(info["coverage"], 4)
+    if info.get("anisotropy") is not None:
+        norm["anisotropy"] = round(info["anisotropy"], 4)
+    if info.get("targetFootprint"):
+        norm["targetFootprintM"] = info["targetFootprint"]
+    return norm
+
+
 def assign_palette(copies, palette):
     for ob in copies:
         me = ob.data
@@ -274,7 +536,7 @@ def assign_palette(copies, palette):
             poly.material_index = old_to_new.get(poly.material_index, 0)
 
 
-def process_asset(asset, donor_key, donor_sha, geomap, out_dir):
+def process_asset(asset, donor_key, donor_sha, geomap, out_dir, norm_ctx=None):
     asset_id = asset["id"]
     rec = {
         "assetId": asset_id,
@@ -292,6 +554,14 @@ def process_asset(asset, donor_key, donor_sha, geomap, out_dir):
         "status": "ok",
         "errors": [],
     }
+
+    # Manifest tombstone: excluded assets are not extracted at all.
+    norm_ctx = norm_ctx or {}
+    norm_entry = (norm_ctx.get("entries") or {}).get(asset_id)
+    if norm_entry and norm_entry.get("status") == "exclude":
+        rec["status"] = "excluded"
+        rec["errors"].append("normalization manifest status=exclude")
+        return rec, None
 
     objs, dropped, errors = resolve_selectors(asset, donor_key, geomap)
     rec["excluded"].extend(dropped)
@@ -314,6 +584,40 @@ def process_asset(asset, donor_key, donor_sha, geomap, out_dir):
             ob.scale = ob.scale * su.scale_length
         bpy.context.view_layer.update()
         rec.setdefault("notes", []).append(f"unit scale_length {su.scale_length} applied")
+
+    # --- env-fit normalization prelude (before decimation) ---
+    # Entries carrying a `fit` policy take the deterministic normalize path:
+    # bake world transforms, recenter to a floor-center local frame, then
+    # optional cropLocal bisect. Entries without `fit` (all-pending
+    # manifests) keep the legacy targetSize path unchanged.
+    norm_ctx = norm_ctx or {}
+    norm_entries = norm_ctx.get("entries") or {}
+    norm_entry = norm_entries.get(asset_id)
+    fit = (norm_entry or {}).get("fit")
+    crop_record = None
+    if fit:
+        for ob in copies:
+            ensure_unique_mesh(ob)
+        for ob in copies:
+            bake_world_into_mesh(ob)
+        bpy.context.view_layer.update()
+        pre_min, pre_max = evaluated_union_bounds(copies)
+        if pre_min is None:
+            rec["status"] = "failed"
+            rec["errors"].append("normalization: no evaluated geometry after duplication")
+            return rec, None
+        pivot0 = Vector(((pre_min.x + pre_max.x) / 2,
+                         (pre_min.y + pre_max.y) / 2, pre_min.z))
+        translate_verts(copies, -pivot0)
+        bpy.context.view_layer.update()
+        crop_local = fit.get("cropLocal")
+        if crop_local:
+            copies, crop_record = apply_crop_local(copies, crop_local)
+            if not copies:
+                rec["status"] = "failed"
+                rec["errors"].append("normalization: cropLocal removed all geometry")
+                return rec, None
+            bpy.context.view_layer.update()
 
     # Decimation loop: uniform collapse ratio, iterate until BOTH the
     # vertex budget (<=95%) and the triangle budget (<=95%) are met.
@@ -378,7 +682,22 @@ def process_asset(asset, donor_key, donor_sha, geomap, out_dir):
         return rec, None
     copies = kept_copies
 
-    scale_factor = normalize_and_scale(copies, asset.get("targetSize"))
+    if fit:
+        try:
+            rec["normalization"] = finalize_fit_normalization(
+                copies, fit, norm_entry,
+                norm_ctx.get("zones") or {},
+                norm_ctx.get("corridorPolicy") or {},
+                norm_ctx.get("manifestHash"),
+                crop_record,
+            )
+        except Exception as e:
+            rec["status"] = "failed"
+            rec["errors"].append(f"normalization failed: {e}")
+            return rec, None
+        scale_factor = None
+    else:
+        scale_factor = normalize_and_scale(copies, asset.get("targetSize"))
     if asset.get("materialPolicy") == "baked-palette":
         palette = build_palette_materials()
         assign_palette(copies, palette)
@@ -402,7 +721,8 @@ def process_asset(asset, donor_key, donor_sha, geomap, out_dir):
     total_tris = sum(m["tris"] for m in rec["meshes"])
     rec["objectsExported"] = len(copies)
     rec["stagedBlend"] = staged_path
-    rec["scaleFactor"] = round(scale_factor, 4)
+    if scale_factor is not None:
+        rec["scaleFactor"] = round(scale_factor, 4)
     rec["decimateRatioApplied"] = round(ratio, 4)
     rec["vertexTotal"] = final_total if final_total is not None else sum(m["verts"] for m in rec["meshes"])
     rec["triangleTotal"] = final_tris if final_tris is not None else total_tris
@@ -430,6 +750,20 @@ def main():
         geomap = json.load(f)
     os.makedirs(args["out"], exist_ok=True)
 
+    # env-fit normalization manifest (optional — absent => legacy path only)
+    norm_ctx = {"entries": {}, "zones": {}, "corridorPolicy": {}, "manifestHash": None}
+    if args.get("norm"):
+        entries, manifest_hash, norm_doc = load_normalization_manifest(args["norm"])
+        norm_ctx["entries"] = entries
+        norm_ctx["manifestHash"] = manifest_hash
+        norm_ctx["corridorPolicy"] = norm_doc.get("corridorPolicy") or {}
+        print(f"[extract] normalization manifest {args['norm']} "
+              f"({len(entries)} assets, {manifest_hash[:19]}…)")
+    if args.get("contract"):
+        norm_ctx["zones"] = load_zone_contract(args["contract"])
+        print(f"[extract] zone contract {args['contract']} "
+              f"({len(norm_ctx['zones'])} zones)")
+
     donor_path = bpy.data.filepath
     donor_sha = sha256_file(donor_path)
     report = {
@@ -448,7 +782,7 @@ def main():
         # the pristine donor before every asset — sources are never mutated.
         if idx > 0:
             bpy.ops.wm.open_mainfile(filepath=donor_path)
-        rec, _ = process_asset(asset, donor_key, donor_sha, geomap, args["out"])
+        rec, _ = process_asset(asset, donor_key, donor_sha, geomap, args["out"], norm_ctx)
         report["assets"].append(rec)
         print(f"[extract] {rec['assetId']}: {rec['status']} "
               f"objs={rec['objectsExported']} verts={rec.get('vertexTotal')} "
