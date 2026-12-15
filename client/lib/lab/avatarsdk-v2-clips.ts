@@ -12,10 +12,11 @@
  * reviewed clip equivalent are filled. Unfilled states resolve to "idle"
  * through getActiveSorlAnimationClips() — never a silent placeholder.
  * Aliases picked at the 2026-12-14 owner visual review: Greet/Acknowledge
- * → `acknowledging`, Point → `pointing`. All other candidates (Think, Run,
- * turns, Listen, Explain, Unavailable, Type, PickUp, Place, Reach,
- * ObserveScreen, HeadShake, Nod) stay unfilled → idle until a future
- * review promotes them.
+ * → `acknowledging`, Point → `pointing`. Additional agent-recommended
+ * fills approved by owner delegation 2026-12-15 (turns, pick-up/place,
+ * think/explain/observe ambient loops, head-shake, nod). States with no
+ * honest clip (Run, Type, Unavailable, Reach, Listen/Aware) still resolve
+ * to "idle".
  *
  * `getActiveSorlAnimationClips()` is the ONLY surface runtime code should
  * call: it resolves the clip vocabulary from the active
@@ -88,9 +89,22 @@ export const SORL_V2_ANIMATION_CLIPS: Partial<Record<SorlAnimation, SorlV2ClipId
   Greet: "acknowledging",
   Acknowledge: "acknowledging",
   Point: "pointing",
-  // Still unfilled → idle fallback pending future review:
-  //   Think, Run, TurnLeft/Right, Listen, Explain, Unavailable, Type,
-  //   PickUp, Place, Reach, ObserveScreen, HeadShake, Nod
+  // Agent-recommended picks, 2026-12-15 (owner delegated: "recommend"):
+  // exact/near-exact takes first, ambient loops for base states, honest
+  // idle kept where no clip loops acceptably.
+  TurnLeft: "left_turn_90", // UAL turn-in-place take
+  TurnRight: "right_turn_90", // UAL turn-in-place take
+  PickUp: "picking_up_object", // one-shot grab take
+  Place: "picking_up_object", // ALIAS: same take covers set-down
+  Think: "searching_files_high", // 9.7s ambient search, loops acceptably
+  Explain: "helping_out", // 7.5s explanatory gesture
+  ObserveScreen: "look_around", // 12.6s ambient survey — longest loop
+  HeadShake: "cocky_head_turn", // only head-motion take available
+  Nod: "acknowledging", // ALIAS: consistent with v1 Nod→Acknowledge chain
+  // Still unfilled → idle fallback (no honest clip):
+  //   Run (no run take in source set), Type (no typing take),
+  //   Unavailable (no dismissive take), Reach (base state — no clip
+  //   loops acceptably), Listen/Aware (attentive stillness).
 };
 
 /** Clip map keyed by LAB_CHARACTER_ASSETS id. */

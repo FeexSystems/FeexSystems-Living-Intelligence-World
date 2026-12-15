@@ -83,9 +83,19 @@ describe("SORL_V2_ANIMATION_CLIPS", () => {
     expect(SORL_V2_ANIMATION_CLIPS.Greet).toBe("acknowledging");
     expect(SORL_V2_ANIMATION_CLIPS.Acknowledge).toBe("acknowledging");
     expect(SORL_V2_ANIMATION_CLIPS.Point).toBe("pointing");
-    // Unreviewed states must stay unfilled → idle fallback.
-    for (const s of ["Think", "Run", "TurnLeft", "TurnRight", "Listen", "Explain", "Unavailable", "Type", "PickUp", "Place", "Reach", "ObserveScreen", "HeadShake", "Nod"] as SorlAnimation[]) {
-      expect(SORL_V2_ANIMATION_CLIPS[s], `${s} should stay unfilled pending review`).toBeUndefined();
+    // Agent-recommended fills, 2026-12-15 (owner delegated pick).
+    expect(SORL_V2_ANIMATION_CLIPS.TurnLeft).toBe("left_turn_90");
+    expect(SORL_V2_ANIMATION_CLIPS.TurnRight).toBe("right_turn_90");
+    expect(SORL_V2_ANIMATION_CLIPS.PickUp).toBe("picking_up_object");
+    expect(SORL_V2_ANIMATION_CLIPS.Place).toBe("picking_up_object");
+    expect(SORL_V2_ANIMATION_CLIPS.Think).toBe("searching_files_high");
+    expect(SORL_V2_ANIMATION_CLIPS.Explain).toBe("helping_out");
+    expect(SORL_V2_ANIMATION_CLIPS.ObserveScreen).toBe("look_around");
+    expect(SORL_V2_ANIMATION_CLIPS.HeadShake).toBe("cocky_head_turn");
+    expect(SORL_V2_ANIMATION_CLIPS.Nod).toBe("acknowledging");
+    // States with no honest clip stay unfilled → idle fallback.
+    for (const s of ["Run", "Listen", "Unavailable", "Type", "Reach"] as SorlAnimation[]) {
+      expect(SORL_V2_ANIMATION_CLIPS[s], `${s} should stay unfilled — no honest clip`).toBeUndefined();
     }
   });
 
@@ -106,8 +116,12 @@ describe("getActiveSorlAnimationClips", () => {
     expect(clips.Walk).toBe("walking");
     expect(clips.Greet).toBe("acknowledging");
     // Unfilled v2 states resolve to the v2 idle clip, never a v1 name.
-    expect(clips.PickUp).toBe("idle");
-    expect(clips.TurnLeft).toBe("idle");
+    expect(clips.Run).toBe("idle");
+    expect(clips.Type).toBe("idle");
+    // Filled states resolve to their v2 clip ids.
+    expect(clips.PickUp).toBe("picking_up_object");
+    expect(clips.TurnLeft).toBe("left_turn_90");
+    expect(clips.Nod).toBe("acknowledging");
   });
 
   it("every state resolves to a real clip id under either map", () => {
