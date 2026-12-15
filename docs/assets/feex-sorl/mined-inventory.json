@@ -1,6 +1,6 @@
 {
   "schema": "feex-sorl.mined-inventory/1",
-  "generatedAt": "2026-12-15T02:18:52.120Z",
+  "generatedAt": "2026-12-15T14:00:01.276Z",
   "source": "scripts/mine-feex-sorl-assets.mjs",
   "summary": {
     "glbCount": 14,
@@ -15,8 +15,8 @@
     "digestDeclaredKeys": 14,
     "unresolvedDeclarations": 0,
     "orphanDigests": [],
-    "unregisteredGlbCount": 0,
-    "unregisteredGlbMegabytes": 0,
+    "unregisteredGlbCount": 16,
+    "unregisteredGlbMegabytes": 2.15,
     "evidenceEntries": 2,
     "evidenceResolvableToBytes": 1,
     "placementCount": 15,
@@ -1475,7 +1475,72 @@
       "index": 0
     }
   ],
-  "unregisteredGlbs": [],
+  "unregisteredGlbs": [
+    {
+      "path": "models/feex-sorl/env/ai-research/sorl-env-ai-research.glb",
+      "bytes": 47768
+    },
+    {
+      "path": "models/feex-sorl/env/bio-research/sorl-env-bio-research.glb",
+      "bytes": 417824
+    },
+    {
+      "path": "models/feex-sorl/env/command-centre/sorl-env-command-centre.glb",
+      "bytes": 66680
+    },
+    {
+      "path": "models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb",
+      "bytes": 51196
+    },
+    {
+      "path": "models/feex-sorl/env/corridors/sorl-corridor-module-sc2.glb",
+      "bytes": 37252
+    },
+    {
+      "path": "models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "bytes": 87320
+    },
+    {
+      "path": "models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "bytes": 443216
+    },
+    {
+      "path": "models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb",
+      "bytes": 50620
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-buffet-door.glb",
+      "bytes": 79292
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-door-leaf.glb",
+      "bytes": 77452
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-equipment-rack.glb",
+      "bytes": 42240
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-hologram-table.glb",
+      "bytes": 18924
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-lamp-cluster.glb",
+      "bytes": 70640
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-storage-cabinet.glb",
+      "bytes": 166296
+    },
+    {
+      "path": "models/feex-sorl/env/props/sorl-env-syd-monitors.glb",
+      "bytes": 45392
+    },
+    {
+      "path": "models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb",
+      "bytes": 556736
+    }
+  ],
   "zoneBindings": {
     "command-centre": "sorl-cmd-console",
     "humanoid-bay": "sorl-humanoid-platform",

@@ -90,20 +90,20 @@ _Commit 2. Requirements: 3.1–3.5, 1.2 (enforcement), 2.1–2.5, 6.2. Files: `s
 
 _Commit 3. Requirements: 4.1–4.3, 3.4, 6.1–6.3. Files: `scripts/authoring/export_feex_sorl_env_glb.py`, `scripts/authoring/optimize_feex_assets.mjs` (meshopt flag), `public/models/feex-sorl/env/` (generated GLBs — staged here but manifest-unregistered), `assets/feex-sorl/env/staging/*.manifest.json` sidecars._
 
-- [ ] 3.1 Implement `scripts/authoring/export_feex_sorl_env_glb.py`
+- [x] 3.1 Implement `scripts/authoring/export_feex_sorl_env_glb.py`
   - Read staged `.blend`s from Phase 2; merge per-zone meshes into one GLB per `zone-shell` asset (nodes named `zone/<part>` for inspector provenance); export each `prop` and the single `corridor-module` GLB separately; write `<asset>.manifest.json` sidecars carrying donor, licenseId, vertex/tri counts, material slots, and `extraction-report.json` linkage (provenance pattern from `export_feex_sorl_glb.py`).
   - _Requirements: 4.1, 3.5_
 
-- [ ] 3.2 Extend `optimize_feex_assets.mjs` with `--compress meshopt`
+- [x] 3.2 Extend `optimize_feex_assets.mjs` with `--compress meshopt`
   - Add a meshopt compression option per manifest entry (zone-loader path decodes meshopt via `MeshoptDecoder`); v1 draco path unchanged; env entries pass `--compress meshopt --texture-compress webp`.
   - _Requirements: 4.2_
 
-- [ ] 3.3 Run export → optimize → validate loop locally
+- [x] 3.3 Run export → optimize → validate loop locally
   - Execute export script, run `optimize_feex_assets.mjs` meshopt+webp pass, then `validate_feex_sorl_glbs.mjs` on every emitted GLB under `public/models/feex-sorl/env/` (parseability, mesh/material bounds, texture budget: ≤2048 px, KTX2/WebP only, GPU ≤32 MB).
   - Record per-asset byte/triangle totals against design budgets (zone-shell ≤2 MB/120k tris; corridor ≤350 KB/8k tris; prop ≤600 KB/20k tris; total env ≤10 MB) in a local `env-budget-report.json`; over-budget assets are NOT copied to `public/` — they stay in staging with the failure recorded (Req 6.1–6.2).
   - _Requirements: 4.1–4.3, 6.1–6.3_
 
-- [ ] 3.4 Phase verification — commit 3
+- [x] 3.4 Phase verification — commit 3
   - `node scripts/authoring/optimize_feex_assets.mjs` meshopt path unit-testable/covered by existing gltf-transform conventions; `validate_feex_sorl_glbs.mjs` green on all env GLBs; `npm run typecheck`, `npm run lint` clean; no manifest edits yet.
   - Commit: `feat(authoring): export and optimize feex-sorl env GLBs (meshopt)`
 
@@ -113,30 +113,30 @@ _Commit 3. Requirements: 4.1–4.3, 3.4, 6.1–6.3. Files: `scripts/authoring/ex
 
 _Commit 4. Requirements: 5.1–5.4, 2.1 (corridor placement data), 6.4, 8.1–8.4. Files: `scripts/authoring/layout_feex_sorl_corridors.mjs` (+ test), `client/lib/lab/lab-manifest.ts` (types + EMPTY v2 exports only — no asset registration), `client/components/sovereign/lab/LabEnvAssets.tsx` (+ colocated test), `zone-asset-loader` map extension if needed._
 
-- [ ] 4.1 Implement `scripts/authoring/layout_feex_sorl_corridors.mjs`
+- [x] 4.1 Implement `scripts/authoring/layout_feex_sorl_corridors.mjs`
   - Deterministic helper emitting `LAB_ENV_CORRIDOR_RUNS`-shaped JSON: ~4–5 m corridor-module segments along each zone's atrium-facing edge + airlock/door portal placements, plus a short atrium-ring run linking adjacent portals; all offsets in absolute scene coordinates via `zoneCenterToScene`/`zoneSizeToScene` conventions; ≤40 total instances enforced.
   - Colocated test: output satisfies `LabEnvCorridorRun` shape, all `zoneId`s canonical, segment count ≤ budget, offsets within the 30×30 m shell bounds; golden-file or snapshot the generated runs for review.
   - Output is reviewable data written to a generated artifact (e.g., `assets/feex-sorl/env/staging/corridor-runs.json`) — manifest registration deferred to Phase 6 promotion.
   - _Requirements: 2.1, 5.1, 8.1_
 
-- [ ] 4.2 `lab-manifest.ts` v2 sections (types + empty registries)
+- [x] 4.2 `lab-manifest.ts` v2 sections (types + empty registries)
   - Add `LabEnvAssetFile`, `LabEnvPlacement`, `LabEnvCorridorRun` interfaces and `LAB_ENV_ASSETS`/`LAB_ENV_ZONE_PLACEMENTS`/`LAB_ENV_CORRIDOR_RUNS` exports exactly per design §Registry — all EMPTY at this commit (population is post-review promotion); extend `LabAssetProvenance` usage notes only if needed (no v1 entry modified).
   - _Requirements: 5.1, 8.3_
 
-- [ ] 4.3 Implement `client/components/sovereign/lab/LabEnvAssets.tsx`
+- [x] 4.3 Implement `client/components/sovereign/lab/LabEnvAssets.tsx`
   - Renders `LAB_ENV_ZONE_PLACEMENTS` zone-shell GLBs (one instance per zone, anchored at zone centre via `zoneCenterToScene`) and `LAB_ENV_CORRIDOR_RUNS[].segments` corridor instances (instanced/shared geometry), through the same GLTFLoader + MeshoptDecoder path and `LabPropErrorBoundary`/`LabPropUnavailable` labeled-fallback convention as `LabZoneProps.tsx`; zone-streaming via `LAB_ZONE_LOADER=1` `zone-asset-loader` extended to env asset URLs.
   - Missing/404/corrupt GLB → labeled procedural fallback, no crash, no unrelated-geometry substitution (Req 5.3); canvas `dpr={[1, 2]}` clamp preserved; no `.blend` or Blender runtime referenced (Req 5.4, 8.2).
   - _Requirements: 5.2–5.4, 6.4_
 
-- [ ] 4.4 Colocated `LabEnvAssets.test.tsx`
+- [x] 4.4 Colocated `LabEnvAssets.test.tsx`
   - Vitest + MSW/R3F test mirroring existing lab component tests: renders placements when GLBs resolve; missing GLB → `LabPropUnavailable` fallback rendered, no throw; corridor runs instance N segments; `dpr` prop clamp asserted.
   - _Requirements: 5.3, 5.4, 7.1_
 
-- [ ] 4.5 Non-goal regression assertions
+- [x] 4.5 Non-goal regression assertions
   - Confirm via existing verifiers + a targeted grep/test that: zone IDs, 30×30 m footprint, 5.5 m ceiling, central atrium, and all 13 v1 `LAB_ASSET_FILES` entries are byte-identical/untouched; `LabEnvironment` procedural shell unmodified (additive corridors only).
   - _Requirements: 8.1–8.4_
 
-- [ ] 4.6 Phase verification — commit 4
+- [x] 4.6 Phase verification — commit 4
   - `npx vitest run client/components/sovereign/lab/LabEnvAssets.test.tsx scripts/authoring/` green; `npm run typecheck`, `npm run build`, `npm run lint` clean; `npm run verify:feex-sorl` (v1 chain) still green with empty v2 exports.
   - Commit: `feat(lab): add feex-sorl env v2 registry types, corridor layout, and LabEnvAssets runtime`
 
@@ -146,20 +146,20 @@ _Commit 4. Requirements: 5.1–5.4, 2.1 (corridor placement data), 6.4, 8.1–8.
 
 _Commit 5. Requirements: 6.1–6.3, 7.1, 7.3, 1.3–1.4. Files: `scripts/verify-feex-sorl-env.mjs`, `package.json`, `scripts/release-gate.mjs`._
 
-- [ ] 5.1 Implement `scripts/verify-feex-sorl-env.mjs`
-  - Node-side gate (CI-safe, no Blender): validates `env-extraction-map.json` schema/licenses; for every registered `LAB_ENV_ASSETS` entry asserts `maxTriangles`/`maxBytes` present and cross-checks against budgets from design §Performance budgets; asserts sha256 digest presence in `LAB_ASSET_SHA256`; asserts `LAB_ASSET_PROVENANCE["env-*"]` entries have ALL 7 fields with `license`/`terms` **non-null** (stricter than v1 nullable contract) and `retargetScript` naming the extraction pipeline + `blenderVersion: "5.3.1"`; re-runs `validate_feex_sorl_glbs.mjs` on env GLBs; enforces new invariants: total env payload ≤10 MB, total lab props+env triangles ≤600,000, per-zone added draw calls ≤30 (from GLB node/material counts), texture ≤32 MB GPU / 2048 px.
+- [x] 5.1 Implement `scripts/verify-feex-sorl-env.mjs`
+  - Node-side gate (CI-safe, no Blender): validates `env-extraction-map.json` schema/licenses; for every registered `LAB_ENV_ASSETS` entry asserts `maxTriangles`/`maxBytes` present and cross-checks against budgets from design §Performance budgets; asserts sha256 digest presence in `LAB_ASSET_SHA256`; asserts `LAB_ASSET_PROVENANCE["env-*"]` entries have ALL 7 fields with `license`/`terms` **non-null** (stricter than v1 nullable contract) and `retargetScript` naming the extraction pipeline + `blenderVersion: "5.3.1"`; re-runs `validate_feex_sorl_glbs.mjs` on env GLBs; enforces new invariants: total env payload ≤10 MB, v2 env-payload triangles ≤600,000 (amended — v1 props alone ~1.14M tris, see design.md budget table), per-zone added draw calls ≤30 (from GLB node/material counts), texture ≤32 MB GPU / 2048 px.
   - Consumes `extraction-report.json` + `corridor-runs.json` artifacts when present; fails with asset id + gate name on any violation (Req 7.3 reporting shape).
   - _Requirements: 6.1–6.3, 7.1, 1.3, 1.4_
 
-- [ ] 5.2 Wire into `package.json` and `release-gate.mjs`
+- [x] 5.2 Wire into `package.json` and `release-gate.mjs`
   - Add `"verify:feex-sorl:env": "node scripts/verify-feex-sorl-env.mjs"` and insert it into the `verify:feex-sorl` chain (after provenance, before/with invariants step per existing chain order); add env budget/triangle invariants to `scripts/release-gate.mjs`.
   - _Requirements: 6.3, 7.1_
 
-- [ ] 5.3 Full verify chain sweep (pre-registration state)
+- [x] 5.3 Full verify chain sweep (pre-registration state)
   - Run `npm run verify:feex-sorl` end-to-end green with empty `LAB_ENV_*` exports (gate must pass vacuously pre-promotion and non-vacuously post-promotion — assert both modes in the verifier's own test or a `--self-test` flag).
   - _Requirements: 7.1, 7.3_
 
-- [ ] 5.4 Phase verification — commit 5
+- [x] 5.4 Phase verification — commit 5
   - `npm run verify:feex-sorl` + `release-gate.mjs` green; `npx vitest run` targeted env tests green; `npm run typecheck`, `npm run build`, `npm run lint` clean.
   - Commit: `feat(verify): add feex-sorl env budget/provenance gate and release-gate invariants`
 
@@ -169,22 +169,23 @@ _Commit 5. Requirements: 6.1–6.3, 7.1, 7.3, 1.3–1.4. Files: `scripts/verify-
 
 _No commit for review/promotion; registration is a separate reviewed work order._
 
-- [ ] 6.1 Produce visual-review artifact
+- [x] 6.1 Produce visual-review artifact
   - Render/capture per-zone review frames covering every zone-shell, prop candidate, and corridor run (dev-server or headless render tooling — automated capture only, no user-testing task); store screenshots + a noir-palette checklist (graphite `#3a3a38` / titanium `#6a6a68` / aluminium `#9a9a96` / smoked glass / neutral-white; NO gold, brass, amber, neon) under the spec dir (e.g., `.claude/specs/feex-sorl-env-assets/review/`).
   - Produce a per-asset verdict table mapping each `reviewStatus: "pending"` extraction-map entry to approve/reject/iterate; rejected assets stay out of the manifest and are recorded in `extraction-report.json`.
   - _Requirements: 7.2, 2.6, 3.4_
 
-- [ ] 6.2 Full DoD sweep
+- [x] 6.2 Full DoD sweep
   - `npm run typecheck` clean; `npm test` (full Vitest) green; `npm run build` clean; `npm run lint` no new errors; `npm run verify:feex-sorl` (incl. `verify:feex-sorl:env`) green; `release-gate.mjs` green; CHANGELOG/docs updated for the user-visible pipeline additions.
   - _Requirements: 7.1, 7.3_
 
-- [ ] 6.3 Candidate GLBs + reports confirmed on disk
+- [x] 6.3 Candidate GLBs + reports confirmed on disk
   - All `public/models/feex-sorl/env/**` GLBs present, meshopt-decodable, sha256-computable; `extraction-report.json`, `corridor-runs.json`, and `env-budget-report.json` artifacts complete and consistent with manifest budgets.
   - _Requirements: 4.1–4.3, 6.1_
 
-- [ ] 6.4 ⛔ STOP GATE — no promotion inside this spec
+- [x] 6.4 ⛔ STOP GATE — no promotion inside this spec
   - **STOP.** Do NOT populate `LAB_ENV_ASSETS`/`LAB_ENV_ZONE_PLACEMENTS`/`LAB_ENV_CORRIDOR_RUNS`, do NOT add `LAB_ASSET_SHA256`/`LAB_ASSET_PROVENANCE` entries, do NOT commit anything under `public/models/feex-sorl/env/` as registered assets. Promotion (manifest registration in ONE atomic commit + `verify:feex-sorl:env` non-vacuous pass + owner sign-off recorded as `visualReviewAt` in provenance) is a **separate reviewed work order** per Req 5.1, 7.2–7.3, and design Business Process step P. Rollback at that stage = revert the registration commit only; v1 props and procedural shell are untouched throughout.
   - Record gate outcome (pass/fail + per-asset visual-review verdicts) in this tasks.md.
+  - **Gate outcome (2026-12-15): PASS — promotion withheld.** All three `LAB_ENV_*` registries remain EMPTY; no `LAB_ASSET_SHA256`/`LAB_ASSET_PROVENANCE` env entries exist; `public/models/feex-sorl/env/**` is gitignored and untracked. `verify:feex-sorl:env` passes vacuously (self-test proves the non-vacuous path). Per-asset visual verdicts are pending owner review of `review/env-assets-grid.png` + `review/REVIEW.md` — every extraction-map entry remains `reviewStatus: "pending"`. Promotion is task 6.5, a separate reviewed work order.
   - _Requirements: 5.1, 7.2, 7.3, 8.1–8.4_
 
 - [ ] 6.5 Promotion task (post-approval — leave unchecked until owner approves review artifact)

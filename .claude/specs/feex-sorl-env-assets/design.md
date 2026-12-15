@@ -102,7 +102,7 @@ flowchart LR
 ### New files
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `scripts/authoring/env-extraction-map.json` | Machine-readable whitelist: per asset — donor file, object/collection selectors, target zone, vertex budget, material policy, `licenseId`, output name. Single source of truth for extraction; audit JSONs are consulted to resolve selectors. |
 | `scripts/authoring/extract_feex_sorl_env.py` | Blender 5.3.1 headless (`blender -b <donor> --python extract_feex_sorl_env.py -- --map env-extraction-map.json --out <stage-dir>`). Whitelist-only duplication, unit→meter normalization, origin normalization, decimation to budget, palette material assignment, stage `.blend` write, `extraction-report.json` emission. |
 | `scripts/authoring/export_feex_sorl_env_glb.py` | Reads staged `.blend`s, joins per-zone meshes into merged env GLBs, exports per-prop and corridor-module GLBs, writes `<asset>.manifest.json` sidecars (provenance pattern from `export_feex_sorl_glb.py`). |
@@ -114,7 +114,7 @@ flowchart LR
 ### Modified files
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `client/lib/lab/lab-manifest.ts` | Add `LAB_ENV_ASSETS`, `LAB_ENV_ZONE_PLACEMENTS`, `LAB_ENV_CORRIDOR_RUNS`, `LabEnvAssetFile`, `LabEnvPlacement` types; extend `LAB_ASSET_SHA256` + `LAB_ASSET_PROVENANCE`. No v1 entry modified. |
 | `scripts/verify-feex-lab-provenance.mjs` | No logic change required (env ids join `LAB_ASSET_PROVENANCE`); env gate additionally asserts `license`/`terms` non-null for `env-*` ids. |
 | `scripts/authoring/optimize_feex_assets.mjs` | Accept `--compress meshopt` per manifest entry (v1 draco path unchanged). |
@@ -173,7 +173,7 @@ export const LAB_ENV_CORRIDOR_RUNS: readonly LabEnvCorridorRun[] = [];
 ### Materials decision — hybrid (primary: baked normalized for zone shells)
 
 | Asset kind | Material strategy | Why |
-|---|---|---|
+| --- | --- | --- |
 | `zone-shell` (merged per-zone GLB) | **Baked normalized palette materials.** The Blender stage remaps every source material to one of five named slots: `M_SORL_Panel` (graphite `#3a3a38`), `M_SORL_Titanium` (dark titanium `#6a6a68`), `M_SORL_Alu` (brushed aluminium `#9a9a96`), `M_SORL_Glass` (smoked, alpha ~0.35), `M_SORL_Emit` (neutral white emissive for strip lights/screens). No source textures ship in zone shells. | A merged zone GLB contains dozens of submeshes; runtime per-instance material cloning (`tintedClone`) would multiply material count and break batching. Baking guarantees the "no clashing textures" constraint (Req 3.4) at author time, not render time. Palette-fit packed textures are *not* retained in v2 zone shells — consistency beats texture fidelity for architecture. |
 | `prop` (discrete furniture: holo table, lamps, workstations) | **Runtime `M_SORL_Prop` injection + `FEEX_NOIR_TINT`** — identical to v1. | Consistency with the 13 existing props; small mesh counts make per-instance tint cheap; preserves the existing fallback/tint UX. |
 | `corridor-module` | **Baked normalized palette materials** (same five slots). | Instanced N times per zone run — same batching argument as zone shells. |
@@ -213,13 +213,13 @@ Extend, don't fork: `LAB_ENV_*` exports live in the same file so `LAB_ASSET_SHA2
 Baseline: 13 v1 props ≈ 5.6 MB total, largest 657 KB; character 17.2 MB (unchanged, out of scope).
 
 | Budget | Value | Derivation |
-|---|---|---|
+| --- | --- | --- |
 | Total v2 env payload (all `env/**` GLBs, meshopt+webp) | **≤ 10.0 MB** | ~1.75× current prop payload; keeps `/world` first-load growth bounded |
 | Per zone-shell GLB | **≤ 2.0 MB**, ≤ 120,000 triangles | 7 zones → worst case 14 MB shell budget, realistically ~6–8 MB |
 | Corridor-module GLB | **≤ 350 KB**, ≤ 8,000 triangles, instanced ≤ 40 segments total | One file, N instances |
 | Per prop GLB | **≤ 600 KB**, ≤ 20,000 triangles | Matches largest v1 prop (657 KB) |
 | Per-zone added draw calls (env + props) | **≤ 30** | Zone shell ≤ 6 material slots + ≤ 8 prop draw calls + corridor instances share cached geometry/materials |
-| Total lab props+env triangles (excluding character) | **≤ 600,000** | Encoded as invariant in `verify-feex-sorl-env.mjs` + `release-gate.mjs` |
+| Total v2 env-payload triangles | **≤ 600,000** | Encoded as invariant in `verify-feex-sorl-env.mjs` + `release-gate.mjs`. *Amended 2026-12-15:* originally "props+env ≤600k", but the v1 prop set alone measures ~1.14M tris (13 props ~95k each) — a combined cap is unreachable without reworking v1 assets (out of scope). Invariant scoped to the v2 env payload. |
 | Texture memory | **≤ 32 MB GPU**, max texture 2048 px, KTX2/WebP only | `texturePolicy: "none"` default makes this near-zero for shells |
 | First-paint impact | Env GLBs stream via existing `LAB_ZONE_LOADER=1` path; eager path preloads only zone-shells ≤ 500 KB | Fallback: `LabPropUnavailable` labeled placeholder per asset (Req 5.3) |
 
@@ -228,7 +228,7 @@ Baseline: 13 v1 props ≈ 5.6 MB total, largest 657 KB; character 17.2 MB (uncha
 Selectors resolve against `.temp/sorl-assets/*-audit.json` inventories; the Blender stage treats every name as a whitelist entry and fails loudly on misses.
 
 | Zone / element | Donor | Objects / collections | Budget | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Corridor module + portals | `Space Corridor.blend` (sc1) | `Collection` hall modules `Cube`, `Cube.011/.020/.027/.034/.055` (32.9k-vert bays → decimate); `Door`, `INSERTS`, `INSERTS.001` collections for airlock frames; `SYD Mon2` (72 objs, 17.9k verts) for monitor cladding strips | module ≤ 8k tris / 350 KB | Primary corridor donor per Req 2.1 |
 | Corridor alt / trim | `Space Corridor Volume 2.blend` (sc2) | `Door` collection main `Cube` (16.5k → ≤5k) as portal door leaf; `INSERTS`, `SYD Mon2` | prop ≤ 20k tris | Secondary donor; decals (21 packed) excluded — palette risk |
 | command-centre | gamer + sc2 | gamer `Group.*` workstation cluster (**candidate — visual review**; audit exposes leaf `Collection 1`, selection by collection hierarchy walk); sc2 `SYD Mon2` monitor array as wall display (**candidate**) | zone-shell ≤ 120k tris | Keeps v1 `sorl-cmd-console`/`evidence-wall`/`workstation` props |
@@ -276,7 +276,7 @@ flowchart TD
 ## Error Handling
 
 | Failure | Detection | Behavior |
-|---|---|---|
+| --- | --- | --- |
 | Donor `.blend` or license doc missing/unlicensed | Staging step + `licenseId` resolution in extraction map | Exclude all assets from that donor; record exclusion in authoring report (Req 1.2). Pipeline refuses to run an extraction-map entry whose `licenseId` has no verified license record. |
 | Whitelist selector matches nothing | Blender stage asserts each selector resolves ≥1 object | Hard fail for that asset with named selector in report — no silent partial extraction. |
 | Mesh over vertex budget after decimation | `extraction-report.json` per-mesh vert count vs `vertexBudget` | Exclude mesh (`over-budget`), or exclude whole asset if it is the asset's core; never ship over budget (Req 6.2). |
@@ -289,7 +289,7 @@ flowchart TD
 ## Testing Strategy
 
 | Layer | Test | Tooling |
-|---|---|---|
+| --- | --- | --- |
 | Extraction map | Schema validation: every entry has donor, selectors, budgets, `licenseId`; every `licenseId` resolves to a staged license doc | `node --test` style unit test colocated `scripts/authoring/env-extraction-map.test.mjs` (mirrors `sorl-v2-common.test.mjs`) |
 | Blender stage | Dry-run extraction against staged donors produces expected object counts, meter-scale dims, and `extraction-report.json` schema | `blender -b` headless in CI-manual step; report diffed against audit-derived expectations |
 | GLB validation | Every emitted GLB parses, within triangle/byte budgets, meshopt-decodable | `validate_feex_sorl_glbs.mjs` + `verify-feex-sorl-env.mjs` (new vitest-free node gate in `verify:feex-sorl`) |
