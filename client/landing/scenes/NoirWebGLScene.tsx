@@ -174,7 +174,7 @@ export function NoirWebGLScene() {
             ))}
           </ul>
           <footer className="border-t border-white/10 px-5 py-3">
-            <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/45">
+            <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/50">
               Nodes and arcs projected from PLANETARY_ECOSYSTEMS — graph, not list.
             </p>
           </footer>
@@ -183,7 +183,7 @@ export function NoirWebGLScene() {
 
       {/* Scope line — this is a preview projection; the full interactive
           Spatial World (pan, inspect, evidence) lives at /world. */}
-      <p className="mt-6 text-center font-mono text-[9px] uppercase tracking-[0.2em] text-white/45">
+      <p className="mt-6 text-center font-mono text-[9px] uppercase tracking-[0.2em] text-white/50">
         Preview projection — click a node to inspect. The full interactive
         galaxy lives at /world.
       </p>

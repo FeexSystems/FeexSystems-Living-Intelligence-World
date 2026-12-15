@@ -126,7 +126,7 @@ export function HumanoidAnimationDebug({
             >
               <span className="flex justify-between">
                 <span>{c.name}</span>
-                <span className="text-white/45">{c.duration}s</span>
+                <span className="text-white/50">{c.duration}s</span>
               </span>
               {c.missingCoreBones.length > 0 && (
                 <span className="mt-0.5 block text-[8px] text-amber-300/90">

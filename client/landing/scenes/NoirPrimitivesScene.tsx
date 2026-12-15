@@ -47,7 +47,7 @@ function FxCard({
       </header>
       <div className="flex flex-1 items-center justify-center p-6">{children}</div>
       <footer className="border-t border-white/10 px-5 py-3">
-        <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/45">
+        <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/50">
           {caption}
         </p>
       </footer>

@@ -91,7 +91,7 @@ export function WorldsScene() {
           {/* Scope line — disambiguates the Canonical Nine (world-model
               domains) from the 9 LAB modes in Scene 01 (embodied lab
               viewpoints), and states where deeper interaction lives. */}
-          <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/45">
+          <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/50">
             The Canonical Nine are world-model domains — distinct from the
             nine LAB modes in Scene 01, which are embodied lab viewpoints.
             Filter and inspect here; the full interactive graph lives at /world.
