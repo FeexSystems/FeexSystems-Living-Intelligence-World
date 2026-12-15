@@ -93,11 +93,20 @@ if (hasDom) {
 
     speak(utterance: MockSpeechSynthesisUtterance) {
       this.speaking = true;
-      // Simulate async speech lifecycle
+      // Simulate async speech lifecycle. The jsdom global can be torn down
+      // before these timers fire (worker moves to the next file), so swallow
+      // late-callback errors instead of surfacing them as unhandled.
+      const fire = (cb: (() => void) | null | undefined) => {
+        try {
+          cb?.();
+        } catch {
+          // environment already gone — nothing left to notify
+        }
+      };
       setTimeout(() => {
-        utterance.onstart?.();
+        fire(() => utterance.onstart?.());
         setTimeout(() => {
-          utterance.onend?.();
+          fire(() => utterance.onend?.());
           this.speaking = false;
         }, 100);
       }, 10);

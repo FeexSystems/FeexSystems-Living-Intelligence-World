@@ -1,0 +1,15 @@
+{
+  "manifest": "assets/feex-sorl/character/v2/optimize-manifest.json",
+  "results": [
+    {
+      "input": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.merged.glb",
+      "output": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb",
+      "status": "ok",
+      "inputBytes": 102082336,
+      "inspect": "ok",
+      "outputBytes": 17145736,
+      "savingsPct": 83.2
+    }
+  ],
+  "ok": true
+}

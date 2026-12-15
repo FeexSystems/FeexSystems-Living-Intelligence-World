@@ -46,7 +46,8 @@ function capture() {
 }
 
 const steps = [
-  ["verify:feex-sorl:clips", ["scripts/verify-feex-humanoid-clips.mjs", "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb", "--sorl"]],
+  ["verify:feex-sorl:v2-assets", ["scripts/verify-feex-sorl-v2-assets.mjs"]],
+  ["verify:feex-sorl:v2-clips", ["scripts/verify-feex-humanoid-clips.mjs", "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb", "--clip-manifest", "assets/feex-sorl/character/v2/clip-manifest.json"]],
   ["verify:no-duplicate-canvas", ["scripts/verify-no-duplicate-humanoid-canvas.mjs"]],
   ["verify:no-actuation", ["scripts/verify-no-physical-actuation-surface.mjs"]],
 ];

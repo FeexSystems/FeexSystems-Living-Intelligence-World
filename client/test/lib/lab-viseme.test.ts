@@ -9,7 +9,7 @@ import {
   initialAnimationState,
   reduce,
 } from "@/lib/lab/actor-state-machine";
-import { SORL_ANIMATION_CLIPS } from "@/lib/lab/animation-contract";
+import { getActiveSorlAnimationClips } from "@/lib/lab/avatarsdk-v2-clips";
 
 /**
  * FEEX-SORL Phase 5 — viseme sequencer + animation state machine contracts.
@@ -83,35 +83,41 @@ describe("viseme sequencer", () => {
 
 describe("actor animation state machine", () => {
   it("resolves every semantic state to a real GLB clip name", () => {
-    for (const clip of Object.values(SORL_ANIMATION_CLIPS)) {
+    // Resolve through the ACTIVE character's clip vocabulary — v2 is
+    // active since 2026-12-14, so expectations follow its snake_case ids.
+    const clips = getActiveSorlAnimationClips();
+    for (const clip of Object.values(clips)) {
       expect(typeof clip).toBe("string");
       expect(clip.length).toBeGreaterThan(0);
     }
   });
 
   it("one-shots return to the mode base clip", () => {
+    const clips = getActiveSorlAnimationClips();
     let s = initialAnimationState("idle");
     s = reduce(s, { type: "INTENT", animation: "Greet" });
     expect(s.oneShotPending).toBe(true);
-    expect(s.clip).toBe(SORL_ANIMATION_CLIPS.Greet);
+    expect(s.clip).toBe(clips.Greet);
     s = reduce(s, { type: "CLIP_ENDED" }, "idle");
-    expect(s.clip).toBe("Idle");
+    expect(s.clip).toBe(clips.Idle);
     expect(s.oneShotPending).toBe(false);
   });
 
-  it("STOP always returns to Idle", () => {
+  it("STOP always returns to the active idle clip", () => {
+    const clips = getActiveSorlAnimationClips();
     let s = initialAnimationState("talking");
     s = reduce(s, { type: "INTENT", animation: "Point" });
     s = reduce(s, { type: "STOP" });
-    expect(s.clip).toBe("Idle");
+    expect(s.clip).toBe(clips.Idle);
     expect(s.current).toBe("Idle");
   });
 
   it("mode change swaps the base clip and cancels pending one-shots", () => {
+    const clips = getActiveSorlAnimationClips();
     let s = initialAnimationState("idle");
     s = reduce(s, { type: "INTENT", animation: "Point" });
     s = reduce(s, { type: "MODE_CHANGED", mode: "talking" });
-    expect(s.clip).toBe(SORL_ANIMATION_CLIPS.Talk);
+    expect(s.clip).toBe(clips.Talk);
     expect(s.oneShotPending).toBe(false);
   });
 });

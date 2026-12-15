@@ -163,3 +163,16 @@ workers/autoresearch/shadow/*
 
 # Vitest JSON reporter output (scratch)
 .vitest-report.json
+
+# feex-sorl-avatar-v2 staged FBX evidence — 1.5GB intermediates stay
+# untracked (see .claude/specs/feex-sorl-avatar-v2 + incoming/PROVENANCE.md).
+# Manifests/provenance docs in the same dir remain committable.
+assets/feex-sorl/character/incoming/*.fbx
+
+# feex-sorl-avatar-v2 generated GLB intermediates — regenerable via
+# scripts/authoring/convert|bake; reports/manifests stay tracked. The final
+# optimized feex-character-avatarsdk-v2.glb is the exception: it is tracked
+# (the sha256/v2-clip verifiers and CI checkouts require the canonical
+# bytes; git stores it once — blob-identical to the public/ copy).
+assets/feex-sorl/character/v2/*.glb
+!assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb

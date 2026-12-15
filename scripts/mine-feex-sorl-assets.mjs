@@ -318,6 +318,20 @@ auditParse(
   placements.length,
 );
 
+/**
+ * Dormant candidates whose canonical bytes live outside public/ until the
+ * activation review promotes them (spec feex-sorl-avatar-v2: promotion =
+ * copy bytes unchanged into public/ + flip `active`). When the declared
+ * /models/ src is absent, the digest is verified against this repo path
+ * instead — the entry is recorded `promotedToPublic: false`, NOT a
+ * mismatch, as long as the canonical file exists and its sha256 matches.
+ */
+const DORMANT_CANONICAL_PATHS = {
+  // feex-character-avatarsdk-v2 was promoted to public/ 2026-12-14 —
+  // intentionally empty; the mechanism remains for future dormant
+  // candidates whose canonical bytes live under assets/ pre-promotion.
+};
+
 const mismatch = [];
 function inspectDeclared(id, src) {
   const abs = join(ROOT, "public", src.replace(/^\//, ""));
@@ -327,6 +341,32 @@ function inspectDeclared(id, src) {
   const digestKey = basename(src).replace(/\.glb$/i, "");
   const declaredFor = digests[digestKey] ?? digests[id] ?? null;
   if (!existsSync(abs)) {
+    const canonicalRel = DORMANT_CANONICAL_PATHS[id];
+    const canonicalAbs = canonicalRel ? join(ROOT, canonicalRel) : null;
+    if (canonicalAbs && existsSync(canonicalAbs)) {
+      const facts = inspectGlb(canonicalAbs);
+      const ok = declaredFor !== null && declaredFor === facts.sha256;
+      if (!ok) {
+        mismatch.push({
+          id,
+          src,
+          problem: "canonical asset digest mismatch (dormant, not yet promoted)",
+          declared: declaredFor,
+          actual: facts.sha256,
+        });
+      }
+      return {
+        id,
+        src,
+        digestKey,
+        exists: false,
+        promotedToPublic: false,
+        canonicalPath: canonicalRel,
+        declaredSha256: declaredFor,
+        digestMatch: ok,
+        ...facts,
+      };
+    }
     mismatch.push({ id, src, problem: "declared path does not exist" });
     return { id, src, digestKey, exists: false, declaredSha256: declaredFor };
   }
@@ -491,13 +531,13 @@ for (const c of characters) {
   const g = c.gate;
   console.log(
     `  ${c.id.padEnd(42)} ${c.active ? "ACTIVE " : "dormant"} ` +
-      `${String(c.clipCount).padStart(2)} clips | ${String(c.morphTargetCount).padStart(2)} morphs (${c.morphNameConvention}) | ` +
-      `${String(c.joints).padStart(2)} joints | ${mb(c.bytes)} | digest ${c.digestMatch ? "OK" : "FAIL"}`,
+    `${String(c.clipCount).padStart(2)} clips | ${String(c.morphTargetCount).padStart(2)} morphs (${c.morphNameConvention}) | ` +
+    `${String(c.joints).padStart(2)} joints | ${mb(c.bytes)} | digest ${c.digestMatch ? "OK" : "FAIL"}`,
   );
   console.log(
     `      gate: clips ${g.clips.present}/${g.clips.required} | ` +
-      `morphs strict ${g.morphsStrict.pass ? "PASS" : `FAIL(${g.morphsStrict.missing.length})`} | ` +
-      `morphs corrected ${g.morphsCorrected.pass ? "PASS" : `FAIL(${g.morphsCorrected.missing.length})`}`,
+    `morphs strict ${g.morphsStrict.pass ? "PASS" : `FAIL(${g.morphsStrict.missing.length})`} | ` +
+    `morphs corrected ${g.morphsCorrected.pass ? "PASS" : `FAIL(${g.morphsCorrected.missing.length})`}`,
   );
 }
 
@@ -506,8 +546,8 @@ for (const p of zoneProps) {
   const zones = p.signatureZones.length ? p.signatureZones.join(",") : "none";
   console.log(
     `  ${p.id.padEnd(26)} ${mb(p.bytes)} | ${String(p.meshes).padStart(2)} mesh | ` +
-      `${p.digestMatch ? "digest OK" : "digest FAIL"} | signature:${zones} | ` +
-      `placed×${p.placementCount} (${p.placements.join(",") || "none"})`,
+    `${p.digestMatch ? "digest OK" : "digest FAIL"} | signature:${zones} | ` +
+    `placed×${p.placementCount} (${p.placements.join(",") || "none"})`,
   );
 }
 
@@ -527,9 +567,9 @@ if (parseProblems.length) {
   for (const p of parseProblems) {
     console.log(
       `    - ${p.registry}: ${p.problem}` +
-        (p.shortfall === undefined
-          ? ""
-          : ` (declarations=${p.declarations}, parsed=${p.parsed}, shortfall=${p.shortfall})`),
+      (p.shortfall === undefined
+        ? ""
+        : ` (declarations=${p.declarations}, parsed=${p.parsed}, shortfall=${p.shortfall})`),
     );
   }
 } else {

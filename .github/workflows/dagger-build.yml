@@ -41,17 +41,27 @@ jobs:
         run: |
           set -euo pipefail
           # Fails loudly here rather than deep inside `call` if the module or its
-          # codegen is broken.
-          dagger functions
-          dagger functions | grep -q "validate"
-          dagger functions | grep -q "build-attest-and-ingest"
+          # codegen is broken. NOTE: exactly ONE `dagger` invocation — every CLI
+          # call restarts the engine, and engine v0.21.12 dies on restart with
+          # unclean dagql state ("unexpected EOF"). Capture output once and grep it.
+          OUT="$(dagger functions)"
+          echo "$OUT"
+          echo "$OUT" | grep -q "validate"
+          echo "$OUT" | grep -q "build-attest-and-ingest"
           echo "module loaded: validate + build-attest-and-ingest present"
         env:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
 
+      # Engine v0.21.12 exits cleanly-but-uncleanly between CLI invocations:
+      # the next `dagger` call finds "dagql persistence store marked unclean",
+      # wipes state, then the engine terminates (exit 0) mid-query —
+      # "unexpected EOF" / engine.sock refused. Forcing a fresh engine
+      # container per invocation avoids the dirty-restart path entirely.
       - name: Validate (typecheck + unit tests)
         working-directory: .dagger
-        run: dagger call validate --src=..
+        run: |
+          docker rm -fv dagger-engine-v0.21.12 2>/dev/null || true
+          dagger call validate --src=..
         env:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
 
@@ -59,6 +69,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: .dagger
         run: |
+          docker rm -fv dagger-engine-v0.21.12 2>/dev/null || true
           ENDPOINT="${{ vars.WORLD_MODEL_EVIDENCE_URL }}"
           ENDPOINT="${ENDPOINT:-https://feexsystems.codes/api/world-model/evidence/build-attestation}"
           mkdir -p ../attestations
@@ -74,6 +85,16 @@ jobs:
           DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           WORLD_MODEL_EVIDENCE_SECRET: ${{ secrets.WORLD_MODEL_EVIDENCE_SECRET }}
+
+      # The engine container has died mid-query twice ("unexpected EOF" /
+      # engine.sock refused) with no diagnostics. Capture its state and logs
+      # on any failure so the next occurrence is diagnosable.
+      - name: Dump Dagger engine diagnostics on failure
+        if: failure()
+        run: |
+          docker ps -a --filter name=dagger-engine --format '{{.Names}} | {{.Status}}' || true
+          docker inspect --format 'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' dagger-engine-v0.21.12 || true
+          docker logs --tail 200 dagger-engine-v0.21.12 || true
 
       - name: Upload attestation report
         if: always()

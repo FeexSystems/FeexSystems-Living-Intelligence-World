@@ -1,0 +1,187 @@
+{
+ "spec": "feex-sorl-avatar-v2",
+ "phase": "convert-avatar",
+ "generatedAt": "2026-12-14T18:22:41.737Z",
+ "source": {
+  "file": "avatar.fbx",
+  "dir": "assets\\feex-sorl\\character\\incoming",
+  "sha256": "28a6ec4ed85ca19094b498dcf78846c21f5e851c35f94232f3d569f0e0df4d39"
+ },
+ "checks": [
+  {
+   "name": "bone-name dedup recorded",
+   "pass": true,
+   "detail": "20 leaf bones renamed"
+  },
+  {
+   "name": "embedded textures recovered",
+   "pass": true,
+   "detail": "17 material slots"
+  },
+  {
+   "name": "mesh count = 9",
+   "pass": true,
+   "detail": [
+    "AvatarBody",
+    "AvatarEyelashes",
+    "AvatarLeftEyeball",
+    "AvatarHead",
+    "AvatarRightEyeball",
+    "haircut",
+    "AvatarTeethLower",
+    "AvatarTeethUpper",
+    "outfit"
+   ]
+  },
+  {
+   "name": "mesh names match AvatarSDK set",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "total vertices = 169998",
+   "pass": true,
+   "detail": 169998
+  },
+  {
+   "name": "morph target sets >= 290",
+   "pass": true,
+   "detail": 298
+  },
+  {
+   "name": "15 phoneme visemes present",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "ARKit morphs preserved",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "embedded images = 13",
+   "pass": true,
+   "detail": 13
+  },
+  {
+   "name": "skins present with joints",
+   "pass": true,
+   "detail": {
+    "skins": 9,
+    "skinJoints": 80
+   }
+  },
+  {
+   "name": "no source animations exported",
+   "pass": true,
+   "detail": 0
+  }
+ ],
+ "fidelity": {
+  "pass": true,
+  "meshNames": [
+   "AvatarBody",
+   "AvatarEyelashes",
+   "AvatarLeftEyeball",
+   "AvatarHead",
+   "AvatarRightEyeball",
+   "haircut",
+   "AvatarTeethLower",
+   "AvatarTeethUpper",
+   "outfit"
+  ],
+  "totalVertices": 169998,
+  "morphTargetSets": 298,
+  "uniqueMorphNames": 162,
+  "imageCount": 13,
+  "skinCount": 9,
+  "skinJoints": 80,
+  "nodeCount": 103
+ },
+ "dedup": [
+  {
+   "from": "chest",
+   "to": "Spine2__leaf1"
+  },
+  {
+   "from": "clavicle_R",
+   "to": "RightShoulder__leaf1"
+  },
+  {
+   "from": "forearm_R",
+   "to": "RightForeArm__leaf1"
+  },
+  {
+   "from": "RightForeArm1",
+   "to": "RightForeArm1__leaf1"
+  },
+  {
+   "from": "RightForeArm2",
+   "to": "RightForeArm2__leaf1"
+  },
+  {
+   "from": "hand_R",
+   "to": "RightHand__leaf1"
+  },
+  {
+   "from": "RightHandThumb1",
+   "to": "RightHandThumb1__leaf1"
+  },
+  {
+   "from": "clavicle_L",
+   "to": "LeftShoulder__leaf1"
+  },
+  {
+   "from": "forearm_L",
+   "to": "LeftForeArm__leaf1"
+  },
+  {
+   "from": "LeftForeArm1",
+   "to": "LeftForeArm1__leaf1"
+  },
+  {
+   "from": "LeftForeArm2",
+   "to": "LeftForeArm2__leaf1"
+  },
+  {
+   "from": "hand_L",
+   "to": "LeftHand__leaf1"
+  },
+  {
+   "from": "LeftHandThumb1",
+   "to": "LeftHandThumb1__leaf1"
+  },
+  {
+   "from": "neck",
+   "to": "Neck__leaf1"
+  },
+  {
+   "from": "Neck1",
+   "to": "Neck1__leaf1"
+  },
+  {
+   "from": "Neck2",
+   "to": "Neck2__leaf1"
+  },
+  {
+   "from": "head",
+   "to": "Head__leaf1"
+  },
+  {
+   "from": "head",
+   "to": "Head__leaf2"
+  },
+  {
+   "from": "head",
+   "to": "Head__leaf3"
+  },
+  {
+   "from": "head",
+   "to": "Head__leaf4"
+  }
+ ],
+ "rawGlb": {
+  "bytes": 99611076,
+  "sha256": "39c63e3996cddadb71342b5b0f783ae7630e368a45dcb75cd63d689ace73bc1f"
+ }
+}

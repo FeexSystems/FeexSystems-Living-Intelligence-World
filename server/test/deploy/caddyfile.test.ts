@@ -42,4 +42,22 @@ describe('deploy/caddy/Caddyfile security config', () => {
     expect(CADDYFILE).not.toMatch(/gpustack|sonik|farmplug/i);
     expect(CADDYFILE).not.toContain('8085');
   });
+
+  it('rate-limit zones count requests, so one SSE connection costs one event (REQ-SEC-072)', () => {
+    // The omni zone must match the /stream subpath — POST
+    // /api/world-model/omni-command/stream is covered by the
+    // /api/world-model/omni-command* prefix. Events are counted per
+    // REQUEST (connection establishment), never per chunk, so a held-open
+    // SSE stream cannot trip the limiter mid-flight.
+    const omniZone = CADDYFILE.match(/zone omni \{[\s\S]*?\n\t\t\}/)?.[0] ?? '';
+    expect(omniZone).toContain('method POST');
+    expect(omniZone).toContain('path /api/world-model/omni-command*');
+    expect(omniZone).toContain('key    {remote_host}');
+    expect(omniZone).toContain('events {$CADDY_RATELIMIT_OMNI_EVENTS:10}');
+    // The telemetry stream is a GET on a different path — it is deliberately
+    // outside both zones (public HUD feed); assert no zone swallows it.
+    const navigatorZone = CADDYFILE.match(/zone navigator \{[\s\S]*?\n\t\t\}/)?.[0] ?? '';
+    expect(navigatorZone).not.toContain('telemetry');
+    expect(omniZone).not.toContain('telemetry');
+  });
 });

@@ -11,6 +11,20 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   readonly?: boolean;
 }
 
+const iconAriaLabel = (icon: React.ReactNode): string =>
+  React.isValidElement(icon)
+    ? String((icon.props as Record<string, unknown>)["aria-label"] ?? "")
+    : "";
+
+const IconSlot = ({ icon }: { icon: React.ReactNode }) => {
+  const label = iconAriaLabel(icon);
+  return label ? (
+    <span role="img" aria-label={label}>{icon}</span>
+  ) : (
+    <span aria-hidden="true">{icon}</span>
+  );
+};
+
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, leftIcon, rightIcon, error, helperText, readonly, ...props }, ref) => {
     // `<input readonly>` is valid HTML, but React only honours the camelCase
@@ -22,7 +36,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div className="relative flex items-center">
           {leftIcon && (
             <div className="absolute left-3 flex items-center justify-center text-muted-foreground">
-              <span role="img" aria-label={React.isValidElement(leftIcon) ? String((leftIcon.props as Record<string, unknown>)['aria-label'] ?? '') : ''}>{leftIcon}</span>
+              <IconSlot icon={leftIcon} />
             </div>
           )}
           <input
@@ -40,7 +54,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           />
           {rightIcon && (
             <div className="absolute right-3 flex items-center justify-center text-muted-foreground">
-              <span role="img" aria-label={React.isValidElement(rightIcon) ? String((rightIcon.props as Record<string, unknown>)['aria-label'] ?? '') : ''}>{rightIcon}</span>
+              <IconSlot icon={rightIcon} />
             </div>
           )}
         </div>

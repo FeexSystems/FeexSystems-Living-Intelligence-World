@@ -1,0 +1,16 @@
+{
+ "spec": "feex-sorl-avatar-v2",
+ "phase": "bake-clips",
+ "generatedAt": "2026-12-14T18:29:25.712Z",
+ "clips": [],
+ "failures": [],
+ "optimization": {
+  "tool": "optimize_feex_assets.mjs (gltf-transform optimize --compress draco --texture-compress webp)",
+  "inputBytes": 102082336,
+  "outputBytes": 17145736,
+  "savingsPct": 83.2,
+  "output": "feex-character-avatarsdk-v2.glb",
+  "budgetBytes": 57671680,
+  "budgetPass": true
+ }
+}

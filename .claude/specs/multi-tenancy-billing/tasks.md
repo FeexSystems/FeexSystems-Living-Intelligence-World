@@ -1,7 +1,7 @@
 # Tasks — multi-tenancy-billing
 
 **Status:** in-progress (code-complete phases 0-1 partial, 2.12 types; migration application, backfill, and final verification environment-bound)
-**Updated:** 2026-12-08
+**Updated:** 2026-12-15
 
 **Spec:** `.claude/specs/multi-tenancy-billing/requirements.md` (61 EARS requirements)
 **Design:** `.claude/specs/multi-tenancy-billing/design.md`
@@ -52,6 +52,7 @@
 - [x] 2.15 Thread metering/entitlement through AI service callers: add entitlement pre-checks (rollup-based) before provider invocation in `omni-command.service.ts`, `operations.service.ts`, `knowledge.service.ts`, `farm-plug.service.ts`, `rental.service.ts`, `world-intelligence.service.ts`, `cross-product-ai.service.ts`, `llm-grounded.service.ts` AI entry points. Verify: test that at-limit tenant gets `ENTITLEMENT_EXCEEDED` before any provider call (mock gateway, assert 0 invocations). *(centralized pre-check in aiGateway.generateText/generateObject: assertEntitlement(ai_request) before provider loop when ALS tenant context active — covers all listed callers (0 provider invocations at limit))*
 - [x] 2.16 Emit 80%/95% threshold `BillingEvent`s (`usage.threshold`, once per threshold per period per resourceClass via idempotencyKey `threshold:{tenant}:{period}:{class}:{pct}`) from rollup recompute and usage-write path. Verify: unit test crossing 80% emits one event; second crossing does not duplicate. *(maybeEmitThresholdEvents on every metering write; 80/95% usage.threshold BillingEvents, idempotencyKey threshold:{tenant}:{period}:{class}:{pct}; ai_request sums requestCount not token units)*
 - [ ] 2.17 **Checkpoint:** `npm run typecheck` + `npm test` green; end-to-end smoke: authenticated AI call produces exactly one `platform_usage_events` row with correct `tenant_id`, `actor_id`, `period`, token fields; `/api/billing/usage/current` returns non-empty summary. Do not proceed until green.
+  - *2026-12-15 progress:* `npm run typecheck` green (incl. server tsconfig); usage-metering unit suite green (`server/test/services/usage-metering.test.ts` covers measured/unmeasured token fields, allowlisted metadata, rollup reconciliation, never-throws). **Remaining — environment-bound:** the authenticated AI-call → single `platform_usage_events` row → `/api/billing/usage/current` smoke needs a live Postgres + authenticated session + AI provider; `DATABASE_URL` points at the shared Supabase pooler so the smoke writes real rows and was not executed from this session.
 
 ## Phase 3 — Backfill Phase A–B & dual-read (design §8)
 

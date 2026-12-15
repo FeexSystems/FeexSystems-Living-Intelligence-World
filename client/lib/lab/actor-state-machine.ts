@@ -6,16 +6,16 @@
  *
  *  - exactly one full-body clip active at a time (no competing tracks)
  *  - one-shots auto-return to the mode's base clip on completion/timeout
- *  - unknown clips resolve through SORL_ANIMATION_CLIPS, never raw strings
+ *  - unknown clips resolve through getActiveSorlAnimationClips(), never raw strings
  *  - STOP always returns to idle
  */
 
 import {
-  SORL_ANIMATION_CLIPS,
   SORL_BASE_STATES,
   SORL_ONE_SHOT,
   type SorlAnimation,
 } from "./animation-contract";
+import { getActiveSorlAnimationClips } from "./avatarsdk-v2-clips";
 import type { ActorMode } from "./actor-contracts";
 
 export type AnimationEvent =
@@ -66,7 +66,11 @@ const MODE_BASE_ANIMATION: Record<ActorMode, SorlAnimation> = {
 };
 
 function clipFor(a: SorlAnimation): string {
-  return SORL_ANIMATION_CLIPS[a] ?? "Idle";
+  // feex-sorl-avatar-v2: resolve through the ACTIVE character's clip
+  // vocabulary — the v2 persona returns its snake_case map with unfilled
+  // states already fallen back to "idle".
+  const clips = getActiveSorlAnimationClips();
+  return clips[a] ?? clips.Idle;
 }
 
 export function initialAnimationState(mode: ActorMode = "idle"): AnimationMachineState {

@@ -12,12 +12,10 @@
  * 84 morph target entries (51 unique channels) preserved, height normalized
  * to 1.9m, junk meshes stripped. Finger/intermediate bones retained as
  * extras (73 total).
- * Remaining: animation clips (retarget_feex_character.py variant) and
- * KTX2/Draco compression. Registered as inactive candidate in
- * lab-manifest.ts pending visual review.
  *
- * Source GLBs live under assets/feex-sorl/character/ — OUTSIDE public/ so
- * they are not deployed to hosting while the candidate is inactive.
+ * The source GLBs were retired 2026-12-15 with the dormant-asset cleanup —
+ * bytes remain in git history. This map survives because the v2 pipeline
+ * still uses AVATAR_SDK_CONTRACT_BONE_MAP for bone-name remapping.
  */
 
 /** AvatarSDK joint name → contract joint name. null = auxiliary, no contract joint. */
@@ -110,7 +108,7 @@ export const AVATAR_SDK_MORPH_STATUS = {
 } as const;
 
 export const AVATAR_SDK_ASSET = {
-  /** Repo-relative source path (not served — candidate is inactive). */
+  /** Former repo-relative source paths — retired 2026-12-15, git history only. */
   path: "assets/feex-sorl/character/feex-sorl-humanoid-bay-avatar.glb",
   contractVariantPath:
     "assets/feex-sorl/character/feex-sorl-humanoid-bay-avatar-contract.glb",

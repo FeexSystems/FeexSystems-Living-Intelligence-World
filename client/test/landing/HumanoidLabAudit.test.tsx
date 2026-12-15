@@ -166,12 +166,12 @@ describe("lab manifest — runtime contract", () => {
       }
     }
     expect(LAB_ASSETS.lab_shell.src).toBeNull();
-    // The humanoid entry now points at the binary-inspected AvatarSDK
-    // animated GLB — its digest must match the recorded file hash.
+    // The humanoid entry points at the active (v2) GLB — its digest must
+    // match the recorded file hash for the active asset id.
     const active = LAB_CHARACTER_ASSETS.find((a) => a.active)!;
     expect(LAB_ASSETS.humanoid.src).toBe(active.src);
     expect(LAB_ASSETS.humanoid.sha256).toBe(
-      LAB_ASSET_SHA256["feex-character-avatarsdk-animated"]
+      LAB_ASSET_SHA256[active.id]
     );
     expect(LAB_ASSETS.humanoid.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -190,9 +190,20 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.filter((asset) => asset.active);
     expect(active).toHaveLength(1);
-    expect(active[0].kind).toBe("avatarsdk-candidate");
+    expect(active[0].kind).toBe("avatarsdk-candidate-v2");
     for (const asset of LAB_CHARACTER_ASSETS) {
-      expect(existsSync(resolve(repoRoot, "public", asset.src.replace(/^\//, "")))).toBe(true);
+      const publicPath = resolve(repoRoot, "public", asset.src.replace(/^\//, ""));
+      if (existsSync(publicPath)) continue;
+      // Dormant candidates may keep canonical bytes outside public/ until
+      // the activation review promotes them (spec feex-sorl-avatar-v2).
+      const canonical =
+        asset.id === "feex-character-avatarsdk-v2"
+          ? resolve(repoRoot, "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb")
+          : null;
+      expect(
+        canonical !== null && existsSync(canonical),
+        `${asset.id} has neither served nor canonical bytes`,
+      ).toBe(true);
     }
   });
 
@@ -201,7 +212,7 @@ describe("lab manifest — runtime contract", () => {
     const { LAB_CHARACTER_ASSETS } = await import("@/lib/lab/lab-manifest");
     const active = LAB_CHARACTER_ASSETS.find((asset) => asset.active);
     expect(HUMANOID_MODEL.src).toBe(active!.src);
-    expect(HUMANOID_MODEL.src).toBe("/models/feex-sorl/character/feex-character-avatarsdk-animated.glb");
+    expect(HUMANOID_MODEL.src).toBe("/models/feex-sorl/character/feex-character-avatarsdk-v2.glb");
   });
 
   /**

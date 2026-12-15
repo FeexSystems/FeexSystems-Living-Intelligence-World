@@ -10,6 +10,8 @@
  */
 
 import { LAB_CHARACTER_ASSETS } from "../../lib/lab/lab-manifest";
+import { getActiveSorlAnimationClips } from "../../lib/lab/avatarsdk-v2-clips";
+import type { SorlAnimation } from "../../lib/lab/animation-contract";
 
 /** The single production-approved character entry from the lab manifest. */
 const LAB_ACTIVE_CHARACTER =
@@ -23,13 +25,10 @@ export type HumanoidState =
   | "explain"
   | "disabled";
 
-/** Contract clips used by the state machine, shipped inside the active rig
- *  public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb.
- *  Gate-verified set (verify-feex-humanoid-clips.mjs): all 11 contract clips
- *  plus the 12 required ARKit morph targets are present in the GLB, alongside
- *  Run/Sneak/Dance/Sit/Death/HeadShake. State→clip mapping below exercises
- *  four of them (Idle, Aware, Acknowledge, Explain); the rest are available
- *  for direct clip triggers. */
+/** Semantic state → clip contract keys. These PascalCase names are the
+ *  v1 clip vocabulary AND the semantic keys of HUMANOID_STATE_CLIPS; the
+ *  GLB clip names actually requested are resolved by
+ *  activeHumanoidStateClips() — the v2 GLB ships snake_case ids. */
 export const HUMANOID_CLIP_NAMES = [
   "Acknowledge",
   "Aware",
@@ -64,21 +63,40 @@ export const HUMANOID_STATE_CLIPS: Record<HumanoidState, HumanoidClipName | null
 /** States that hold a one-shot clip, then return to idle automatically. */
 export const ONE_SHOT_STATES: ReadonlySet<HumanoidState> = new Set(["welcome", "explain"]);
 
+/** HumanoidState → SorlAnimation semantic state, for active-clip resolution. */
+const HUMANOID_STATE_SORL: Record<Exclude<HumanoidState, "disabled">, SorlAnimation> = {
+  idle: "Idle",
+  attention: "Aware",
+  observe: "Idle",
+  welcome: "Acknowledge",
+  explain: "Explain",
+};
+
+/**
+ * Active character's state→clip map (feex-sorl-avatar-v2, Req 6.4).
+ * Each state's SorlAnimation resolves through getActiveSorlAnimationClips(),
+ * so the v2 GLB's snake_case clip ids and idle-fallbacks apply.
+ * `disabled` stays null.
+ */
+export function activeHumanoidStateClips(): Record<HumanoidState, string | null> {
+  const clips = getActiveSorlAnimationClips();
+  const out = {} as Record<HumanoidState, string | null>;
+  for (const s of Object.keys(HUMANOID_STATE_CLIPS) as HumanoidState[]) {
+    out[s] = s === "disabled" ? null : clips[HUMANOID_STATE_SORL[s]];
+  }
+  return out;
+}
+
 export const HUMANOID_MODEL = {
   /**
    * Active character GLB. Resolved from the lab manifest so the character has
    * ONE source of truth: `LAB_CHARACTER_ASSETS` marks exactly one entry
-   * `active`. Today that is the AvatarSDK persona retargeted to the contract
-   * rig (17 clips, 73 joints, 51 unique ARKit morph channels — verified by
-   * `verify-feex-humanoid-clips.mjs --sorl`, see
-   * docs/program/FEEX-SORL-CHARACTER-CONTRACT.md §9).
-   *
-   * `feex-sovereign-synthetic` and `feex-character-tripo` stay `active: false`
-   * and are NOT runtime fallbacks — the loader has no automatic fallback
-   * path. The synthetic entry would only apply if a manifest edit flipped
-   * its `active` flag, which must be gated by `npm run verify:feex-sorl`
-   * (manifest + provenance + clip/morph checks) and an in-product visual
-   * review before merge.
+   * `active`. Since 2026-12-14 that is the AvatarSDK v2 persona
+   * (`feex-character-avatarsdk-v2`): 24 baked clips, 298 morph targets
+   * including 15 phoneme visemes — verified by
+   * `verify:feex-sorl:v2` (see .claude/specs/archive/feex-sorl-avatar-v2/).
+   * The v1 rig, Tripo contract GLB and synthetic rollback were removed
+   * 2026-12-15 — git history retains their bytes.
    */
   src: LAB_ACTIVE_CHARACTER.src,
   /** Character root offset — staging placement is owned by the lab
