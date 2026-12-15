@@ -1,7 +1,9 @@
 # OMNI Agentic IDE — Implementation Tasks and Delivery Gates
 
 **Status:** in-progress  
-**Updated:** 2026-12-10  
+**Updated:** 2026-12-15  
+
+**Completion record (2026-12-15):** all 57 tasks checked; Gates 0–6 carry progress records with local verification evidence (typecheck/build clean, targeted vitest suites green — spot-re-verified 36/36 omni cases on 2026-12-15). Per §5 DoD the spec stays `in-progress` until an independent reviewer accepts and CI is observed to terminal state — both human/env-bound. Archival (`git mv` → `.claude/specs/archive/`) is the owner-sign-off step, not an agent action.
 
 ## 1. Execution governance
 
