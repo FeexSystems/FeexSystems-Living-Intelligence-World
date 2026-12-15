@@ -1,7 +1,7 @@
 # FEEX-SORL env-assets — headless whitelist extraction (spec
 # .claude/specs/feex-sorl-env-assets, Phase 2).
 #
-# Deterministic Blender 4.5.3 LTS script (headless-safe):
+# Deterministic Blender 5.3.1 headless script (headless-safe):
 #   blender -b <donor.blend> --python extract_feex_sorl_env.py -- \
 #       --map scripts/authoring/env-extraction-map.json \
 #       --donor <donor-key> \
@@ -118,9 +118,31 @@ def evaluated_vert_count(ob):
     return n, tris
 
 
+def world_centroid(ob):
+    pts = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    n = len(pts)
+    return Vector((sum(p.x for p in pts) / n,
+                   sum(p.y for p in pts) / n,
+                   sum(p.z for p in pts) / n))
+
+
+def in_region(ob, region):
+    """Selector region: donor-world AABB {min:[x,y,z], max:[x,y,z]} —
+    keeps objects whose world-space bbox centroid falls inside. Used to
+    carve one coherent cluster out of a whole-scene donor collection
+    (e.g. one room vignette out of SciRoom2's kit)."""
+    if not region:
+        return True
+    c = world_centroid(ob)
+    mn, mx = region["min"], region["max"]
+    return (mn[0] <= c.x <= mx[0] and mn[1] <= c.y <= mx[1]
+            and mn[2] <= c.z <= mx[2])
+
+
 def resolve_selectors(asset, donor_key, geomap):
     """Whitelist resolution. Returns (objects, excluded_records, errors)."""
     sel = asset.get("selectors", {})
+    region = sel.get("region")
     excluded_coll_names = set(
         (geomap.get("globalExcludes", {}).get("collectionsByDonor", {}) or {}).get(donor_key, [])
     )
@@ -163,6 +185,8 @@ def resolve_selectors(asset, donor_key, geomap):
             dropped.append({"name": ob.name, "reason": f"in excluded collection ({ob.users_collection[0].name if ob.users_collection else '?'})"})
         elif matches_any(ob.name, name_pats) or matches_any(ob.name, asset_excl):
             dropped.append({"name": ob.name, "reason": "name matches exclusion pattern"})
+        elif not in_region(ob, region):
+            dropped.append({"name": ob.name, "reason": "outside selector region"})
         else:
             kept.append(ob)
     return kept, dropped, errors
@@ -196,10 +220,7 @@ def total_eval_verts(copies):
     return sum(evaluated_vert_count(ob)[0] for ob in copies)
 
 
-def normalize_and_scale(copies, target_size):
-    """Uniform-scale the asset so its largest world dimension == target_size."""
-    if not target_size:
-        return 1.0
+def union_world_bbox(copies):
     mins = Vector((1e9,) * 3)
     maxs = Vector((-1e9,) * 3)
     for ob in copies:
@@ -207,15 +228,31 @@ def normalize_and_scale(copies, target_size):
             w = ob.matrix_world @ Vector(corner)
             mins = Vector(map(min, mins, w))
             maxs = Vector(map(max, maxs, w))
-    dims = maxs - mins
-    largest = max(dims.x, dims.y, dims.z)
-    if largest <= 1e-6:
-        return 1.0
-    factor = target_size / largest
+    return mins, maxs
+
+
+def normalize_and_scale(copies, target_size):
+    """Uniform-scale to target_size (largest dim), then recenter: XZ bbox
+    center -> origin, min-Y -> floor. Donor world positions are authoring
+    artifacts — runtime places assets via manifest offsets, so every
+    staged asset must be origin-centered or zone shells span hundreds of
+    metres of donor-apartment coordinates."""
+    scale_applied = 1.0
+    if target_size:
+        mins, maxs = union_world_bbox(copies)
+        dims = maxs - mins
+        largest = max(dims.x, dims.y, dims.z)
+        if largest > 1e-6:
+            scale_applied = target_size / largest
+            for ob in copies:
+                ob.scale = ob.scale * scale_applied
+            bpy.context.view_layer.update()
+    mins, maxs = union_world_bbox(copies)
+    offset = Vector((-(mins.x + maxs.x) / 2, -mins.y, -(mins.z + maxs.z) / 2))
     for ob in copies:
-        ob.scale = ob.scale * factor
+        ob.location = ob.location + offset
     bpy.context.view_layer.update()
-    return factor
+    return scale_applied
 
 
 def assign_palette(copies, palette):
