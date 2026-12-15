@@ -25,6 +25,7 @@
  *   node scripts/verify-feex-sorl-env.mjs [--self-test]
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -351,7 +352,18 @@ function gateRegisteredAssets({ envAssets, placements, runs, sha, prov }) {
       continue;
     }
     // sha256 + strict provenance
-    if (!sha.has(id)) fail(`${id}: no LAB_ASSET_SHA256 digest registered (Req 5.1)`);
+    const rel = join("public", a.src.replace(/^\//, ""));
+    const abs = join(ROOT, rel);
+    // sha256 digest must be present AND match file bytes
+    const registered = sha.get(id);
+    if (!registered) {
+      fail(`${id}: no LAB_ASSET_SHA256 digest registered (Req 5.1)`);
+    } else if (existsSync(abs)) {
+      const actual = createHash("sha256").update(readFileSync(abs)).digest("hex");
+      if (actual !== registered) {
+        fail(`${id}: LAB_ASSET_SHA256 ${registered.slice(0, 12)}… != file bytes ${actual.slice(0, 12)}…`);
+      }
+    }
     const p = prov.get(id);
     if (!p) {
       fail(`${id}: no LAB_ASSET_PROVENANCE entry (Req 1.3/1.4)`);
@@ -368,8 +380,6 @@ function gateRegisteredAssets({ envAssets, placements, runs, sha, prov }) {
       }
     }
     // GLB on disk
-    const rel = join("public", a.src.replace(/^\//, ""));
-    const abs = join(ROOT, rel);
     if (!existsSync(abs)) {
       fail(`${id}: registered src missing on disk: ${rel} (Req 5.3 honest fallback requires the file to exist for review)`);
       continue;

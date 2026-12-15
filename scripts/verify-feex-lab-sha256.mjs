@@ -67,6 +67,17 @@ function parseAssetFiles(src) {
   return out;
 }
 
+/** v2 env assets (spec feex-sorl-env-assets) — same src→file resolution. */
+function parseEnvAssets(src) {
+  const block = extractBlock(src, "LAB_ENV_ASSETS");
+  if (!block) return new Map();
+  const out = new Map();
+  for (const m of block.matchAll(/"([^"]+)"\s*:\s*\{[^}]*?src:\s*"([^"]+)"/g)) {
+    out.set(m[1], m[2]);
+  }
+  return out;
+}
+
 const src = readFileSync(MANIFEST_TS, "utf8");
 const digests = parseSha256(src);
 if (!digests || digests.size === 0) {
@@ -74,6 +85,8 @@ if (!digests || digests.size === 0) {
   process.exit(2);
 }
 const assetFiles = parseAssetFiles(src);
+const envAssets = parseEnvAssets(src);
+for (const [id, served] of envAssets) assetFiles.set(id, served);
 
 const errors = [];
 const fail = (msg) => errors.push(msg);

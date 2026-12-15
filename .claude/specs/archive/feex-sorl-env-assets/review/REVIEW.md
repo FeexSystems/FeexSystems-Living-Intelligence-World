@@ -27,21 +27,21 @@ zero failures.
 
 | Asset | GLB | tris | bytes | Donor | Provisional verdict |
 |---|---|---|---|---|---|
-| env-shell-command-centre | zone/command-centre | 6,487 | 65 KB | office col 4 | approve? |
-| env-shell-ai-research | zone/ai-research | 9,627 | 47 KB | office col 16+18 (Tube04 excluded) | approve? |
-| env-shell-engineering-workshop | zone/engineering-workshop | 9,517 | 85 KB | office col 3,5,10-13 | approve? |
-| env-shell-humanoid-bay | zone/humanoid-bay | 43,016 | 433 KB | sciroom2 col 1 region S | approve? |
-| env-shell-robotics-sim | zone/robotics-sim | 47,459 | 544 KB | sciroom2 col 1+3 region M | approve? |
-| env-shell-bio-research | zone/bio-research | 42,029 | 408 KB | sciroom2 col 2 region core | approve? |
-| env-shell-observation-gallery | zone/observation-gallery | 2,861 | 49 KB | sciroom2 col 1 region N | approve? |
-| env-corridor-module-sc1 | corridor/sc1 | 4,768 | 50 KB | space-corridor col hall | approve? |
-| env-prop-door-leaf | prop/door-leaf | 9,966 | 76 KB | space-corridor-v2 Door | approve? |
-| env-prop-syd-monitors | prop/syd-monitors | 1,586 | 44 KB | space-corridor SYD Mon2 | approve? |
-| env-prop-hologram-table | prop/hologram-table | 1,793 | 18 KB | gamerhacker | approve? |
-| env-prop-lamp-cluster | prop/lamp-cluster | 13,503 | 69 KB | gamerhacker Lamp* | approve? |
-| env-prop-equipment-rack | prop/equipment-rack | 6,850 | 41 KB | gamerhacker | approve? |
-| env-prop-storage-cabinet | prop/storage-cabinet | 10,401 | 162 KB | gamerhacker | approve? |
-| env-prop-buffet-door | prop/buffet-door | 8,508 | 77 KB | gamerhacker | approve? |
+| env-shell-command-centre | zone/command-centre | 6,487 | 65 KB | office col 4 | **APPROVED** |
+| env-shell-ai-research | zone/ai-research | 9,627 | 47 KB | office col 16+18 (Tube04 excluded) | **APPROVED** |
+| env-shell-engineering-workshop | zone/engineering-workshop | 9,517 | 85 KB | office col 3,5,10-13 | **APPROVED** |
+| env-shell-humanoid-bay | zone/humanoid-bay | 43,016 | 433 KB | sciroom2 col 1 region S | **APPROVED** |
+| env-shell-robotics-sim | zone/robotics-sim | 47,459 | 544 KB | sciroom2 col 1+3 region M | **APPROVED** |
+| env-shell-bio-research | zone/bio-research | 42,029 | 408 KB | sciroom2 col 2 region core | **APPROVED** |
+| env-shell-observation-gallery | zone/observation-gallery | 2,861 | 49 KB | sciroom2 col 1 region N | **APPROVED** |
+| env-corridor-module-sc1 | corridor/sc1 | 4,768 | 50 KB | space-corridor col hall | **APPROVED** |
+| env-prop-door-leaf | prop/door-leaf | 9,966 | 76 KB | space-corridor-v2 Door | **APPROVED** |
+| env-prop-syd-monitors | prop/syd-monitors | 1,586 | 44 KB | space-corridor SYD Mon2 | **APPROVED** |
+| env-prop-hologram-table | prop/hologram-table | 1,793 | 18 KB | gamerhacker | **APPROVED** |
+| env-prop-lamp-cluster | prop/lamp-cluster | 13,503 | 69 KB | gamerhacker Lamp* | **APPROVED** |
+| env-prop-equipment-rack | prop/equipment-rack | 6,850 | 41 KB | gamerhacker | **APPROVED** |
+| env-prop-storage-cabinet | prop/storage-cabinet | 10,401 | 162 KB | gamerhacker | **APPROVED** |
+| env-prop-buffet-door | prop/buffet-door | 8,508 | 77 KB | gamerhacker | **APPROVED** |
 
 Known review risks to eyeball in the PNG:
 
@@ -58,7 +58,7 @@ Known review risks to eyeball in the PNG:
 
 ## Verdict recording
 
-Owner marks each row approve/reject/iterate. Approved assets get
+Owner verdict (2026-12-15): **all 16 assets APPROVED** — promoted via task 6.5. Approved assets get
 `reviewStatus: "approved"` in `env-extraction-map.json` and proceed to the
 promotion work order (manifest registration, sha256, provenance,
 `visualReviewAt`). Rejected assets stay unregistered; their GLBs remain

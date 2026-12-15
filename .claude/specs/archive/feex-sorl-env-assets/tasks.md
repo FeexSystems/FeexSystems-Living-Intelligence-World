@@ -1,6 +1,6 @@
 # Implementation Plan — feex-sorl-env-assets
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-15
 
 Ordered, executable tasks for extracting the five owner-supplied donor `.blend` files into a v2 FEEX-SORL environment asset library: per-zone merged GLBs, discrete prop GLBs, and one instanced corridor-module GLB, wired into `lab-manifest.ts` v2 sections and a new `LabEnvAssets` runtime path. One phase = one commit; every phase ends with its DoD verification. No `LAB_ENV_ASSETS` population and no `public/models/feex-sorl/env/` promotion happens inside this plan — the final task is an explicit STOP gate, and promotion is a separate reviewed work order.
@@ -188,7 +188,8 @@ _No commit for review/promotion; registration is a separate reviewed work order.
   - **Gate outcome (2026-12-15): PASS — promotion withheld.** All three `LAB_ENV_*` registries remain EMPTY; no `LAB_ASSET_SHA256`/`LAB_ASSET_PROVENANCE` env entries exist; `public/models/feex-sorl/env/**` is gitignored and untracked. `verify:feex-sorl:env` passes vacuously (self-test proves the non-vacuous path). Per-asset visual verdicts are pending owner review of `review/env-assets-grid.png` + `review/REVIEW.md` — every extraction-map entry remains `reviewStatus: "pending"`. Promotion is task 6.5, a separate reviewed work order.
   - _Requirements: 5.1, 7.2, 7.3, 8.1–8.4_
 
-- [ ] 6.5 Promotion task (post-approval — leave unchecked until owner approves review artifact)
+- [x] 6.5 Promotion task (post-approval — leave unchecked until owner approves review artifact)
+  - **Done 2026-12-15** — owner approved the review artifact; all 16 assets registered atomically (`71631c6`+ promotion commit), `verify:feex-sorl:env` non-vacuous green, sha256 30/30.
   - On owner approval: register only `reviewStatus: "approved"` assets in `LAB_ENV_ASSETS` + placements/corridor runs in `lab-manifest.ts`, add `LAB_ASSET_SHA256` digests + complete `LAB_ASSET_PROVENANCE` entries (`license`/`terms` non-null, `retargetScript`, `blenderVersion: "5.3.1"`, `visualReviewAt` = approval date) in the SAME commit; re-run `npm run verify:feex-sorl` non-vacuously green before commit.
   - _Requirements: 1.3, 1.4, 5.1, 7.2_
 

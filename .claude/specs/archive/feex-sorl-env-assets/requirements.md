@@ -1,6 +1,6 @@
 # Requirements Document: FEEX-SORL Environment Asset Library v2
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-15
 
 ## Introduction

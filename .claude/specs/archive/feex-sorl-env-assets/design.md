@@ -1,6 +1,6 @@
 # Design Document — feex-sorl-env-assets
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-15
 
 ## Overview

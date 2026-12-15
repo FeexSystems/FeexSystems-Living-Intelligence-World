@@ -46,7 +46,7 @@
    "maxBytes": 358400,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/corridors/sorl-corridor-module-sc1.glb"
   },
   {
@@ -67,7 +67,7 @@
    "maxBytes": 358400,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/corridors/sorl-corridor-module-sc2.glb"
   },
   {
@@ -97,7 +97,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 2.4,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-door-leaf.glb"
   },
   {
@@ -120,7 +120,7 @@
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
    "targetSize": 3,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-syd-monitors.glb"
   },
   {
@@ -143,7 +143,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 2.4,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-hologram-table.glb"
   },
   {
@@ -176,7 +176,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 1.6,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-lamp-cluster.glb"
   },
   {
@@ -201,7 +201,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 2.2,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-equipment-rack.glb"
   },
   {
@@ -225,7 +225,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 2,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-storage-cabinet.glb"
   },
   {
@@ -249,7 +249,7 @@
    "materialPolicy": "runtime-prop",
    "texturePolicy": "palette-fit-only",
    "targetSize": 2.2,
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/props/sorl-env-buffet-door.glb"
   },
   {
@@ -271,7 +271,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/command-centre/sorl-env-command-centre.glb",
    "targetSize": 9
   },
@@ -298,7 +298,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/ai-research/sorl-env-ai-research.glb",
    "targetSize": 9
   },
@@ -326,7 +326,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
    "targetSize": 9
   },
@@ -361,7 +361,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
    "targetSize": 9
   },
@@ -397,7 +397,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
    "targetSize": 9
   },
@@ -432,7 +432,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/bio-research/sorl-env-bio-research.glb",
    "targetSize": 9
   },
@@ -467,7 +467,7 @@
    "maxBytes": 2097152,
    "materialPolicy": "baked-palette",
    "texturePolicy": "none",
-   "reviewStatus": "pending",
+   "reviewStatus": "approved",
    "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
    "targetSize": 10
   }

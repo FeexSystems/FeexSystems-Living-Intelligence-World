@@ -1,6 +1,6 @@
 {
   "schema": "feex-sorl.mined-inventory/1",
-  "generatedAt": "2026-12-15T14:00:01.276Z",
+  "generatedAt": "2026-12-15T14:45:14.841Z",
   "source": "scripts/mine-feex-sorl-assets.mjs",
   "summary": {
     "glbCount": 14,
@@ -12,9 +12,26 @@
       "feex-character-avatarsdk-v2"
     ],
     "digestMatches": 14,
-    "digestDeclaredKeys": 14,
+    "digestDeclaredKeys": 30,
     "unresolvedDeclarations": 0,
-    "orphanDigests": [],
+    "orphanDigests": [
+      "env-corridor-module-sc1",
+      "env-corridor-module-sc2",
+      "env-prop-door-leaf",
+      "env-prop-syd-monitors",
+      "env-prop-hologram-table",
+      "env-prop-lamp-cluster",
+      "env-prop-equipment-rack",
+      "env-prop-storage-cabinet",
+      "env-prop-buffet-door",
+      "env-shell-command-centre",
+      "env-shell-ai-research",
+      "env-shell-engineering-workshop",
+      "env-shell-humanoid-bay",
+      "env-shell-robotics-sim",
+      "env-shell-bio-research",
+      "env-shell-observation-gallery"
+    ],
     "unregisteredGlbCount": 16,
     "unregisteredGlbMegabytes": 2.15,
     "evidenceEntries": 2,
@@ -25,7 +42,7 @@
   "registryParse": {
     "source": "client/lib/lab/lab-manifest.ts",
     "parsed": {
-      "digests": 14,
+      "digests": 30,
       "characterAssets": 1,
       "assetFiles": 13,
       "zoneAssets": 7,
@@ -1586,7 +1603,23 @@
       "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
       "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
       "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
-      "feex-character-avatarsdk-v2": "a99a1cc37cbf5091ba14ad1b2c4036f1cdd8972af00a62e904daad37150c7525"
+      "feex-character-avatarsdk-v2": "a99a1cc37cbf5091ba14ad1b2c4036f1cdd8972af00a62e904daad37150c7525",
+      "env-corridor-module-sc1": "cdf6a2cbe515a3d5ffd355fdb332f5a3ffdbc73d134ae25cab13918487c99bb1",
+      "env-corridor-module-sc2": "cd332ea15f6f9f57059c851178d9ce3ecc09c946cc53a8001e23b602deabafe4",
+      "env-prop-door-leaf": "a94b46f54ace331cef01108648f185618180bfe340a29dd21264d2bf163941f4",
+      "env-prop-syd-monitors": "d15fa94f92fc6520514c6732887fa117d427ba13220fb45fd90aa138a6232d69",
+      "env-prop-hologram-table": "0856c297d6f61f3b958eb2e33803c8098d501f825955eb230bcb0699058d7c8d",
+      "env-prop-lamp-cluster": "1fe3961e4aaf5abe71d52664e405fb8c597b98f0179450ce3d6b61504dd6e850",
+      "env-prop-equipment-rack": "3c148343cd6c8d550315cb516bc0bd4e628915c8ead1c6d67323fdf803bcb932",
+      "env-prop-storage-cabinet": "97448277094c9164520474f863d1fd57dd36f87f7e99fd064d39cd2bee063aed",
+      "env-prop-buffet-door": "af08ecb8681bcc372a7381f0976b93f35accf399a60aecf6e5d6a0403f08795b",
+      "env-shell-command-centre": "0a4305b01c0ff488aa5ce6c104fbd2b266e4d62492cb7489c3c3799f25437d4f",
+      "env-shell-ai-research": "ea6e282e1107d3ca8202f7fb0c50d38cb2a754afe655976effa75d50c5459590",
+      "env-shell-engineering-workshop": "e76d085779e2ce5541f7add8b05109c4b8f1ca87c4fa46bb6b2b1f9d75a200c6",
+      "env-shell-humanoid-bay": "4b92f1c85d5e64d2538034412f6e9d5f6982f2b87c25f4f91b98c04da601e169",
+      "env-shell-robotics-sim": "a9ad98d03a87dd5f730baff71b8cdb1c2935a5bf7da292d404d5e0f556399609",
+      "env-shell-bio-research": "744c0e1d4ec2a31c75ccc726f276af9cb91229ee14a7d63138f4297b56c7bc2d",
+      "env-shell-observation-gallery": "c3913707af29ba99fedc01653428c6d0538e435bd58d246a09d2e4edfd6ea093"
     },
     "mismatches": []
   }
