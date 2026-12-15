@@ -183,3 +183,6 @@ assets/feex-sorl/character/v2/*.glb
 # committable; staging/ is fully regenerable.
 assets/feex-sorl/env/incoming/*.blend
 assets/feex-sorl/env/staging/
+# Candidate env GLBs are review artifacts — they become committable only
+# in the post-approval promotion commit (remove this line there).
+public/models/feex-sorl/env/
