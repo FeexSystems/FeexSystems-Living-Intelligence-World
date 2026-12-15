@@ -75,6 +75,16 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           WORLD_MODEL_EVIDENCE_SECRET: ${{ secrets.WORLD_MODEL_EVIDENCE_SECRET }}
 
+      # The engine container has died mid-query twice ("unexpected EOF" /
+      # engine.sock refused) with no diagnostics. Capture its state and logs
+      # on any failure so the next occurrence is diagnosable.
+      - name: Dump Dagger engine diagnostics on failure
+        if: failure()
+        run: |
+          docker ps -a --filter name=dagger-engine --format '{{.Names}} | {{.Status}}' || true
+          docker inspect --format 'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' dagger-engine-v0.21.12 || true
+          docker logs --tail 200 dagger-engine-v0.21.12 || true
+
       - name: Upload attestation report
         if: always()
         uses: actions/upload-artifact@v4
