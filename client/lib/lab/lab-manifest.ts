@@ -44,12 +44,6 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
   "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
   "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
-  // Retarget intermediates kept for manual review only. They are no longer
-  // served from `public/` (moved 2026-12-01); the pinned bytes live under
-  // `docs/assets/feex-sorl/source/`. Digests are keyed by file name, so these
-  // records still pin exactly the bytes that were inspected.
-  "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
-  "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
   // feex-sorl-avatar-v2 (spec .claude/specs/archive/feex-sorl-avatar-v2): optimized
   // merged character+clips GLB, sha256 over file bytes 2026-12-15. ACTIVE —
   // promoted after the owner visual-review approval on 2026-12-14. Texture

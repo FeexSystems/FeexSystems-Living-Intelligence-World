@@ -25,12 +25,8 @@ const MANIFEST_TS = "client/lib/lab/lab-manifest.ts";
 
 /** Non-LAB_ASSET_FILES digest keys → repo-relative file path. */
 const EXTRA_PATHS = {
-  // Retarget intermediates moved out of public/ 2026-12-01; digests still pin
-  // the inspected bytes under docs/assets/feex-sorl/source/.
-  "feex-sorl-humanoid-bay-avatar": "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar.glb",
-  "feex-sorl-humanoid-bay-avatar-contract": "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar-contract.glb",
-  // feex-sorl-avatar-v2: dormant candidate — canonical bytes live under
-  // assets/ (not yet promoted to public/; promotion copies bytes unchanged).
+  // feex-sorl-avatar-v2: digest pins the canonical assets/ bytes; the
+  // served public/ copy is byte-identical (promotion copied unchanged).
   "feex-character-avatarsdk-v2": "assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb",
 };
 
