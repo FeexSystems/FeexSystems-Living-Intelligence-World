@@ -5,7 +5,7 @@
 
 Ordered, executable tasks for extracting the five owner-supplied donor `.blend` files into a v2 FEEX-SORL environment asset library: per-zone merged GLBs, discrete prop GLBs, and one instanced corridor-module GLB, wired into `lab-manifest.ts` v2 sections and a new `LabEnvAssets` runtime path. One phase = one commit; every phase ends with its DoD verification. No `LAB_ENV_ASSETS` population and no `public/models/feex-sorl/env/` promotion happens inside this plan — the final task is an explicit STOP gate, and promotion is a separate reviewed work order.
 
-Ground rules applied throughout: whitelist-only extraction (beds, curtains, apartment shell, lights, cameras, armatures, UI/collection leftovers are excluded by construction, not blacklist); fail-closed on sha256/license/selector/budget mismatches; every excluded asset is recorded in `extraction-report.json` with a reason — no silent drops; `.blend` sources and intermediates live only under gitignored `assets/feex-sorl/env/{incoming,staging}/`; CI gates are node-side only (Blender runs are local, version-pinned to the portable 4.5.3 binary at `C:\Users\Ramos\Downloads\blender-4.5.3\blender-4.5.3-windows-x64\blender.exe`).
+Ground rules applied throughout: whitelist-only extraction (beds, curtains, apartment shell, lights, cameras, armatures, UI/collection leftovers are excluded by construction, not blacklist); fail-closed on sha256/license/selector/budget mismatches; every excluded asset is recorded in `extraction-report.json` with a reason — no silent drops; `.blend` sources and intermediates live only under gitignored `assets/feex-sorl/env/{incoming,staging}/`; CI gates are node-side only (Blender runs are local, version-pinned to the 5.3.1 binary at `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`).
 
 ---
 
@@ -39,7 +39,7 @@ _Commit 1. Requirements: 1.1–1.3, 2.1–2.6, 8.1–8.4, 3.1–3.5 (map half). 
   - _Requirements: 1.1, 1.3, 2.5_
 
 - [x] 1.6 Blender binary preflight contract
-  - Add `author:feex-sorl-env` scaffold script in `package.json` that invokes the pinned portable binary `C:\Users\Ramos\Downloads\blender-4.5.3\blender-4.5.3-windows-x64\blender.exe -b --version` first and fails with a clear error naming the expected path when absent/wrong version (no system-Blender fallback — Req 8.2 reproducibility). Script body lands fully in Phase 2; this commit ships only the preflight helper (e.g., `scripts/authoring/blender-preflight.mjs`) + its test asserting version-string parsing.
+  - Add `author:feex-sorl-env` scaffold script in `package.json` that invokes the pinned binary `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b --version` first and fails with a clear error naming the expected path when absent/wrong version (no system-Blender fallback — Req 8.2 reproducibility). Script body lands fully in Phase 2; this commit ships only the preflight helper (e.g., `scripts/authoring/blender-preflight.mjs`) + its test asserting version-string parsing.
   - _Requirements: 3.1, 8.2_
 
 - [x] 1.7 Phase verification — commit 1
@@ -52,35 +52,35 @@ _Commit 1. Requirements: 1.1–1.3, 2.1–2.6, 8.1–8.4, 3.1–3.5 (map half). 
 
 _Commit 2. Requirements: 3.1–3.5, 1.2 (enforcement), 2.1–2.5, 6.2. Files: `scripts/authoring/extract_feex_sorl_env.py`, `scripts/authoring/env-extraction-map.json` (tuning only), `assets/feex-sorl/env/staging/` (generated), `extraction-report.json` (generated)._
 
-- [ ] 2.1 Implement `scripts/authoring/extract_feex_sorl_env.py` — whitelist extraction
+- [x] 2.1 Implement `scripts/authoring/extract_feex_sorl_env.py` — whitelist extraction
   - CLI: `blender -b <donor.blend> --python extract_feex_sorl_env.py -- --map env-extraction-map.json --out assets/feex-sorl/env/staging/<asset-id>/`.
   - For each map asset targeting the loaded donor: resolve `selectors.objects`/`selectors.collections` (recursive collection hierarchy walk for nested collections like gamer `Group.*`); hard-fail the asset with the named selector when a selector resolves 0 objects (design Error Handling); duplicate/link only resolved objects into a fresh extraction scene — never delete from source.
   - Enforce `types: ["MESH"]` + global exclusions as a second filter layer (belt-and-suspenders on top of whitelist).
   - _Requirements: 2.1–2.5, 3.1_
 
-- [ ] 2.2 Normalization stage (meters + origins)
+- [x] 2.2 Normalization stage (meters + origins)
   - Apply unit→meter normalization per donor audit (2.63/2.78/2.79/2.92 files may carry non-meter `unit_settings`); normalize each object's transform so placements are expressible in scene coordinates consistent with `zoneCenterToScene`/`zoneSizeToScene` (`(x,y) → (x,−y)`); write per-asset staged `.blend`.
   - _Requirements: 3.2_
 
-- [ ] 2.3 Decimation to declared budgets
+- [x] 2.3 Decimation to declared budgets
   - Apply collapse-decimate (planar ratio for `denseFloorPanel*` ≈0.10 per design §Decimation; per-mesh ratios declared in the map) targeting ≤95% of `vertexBudget`; meshes still over budget → excluded from the staged file and recorded `{ mesh, reason: "over-budget", vertsBefore, vertsAfter }` in `extraction-report.json` (Req 6.2 — never ship over budget).
   - _Requirements: 3.3, 6.2_
 
-- [ ] 2.4 Material normalization (baked palette)
+- [x] 2.4 Material normalization (baked palette)
   - For `baked-palette` assets remap every source material to the five named slots `M_SORL_Panel`/`M_SORL_Titanium`/`M_SORL_Alu`/`M_SORL_Glass`/`M_SORL_Emit` with the design §Materials hex values; strip all source textures for `texturePolicy: "none"`; retain packed textures only for `palette-fit-only` props already inside the noir ramp.
   - For `runtime-prop` assets keep source materials untouched (runtime `M_SORL_Prop` injection handles tint).
   - Explicitly drop `PBR GOLD`/`_DarkGoldenrod_`/CAR-PAINT materials and any gold/brass/amber/neon-slot source (Req 3.4 + non-goal).
   - _Requirements: 3.4_
 
-- [ ] 2.5 `extraction-report.json` emission
+- [x] 2.5 `extraction-report.json` emission
   - Machine-readable report per run: `{ assetId, donor, donorSha256, objectsResolved, objectsExported, excluded[], meshes: [{ name, verts, tris, materials[], licenseId }], status }`; schema stable enough for Phase 3 export + Phase 5 verifier consumption.
   - _Requirements: 3.5, 1.1_
 
-- [ ] 2.6 Run extraction locally + verify report
+- [x] 2.6 Run extraction locally + verify report
   - Execute `author:feex-sorl-env` (Blender preflight → per-donor `blender -b` runs) against staged `incoming/`; diff `extraction-report.json` object counts/dimensions against `.temp/sorl-assets/*-audit.json` expectations; confirm every `reviewStatus: "pending"` and exclusion is honestly recorded. This is a code-authoring verification run (automated), not a user-testing task.
   - _Requirements: 3.1–3.5, 2.6_
 
-- [ ] 2.7 Phase verification — commit 2
+- [x] 2.7 Phase verification — commit 2
   - `python -m py_compile`/Blender `--python-expr` syntax check of the script; extraction report green locally; `npm run typecheck` clean; staged outputs remain gitignored.
   - Commit: `feat(authoring): add blender headless feex-sorl env extraction pipeline`
 
@@ -147,7 +147,7 @@ _Commit 4. Requirements: 5.1–5.4, 2.1 (corridor placement data), 6.4, 8.1–8.
 _Commit 5. Requirements: 6.1–6.3, 7.1, 7.3, 1.3–1.4. Files: `scripts/verify-feex-sorl-env.mjs`, `package.json`, `scripts/release-gate.mjs`._
 
 - [ ] 5.1 Implement `scripts/verify-feex-sorl-env.mjs`
-  - Node-side gate (CI-safe, no Blender): validates `env-extraction-map.json` schema/licenses; for every registered `LAB_ENV_ASSETS` entry asserts `maxTriangles`/`maxBytes` present and cross-checks against budgets from design §Performance budgets; asserts sha256 digest presence in `LAB_ASSET_SHA256`; asserts `LAB_ASSET_PROVENANCE["env-*"]` entries have ALL 7 fields with `license`/`terms` **non-null** (stricter than v1 nullable contract) and `retargetScript` naming the extraction pipeline + `blenderVersion: "4.5.3 LTS"`; re-runs `validate_feex_sorl_glbs.mjs` on env GLBs; enforces new invariants: total env payload ≤10 MB, total lab props+env triangles ≤600,000, per-zone added draw calls ≤30 (from GLB node/material counts), texture ≤32 MB GPU / 2048 px.
+  - Node-side gate (CI-safe, no Blender): validates `env-extraction-map.json` schema/licenses; for every registered `LAB_ENV_ASSETS` entry asserts `maxTriangles`/`maxBytes` present and cross-checks against budgets from design §Performance budgets; asserts sha256 digest presence in `LAB_ASSET_SHA256`; asserts `LAB_ASSET_PROVENANCE["env-*"]` entries have ALL 7 fields with `license`/`terms` **non-null** (stricter than v1 nullable contract) and `retargetScript` naming the extraction pipeline + `blenderVersion: "5.3.1"`; re-runs `validate_feex_sorl_glbs.mjs` on env GLBs; enforces new invariants: total env payload ≤10 MB, total lab props+env triangles ≤600,000, per-zone added draw calls ≤30 (from GLB node/material counts), texture ≤32 MB GPU / 2048 px.
   - Consumes `extraction-report.json` + `corridor-runs.json` artifacts when present; fails with asset id + gate name on any violation (Req 7.3 reporting shape).
   - _Requirements: 6.1–6.3, 7.1, 1.3, 1.4_
 
@@ -188,7 +188,7 @@ _No commit for review/promotion; registration is a separate reviewed work order.
   - _Requirements: 5.1, 7.2, 7.3, 8.1–8.4_
 
 - [ ] 6.5 Promotion task (post-approval — leave unchecked until owner approves review artifact)
-  - On owner approval: register only `reviewStatus: "approved"` assets in `LAB_ENV_ASSETS` + placements/corridor runs in `lab-manifest.ts`, add `LAB_ASSET_SHA256` digests + complete `LAB_ASSET_PROVENANCE` entries (`license`/`terms` non-null, `retargetScript`, `blenderVersion: "4.5.3 LTS"`, `visualReviewAt` = approval date) in the SAME commit; re-run `npm run verify:feex-sorl` non-vacuously green before commit.
+  - On owner approval: register only `reviewStatus: "approved"` assets in `LAB_ENV_ASSETS` + placements/corridor runs in `lab-manifest.ts`, add `LAB_ASSET_SHA256` digests + complete `LAB_ASSET_PROVENANCE` entries (`license`/`terms` non-null, `retargetScript`, `blenderVersion: "5.3.1"`, `visualReviewAt` = approval date) in the SAME commit; re-run `npm run verify:feex-sorl` non-vacuously green before commit.
   - _Requirements: 1.3, 1.4, 5.1, 7.2_
 
 ---

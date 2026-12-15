@@ -48,7 +48,7 @@ graph TB
 
     subgraph PIPE["Authoring pipeline (offline)"]
         MAP["env-extraction-map.json<br/>whitelist: donor, objects, vertexBudget,<br/>materialPolicy, licenseId"]
-        EXT["extract_feex_sorl_env.py<br/>blender -b 4.5.3 headless<br/>whitelist duplicate → normalize → decimate<br/>→ palette materials → stage .blend"]
+        EXT["extract_feex_sorl_env.py<br/>blender -b 5.3.1 headless<br/>whitelist duplicate → normalize → decimate<br/>→ palette materials → stage .blend"]
         EXP["export_feex_sorl_env_glb.py<br/>per-zone merge / per-prop / corridor module GLB"]
         REP["extraction-report.json<br/>mesh, donor, verts, materials, licenseId"]
     end
@@ -104,7 +104,7 @@ flowchart LR
 | File | Purpose |
 |---|---|
 | `scripts/authoring/env-extraction-map.json` | Machine-readable whitelist: per asset — donor file, object/collection selectors, target zone, vertex budget, material policy, `licenseId`, output name. Single source of truth for extraction; audit JSONs are consulted to resolve selectors. |
-| `scripts/authoring/extract_feex_sorl_env.py` | Blender 4.5.3 headless (`blender -b <donor> --python extract_feex_sorl_env.py -- --map env-extraction-map.json --out <stage-dir>`). Whitelist-only duplication, unit→meter normalization, origin normalization, decimation to budget, palette material assignment, stage `.blend` write, `extraction-report.json` emission. |
+| `scripts/authoring/extract_feex_sorl_env.py` | Blender 5.3.1 headless (`blender -b <donor> --python extract_feex_sorl_env.py -- --map env-extraction-map.json --out <stage-dir>`). Whitelist-only duplication, unit→meter normalization, origin normalization, decimation to budget, palette material assignment, stage `.blend` write, `extraction-report.json` emission. |
 | `scripts/authoring/export_feex_sorl_env_glb.py` | Reads staged `.blend`s, joins per-zone meshes into merged env GLBs, exports per-prop and corridor-module GLBs, writes `<asset>.manifest.json` sidecars (provenance pattern from `export_feex_sorl_glb.py`). |
 | `scripts/verify-feex-sorl-env.mjs` | New gate: env manifest completeness, per-asset/per-zone triangle + byte budgets, sha256 presence, provenance license non-null, GLB re-validation. Wired into `verify:feex-sorl` and `release-gate.mjs`. |
 | `client/components/sovereign/lab/LabEnvAssets.tsx` | Renders `LAB_ENV_ZONE_PLACEMENTS` env GLBs and `LAB_ENV_CORRIDOR_RUNS` corridor instances through the same GLTFLoader+MeshoptDecoder + error-boundary fallback path as `LabZoneProps`. |
@@ -168,7 +168,7 @@ export interface LabEnvCorridorRun {
 export const LAB_ENV_CORRIDOR_RUNS: readonly LabEnvCorridorRun[] = [];
 ```
 
-`LAB_ASSET_SHA256` and `LAB_ASSET_PROVENANCE` gain one entry per env asset id, in the same commit as registration (Req 5.1). Env provenance reuses `LabAssetProvenance`; for env assets `retargetScript` records the extraction pipeline (`scripts/authoring/extract_feex_sorl_env.py + export_feex_sorl_env_glb.py`), `blenderVersion` = `"4.5.3 LTS"`, `license`/`terms` are **required non-null** (enforced by the env gate, stricter than the v1 nullable contract).
+`LAB_ASSET_SHA256` and `LAB_ASSET_PROVENANCE` gain one entry per env asset id, in the same commit as registration (Req 5.1). Env provenance reuses `LabAssetProvenance`; for env assets `retargetScript` records the extraction pipeline (`scripts/authoring/extract_feex_sorl_env.py + export_feex_sorl_env_glb.py`), `blenderVersion` = `"5.3.1"`, `license`/`terms` are **required non-null** (enforced by the env gate, stricter than the v1 nullable contract).
 
 ### Materials decision — hybrid (primary: baked normalized for zone shells)
 
@@ -284,7 +284,7 @@ flowchart TD
 | Runtime GLB 404/corrupt/load error | `LabPropErrorBoundary` + `isZoneAssetErrored` | Renders `LabPropUnavailable` labeled placeholder; no crash, no unrelated-geometry substitution (Req 5.3). Zone loader streams env assets through the same session cache as props. |
 | Manifest/provenance incomplete | `verify:feex-sorl` chain (sha256, provenance, env gates) | Commit blocked; failure names the asset id and gate. |
 | Visual review rejection | Review artifact vs noir palette | Asset stays unregistered; extraction-map/materials iterated. |
-| Blender binary absent | `author:feex-sorl-env` preflight checks portable 4.5.3 path | Clear error pointing at `C:\Users\Ramos\Downloads\blender-4.5.3\...\blender.exe`; no fallback to system Blender (version-pinned reproducibility). |
+| Blender binary absent | `author:feex-sorl-env` preflight checks pinned 5.3.1 path | Clear error pointing at `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`; no fallback to system Blender (version-pinned reproducibility). |
 
 ## Testing Strategy
 
@@ -298,4 +298,4 @@ flowchart TD
 | Visual review | Per-zone screenshot renders vs noir palette checklist (graphite/titanium/aluminium/smoked-glass/white; no gold/amber/neon) | Playwright/manual capture artifact stored under spec dir, owner sign-off recorded as `visualReviewAt` in provenance (avatar-v2 pattern) |
 | Regression | Full `npm run verify:feex-sorl`, `npm run typecheck`, `npm run build`, targeted `npx vitest run`, `npm run lint` | DoD per `docs/DEFINITION-OF-DONE.md` |
 
-Environment-bound caveats (declared up front): Blender headless runs, GLB optimization, and visual review require the local toolchain (portable Blender 4.5.3, `npx gltf-transform`, donor files in Downloads → staged `incoming/`); CI verification covers manifest/gate logic only.
+Environment-bound caveats (declared up front): Blender headless runs, GLB optimization, and visual review require the local toolchain (pinned Blender 5.3.1, `npx gltf-transform`, donor files in Downloads → staged `incoming/`); CI verification covers manifest/gate logic only.

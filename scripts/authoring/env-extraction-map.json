@@ -180,19 +180,44 @@
       "output": "env/props/sorl-env-lamp-cluster.glb"
     },
     {
-      "id": "env-prop-shelf-unit",
+      "id": "env-prop-equipment-rack",
       "kind": "prop",
       "donor": "gamerhacker-room",
       "licenseId": "cc-by-justmarkus-gamer",
       "zoneId": "ai-research",
       "selectors": {
         "objects": [
-          "Shelf.000",
-          "Shelf.001"
+          "Panel.01.Master.base.000",
+          "Panel.01.Master.base.001",
+          "Panel.01.Master.base.008"
         ],
         "collections": []
       },
-      "note": "Storage shelving pair. CANDIDATE — visual review.",
+      "note": "Server/equipment rack panels (~17.3k verts total, ~0.5x3x1.5 m each) — replaces original Shelf.000/.001 pick which were 8-vert decal planes, not furniture. CANDIDATE — visual review.",
+      "vertexBudget": 12000,
+      "decimateRatio": 0.6,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2.2,
+      "reviewStatus": "pending",
+      "output": "env/props/sorl-env-equipment-rack.glb"
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "engineering-workshop",
+      "selectors": {
+        "objects": [
+          "Cube.015",
+          "Cube.019"
+        ],
+        "collections": []
+      },
+      "note": "Tall storage cabinets (~6.1k verts, 0.55x3.85x1.6 m each) — workshop storage dressing. CANDIDATE — visual review.",
       "vertexBudget": 8000,
       "decimateRatio": 1.0,
       "maxTriangles": 20000,
@@ -201,7 +226,7 @@
       "texturePolicy": "palette-fit-only",
       "targetSize": 2.0,
       "reviewStatus": "pending",
-      "output": "env/props/sorl-env-shelf-unit.glb"
+      "output": "env/props/sorl-env-storage-cabinet.glb"
     },
     {
       "id": "env-prop-buffet-door",

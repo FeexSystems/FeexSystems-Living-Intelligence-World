@@ -5,7 +5,7 @@
 
 ## Introduction
 
-The `/world` Sovereign lab surface and landing humanoid scene currently render the FEEX-SORL laboratory as a procedural greybox shell populated by 13 noir-tinted Tripo prop GLBs. Five owner-supplied Blender source files (audited in Blender 4.5.3 LTS, all textures packed, zero missing) have been approved as an **asset library**: architectural elements, props, and environmental details will be selectively extracted and integrated into the existing seven-zone facility — not imported wholesale. The facility keeps its 30×30 m footprint, 5.5 m ceiling, central atrium, and seven canonical zone IDs (a machine contract per FEEX-SORL-MEGA-PLAN §2.2).
+The `/world` Sovereign lab surface and landing humanoid scene currently render the FEEX-SORL laboratory as a procedural greybox shell populated by 13 noir-tinted Tripo prop GLBs. Five owner-supplied Blender source files (audited in Blender 5.3.1 LTS, all textures packed, zero missing) have been approved as an **asset library**: architectural elements, props, and environmental details will be selectively extracted and integrated into the existing seven-zone facility — not imported wholesale. The facility keeps its 30×30 m footprint, 5.5 m ceiling, central atrium, and seven canonical zone IDs (a machine contract per FEEX-SORL-MEGA-PLAN §2.2).
 
 Visual direction is the Noir/FEEX Sovereign palette: graphite/matte-black structure, dark titanium floors, brushed aluminium equipment, smoked glass, neutral-white lighting, and white interface illumination. Gold, brass, amber, and neon accents are prohibited. The owner has decided that source geometry may be extracted with material normalization toward this palette; packed source textures may be retained only where they fit the palette (a design-phase decision, but the "consistent sovereign look, no clashing textures" constraint is binding here).
 
@@ -49,7 +49,7 @@ This feature extends — not replaces — the existing authoring pipeline (`scri
 
 #### Acceptance Criteria
 
-1. WHEN the extraction script runs in Blender headless mode (`blender -b` using the portable 4.5.3 LTS binary) THEN it SHALL append or duplicate only the explicitly whitelisted collections/objects from each donor file and SHALL write intermediate `.blend` stage files under a gitignored staging directory.
+1. WHEN the extraction script runs in Blender headless mode (`blender -b` using the pinned 5.3.1 LTS binary) THEN it SHALL append or duplicate only the explicitly whitelisted collections/objects from each donor file and SHALL write intermediate `.blend` stage files under a gitignored staging directory.
 2. WHEN extracted geometry is normalized THEN object units SHALL be converted to real-world meters and object origins/transforms SHALL be normalized so that placements in `LAB_ZONE_PROPS` are expressed in scene coordinates consistent with existing entries.
 3. WHEN a mesh exceeds its declared vertex budget THEN the pipeline SHALL apply decimation or LOD generation so that hero meshes such as the 88k-vert `denseFloorPanel*` meshes meet the declared budget.
 4. WHEN materials are processed THEN all exported materials SHALL be normalized toward the noir palette (graphite/matte-black, dark titanium, brushed aluminium, smoked glass, neutral-white), and packed source textures SHALL be retained only where they fit the palette — no clashing textures SHALL ship.

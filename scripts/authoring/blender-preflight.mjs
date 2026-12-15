@@ -2,15 +2,17 @@
  * blender-preflight.mjs — version-pinned Blender binary check for the
  * feex-sorl-env-assets authoring pipeline (spec task 1.6).
  *
- * The pipeline is reproducible ONLY against the portable Blender 4.5.3 LTS
- * binary; there is deliberately no system-Blender fallback.
+ * The pipeline is reproducible ONLY against the pinned Blender 5.3.1
+ * binary; there is deliberately no floating system-Blender fallback.
+ * (4.5.3 LTS was the original pin but crashes loading these donors —
+ * verified 2026-12-15: EXCEPTION_ACCESS_VIOLATION on file read.)
  */
 
 import { execFileSync } from "node:child_process";
 
 export const BLENDER_BIN =
-  "C:\\Users\\Ramos\\Downloads\\blender-4.5.3\\blender-4.5.3-windows-x64\\blender.exe";
-export const REQUIRED_MAJOR_MINOR = "4.5";
+  "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe";
+export const REQUIRED_MAJOR_MINOR = "5.3";
 
 /**
  * Parse `blender -b --version` stdout. Returns the "X.Y" version or null.
