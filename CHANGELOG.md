@@ -4,6 +4,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ## [unreleased]
 
+### Added
+
+- SSE stream regression coverage for the edge contract (self-hosted-security task 4.4 / REQ-SEC-072): `server/test/routes/sse-streams.test.ts` asserts both World Model SSE endpoints deliver chunked frames through the real Express app — telemetry streams `data:` frames rendered from canonical `world_model_events` rows, omni-command returns 401 unauthenticated and streams `event:`/`data:` frames for a mocked-Firebase-token caller. `server/test/deploy/caddyfile.test.ts` now also locks the rate-limit zone semantics (omni zone covers the `/stream` POST and counts requests, not chunks; telemetry GET stays outside zones). `e2e/sse-streams.spec.ts` is the env-gated (`SSE_EDGE_BASE_URL`/`SSE_AUTH_TOKEN`) Playwright counterpart for the through-Caddy staging run.
+
 ### Removed
 
 - Dormant character assets retired now that AvatarSDK v2 is the sole active persona (2026-12-15): deleted `public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb` (v1 rig, 14 MB), `feex-character-contract.glb` (Tripo candidate), `public/models/feex-sovereign-synthetic.glb` (synthetic rollback), the two character viewer HTML pages, the v1 clip-ingest script `scripts/authoring/ingest-avatarsdk-move-clip.mjs`, ~1.5 GB of staged AvatarSDK FBX sources under `assets/feex-sorl/character/incoming/` (manifest + PROVENANCE.md retained; vendor originals held by owner), and ~200 MB of v2 pipeline intermediates (`*.raw.glb`, `*.merged.glb`, `.tmp-*.glb`). `LAB_CHARACTER_ASSETS` now holds only the v2 entry; `LAB_ASSET_SHA256`/`LAB_ASSET_PROVENANCE`/`EXTRA_PATHS`/release-gate/package verify chain updated to match; `verify:feex-sorl` now runs the v2 asset+clip gates in place of the removed v1 clip gate. Rollback path is git history (all deleted GLBs were tracked). Follow-up same day also retired the `feex-sorl-humanoid-bay-avatar*` retarget intermediates (~38 MB under `docs/assets/feex-sorl/source/` and `assets/`) and their two digest pins — `avatarsdk-persona-map.ts` survives as the bone/morph contract the v2 pipeline still uses.
