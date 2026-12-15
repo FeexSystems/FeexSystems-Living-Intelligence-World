@@ -396,7 +396,7 @@ export function HumanoidHeroScene() {
                     <span
                       aria-hidden="true"
                       data-serial={modeIndex + 1}
-                      className="mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border border-white/20 text-[8px] leading-none text-white/45 before:content-[attr(data-serial)]"
+                      className="mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border border-white/20 text-[8px] leading-none text-white/50 before:content-[attr(data-serial)]"
                     />
                     {mode.hasLiveIndicator ? (
                       <span
@@ -436,21 +436,21 @@ export function HumanoidHeroScene() {
           </p>
           <dl className="mt-4 space-y-3 font-mono text-[10px] tracking-widest">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">IDENTITY</dt>
+              <dt className="text-white/50">IDENTITY</dt>
               <dd className="text-right text-white/85">{HUMANOID_STATUS.identity}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">KIND</dt>
+              <dt className="text-white/50">KIND</dt>
               <dd className="text-right text-white/85">{HUMANOID_STATUS.presentation}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">STATE</dt>
+              <dt className="text-white/50">STATE</dt>
               <dd className="text-right text-white">
                 {STATE_LABELS[humanoid.state]}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">MODEL</dt>
+              <dt className="text-white/50">MODEL</dt>
               <dd className="text-right text-white/85">
                 {modelStatus === "ready"
                   ? "GLB / RIGGED"
@@ -460,13 +460,13 @@ export function HumanoidHeroScene() {
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">WORLDS</dt>
+              <dt className="text-white/50">WORLDS</dt>
               <dd className="text-right text-white/85">
                 {worldCount} CANONICAL
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">ZONE</dt>
+              <dt className="text-white/50">ZONE</dt>
               <dd className="text-right text-white/85">
                 {labState.activeZone
                   ? getLabZone(labState.activeZone).name.toUpperCase()
@@ -477,7 +477,7 @@ export function HumanoidHeroScene() {
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">VISITED</dt>
+              <dt className="text-white/50">VISITED</dt>
               <dd className="text-right text-white/85">
                 {labState.zones.filter((z) => z.visited).length}/
                 {LAB_ZONE_IDS.length}
@@ -501,7 +501,7 @@ export function HumanoidHeroScene() {
                       "mr-1.5 inline-block px-1 py-px text-[8px] tracking-widest",
                       ref.verified
                         ? "bg-white/15 text-white/85"
-                        : "border border-white/20 text-white/45"
+                        : "border border-white/20 text-white/50"
                     )}
                   >
                     {ref.evidenceClass}
@@ -526,7 +526,7 @@ export function HumanoidHeroScene() {
         </aside>
 
         {/* ── Bottom status strip ────────────────────────────────────────── */}
-        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between px-5 pb-6 font-mono text-[9px] tracking-[0.25em] text-white/45 [text-shadow:0_1px_3px_rgba(0,0,0,0.8)] sm:px-8">
+        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between px-5 pb-6 font-mono text-[9px] tracking-[0.25em] text-white/50 [text-shadow:0_1px_3px_rgba(0,0,0,0.8)] sm:px-8">
           <span>
             FEEX SOVEREIGN <span className="text-white/50">/</span>{" "}
             {STATE_LABELS[humanoid.state]}

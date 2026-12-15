@@ -53,7 +53,7 @@ function Panel({
       </header>
       <div className="flex flex-1 items-center justify-center p-6">{children}</div>
       <footer className="border-t border-white/10 px-5 py-3">
-        <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/45">
+        <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[.18em] text-white/50">
           {caption}
         </p>
       </footer>
@@ -111,7 +111,7 @@ export function PipelineSection() {
         >
           <dl className="flex flex-wrap gap-x-12 gap-y-4 font-mono">
             <div>
-              <dt className="text-[9px] uppercase tracking-[.25em] text-white/45">
+              <dt className="text-[9px] uppercase tracking-[.25em] text-white/50">
                 Worlds
               </dt>
               <dd className="mt-1 text-4xl text-white/90 lg:text-5xl">
@@ -119,7 +119,7 @@ export function PipelineSection() {
               </dd>
             </div>
             <div>
-              <dt className="text-[9px] uppercase tracking-[.25em] text-white/45">
+              <dt className="text-[9px] uppercase tracking-[.25em] text-white/50">
                 Missions
               </dt>
               <dd className="mt-1 text-4xl text-white/90 lg:text-5xl">
@@ -127,7 +127,7 @@ export function PipelineSection() {
               </dd>
             </div>
             <div>
-              <dt className="text-[9px] uppercase tracking-[.25em] text-white/45">
+              <dt className="text-[9px] uppercase tracking-[.25em] text-white/50">
                 Scenes
               </dt>
               <dd className="mt-1 text-4xl text-white/90 lg:text-5xl">
@@ -267,7 +267,7 @@ export function PipelineSection() {
                 key={mission.id}
                 className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
               >
-                <p className="font-mono text-[9px] uppercase tracking-[.25em] text-white/45">
+                <p className="font-mono text-[9px] uppercase tracking-[.25em] text-white/50">
                   {mission.id}
                 </p>
                 <p className="mt-1.5 font-mono text-[11px] uppercase leading-tight tracking-wider text-white/85">
@@ -281,7 +281,7 @@ export function PipelineSection() {
           </ul>
         </div>
 
-        <p className="mt-10 font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/45">
+        <p className="mt-10 font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/50">
           In-page proof points — platform actions, live telemetry and account
           surfaces live in the authenticated dashboard.
         </p>

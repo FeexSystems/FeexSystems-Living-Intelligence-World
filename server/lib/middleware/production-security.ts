@@ -16,14 +16,21 @@ export function applyProductionSecurity(app: any) {
           // No 'unsafe-inline'/'unsafe-eval': the only inline script is the
           // JSON-LD block in index.html, pinned by hash. If that block changes,
           // recompute its sha256 and update this directive.
+          // 'wasm-unsafe-eval' (not 'unsafe-eval') permits WebAssembly
+          // compilation only — required by the Draco decoder
+          // (HumanoidModel) and MeshoptDecoder (LabZoneProps); both GLB
+          // pipelines fail closed without it.
           scriptSrc: [
             "'self'",
             "'sha256-PMAbWfYkthu5wi9fTvkNBvLsO4+Gfs8RY5H09w1DByY='",
+            "'wasm-unsafe-eval'",
             "https://apis.google.com"
           ],
           styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
           imgSrc: ["'self'", "data:", "blob:", "https://*"],
-          connectSrc: ["'self'", "wss:", "ws:", "https://*"],
+          // blob: is required for decoder/worker fetches issued by
+          // three-stdlib MeshoptDecoder and GLTFLoader blob pipelines.
+          connectSrc: ["'self'", "blob:", "wss:", "ws:", "https://*"],
           fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
           objectSrc: ["'none'"],
           mediaSrc: ["'self'", "blob:", "https://*"],

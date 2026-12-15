@@ -73,7 +73,7 @@ export function Section03CoreArchitecture() {
 
           <div className="flex min-w-0 flex-col items-center justify-center border border-white/10 bg-black/60 p-3 lg:col-span-5">
             <HoloKaiRoboticCore isStreaming={isStreaming} alertPulse={alertPulse} onCoreClick={() => openUplink(`Run a telemetry status ping for Mission ${mission.id} ${mission.title}.`)} className="h-48 w-full sm:h-56" />
-            <p className="text-center font-mono text-[8px] uppercase tracking-[.18em] text-white/45">HOLOKAI SERVO CORE · DRAG TO ORBIT · CLICK TO DISPATCH</p>
+            <p className="text-center font-mono text-[8px] uppercase tracking-[.18em] text-white/50">HOLOKAI SERVO CORE · DRAG TO ORBIT · CLICK TO DISPATCH</p>
           </div>
         </div>
       </div>
