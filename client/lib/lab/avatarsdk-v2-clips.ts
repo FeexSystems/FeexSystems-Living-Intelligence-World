@@ -19,13 +19,13 @@
  * to "idle".
  *
  * `getActiveSorlAnimationClips()` is the ONLY surface runtime code should
- * call: it resolves the clip vocabulary from the active
- * LAB_CHARACTER_ASSETS entry, so flipping `active` in lab-manifest.ts
- * swaps clip names atomically (v1 PascalCase vs v2 snake_case).
+ * call. Since the 2026-12-15 dormant-asset cleanup the v2 persona is the
+ * SOLE character asset, so it always resolves the v2 vocabulary (snake_case
+ * ids, unfilled states → "idle"). The function stays as the single
+ * resolution surface so a future asset swap only changes this file.
  */
 
 import { SORL_ANIMATION_CLIPS, type SorlAnimation } from "./animation-contract";
-import { LAB_CHARACTER_ASSETS } from "./lab-manifest";
 
 export interface SorlV2ClipMeta {
   sourceFile: string;
@@ -107,32 +107,16 @@ export const SORL_V2_ANIMATION_CLIPS: Partial<Record<SorlAnimation, SorlV2ClipId
   //   loops acceptably), Listen/Aware (attentive stillness).
 };
 
-/** Clip map keyed by LAB_CHARACTER_ASSETS id. */
-const CLIP_MAP_BY_ASSET_ID: Record<string, Record<SorlAnimation, string>> = {
-  "feex-character-avatarsdk": SORL_ANIMATION_CLIPS,
-};
-
 const V2_IDLE_DEFAULTS = Object.fromEntries(
   (Object.keys(SORL_ANIMATION_CLIPS) as SorlAnimation[]).map((s) => [s, "idle"]),
 ) as Record<SorlAnimation, string>;
 
 /**
- * Resolve the clip vocabulary for whichever character asset is `active`
- * in LAB_CHARACTER_ASSETS. For v2, unfilled states fall back to "idle"
- * (the v2 idle clip id) — same honest-fallback contract as v1's
- * missing-clip → Idle behaviour in HumanoidModel.
+ * Resolve the clip vocabulary for the active character. The v2 persona is
+ * the only registered asset, so this always returns the v2 map with
+ * unfilled states already fallen back to "idle" — same honest-fallback
+ * contract the v1 map provided for missing clips.
  */
 export function getActiveSorlAnimationClips(): Record<SorlAnimation, string> {
-  const active = LAB_CHARACTER_ASSETS.find((a) => a.active);
-  // `as string`: while v2 is active:false the inferred find() predicate
-  // narrows the union to v1-only ids; the cast keeps this forward-compatible
-  // with the Phase-6 activation flip.
-  if ((active?.id as string) === "feex-character-avatarsdk-v2") {
-    return { ...V2_IDLE_DEFAULTS, ...SORL_V2_ANIMATION_CLIPS };
-  }
-  if (active) {
-    const map = CLIP_MAP_BY_ASSET_ID[active.id];
-    if (map) return map;
-  }
-  return SORL_ANIMATION_CLIPS;
+  return { ...V2_IDLE_DEFAULTS, ...SORL_V2_ANIMATION_CLIPS };
 }

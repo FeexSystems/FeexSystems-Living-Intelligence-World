@@ -25,9 +25,6 @@ const MANIFEST_TS = "client/lib/lab/lab-manifest.ts";
 
 /** Non-LAB_ASSET_FILES digest keys → repo-relative file path. */
 const EXTRA_PATHS = {
-  "feex-character-avatarsdk-animated": "public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
-  "feex-character-contract": "public/models/feex-sorl/character/feex-character-contract.glb",
-  "feex-sovereign-synthetic": "public/models/feex-sovereign-synthetic.glb",
   // Retarget intermediates moved out of public/ 2026-12-01; digests still pin
   // the inspected bytes under docs/assets/feex-sorl/source/.
   "feex-sorl-humanoid-bay-avatar": "docs/assets/feex-sorl/source/feex-sorl-humanoid-bay-avatar.glb",

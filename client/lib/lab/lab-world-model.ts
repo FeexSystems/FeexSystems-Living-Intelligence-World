@@ -166,7 +166,7 @@ export function getLabCharacterEvidence(): LabEvidenceRef {
     evidenceClass: "SIMULATED",
     source: "simulation",
     verified: false,
-    reference: "/models/feex-sovereign-synthetic.glb (ROLLBACK)",
+    reference: "NO_PINNED_CHARACTER_ASSET",
   };
 }
 

@@ -1,18 +1,18 @@
 {
   "schema": "feex-sorl.mined-inventory/1",
-  "generatedAt": "2026-12-15T00:54:03.678Z",
+  "generatedAt": "2026-12-15T02:12:28.269Z",
   "source": "scripts/mine-feex-sorl-assets.mjs",
   "summary": {
-    "glbCount": 17,
-    "characterBytes": 32487000,
-    "characterMegabytes": 30.98,
+    "glbCount": 14,
+    "characterBytes": 17245112,
+    "characterMegabytes": 16.45,
     "zonePropBytes": 6326688,
     "zonePropMegabytes": 6.03,
     "activeCharacter": [
       "feex-character-avatarsdk-v2"
     ],
-    "digestMatches": 17,
-    "digestDeclaredKeys": 19,
+    "digestMatches": 14,
+    "digestDeclaredKeys": 16,
     "unresolvedDeclarations": 0,
     "orphanDigests": [
       "feex-sorl-humanoid-bay-avatar",
@@ -28,8 +28,8 @@
   "registryParse": {
     "source": "client/lib/lab/lab-manifest.ts",
     "parsed": {
-      "digests": 19,
-      "characterAssets": 4,
+      "digests": 16,
+      "characterAssets": 1,
       "assetFiles": 13,
       "zoneAssets": 7,
       "evidenceEntries": 2,
@@ -38,260 +38,6 @@
     "problems": []
   },
   "characters": [
-    {
-      "id": "feex-character-avatarsdk",
-      "src": "/models/feex-sorl/character/feex-character-avatarsdk-animated.glb",
-      "kind": "avatarsdk-candidate",
-      "active": false,
-      "digestKey": "feex-character-avatarsdk-animated",
-      "exists": true,
-      "declaredSha256": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
-      "digestMatch": true,
-      "bytes": 14081748,
-      "sha256": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
-      "generator": "glTF-Transform v4.5.1",
-      "extensions": [
-        "KHR_draco_mesh_compression"
-      ],
-      "meshes": 11,
-      "materials": 11,
-      "textures": 24,
-      "skins": 1,
-      "joints": 73,
-      "animations": [
-        "Death",
-        "Sit",
-        "Dance",
-        "Explain",
-        "Aware",
-        "Speak",
-        "Point",
-        "Inspect",
-        "Think",
-        "Listen",
-        "Sneak",
-        "Run",
-        "Walk",
-        "Idle",
-        "Acknowledge",
-        "Unavailable",
-        "HeadShake"
-      ],
-      "clipCount": 17,
-      "morphTargetCount": 84,
-      "morphNames": [
-        "browDownLeft",
-        "browDownRight",
-        "browInnerUp",
-        "browOuterUpLeft",
-        "browOuterUpRight",
-        "cheekSquintLeft",
-        "cheekSquintRight",
-        "eyeBlinkLeft",
-        "eyeBlinkRight",
-        "eyeLookDownLeft",
-        "eyeLookDownRight",
-        "eyeLookInLeft",
-        "eyeLookInRight",
-        "eyeLookOutLeft",
-        "eyeLookOutRight",
-        "eyeLookUpLeft",
-        "eyeLookUpRight",
-        "eyeSquintLeft",
-        "eyeSquintRight",
-        "eyeWideLeft",
-        "eyeWideRight",
-        "mouthDimpleLeft",
-        "mouthDimpleRight",
-        "mouthLeft",
-        "mouthRight",
-        "mouthSmileLeft",
-        "mouthSmileRight",
-        "noseSneerLeft",
-        "noseSneerRight",
-        "cheekPuff",
-        "jawForward",
-        "jawLeft",
-        "jawOpen",
-        "jawRight",
-        "mouthClose",
-        "mouthFrownLeft",
-        "mouthFrownRight",
-        "mouthFunnel",
-        "mouthLowerDownLeft",
-        "mouthLowerDownRight",
-        "mouthPressLeft",
-        "mouthPressRight",
-        "mouthPucker",
-        "mouthRollLower",
-        "mouthRollUpper",
-        "mouthShrugLower",
-        "mouthShrugUpper",
-        "mouthStretchLeft",
-        "mouthStretchRight",
-        "mouthUpperUpLeft",
-        "mouthUpperUpRight"
-      ],
-      "morphNameConvention": "camelCase",
-      "gate": {
-        "clips": {
-          "required": 11,
-          "present": 11,
-          "missing": []
-        },
-        "morphsStrict": {
-          "missing": [
-            "EyeBlinkLeft",
-            "EyeBlinkRight",
-            "JawOpen",
-            "MouthSmileLeft",
-            "MouthSmileRight",
-            "BrowInnerUp",
-            "BrowDownLeft",
-            "BrowDownRight",
-            "EyeLookUpLeft",
-            "EyeLookDownLeft",
-            "EyeLookUpRight",
-            "EyeLookDownRight"
-          ],
-          "pass": false
-        },
-        "morphsCorrected": {
-          "missing": [],
-          "pass": true
-        }
-      }
-    },
-    {
-      "id": "feex-sovereign-synthetic",
-      "src": "/models/feex-sovereign-synthetic.glb",
-      "kind": "rollback-synthetic",
-      "active": false,
-      "digestKey": "feex-sovereign-synthetic",
-      "exists": true,
-      "declaredSha256": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
-      "digestMatch": true,
-      "bytes": 336276,
-      "sha256": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
-      "generator": "Khronos glTF Blender I/O v4.5.51",
-      "extensions": [
-        "KHR_materials_emissive_strength"
-      ],
-      "meshes": 43,
-      "materials": 5,
-      "textures": 1,
-      "skins": 1,
-      "joints": 17,
-      "animations": [
-        "Idle",
-        "Explain",
-        "Aware",
-        "Acknowledge",
-        "Listen",
-        "Think",
-        "Inspect",
-        "Point",
-        "Walk",
-        "Speak",
-        "Unavailable"
-      ],
-      "clipCount": 11,
-      "morphTargetCount": 12,
-      "morphNames": [
-        "BrowInnerUp",
-        "BrowDownLeft",
-        "BrowDownRight",
-        "JawOpen",
-        "MouthSmileLeft",
-        "MouthSmileRight",
-        "EyeBlinkLeft",
-        "EyeBlinkRight",
-        "EyeLookUpLeft",
-        "EyeLookDownLeft",
-        "EyeLookUpRight",
-        "EyeLookDownRight"
-      ],
-      "morphNameConvention": "PascalCase",
-      "gate": {
-        "clips": {
-          "required": 11,
-          "present": 11,
-          "missing": []
-        },
-        "morphsStrict": {
-          "missing": [],
-          "pass": true
-        },
-        "morphsCorrected": {
-          "missing": [],
-          "pass": true
-        }
-      }
-    },
-    {
-      "id": "feex-character-tripo",
-      "src": "/models/feex-sorl/character/feex-character-contract.glb",
-      "kind": "tripo-candidate",
-      "active": false,
-      "digestKey": "feex-character-contract",
-      "exists": true,
-      "declaredSha256": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
-      "digestMatch": true,
-      "bytes": 823864,
-      "sha256": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
-      "generator": "Khronos glTF Blender I/O v4.5.51",
-      "extensions": [],
-      "meshes": 1,
-      "materials": 1,
-      "textures": 0,
-      "skins": 1,
-      "joints": 19,
-      "animations": [
-        "Idle",
-        "Aware",
-        "Acknowledge",
-        "Explain",
-        "Listen",
-        "Think",
-        "Inspect",
-        "Point",
-        "Walk",
-        "Speak",
-        "Unavailable"
-      ],
-      "clipCount": 11,
-      "morphTargetCount": 12,
-      "morphNames": [
-        "EyeBlinkLeft",
-        "EyeBlinkRight",
-        "EyeLookUpLeft",
-        "EyeLookDownLeft",
-        "EyeLookUpRight",
-        "EyeLookDownRight",
-        "JawOpen",
-        "MouthSmileLeft",
-        "MouthSmileRight",
-        "BrowInnerUp",
-        "BrowDownLeft",
-        "BrowDownRight"
-      ],
-      "morphNameConvention": "PascalCase",
-      "gate": {
-        "clips": {
-          "required": 11,
-          "present": 11,
-          "missing": []
-        },
-        "morphsStrict": {
-          "missing": [],
-          "pass": true
-        },
-        "morphsCorrected": {
-          "missing": [],
-          "pass": true
-        }
-      }
-    },
     {
       "id": "feex-character-avatarsdk-v2",
       "src": "/models/feex-sorl/character/feex-character-avatarsdk-v2.glb",
@@ -1778,11 +1524,8 @@
       "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
       "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
       "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
-      "feex-character-avatarsdk-animated": "404c22e52fc0586982b602f2d3a291c514cce8b82da411723750c3b6a5d2158a",
       "feex-sorl-humanoid-bay-avatar": "90f5c91d43657d1f8a97bdaa9ad2587fdd62326266812deafe3ce1f05784ea97",
       "feex-sorl-humanoid-bay-avatar-contract": "e717a5c9ffb89aff2453c1a5491fd99140030cae634bf4a32be1b447d18685a7",
-      "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
-      "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
       "feex-character-avatarsdk-v2": "a99a1cc37cbf5091ba14ad1b2c4036f1cdd8972af00a62e904daad37150c7525"
     },
     "mismatches": []

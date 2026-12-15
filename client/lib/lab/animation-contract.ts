@@ -6,13 +6,12 @@
  * name that MUST exist in the active character GLB; missing clips fall
  * back to "Idle" (HumanoidModel already implements that fallback).
  *
- * This map is the v1 (`feex-character-avatarsdk`) clip vocabulary —
- * PascalCase contract names verified in
- * public/models/feex-sorl/character/feex-character-avatarsdk-animated.glb.
- * It remains the SEMANTIC contract (state names + honest aliases); the
- * GLB clip names a runtime actually requests come from
- * getActiveSorlAnimationClips() in avatarsdk-v2-clips.ts, which resolves
- * v2's snake_case ids when the v2 asset is active.
+ * This map is the semantic state vocabulary (originally the v1
+ * `feex-character-avatarsdk` clip names — that GLB was removed in the
+ * 2026-12-15 dormant-asset cleanup). It remains the SEMANTIC contract
+ * (state names + honest aliases); the GLB clip names a runtime actually
+ * requests come from getActiveSorlAnimationClips() in
+ * avatarsdk-v2-clips.ts, which resolves the v2 persona's snake_case ids.
  */
 
 export type SorlAnimation =
