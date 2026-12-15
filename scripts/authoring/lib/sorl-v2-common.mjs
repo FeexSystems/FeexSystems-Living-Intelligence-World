@@ -14,6 +14,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
+import sharp from "sharp";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { PropertyBinding } from "three";
@@ -260,7 +261,13 @@ export async function injectGlbTextures(glbBuffer, matTex) {
 
   let binOut = Buffer.from(bin);
   for (const blob of uniqueBlobs) {
-    const png = Buffer.from(await blob.arrayBuffer());
+    // FBX-embedded PNGs are stored bottom-up (FBX/D3D convention); glTF expects
+    // top-down. Without this flip every injected texture renders vertically
+    // mirrored (verified against vendor avatar.glb, 2026-12-15).
+    const png = await sharp(Buffer.from(await blob.arrayBuffer()))
+      .flip()
+      .png()
+      .toBuffer();
     const offset = binOut.length;
     binOut = Buffer.concat([binOut, png, Buffer.alloc((4 - (binOut.length % 4)) % 4)]);
     const byteOffset = offset; // bufferView offsets are relative to BIN chunk start

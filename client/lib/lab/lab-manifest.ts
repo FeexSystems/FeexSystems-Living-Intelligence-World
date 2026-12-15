@@ -54,10 +54,12 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   "feex-character-contract": "35099c5e1a5f71cf00a7e1d8a693a99c1361fa8aaeadf1cf42e7ac280620fff5",
   "feex-sovereign-synthetic": "87df84713257280c35fb293aa8639c9ee10a61e3121240152cefc341ca4d2d79",
   // feex-sorl-avatar-v2 (spec .claude/specs/archive/feex-sorl-avatar-v2): optimized
-  // merged character+clips GLB, sha256 over file bytes 2026-12-14. ACTIVE —
-  // promoted after the owner visual-review approval on 2026-12-14. Right-leg
-  // UV fix (white-leg texture defect) applied 2026-12-14 — digest updated.
-  "feex-character-avatarsdk-v2": "501603a0a0482e2923b47f8df1ae5af423e84c456a1775333283f2c056101fa5",
+  // merged character+clips GLB, sha256 over file bytes 2026-12-15. ACTIVE —
+  // promoted after the owner visual-review approval on 2026-12-14. Texture
+  // orientation fix 2026-12-15: FBX-embedded PNGs were injected bottom-up and
+  // rendered vertically flipped; rebuilt from merged.glb with vendor
+  // avatar.glb images (swap-v2-textures.mjs) + --simplify false re-optimize.
+  "feex-character-avatarsdk-v2": "a99a1cc37cbf5091ba14ad1b2c4036f1cdd8972af00a62e904daad37150c7525",
 };
 
 /**
