@@ -1,0 +1,39 @@
+{
+  "spec": "feex-sorl-env-assets",
+  "generated": "2026-12-15",
+  "note": "Donor .blend files are gitignored evidence; only derived GLBs under public/models/ are committed post-review. License verdicts live in env-licenses.json (scripts/authoring/).",
+  "files": {
+    "gamerhacker-91432-LICENSE.html": {
+      "sha256": "f227cafb28c2574a0eeb57835d6c9080696636a68be602d9904bb15c4d04b6a9",
+      "bytes": 3069
+    },
+    "gamerhacker-room.blend": {
+      "sha256": "3e3325cee8e56d12a27c66a6a3ac7acd2439c8bc022fd7c15f0c26360e0e6897",
+      "bytes": 106399768
+    },
+    "office-87024-LICENSE.html": {
+      "sha256": "4aa0e9a11708bfa937c6f17223ba5b37539bcf754b4423be201875c2a03f43ce",
+      "bytes": 2749
+    },
+    "office-building.blend": {
+      "sha256": "a47b7142b1c2c4e66287ce1acbc807e7ef6ca355425c982fe8e24bc581b5b74a",
+      "bytes": 83284688
+    },
+    "sciroom2-BLENDSWAP_LICENSE.txt": {
+      "sha256": "c0cc7812dd13634ee1cc4890613cd3e130c006ed86eec850e2b76edf97227870",
+      "bytes": 3206
+    },
+    "sciroom2.blend": {
+      "sha256": "c6af817918fdc91ac5e03ef510921b4173a99386cdb34964ad39bcfca8ee8ea6",
+      "bytes": 28571684
+    },
+    "space-corridor-volume-2.blend": {
+      "sha256": "bcce09a01aebedf43dd6c9d53b519878bab4703c708e50156deaf61401123ba6",
+      "bytes": 7474764
+    },
+    "space-corridor.blend": {
+      "sha256": "eb6df2afc2a834542235c8836499a62241fab6f76b4b82f26ccfd964650e84fc",
+      "bytes": 144861152
+    }
+  }
+}

@@ -13,36 +13,36 @@ Ground rules applied throughout: whitelist-only extraction (beds, curtains, apar
 
 _Commit 1. Requirements: 1.1–1.3, 2.1–2.6, 8.1–8.4, 3.1–3.5 (map half). Files: `assets/feex-sorl/env/incoming/` (generated, gitignored), `.gitignore`, `scripts/authoring/env-extraction-map.json`, `scripts/authoring/env-extraction-map.test.mjs`, `scripts/authoring/extract_feex_sorl_env.py` (CLI contract stub only — see 1.4), `package.json` (author script scaffold)._
 
-- [ ] 1.1 Stage donors into `assets/feex-sorl/env/incoming/`
+- [x] 1.1 Stage donors into `assets/feex-sorl/env/incoming/`
   - Copy the five donor `.blend` files from `C:\Users\Ramos\Downloads\` (`Space Corridor.blend`, `Space Corridor Volume 2.blend`, `SciRoom2.blend` from `Blender 2.63 Build Your Own Sci-Fi Room`, `Office Building_Lee Rosario.blend`, `sci fi room.blend` from `Sci-Fi Apartment GamerHacker Room`) plus every license document found in the source zips (`BLENDSWAP_LICENSE.txt`, `91432-LICENSE.html`, `87024-LICENSE.html`, or equivalents).
   - Write `incoming-manifest.json` with sha256 + byte size per file (mirror avatar-v2 `incoming/` manifest shape from `scripts/authoring/lib/sorl-v2-common.mjs` `loadIncomingManifest`/`assertListed` conventions); write `PROVENANCE.md` recording donor file name, license doc name, license terms summary, and extraction date per donor.
   - Verify each donor's audit ground truth exists under `.temp/sorl-assets/*-audit.json`; record audit file name per donor in `PROVENANCE.md`.
   - _Requirements: 1.1, 1.2_
 
-- [ ] 1.2 License gate decision
+- [x] 1.2 License gate decision
   - For each donor, confirm a license document is present and permits redistribution of derived GLBs; encode the verdict as a `licenseId` → `{ doc, terms, permitted: true }` record inside `env-extraction-map.json` (or a sibling `env-licenses.json` if the map stays pure-geometry — implementer's choice, must be machine-readable).
   - IF any donor lacks a license doc or terms do not permit redistribution → mark that donor `"permitted": false`, ensure no extraction-map entry references it, and record the exclusion in `PROVENANCE.md` + the phase commit message (Req 1.2 fail-closed).
   - _Requirements: 1.1, 1.2_
 
-- [ ] 1.3 `.gitignore` for env staging
+- [x] 1.3 `.gitignore` for env staging
   - Add ignore rules for `assets/feex-sorl/env/incoming/` and `assets/feex-sorl/env/staging/` mirroring avatar-v2 `.gitignore` lines ~167–178 (keep `incoming/` evidence untracked; GLBs under `public/models/` remain committed per repo convention).
   - _Requirements: 8.2_
 
-- [ ] 1.4 Author `scripts/authoring/env-extraction-map.json` — full whitelist schema
+- [x] 1.4 Author `scripts/authoring/env-extraction-map.json` — full whitelist schema
   - Schema (single source of truth for extraction): top-level `version`, `licenses` (from 1.2), `assets[]` where each asset = `{ id ("env-*"), kind: "zone-shell"|"prop"|"corridor-module", zoneId?, donor, selectors: { objects: [...], collections: [...] }, vertexBudget, maxTriangles, maxBytes, materialPolicy: "baked-palette"|"runtime-prop"|"palette-fit-only", texturePolicy: "none"|"palette-fit-only", targetSize?, output }`.
   - Populate ALL first-pass entries from design §Extraction lists: corridor module + portals (sc1 primary, sc2 secondary door leaf), command-centre/ai-research/humanoid-bay/engineering-workshop/bio-research/robotics-sim/observation-gallery zone-shell and prop candidates, global exclusions encoded as `exclude` selectors (beds `FlexformFeelGoodBed*`, curtains, apartment shell, LIGHT/CAMERA/EMPTY/armatures, `Bandy_TeleRead_*` quads) plus a `types` filter (`MESH` only).
   - Mark every "candidate — visual review" pick with `"reviewStatus": "pending"` so Phase 6 can gate promotion per-asset.
   - _Requirements: 2.1–2.6, 3.1_
 
-- [ ] 1.5 Schema + license-resolution tests `scripts/authoring/env-extraction-map.test.mjs`
+- [x] 1.5 Schema + license-resolution tests `scripts/authoring/env-extraction-map.test.mjs`
   - Node test (mirrors `sorl-v2-common.test.mjs` conventions): every asset has donor, ≥1 selector, budgets, `materialPolicy`, `texturePolicy`, `licenseId`; every `licenseId` resolves to a `permitted: true` license record; every `zoneId` is a member of the seven canonical `LabZoneId`s (import from `client/lib/lab/lab-zones.ts` types via a duplicated constant or type-only check — no client runtime dep); `kind`/`materialPolicy` consistency rules (zone-shell/corridor-module ⇒ `baked-palette`, prop ⇒ `runtime-prop`); no selector string may match the global-exclusion patterns.
   - _Requirements: 1.1, 1.3, 2.5_
 
-- [ ] 1.6 Blender binary preflight contract
+- [x] 1.6 Blender binary preflight contract
   - Add `author:feex-sorl-env` scaffold script in `package.json` that invokes the pinned portable binary `C:\Users\Ramos\Downloads\blender-4.5.3\blender-4.5.3-windows-x64\blender.exe -b --version` first and fails with a clear error naming the expected path when absent/wrong version (no system-Blender fallback — Req 8.2 reproducibility). Script body lands fully in Phase 2; this commit ships only the preflight helper (e.g., `scripts/authoring/blender-preflight.mjs`) + its test asserting version-string parsing.
   - _Requirements: 3.1, 8.2_
 
-- [ ] 1.7 Phase verification — commit 1
+- [x] 1.7 Phase verification — commit 1
   - `node --test scripts/authoring/env-extraction-map.test.mjs` green; `npm run typecheck` clean; `npm run lint` no new errors; `git status` confirms `incoming/`/`staging/` untracked.
   - Commit: `feat(authoring): stage feex-sorl env donors and author extraction map`
 

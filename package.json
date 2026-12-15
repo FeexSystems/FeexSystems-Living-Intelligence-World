@@ -89,6 +89,7 @@
     "verify:feex-sorl:provenance": "node scripts/verify-feex-lab-provenance.mjs --lab-manifest",
     "verify:feex-sorl:invariants": "node scripts/verify-no-duplicate-humanoid-canvas.mjs && node scripts/verify-no-physical-actuation-surface.mjs",
     "author:feex-sorl:v2": "node scripts/authoring/convert-feex-sorl-v2-avatar.mjs && node scripts/authoring/bake-feex-sorl-v2-clips.mjs && node scripts/authoring/optimize_feex_assets.mjs --manifest assets/feex-sorl/character/v2/optimize-manifest.json",
+    "author:feex-sorl-env": "node scripts/authoring/blender-preflight.mjs",
     "verify:feex-sorl:v2": "node scripts/verify-feex-sorl-v2-assets.mjs && node scripts/verify-feex-humanoid-clips.mjs assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb --clip-manifest assets/feex-sorl/character/v2/clip-manifest.json",
     "smoke:e2b": "node scripts/e2b-smoke.mjs"
   },
