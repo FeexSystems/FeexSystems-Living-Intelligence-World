@@ -92,4 +92,27 @@ describe("lab navmesh", () => {
       expect(Math.hypot(last[0] - to[0], last[2] - to[2])).toBeLessThan(0.01);
     }
   }, 30000);
+
+  it("reaches every other zone's approach anchor from each zone (NAV matrix)", async () => {
+    // Gate 3 evidence: all ordered zone→zone pairs must produce a real
+    // navmesh path — no teleportation, no straight-line fallback (the
+    // fail-closed contract returns [] for unreachable routes).
+    // resetNavCache() in afterEach rebuilds the navmesh — generous budget.
+    const anchors = LAB_ZONE_IDS.map((id) => ({
+      id,
+      at: zoneApproachAnchor(id),
+    }));
+    for (const from of anchors) {
+      for (const to of anchors) {
+        if (from.id === to.id) continue;
+        const path = await findLabPath(from.at, to.at);
+        expect(path.length, `${from.id} -> ${to.id}`).toBeGreaterThanOrEqual(2);
+        const last = path[path.length - 1];
+        expect(
+          Math.hypot(last[0] - to.at[0], last[2] - to.at[2]),
+          `${from.id} -> ${to.id} endpoint`,
+        ).toBeLessThan(0.05);
+      }
+    }
+  }, 120000);
 });
