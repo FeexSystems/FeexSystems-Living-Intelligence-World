@@ -55,7 +55,11 @@ jobs:
       # vite.config.ts imports server code that requires generated enums (UserRole).
       - name: Generate Prisma client
         run: npx prisma generate
-      # The ephemeral PostgreSQL service is empty; apply the repository's checked-in schema migrations\n      # before booting the production server so readiness probes exercise a real schema.\n      - name: Apply database migrations\n        run: npx prisma migrate deploy\n      - run: npm run build
+      # The ephemeral PostgreSQL service is empty; apply the repository's checked-in schema migrations
+      # before booting the production server so readiness probes exercise a real schema.
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+      - run: npm run build
       - name: Run Lighthouse CI
         run: npx lhci autorun --config=config/lighthouserc.json
 
@@ -68,4 +72,5 @@ jobs:
             .lighthouseci/
             lhci_reports/
           if-no-files-found: warn
-          retention-days: 30\n          include-hidden-files: true
+          retention-days: 30
+          include-hidden-files: true
