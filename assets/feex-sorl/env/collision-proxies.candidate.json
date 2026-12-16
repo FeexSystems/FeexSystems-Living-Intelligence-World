@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "spec": "FEEX-SORL-REFINEMENT-LLMS-v2",
+  "status": "draft-candidate — not wired into lab-navigation",
+  "generated": "2026-12-16",
+  "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json",
+  "policy": {
+    "navClearanceM": 0.6,
+    "excludes": [
+      "zone-shell"
+    ]
+  },
+  "obstacleCount": 3,
+  "obstacles": [
+    {
+      "asset": "env-prop-hologram-table",
+      "zoneId": "ai-research",
+      "via": "zone-placement",
+      "x": [
+        8.800000071525574,
+        11.199999928474426
+      ],
+      "z": [
+        -7.34232609442757,
+        -5.457673965177076
+      ],
+      "y": [
+        -0.00004649086113883705,
+        0.687645353277561
+      ]
+    },
+    {
+      "asset": "env-prop-lamp-cluster",
+      "zoneId": "humanoid-bay",
+      "via": "zone-placement",
+      "x": [
+        -3.763485348013231,
+        -2.236514711591414
+      ],
+      "z": [
+        -6.734486101872185,
+        -5.6649548065598205
+      ],
+      "y": [
+        -0.000008404270374740008,
+        1.6304620504379272
+      ]
+    },
+    {
+      "asset": "env-prop-storage-cabinet",
+      "zoneId": "engineering-workshop",
+      "via": "zone-placement",
+      "x": [
+        12,
+        14
+      ],
+      "z": [
+        3.4412610248115487,
+        5.358738975188452
+      ],
+      "y": [
+        -0.0000066088694046506635,
+        0.43897163143333895
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "command-centre",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "ai-research",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "robotics-sim",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "engineering-workshop",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "zoneId": "command-centre",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "zoneId": "ai-research",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "zoneId": "engineering-workshop",
+      "reason": "no walkable intersection"
+    },
+    {
+      "id": "env-shell-command-centre",
+      "reason": "architecture"
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "reason": "architecture"
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "reason": "architecture"
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "reason": "architecture"
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "reason": "architecture"
+    }
+  ]
+}

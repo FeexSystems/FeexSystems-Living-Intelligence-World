@@ -6,6 +6,7 @@ import {
   zoneInspectionAnchor,
   effectiveWalkRects,
   labObstacleRects,
+  labManifestObstacleRects,
   resetNavCache,
 } from "@/lib/lab/lab-navigation";
 import { LAB_ZONES, LAB_HUMANOID_STAGING } from "@/lib/lab/lab-zones";
@@ -50,6 +51,10 @@ describe("lab navmesh", () => {
   it("carves prop footprints without emptying the walkable set", () => {
     expect(effectiveWalkRects().length).toBeGreaterThan(5);
     expect(labObstacleRects().length).toBeGreaterThan(10);
+  });
+
+  it("sources the active greybox scene's obstacles from the prop manifest provider", () => {
+    expect(labObstacleRects()).toEqual(labManifestObstacleRects());
   });
 
   it("keeps every zone approach anchor on the navmesh", () => {

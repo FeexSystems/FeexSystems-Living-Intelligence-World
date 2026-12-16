@@ -1,0 +1,65 @@
+{
+  "spec": "FEEX-SORL-REFINEMENT-LLMS-v2",
+  "task": "T0 baseline + P3 checkpoint",
+  "recordedAt": "2026-12-16",
+  "git": {
+    "tag": "lab-scene/v1-greybox-tripo",
+    "rollbackBranch": "rollback/lab-scene-v1-greybox-tripo",
+    "note": "Annotated tag and rollback branch created at HEAD before any retirement step. Working tree contains unrelated in-flight feex-sorl-env-fit changes; tag/branch point at committed HEAD only."
+  },
+  "verification": {
+    "npm run typecheck": { "result": "pass", "exitCode": 0 },
+    "npx vitest run <lab-scene-registry/navigation/host/patrol targets>": { "result": "pass", "detail": "24 + 15 tests green across touched files" },
+    "npm test": {
+      "result": "pass_with_environmental_errors",
+      "testFiles": "241 passed | 7 skipped (248)",
+      "tests": "2383 passed | 74 skipped (2457)",
+      "errors": "2 vitest worker-start timeouts (api-client.test.ts, LabPhysicsProps.test.tsx) under concurrent load; both files pass in isolation (17/17)"
+    },
+    "npm run build": { "result": "pass", "detail": "build:client + build:server clean" },
+    "npm run lint": {
+      "result": "fail_pre_existing",
+      "detail": "15701 errors / 2487 warnings repo-wide, dominated by .agents/worktrees and no-explicit-any; touched files lint clean except 3 pre-existing react-hooks warnings in HumanoidStage.tsx"
+    },
+    "npm run verify:feex-sorl": {
+      "result": "fail_pre_existing",
+      "detail": "manifest OK; inventory FAIL — docs/assets/feex-sorl/mined-inventory.json stale vs staged feex-sorl-env-fit GLB changes"
+    },
+    "node scripts/verify-feex-sorl-env.mjs --candidate assets/feex-sorl/env/staging/env-normalization-manifest.candidate.json": {
+      "result": "fail_expected_mid_promotion",
+      "detail": "24 violations: LAB_ASSET_SHA256/provenance not yet updated for candidate GLBs and exclude tombstones still registered; env-fit Phase-6 STOP gate not passed"
+    }
+  },
+  "openQuestionEvidence": {
+    "Q6_avatarHeight": {
+      "answer": "confirmed",
+      "valueM": 1.6902492046356201,
+      "bounds": { "minY": 0, "maxY": 1.6902492046356201 },
+      "source": "public/models/feex-sorl/character/feex-character-avatarsdk-v2.glb via @gltf-transform getBounds (draco3dgltf decoder)",
+      "implication": "Space Corridor V2 cells (~2.08 m) leave ~0.39 m headroom — threshold/airlock use only, not zone halls"
+    },
+    "Q2_corridorV2Provenance": {
+      "answer": "resolved_in_repo",
+      "source": "BlendSwap #28224 'Space Corridor Volume 2' by Socialmen, CC-BY 4.0",
+      "evidence": [
+        "assets/feex-sorl/env/incoming/PROVENANCE.md",
+        "scripts/authoring/env-licenses.json#cc-by-socialmen-corridor-v2",
+        "public BlendSwap listing blendswap.com/blend/28224"
+      ],
+      "remaining": "DecalMachine decal folder + 8K HDRI embedded terms still need per-asset review before redistribution"
+    },
+    "Q3_corridorV1": {
+      "answer": "present",
+      "source": "assets/feex-sorl/env/incoming/space-corridor.blend",
+      "sha256": "eb6df2afc2a834542235c8836499a62241fab6f76b4b82f26ccfd964650e84fc",
+      "license": "CC-BY 4.0 Socialmen (owner-attested)"
+    }
+  },
+  "blocking": [
+    "Q1 commercial status of FeexSystems (Apartment/gamerhacker discrepancy in PROVENANCE.md vs v2 audit)",
+    "Q4 Tripo free-plan commercial-use terms for existing props",
+    "Q5 target devices for G9 profiling budgets",
+    "Q7 corridor-module use decision (2.08 m cells vs 5.5 m shell; avatar 1.69 m)",
+    "env-fit Phase-6 STOP gate: owner review of artifacts/env-fit-review/2026-12-16 before candidate promotion"
+  ]
+}

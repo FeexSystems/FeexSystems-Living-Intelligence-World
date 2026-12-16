@@ -23,6 +23,7 @@ import { generateSoloNavMeshData } from "@recast-navigation/generators";
 import { LAB_ZONES, zoneCenterToScene, type LabZoneId } from "./lab-zones";
 import { LAB_ZONE_PROPS } from "./lab-manifest";
 import { resetLabPathCache } from "./nav-path-cache";
+import { getActiveLabScene } from "./lab-scene-registry";
 
 export interface WalkRect {
   /** [xmin, xmax, zmin, zmax] in scene units (meters). */
@@ -83,8 +84,11 @@ const PROP_HALF_EXTENT: Record<string, readonly [number, number]> = {
 /** Procedural workstation half-extents (always rendered by LabZoneSet). */
 const WORKSTATION_HALF: readonly [number, number] = [0.95, 0.6];
 
-/** All obstacle footprints in scene coords (prop GLBs + workstations). */
-export function labObstacleRects(): WalkRect[] {
+/** Greybox-scene obstacle footprints in scene coords (prop GLBs +
+ *  workstations). This is the `prop-manifest` collision provider for
+ *  `sorl-greybox-tripo`; future scenes supply named collision proxies via
+ *  the scene registry instead of inheriting these estimates. */
+export function labManifestObstacleRects(): WalkRect[] {
   const out: WalkRect[] = [];
   for (const z of LAB_ZONES) {
     const [cx, cz] = zoneCenterToScene(z.center);
@@ -108,6 +112,24 @@ export function labObstacleRects(): WalkRect[] {
     }
   }
   return out;
+}
+
+/** Obstacles declared by the active scene registry entry, when present. */
+function sceneProvidedObstacleRects(): WalkRect[] | null {
+  const collision = getActiveLabScene().collisionSource;
+  if (collision.kind === "prop-manifest") return null;
+  if (collision.kind === "pending") return [];
+  return (collision.obstacles ?? []).map((rect) => ({
+    x: [rect.x[0], rect.x[1]],
+    z: [rect.z[0], rect.z[1]],
+  }));
+}
+
+/** Obstacle footprints for the ACTIVE lab scene. The greybox scene keeps
+ *  its manifest-derived provider; replacement scenes must declare
+ *  `collisionSource.obstacles` (or another provider kind) before activation. */
+export function labObstacleRects(): WalkRect[] {
+  return sceneProvidedObstacleRects() ?? labManifestObstacleRects();
 }
 
 /** Guillotine-cut `o` out of `r`; returns the remaining rectangles. */
@@ -373,7 +395,7 @@ function smoothLabPath(
 
   const out: [number, number, number][] = [[...pts[0]]];
   let anchor = 0;
-  for (let i = 1; i < pts.length - 1; ) {
+  for (let i = 1; i < pts.length - 1;) {
     // Furthest visible waypoint from the anchor wins.
     let next = i;
     for (let j = pts.length - 1; j > i; j--) {

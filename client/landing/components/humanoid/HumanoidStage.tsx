@@ -13,14 +13,11 @@ import {
   HumanoidErrorBoundary,
   HumanoidFallback,
 } from "./HumanoidFallback";
-import { LabEnvironment } from "@/components/sovereign/lab/LabEnvironment";
-import { LabZoneSet } from "@/components/sovereign/lab/LabZoneSet";
 import { SovereignCharacter } from "@/components/sovereign/lab/SovereignCharacter";
 import { ActorNavigationRig } from "@/components/sovereign/lab/ActorNavigationRig";
 import { SorlCameraRig } from "@/components/sovereign/lab/SorlCameraRig";
-import { LabAtmosphere } from "@/components/sovereign/lab/LabAtmosphere";
-import { LabPhysicsProps, LabPhysicsErrorBoundary } from "@/components/sovereign/lab/LabPhysicsProps";
-import { LabPatrolAgents } from "@/components/sovereign/lab/LabPatrolAgents";
+import { LabSceneHost } from "@/components/sovereign/lab/LabSceneHost";
+import { getActiveLabScene } from "@/lib/lab/lab-scene-registry";
 import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
@@ -219,9 +216,9 @@ function StageContent({
       <HumanoidLighting />
       {lab ? (
         <>
-          <LabEnvironment />
-          <LabZoneSet
-            onHotspotClick={lab.onHotspotActivate}
+          <LabSceneHost
+            scene={getActiveLabScene()}
+            onHotspotActivate={lab.onHotspotActivate}
             activeZoneId={lab.activeZoneId ?? null}
           />
           <SovereignCharacter
@@ -235,11 +232,6 @@ function StageContent({
           <ActorNavigationRig />
           <SorlCameraRig nav={lab.nav} />
           <DrawCallProfiler activeZoneId={lab.activeZoneId ?? null} />
-          <LabAtmosphere />
-          <LabPhysicsErrorBoundary>
-            <LabPhysicsProps />
-          </LabPhysicsErrorBoundary>
-          <LabPatrolAgents />
         </>
       ) : (
         <HumanoidModel

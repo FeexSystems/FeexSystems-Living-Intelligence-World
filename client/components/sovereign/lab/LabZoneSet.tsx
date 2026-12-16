@@ -6,6 +6,7 @@ import { LAB_ZONE_PROPS } from "../../../lib/lab/lab-manifest";
 import { LabZonePropsBoundary } from "./LabZoneProps";
 import { LabEnvAssets } from "./LabEnvAssets";
 import { LabZoneAmbienceLayer } from "./LabZoneAmbience";
+import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
 import { InstancedBoxes, type LabBoxSpec } from "./InstancedBoxes";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
 import type { LabZoneId } from "../../../lib/lab/lab-zones";
@@ -264,8 +265,12 @@ export function LabZoneSet({
                 props, corridor runs. Empty registries ⇒ renders nothing. */}
             <LabEnvAssets zone={z} />
             {/* Spec §6: procedural atmosphere — particles + holo displays.
-                Prop-level motion is applied inside LabZoneProps. */}
-            <LabZoneAmbienceLayer zone={z} focused={z.id === activeZoneId} />
+                Prop-level motion is applied inside LabZoneProps. Each zone's
+                ambience is isolated so one shader/particle failure cannot
+                take down the zone or the character. */}
+            <LabSubsystemErrorBoundary label={`ambience-${z.id}`}>
+              <LabZoneAmbienceLayer zone={z} focused={z.id === activeZoneId} />
+            </LabSubsystemErrorBoundary>
           </group>
         );
       })}
