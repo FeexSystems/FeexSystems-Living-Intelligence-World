@@ -31,19 +31,8 @@ import type { LabZoneId } from "./lab-zones";
  * itself a visual/quality approval.
  */
 export const LAB_ASSET_SHA256: Record<string, string> = {
-  "sorl-cmd-console": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
-  "sorl-evidence-wall": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
-  "sorl-workstation": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
-  "sorl-humanoid-platform": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
-  "sorl-calibration-rig": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
-  "sorl-robotic-arm": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
-  "sorl-sim-platform": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
-  "sorl-server-rack": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
-  "sorl-lab-bench": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
-  "sorl-lab-instrument": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
-  "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
-  "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
-  "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+  // Tripo props retired 2026-10-16 (owner directive: old lab scene removed;
+  // sorl-master-v2 env assets only). Digests live in git history.
   // feex-sorl-avatar-v2 (spec .claude/specs/archive/feex-sorl-avatar-v2): optimized
   // merged character+clips GLB, sha256 over file bytes 2026-12-15. ACTIVE —
   // promoted after the owner visual-review approval on 2026-12-14. Texture
@@ -96,22 +85,9 @@ export interface LabAssetProvenance {
  * explicitly unknown; see per-entry comments.
  */
 export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
-  // -- Zone props (Tripo generation → Blender MCP authoring; no retarget script)
-  // license/terms stay null: Tripo terms review is PENDING per
-  // docs/FEEX-3D-ANIMATION-INTELLIGENCE.md §8a (Req 5 gate before public promotion).
-  "sorl-cmd-console": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-evidence-wall": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-workstation": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-humanoid-platform": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-calibration-rig": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-robotic-arm": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-sim-platform": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-server-rack": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-lab-bench": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-lab-instrument": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-sample-storage": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-fab-bench": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-observation-deck": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  // -- Zone props: all 13 Tripo/Blender props RETIRED 2026-10-16 (owner
+  // directive — old lab scene removed; sorl-master-v2 env assets only).
+  // Provenance/digests retained in git history at tag lab-scene/v1-greybox-tripo.
   // -- Characters
   // Evidence-Fabric "humanoid" entry mirrors the ACTIVE character — the
   // AvatarSDK v2 persona (sole character asset since the 2026-12-15 dormant
@@ -326,13 +302,15 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
  * The manifestation values live in `LAB_ZONE_PROPS` below.
  */
 export const LAB_ZONE_ASSETS: Record<LabZoneId, string | null> = {
-  "command-centre": "sorl-cmd-console",
-  "humanoid-bay": "sorl-humanoid-platform",
-  "robotics-sim": "sorl-sim-platform",
-  "ai-research": "sorl-server-rack",
-  "bio-research": "sorl-lab-bench",
-  "engineering-workshop": "sorl-fab-bench",
-  "observation-gallery": "sorl-observation-deck",
+  // All Tripo zone bindings retired 2026-10-16 — zones are dressed by the
+  // env-fit GLB assets (LAB_ENV_ASSET_PLACEMENTS) until sorl-master-v2 lands.
+  "command-centre": null,
+  "humanoid-bay": null,
+  "robotics-sim": null,
+  "ai-research": null,
+  "bio-research": null,
+  "engineering-workshop": null,
+  "observation-gallery": null,
 };
 
 /** Public path prefix for all SORL chunks. */
@@ -360,29 +338,9 @@ export interface LabAssetFile {
 }
 
 export const LAB_ASSET_FILES: Record<string, LabAssetFile> = {
-  "sorl-cmd-console": { src: "/models/feex-sorl/command-centre/sorl-cmd-console.glb", targetSize: 2.2, zoneId: "command-centre", propIndex: 0 },
-  "sorl-evidence-wall": { src: "/models/feex-sorl/command-centre/sorl-evidence-wall.glb", targetSize: 4.5, zoneId: "command-centre", propIndex: 1 },
-  "sorl-workstation": { src: "/models/feex-sorl/command-centre/sorl-workstation.glb", targetSize: 1.6, zoneId: "command-centre", propIndex: 2 },
-  "sorl-humanoid-platform": { src: "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb", targetSize: 2.6, zoneId: "humanoid-bay", propIndex: 0 },
-  "sorl-calibration-rig": { src: "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb", targetSize: 2.4, zoneId: "humanoid-bay", propIndex: 1 },
-  "sorl-robotic-arm": { src: "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb", targetSize: 1.6, zoneId: "robotics-sim", propIndex: 0 },
-  "sorl-sim-platform": { src: "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb", targetSize: 3.2, zoneId: "robotics-sim", propIndex: 1 },
-  "sorl-server-rack": { src: "/models/feex-sorl/ai-research/sorl-server-rack.glb", targetSize: 2.2, zoneId: "ai-research" }, // placed ×3 — no single propIndex
-  "sorl-lab-bench": { src: "/models/feex-sorl/bio-research/sorl-lab-bench.glb", targetSize: 2.4, zoneId: "bio-research", propIndex: 0 },
-  "sorl-lab-instrument": { src: "/models/feex-sorl/bio-research/sorl-lab-instrument.glb", targetSize: 0.8, zoneId: "bio-research", propIndex: 1 },
-  "sorl-sample-storage": { src: "/models/feex-sorl/bio-research/sorl-sample-storage.glb", targetSize: 2.0, zoneId: "bio-research", propIndex: 2 },
-  "sorl-fab-bench": { src: "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb", targetSize: 2.4, zoneId: "engineering-workshop", propIndex: 0 },
-  // Real-scale procedural build — already metres, scale = 1.
-  "sorl-observation-deck": { src: "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb", targetSize: 24.0, zoneId: "observation-gallery", propIndex: 0 },
+  // EMPTY — all 13 Tripo/Blender prop GLBs retired 2026-10-16 (owner
+  // directive). Zone dressing is env-fit GLBs (LAB_ENV_ASSET_PLACEMENTS).
 };
-
-/** Noir tint ramp — subtle per-asset variation inside the palette. */
-const FEEX_NOIR_TINT = {
-  graphite: "#8a8a86",
-  panel: "#5c5c58",
-  steel: "#b8b8b4",
-  silver: "#e8e8e6",
-} as const;
 
 export interface LabPropSpec {
   asset: keyof typeof LAB_ASSET_FILES;
@@ -397,36 +355,15 @@ export interface LabPropSpec {
 }
 
 export const LAB_ZONE_PROPS: Record<LabZoneId, readonly LabPropSpec[]> = {
-  "command-centre": [
-    { asset: "sorl-cmd-console", offset: [0, 0, 2.6], tint: FEEX_NOIR_TINT.steel },
-    { asset: "sorl-evidence-wall", offset: [0, 0, -3.4], tint: FEEX_NOIR_TINT.panel },
-    { asset: "sorl-workstation", offset: [-2.4, 0, 1.4], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "humanoid-bay": [
-    { asset: "sorl-humanoid-platform", offset: [0, 0, 0], tint: FEEX_NOIR_TINT.steel },
-    { asset: "sorl-calibration-rig", offset: [0, 0, -2.2], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "robotics-sim": [
-    // SIMULATED assets — no physical actuation. Badge handled by zone label.
-    { asset: "sorl-robotic-arm", offset: [-1.8, 0, -1.2], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-sim-platform", offset: [1.8, 0, 0.6], tint: FEEX_NOIR_TINT.panel },
-  ],
-  "ai-research": [
-    { asset: "sorl-server-rack", offset: [-2.4, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-server-rack", offset: [0, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-server-rack", offset: [2.4, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "bio-research": [
-    { asset: "sorl-lab-bench", offset: [0, 0, 0.6], tint: FEEX_NOIR_TINT.panel },
-    { asset: "sorl-lab-instrument", offset: [0, 0.75, 0.6], tint: FEEX_NOIR_TINT.silver },
-    { asset: "sorl-sample-storage", offset: [0, 0, 2.3], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "engineering-workshop": [
-    { asset: "sorl-fab-bench", offset: [0, 0, 0], tint: FEEX_NOIR_TINT.steel },
-  ],
-  "observation-gallery": [
-    { asset: "sorl-observation-deck", offset: [0, 0, 1.2], scale: 1, tint: undefined }, // own materials, real-scale
-  ],
+  // EMPTY — Tripo prop placements retired 2026-10-16. Zone dressing now
+  // comes from LAB_ENV_ASSET_PLACEMENTS (env-fit GLB assets).
+  "command-centre": [],
+  "humanoid-bay": [],
+  "robotics-sim": [],
+  "ai-research": [],
+  "bio-research": [],
+  "engineering-workshop": [],
+  "observation-gallery": [],
 };
 
 // ---------------------------------------------------------------------------

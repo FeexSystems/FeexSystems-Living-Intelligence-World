@@ -176,10 +176,10 @@ describe("lab manifest — runtime contract", () => {
     expect(LAB_ASSETS.humanoid.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("zone asset bindings all resolve to tracked prop GLBs", async () => {
+  it("zone asset bindings resolve to tracked GLBs when present (Tripo props retired)", async () => {
     const { LAB_ZONE_ASSETS, LAB_ASSET_FILES } = await import("@/lib/lab/lab-manifest");
     for (const [zoneId, assetId] of Object.entries(LAB_ZONE_ASSETS)) {
-      expect(assetId, `${zoneId} has no asset binding`).toBeTruthy();
+      if (!assetId) continue; // retired binding — zone dressed by env GLBs
       const file = LAB_ASSET_FILES[assetId as string];
       expect(file, `${zoneId} → ${assetId} not in LAB_ASSET_FILES`).toBeDefined();
       expect(existsSync(resolve(repoRoot, "public", file.src.replace(/^\//, "")))).toBe(true);

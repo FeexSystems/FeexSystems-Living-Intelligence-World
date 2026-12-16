@@ -12,9 +12,11 @@ describe("lab scene registry", () => {
     expect(getActiveLabScene()).toBe(active[0]);
   });
 
-  it("keeps the greybox/Tripo scene active while master v2 is only a candidate", () => {
-    expect(getActiveLabScene().id).toBe("sorl-greybox-tripo");
-    expect(getLabScene("sorl-master-v2").status).toBe("candidate");
+  it("activates sorl-master-v2 and retires the greybox/Tripo scene", () => {
+    expect(getActiveLabScene().id).toBe("sorl-master-v2");
+    const retired = getLabScene("sorl-greybox-tripo");
+    expect(retired.status).toBe("retired");
+    expect(retired.replacedBy).toBe("sorl-master-v2");
   });
 
   it("requires the contract fields on every registered scene", () => {

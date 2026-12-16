@@ -219,7 +219,6 @@ function StageContent({
           <LabSceneHost
             scene={getActiveLabScene()}
             onHotspotActivate={lab.onHotspotActivate}
-            activeZoneId={lab.activeZoneId ?? null}
           />
           <SovereignCharacter
             state={state}

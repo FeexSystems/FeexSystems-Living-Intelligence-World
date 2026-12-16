@@ -4,43 +4,34 @@ import { getLabScene } from "../../../lib/lab/lab-scene-registry";
 import { LabSceneHost } from "./LabSceneHost";
 import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
 
-vi.mock("./LabEnvironment", () => ({
-  LabEnvironment: () => <group name="mock-lab-environment" />,
-}));
 vi.mock("./LabZoneSet", () => ({
   LabZoneSet: () => <group name="mock-lab-zones" />,
 }));
 vi.mock("./LabAtmosphere", () => ({
   LabAtmosphere: () => <group name="mock-lab-atmosphere" />,
 }));
-vi.mock("./LabPhysicsProps", () => ({
-  LabPhysicsProps: () => <group name="mock-lab-physics" />,
-  LabPhysicsErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 vi.mock("./LabPatrolAgents", () => ({
   LabPatrolAgents: () => <group name="mock-lab-patrol" />,
 }));
 
 describe("LabSceneHost", () => {
-  it("mounts every greybox scene subsystem for the active registry entry", () => {
+  it("mounts the env-asset scene composition for the active master-v2 entry", () => {
     const { container } = render(
-      <LabSceneHost scene={getLabScene("sorl-greybox-tripo")} />,
+      <LabSceneHost scene={getLabScene("sorl-master-v2")} />,
     );
 
     for (const name of [
-      "mock-lab-environment",
       "mock-lab-zones",
       "mock-lab-atmosphere",
-      "mock-lab-physics",
       "mock-lab-patrol",
     ]) {
       expect(container.querySelector(`[name="${name}"]`)).not.toBeNull();
     }
   });
 
-  it("renders no retired/candidate scene content for unimplemented scenes", () => {
+  it("renders no content for the retired greybox/Tripo scene", () => {
     const { container } = render(
-      <LabSceneHost scene={getLabScene("sorl-master-v2")} />,
+      <LabSceneHost scene={getLabScene("sorl-greybox-tripo")} />,
     );
     expect(container.innerHTML).toBe("");
   });

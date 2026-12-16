@@ -1,10 +1,7 @@
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
-import type { LabZoneId } from "../../../lib/lab/lab-zones";
 import type { LabSceneDefinition } from "../../../lib/lab/lab-scene-registry";
-import { LabEnvironment } from "./LabEnvironment";
 import { LabZoneSet } from "./LabZoneSet";
 import { LabAtmosphere } from "./LabAtmosphere";
-import { LabPhysicsProps, LabPhysicsErrorBoundary } from "./LabPhysicsProps";
 import { LabPatrolAgents } from "./LabPatrolAgents";
 import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
 
@@ -13,32 +10,29 @@ import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
  * scene registry entry. Shared systems (character, navigation rig, camera
  * rig, profiler) stay outside this host so scene retirement cannot change
  * actor/camera behaviour.
+ *
+ * sorl-master-v2 currently renders the promoted env-fit GLB composition
+ * (zone shells, discrete props, corridor runs via LabEnvAssets) plus
+ * atmosphere and patrol agents. The procedural greybox and Tripo prop
+ * layers were retired 2026-10-16; authored atrium/shell dressing lands
+ * with T5.
  */
 interface LabSceneHostProps {
   scene: LabSceneDefinition;
   onHotspotActivate?: (hotspot: LabHotspot) => void;
-  activeZoneId?: LabZoneId | null;
 }
 
 export function LabSceneHost({
   scene,
   onHotspotActivate,
-  activeZoneId,
 }: LabSceneHostProps) {
-  if (scene.id === "sorl-greybox-tripo") {
+  if (scene.id === "sorl-master-v2") {
     return (
       <>
-        <LabEnvironment />
-        <LabZoneSet
-          onHotspotClick={onHotspotActivate}
-          activeZoneId={activeZoneId ?? null}
-        />
+        <LabZoneSet onHotspotClick={onHotspotActivate} />
         <LabSubsystemErrorBoundary label="atmosphere">
           <LabAtmosphere />
         </LabSubsystemErrorBoundary>
-        <LabPhysicsErrorBoundary>
-          <LabPhysicsProps />
-        </LabPhysicsErrorBoundary>
         <LabSubsystemErrorBoundary label="patrol-agents">
           <LabPatrolAgents />
         </LabSubsystemErrorBoundary>
@@ -46,7 +40,7 @@ export function LabSceneHost({
     );
   }
 
-  // Candidate/retired scenes have no renderer yet. Returning null keeps a
+  // Retired/candidate scenes have no renderer. Returning null keeps a
   // premature registry flip honest (no old scene leaks through) while the
   // shared character/navigation systems continue to mount independently.
   return null;
