@@ -42,6 +42,13 @@ Machine-readable consolidation: `docs/assets/feex-sorl/SORL_ASSET_MANIFEST.json`
 5. Gamerhacker licence discrepancy: **both records good to go**.
 6. env-fit STOP gate: **approved** → promoted as commit `2bfdb5c`.
 
+**Spec conflict flagged:** v2 §5.2 rejects the Sci-Fi Apartment pack
+absolutely ("no geometry … may enter production"), but env-fit Commit 2
+promoted six gamerhacker-derived props and the owner has now cleared the
+licence. Reading: the §5.2 rejection targeted shell/scene use; the
+promoted props stand as equipment. Needs owner confirmation before T5
+zone dressing uses them decoratively.
+
 ## Defects carried into retirement plan
 
 D1 no registry (fixed) · D2 greybox shell · D3 runtime scale on unit-normalized
