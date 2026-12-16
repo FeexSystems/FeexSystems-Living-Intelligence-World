@@ -39,6 +39,8 @@ export default tseslint.config(
       // Vendored Draco decoder (emscripten output shipped verbatim from the
       // three.js distribution; not ours to lint or reformat).
       "public/draco/**",
+      // Vendored WebMCP polyfill is a third-party browser bundle shipped verbatim.
+      "public/vendor/webmcp/**",
       // Generated / compiled artifacts
       "**/*.test.js",
       "**/*.spec.js",

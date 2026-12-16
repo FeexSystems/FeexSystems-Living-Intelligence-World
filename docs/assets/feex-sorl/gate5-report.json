@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-26T10:22:28.345Z",
+  "generated": "2026-12-15T13:52:31.043Z",
   "assets": {
     "public/models/feex-sorl/ai-research/sorl-server-rack.glb": {
       "ok": true,
@@ -97,28 +97,27 @@
         "no embedded textures (untextured geometry)"
       ]
     },
-    "public/models/feex-sorl/character/feex-character-tripo.glb": {
+    "public/models/feex-sorl/character/feex-character-avatarsdk-v2.glb": {
       "ok": true,
-      "bytes": 664824,
-      "meshes": 1,
-      "verts": 23688,
-      "tris": 47446,
-      "materials": 1,
-      "matRefs": 1,
+      "bytes": 17245112,
+      "meshes": 9,
+      "verts": 54205,
+      "tris": 56666,
+      "materials": 7,
+      "matRefs": 9,
       "missingMats": 0,
-      "images": 0,
-      "textures": 0,
+      "images": 13,
+      "textures": 13,
       "extensions": [
-        "KHR_mesh_quantization"
+        "EXT_texture_webp",
+        "KHR_draco_mesh_compression"
       ],
       "dims": [
-        0.202,
-        1,
-        0.948
+        1.642,
+        1.69,
+        0.322
       ],
-      "issues": [
-        "no embedded textures (untextured geometry)"
-      ]
+      "issues": []
     },
     "public/models/feex-sorl/command-centre/sorl-cmd-console.glb": {
       "ok": true,
@@ -214,6 +213,398 @@
         "no embedded textures (untextured geometry)"
       ]
     },
+    "public/models/feex-sorl/env/ai-research/sorl-env-ai-research.glb": {
+      "ok": true,
+      "bytes": 47768,
+      "meshes": 2,
+      "verts": 6416,
+      "tris": 9627,
+      "materials": 2,
+      "matRefs": 2,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        4.347,
+        0.793,
+        12.071
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/bio-research/sorl-env-bio-research.glb": {
+      "ok": true,
+      "bytes": 417824,
+      "meshes": 3,
+      "verts": 74265,
+      "tris": 42029,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        1.33,
+        1.144,
+        9
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/command-centre/sorl-env-command-centre.glb": {
+      "ok": true,
+      "bytes": 66680,
+      "meshes": 5,
+      "verts": 10483,
+      "tris": 6487,
+      "materials": 3,
+      "matRefs": 5,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        11.052,
+        5.166,
+        14.325
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb": {
+      "ok": true,
+      "bytes": 51196,
+      "meshes": 1,
+      "verts": 6914,
+      "tris": 4768,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        9.121,
+        4.081,
+        4.085
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/corridors/sorl-corridor-module-sc2.glb": {
+      "ok": true,
+      "bytes": 37252,
+      "meshes": 2,
+      "verts": 4647,
+      "tris": 3488,
+      "materials": 1,
+      "matRefs": 2,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        3.986,
+        2.074,
+        15.736
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb": {
+      "ok": true,
+      "bytes": 87320,
+      "meshes": 5,
+      "verts": 14608,
+      "tris": 9517,
+      "materials": 4,
+      "matRefs": 5,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        12.817,
+        8.196,
+        18.848
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb": {
+      "ok": true,
+      "bytes": 443216,
+      "meshes": 3,
+      "verts": 81215,
+      "tris": 43016,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        19.02,
+        6.71,
+        20.189
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb": {
+      "ok": true,
+      "bytes": 50620,
+      "meshes": 2,
+      "verts": 8481,
+      "tris": 2861,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        14.826,
+        3.845,
+        5.955
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-buffet-door.glb": {
+      "ok": true,
+      "bytes": 79292,
+      "meshes": 2,
+      "verts": 17076,
+      "tris": 8508,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        1.07,
+        4.513,
+        8.888
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-door-leaf.glb": {
+      "ok": true,
+      "bytes": 77452,
+      "meshes": 2,
+      "verts": 11220,
+      "tris": 9966,
+      "materials": 6,
+      "matRefs": 6,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        1.284,
+        1.843,
+        2.4
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-equipment-rack.glb": {
+      "ok": true,
+      "bytes": 42240,
+      "meshes": 1,
+      "verts": 7597,
+      "tris": 6850,
+      "materials": 3,
+      "matRefs": 3,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        22.131,
+        2.041,
+        11.717
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-hologram-table.glb": {
+      "ok": true,
+      "bytes": 18924,
+      "meshes": 1,
+      "verts": 2480,
+      "tris": 1793,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        2.4,
+        0.688,
+        1.885
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-lamp-cluster.glb": {
+      "ok": true,
+      "bytes": 70640,
+      "meshes": 3,
+      "verts": 7585,
+      "tris": 13503,
+      "materials": 2,
+      "matRefs": 2,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        1.922,
+        2.017,
+        1.272
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/props/sorl-env-storage-cabinet.glb": {
+      "ok": true,
+      "bytes": 166296,
+      "meshes": 1,
+      "verts": 14881,
+      "tris": 10401,
+      "materials": 5,
+      "matRefs": 5,
+      "missingMats": 0,
+      "images": 2,
+      "textures": 2,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_materials_emissive_strength",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        16.991,
+        0.997,
+        15.89
+      ],
+      "issues": []
+    },
+    "public/models/feex-sorl/env/props/sorl-env-syd-monitors.glb": {
+      "ok": true,
+      "bytes": 45392,
+      "meshes": 9,
+      "verts": 1335,
+      "tris": 1586,
+      "materials": 1,
+      "matRefs": 9,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        2,
+        2,
+        2
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
+    "public/models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb": {
+      "ok": true,
+      "bytes": 556736,
+      "meshes": 2,
+      "verts": 104709,
+      "tris": 47459,
+      "materials": 1,
+      "matRefs": 1,
+      "missingMats": 0,
+      "images": 0,
+      "textures": 0,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ],
+      "dims": [
+        22.1,
+        7.146,
+        29.936
+      ],
+      "issues": [
+        "no embedded textures (untextured geometry)"
+      ]
+    },
     "public/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb": {
       "ok": true,
       "bytes": 548072,
@@ -278,7 +669,7 @@
       ],
       "dims": [
         24,
-        5.7,
+        5.5,
         5.75
       ],
       "issues": [

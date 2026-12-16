@@ -31,19 +31,8 @@ import type { LabZoneId } from "./lab-zones";
  * itself a visual/quality approval.
  */
 export const LAB_ASSET_SHA256: Record<string, string> = {
-  "sorl-cmd-console": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
-  "sorl-evidence-wall": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
-  "sorl-workstation": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
-  "sorl-humanoid-platform": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
-  "sorl-calibration-rig": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
-  "sorl-robotic-arm": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
-  "sorl-sim-platform": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
-  "sorl-server-rack": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
-  "sorl-lab-bench": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
-  "sorl-lab-instrument": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
-  "sorl-sample-storage": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
-  "sorl-fab-bench": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
-  "sorl-observation-deck": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+  // Tripo props retired 2026-10-16 (owner directive: old lab scene removed;
+  // sorl-master-v2 env assets only). Digests live in git history.
   // feex-sorl-avatar-v2 (spec .claude/specs/archive/feex-sorl-avatar-v2): optimized
   // merged character+clips GLB, sha256 over file bytes 2026-12-15. ACTIVE —
   // promoted after the owner visual-review approval on 2026-12-14. Texture
@@ -51,6 +40,20 @@ export const LAB_ASSET_SHA256: Record<string, string> = {
   // rendered vertically flipped; rebuilt from merged.glb with vendor
   // avatar.glb images (swap-v2-textures.mjs) + --simplify false re-optimize.
   "feex-character-avatarsdk-v2": "a99a1cc37cbf5091ba14ad1b2c4036f1cdd8972af00a62e904daad37150c7525",
+  // env-fit promotion 2026-12-16: re-exported GLB hashes; env-corridor-module-sc2,
+  // env-prop-syd-monitors, env-shell-ai-research, env-shell-bio-research excluded.
+  "env-corridor-module-sc1": "60d75a63664c00c0cae6d41ed9bb02788d418ca0997afc50f7ea86e22fdfab78",
+  "env-prop-door-leaf": "9687558c772e7d38b3c8e8b4b909f6a93d7a00ad9abc88fb8202a22f8d623630",
+  "env-prop-hologram-table": "51d4918212f98bb748827bcea117a524e0865a905c699f5e82d877406dcbb96e",
+  "env-prop-lamp-cluster": "c587cdb6888d8c2b39f4dc21f58b81155c5a8954826c5ff6e568a273cbafa623",
+  "env-prop-equipment-rack": "e84ff933e25cca55e80efe92b418470ba39b932c0a99c92ef31618be63f378e7",
+  "env-prop-storage-cabinet": "4d0ec854206fdb86e4c20bd4dfdbf69152ba145297d476bcf2fc5f1910e6a482",
+  "env-prop-buffet-door": "45e7db54c26f931890cedd570f0a51d486b154c4528480eea6ae03cb1efd9426",
+  "env-shell-command-centre": "16e75689c8202f283ac39a26affb8dcaeb2ebaf6876c55411d02828207718e4d",
+  "env-shell-engineering-workshop": "250ca370292957a848323fa472513d08b81b2e34d110e5ed42b359e64b465e5f",
+  "env-shell-humanoid-bay": "e1b9fd0cf670f4655f1d0c00615601620b54450c668791999a6213ceab41cf5d",
+  "env-shell-robotics-sim": "793de26090c6052e3bc1e970f4870af8cc32f3ae7b7f2db1eb7a3dddafcdcb72",
+  "env-shell-observation-gallery": "64d2abf1759f0b2bdccf6bdb671de4a25212514a246821b9148c6fcf264a2b50",
 };
 
 /**
@@ -82,22 +85,9 @@ export interface LabAssetProvenance {
  * explicitly unknown; see per-entry comments.
  */
 export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
-  // -- Zone props (Tripo generation → Blender MCP authoring; no retarget script)
-  // license/terms stay null: Tripo terms review is PENDING per
-  // docs/FEEX-3D-ANIMATION-INTELLIGENCE.md §8a (Req 5 gate before public promotion).
-  "sorl-cmd-console": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-evidence-wall": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-workstation": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-humanoid-platform": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-calibration-rig": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-robotic-arm": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-sim-platform": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-server-rack": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-lab-bench": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-lab-instrument": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-sample-storage": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-fab-bench": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
-  "sorl-observation-deck": { retargetScript: null, retargetScriptVersion: null, blenderVersion: null, visualReviewAt: null, morphVerification: null, license: null, terms: null },
+  // -- Zone props: all 13 Tripo/Blender props RETIRED 2026-10-16 (owner
+  // directive — old lab scene removed; sorl-master-v2 env assets only).
+  // Provenance/digests retained in git history at tag lab-scene/v1-greybox-tripo.
   // -- Characters
   // Evidence-Fabric "humanoid" entry mirrors the ACTIVE character — the
   // AvatarSDK v2 persona (sole character asset since the 2026-12-15 dormant
@@ -127,6 +117,138 @@ export const LAB_ASSET_PROVENANCE: Record<string, LabAssetProvenance> = {
     morphVerification: "verified", // verify-feex-sorl-v2-assets.mjs + --clip-manifest, 2026-12-14
     license: "AvatarSDK persona (owner-confirmed 2026-11-28) + Quaternius Universal Animation Library clips — CC0 1.0 confirmed at quaternius.com 2026-12-14",
     terms: "see assets/feex-sorl/character/incoming/PROVENANCE.md",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-corridor-module-sc1": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 — Space Corridor by Socialmen, CC-BY 4.0 (blendswap.com/blend/28200)",
+    terms: "Commercial use permitted with attribution to Socialmen.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-door-leaf": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY — Space Corridor Volume 2 by Socialmen, CC-BY (blendswap.com/blend/28224)",
+    terms: "Commercial use permitted with attribution to Socialmen.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-hologram-table": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+    terms: "Commercial use permitted with attribution to JustMarkus.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-lamp-cluster": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+    terms: "Commercial use permitted with attribution to JustMarkus.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-equipment-rack": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+    terms: "Commercial use permitted with attribution to JustMarkus.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-storage-cabinet": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+    terms: "Commercial use permitted with attribution to JustMarkus.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-prop-buffet-door": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+    terms: "Commercial use permitted with attribution to JustMarkus.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-shell-command-centre": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC0 1.0 — BlendSwap #87024 'Office Building - Creative Headquarters'",
+    terms: "No requirements.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-shell-engineering-workshop": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC0 1.0 — BlendSwap #87024 'Office Building - Creative Headquarters'",
+    terms: "No requirements.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-shell-humanoid-bay": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+    terms: "Commercial use permitted; MUST give credit to masterxeon1001.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-shell-robotics-sim": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+    terms: "Commercial use permitted; MUST give credit to masterxeon1001.",
+  },
+  // env asset — donor license per scripts/authoring/env-licenses.json; owner
+  // visual review approved 2026-12-16 (spec feex-sorl-env-fit Phase-4 in-scene review + Phase-6 owner approval).
+  "env-shell-observation-gallery": {
+    retargetScript: "scripts/authoring/extract_feex_sorl_env.py + scripts/authoring/export_feex_sorl_env_glb.py",
+    retargetScriptVersion: "env-extraction-map.json v1",
+    blenderVersion: "5.3.1",
+    visualReviewAt: "2026-12-16",
+    morphVerification: "verified",
+    license: "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+    terms: "Commercial use permitted; MUST give credit to masterxeon1001.",
   },
 };
 
@@ -180,13 +302,15 @@ export const LAB_ASSETS: Record<string, LabAssetEntry> = {
  * The manifestation values live in `LAB_ZONE_PROPS` below.
  */
 export const LAB_ZONE_ASSETS: Record<LabZoneId, string | null> = {
-  "command-centre": "sorl-cmd-console",
-  "humanoid-bay": "sorl-humanoid-platform",
-  "robotics-sim": "sorl-sim-platform",
-  "ai-research": "sorl-server-rack",
-  "bio-research": "sorl-lab-bench",
-  "engineering-workshop": "sorl-fab-bench",
-  "observation-gallery": "sorl-observation-deck",
+  // All Tripo zone bindings retired 2026-10-16 — zones are dressed by the
+  // env-fit GLB assets (LAB_ENV_ASSET_PLACEMENTS) until sorl-master-v2 lands.
+  "command-centre": null,
+  "humanoid-bay": null,
+  "robotics-sim": null,
+  "ai-research": null,
+  "bio-research": null,
+  "engineering-workshop": null,
+  "observation-gallery": null,
 };
 
 /** Public path prefix for all SORL chunks. */
@@ -214,29 +338,9 @@ export interface LabAssetFile {
 }
 
 export const LAB_ASSET_FILES: Record<string, LabAssetFile> = {
-  "sorl-cmd-console": { src: "/models/feex-sorl/command-centre/sorl-cmd-console.glb", targetSize: 2.2, zoneId: "command-centre", propIndex: 0 },
-  "sorl-evidence-wall": { src: "/models/feex-sorl/command-centre/sorl-evidence-wall.glb", targetSize: 4.5, zoneId: "command-centre", propIndex: 1 },
-  "sorl-workstation": { src: "/models/feex-sorl/command-centre/sorl-workstation.glb", targetSize: 1.6, zoneId: "command-centre", propIndex: 2 },
-  "sorl-humanoid-platform": { src: "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb", targetSize: 2.6, zoneId: "humanoid-bay", propIndex: 0 },
-  "sorl-calibration-rig": { src: "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb", targetSize: 2.4, zoneId: "humanoid-bay", propIndex: 1 },
-  "sorl-robotic-arm": { src: "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb", targetSize: 1.6, zoneId: "robotics-sim", propIndex: 0 },
-  "sorl-sim-platform": { src: "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb", targetSize: 3.2, zoneId: "robotics-sim", propIndex: 1 },
-  "sorl-server-rack": { src: "/models/feex-sorl/ai-research/sorl-server-rack.glb", targetSize: 2.2, zoneId: "ai-research" }, // placed ×3 — no single propIndex
-  "sorl-lab-bench": { src: "/models/feex-sorl/bio-research/sorl-lab-bench.glb", targetSize: 2.4, zoneId: "bio-research", propIndex: 0 },
-  "sorl-lab-instrument": { src: "/models/feex-sorl/bio-research/sorl-lab-instrument.glb", targetSize: 0.8, zoneId: "bio-research", propIndex: 1 },
-  "sorl-sample-storage": { src: "/models/feex-sorl/bio-research/sorl-sample-storage.glb", targetSize: 2.0, zoneId: "bio-research", propIndex: 2 },
-  "sorl-fab-bench": { src: "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb", targetSize: 2.4, zoneId: "engineering-workshop", propIndex: 0 },
-  // Real-scale procedural build — already metres, scale = 1.
-  "sorl-observation-deck": { src: "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb", targetSize: 24.0, zoneId: "observation-gallery", propIndex: 0 },
+  // EMPTY — all 13 Tripo/Blender prop GLBs retired 2026-10-16 (owner
+  // directive). Zone dressing is env-fit GLBs (LAB_ENV_ASSET_PLACEMENTS).
 };
-
-/** Noir tint ramp — subtle per-asset variation inside the palette. */
-const FEEX_NOIR_TINT = {
-  graphite: "#8a8a86",
-  panel: "#5c5c58",
-  steel: "#b8b8b4",
-  silver: "#e8e8e6",
-} as const;
 
 export interface LabPropSpec {
   asset: keyof typeof LAB_ASSET_FILES;
@@ -251,34 +355,134 @@ export interface LabPropSpec {
 }
 
 export const LAB_ZONE_PROPS: Record<LabZoneId, readonly LabPropSpec[]> = {
-  "command-centre": [
-    { asset: "sorl-cmd-console", offset: [0, 0, 2.6], tint: FEEX_NOIR_TINT.steel },
-    { asset: "sorl-evidence-wall", offset: [0, 0, -3.4], tint: FEEX_NOIR_TINT.panel },
-    { asset: "sorl-workstation", offset: [-2.4, 0, 1.4], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "humanoid-bay": [
-    { asset: "sorl-humanoid-platform", offset: [0, 0, 0], tint: FEEX_NOIR_TINT.steel },
-    { asset: "sorl-calibration-rig", offset: [0, 0, -2.2], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "robotics-sim": [
-    // SIMULATED assets — no physical actuation. Badge handled by zone label.
-    { asset: "sorl-robotic-arm", offset: [-1.8, 0, -1.2], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-sim-platform", offset: [1.8, 0, 0.6], tint: FEEX_NOIR_TINT.panel },
-  ],
-  "ai-research": [
-    { asset: "sorl-server-rack", offset: [-2.4, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-server-rack", offset: [0, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-    { asset: "sorl-server-rack", offset: [2.4, 0, -3.0], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "bio-research": [
-    { asset: "sorl-lab-bench", offset: [0, 0, 0.6], tint: FEEX_NOIR_TINT.panel },
-    { asset: "sorl-lab-instrument", offset: [0, 0.75, 0.6], tint: FEEX_NOIR_TINT.silver },
-    { asset: "sorl-sample-storage", offset: [0, 0, 2.3], tint: FEEX_NOIR_TINT.graphite },
-  ],
-  "engineering-workshop": [
-    { asset: "sorl-fab-bench", offset: [0, 0, 0], tint: FEEX_NOIR_TINT.steel },
-  ],
-  "observation-gallery": [
-    { asset: "sorl-observation-deck", offset: [0, 0, 1.2], scale: 1, tint: undefined }, // own materials, real-scale
-  ],
+  // EMPTY — Tripo prop placements retired 2026-10-16. Zone dressing now
+  // comes from LAB_ENV_ASSET_PLACEMENTS (env-fit GLB assets).
+  "command-centre": [],
+  "humanoid-bay": [],
+  "robotics-sim": [],
+  "ai-research": [],
+  "bio-research": [],
+  "engineering-workshop": [],
+  "observation-gallery": [],
 };
+
+// ---------------------------------------------------------------------------
+// v2 — FEEX-SORL environment assets (spec .claude/specs/feex-sorl-env-assets).
+// Donor-extracted zone shells, discrete props, and corridor modules.
+// EMPTY until the Phase-6 STOP gate: population happens only in the
+// post-approval promotion commit (design §Registry, Req 5.1/7.2).
+// ---------------------------------------------------------------------------
+
+/** v2 environment asset — merged zone shell, discrete prop, or corridor module. */
+export interface LabEnvAssetFile {
+  /** e.g. "/models/feex-sorl/env/ai-research/sorl-env-ai-research.glb" */
+  src: string;
+  /** Selects loader/material path: baked-palette shells/modules vs runtime-prop. */
+  kind: "zone-shell" | "prop" | "corridor-module";
+  zoneId?: LabZoneId;
+  /** Declared triangle budget enforced by verify-feex-sorl-env. */
+  maxTriangles: number;
+  /** Declared byte budget (compressed GLB on disk). */
+  maxBytes: number;
+}
+
+export const LAB_ENV_ASSETS: Record<string, LabEnvAssetFile> = {
+  "env-corridor-module-sc1": { src: "/models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb", kind: "corridor-module", maxTriangles: 8000, maxBytes: 358400 },
+  "env-prop-door-leaf": { src: "/models/feex-sorl/env/props/sorl-env-door-leaf.glb", kind: "prop", maxTriangles: 20000, maxBytes: 614400 },
+  "env-prop-hologram-table": { src: "/models/feex-sorl/env/props/sorl-env-hologram-table.glb", kind: "prop", zoneId: "ai-research", maxTriangles: 20000, maxBytes: 614400 },
+  "env-prop-lamp-cluster": { src: "/models/feex-sorl/env/props/sorl-env-lamp-cluster.glb", kind: "prop", zoneId: "humanoid-bay", maxTriangles: 20000, maxBytes: 614400 },
+  "env-prop-equipment-rack": { src: "/models/feex-sorl/env/props/sorl-env-equipment-rack.glb", kind: "prop", zoneId: "ai-research", maxTriangles: 20000, maxBytes: 614400 },
+  "env-prop-storage-cabinet": { src: "/models/feex-sorl/env/props/sorl-env-storage-cabinet.glb", kind: "prop", zoneId: "engineering-workshop", maxTriangles: 20000, maxBytes: 614400 },
+  "env-prop-buffet-door": { src: "/models/feex-sorl/env/props/sorl-env-buffet-door.glb", kind: "prop", zoneId: "engineering-workshop", maxTriangles: 20000, maxBytes: 614400 },
+  "env-shell-command-centre": { src: "/models/feex-sorl/env/command-centre/sorl-env-command-centre.glb", kind: "zone-shell", zoneId: "command-centre", maxTriangles: 120000, maxBytes: 2097152 },
+  "env-shell-engineering-workshop": { src: "/models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb", kind: "zone-shell", zoneId: "engineering-workshop", maxTriangles: 120000, maxBytes: 2097152 },
+  "env-shell-humanoid-bay": { src: "/models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb", kind: "zone-shell", zoneId: "humanoid-bay", maxTriangles: 120000, maxBytes: 2097152 },
+  "env-shell-robotics-sim": { src: "/models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb", kind: "zone-shell", zoneId: "robotics-sim", maxTriangles: 120000, maxBytes: 2097152 },
+  "env-shell-observation-gallery": { src: "/models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb", kind: "zone-shell", zoneId: "observation-gallery", maxTriangles: 120000, maxBytes: 2097152 },
+};
+
+/** Placement of a merged zone-shell GLB: single instance per zone,
+ *  anchored at zone centre, feet on floor (y=0 → scene y=0). */
+export interface LabEnvPlacement {
+  asset: keyof typeof LAB_ENV_ASSETS;
+  zoneId: LabZoneId;
+  /** Scene-coord offset from zone centre [dx, y, dz]. */
+  offset: readonly [number, number, number];
+  rotY?: number;
+  /**
+   * Optional pitch correction (radians about X). Used when a donor asset's
+   * up-axis exported into glTF Z instead of Y — e.g. env-prop-door-leaf,
+   * whose 2.4 m span lies along local Z; rotX -90° stands it upright
+   * (2.4 m tall × 0.99 m wide × ~1.03 m deep) and offset[1] re-seats the
+   * floor pivot.
+   */
+  rotX?: number;
+}
+
+export const LAB_ENV_ZONE_PLACEMENTS: readonly LabEnvPlacement[] = [
+  { asset: "env-prop-hologram-table", zoneId: "ai-research", offset: [0, 0, 0.6] },
+  { asset: "env-prop-lamp-cluster", zoneId: "humanoid-bay", offset: [-3, 0, 2.4] },
+  { asset: "env-prop-equipment-rack", zoneId: "ai-research", offset: [-3, 0, -3] },
+  { asset: "env-prop-storage-cabinet", zoneId: "engineering-workshop", offset: [3, 0, -2.6] },
+  { asset: "env-prop-buffet-door", zoneId: "engineering-workshop", offset: [-3, 0, 2.9] },
+  // door-leaf exports with its 2.4 m span on local Z (1.03 m tall as-is);
+  // rotX -90° stands it upright — see LabEnvPlacement.rotX.
+  { asset: "env-prop-door-leaf", zoneId: "command-centre", offset: [3.5, 1.2, 0], rotX: -1.5707963267948966 },
+  { asset: "env-shell-command-centre", zoneId: "command-centre", offset: [0, 0, 0] },
+  { asset: "env-shell-engineering-workshop", zoneId: "engineering-workshop", offset: [0, 0, 0] },
+  { asset: "env-shell-humanoid-bay", zoneId: "humanoid-bay", offset: [0, 0, 0] },
+  { asset: "env-shell-robotics-sim", zoneId: "robotics-sim", offset: [0, 0, 0] },
+  { asset: "env-shell-observation-gallery", zoneId: "observation-gallery", offset: [0, 0, 0] },
+];
+
+/** Corridor module instance — positions derived from zone atrium edges.
+ *  `run` groups segments so a corridor reads as one authored run. */
+export interface LabEnvCorridorRun {
+  asset: keyof typeof LAB_ENV_ASSETS; // the corridor-module GLB
+  zoneId: LabZoneId;                  // owning zone (for zone streaming)
+  segments: readonly {
+    offset: readonly [number, number, number]; // scene coords, absolute
+    rotY: number;                            // yaw radians
+  }[];
+}
+
+export const LAB_ENV_CORRIDOR_RUNS: readonly LabEnvCorridorRun[] = [
+  {
+    asset: "env-corridor-module-sc1",
+    zoneId: "command-centre",
+    segments: [
+      { offset: [-10, 0, -9.5], rotY: 0 },
+    ],
+  },
+  {
+    asset: "env-corridor-module-sc1",
+    zoneId: "ai-research",
+    segments: [
+      { offset: [10, 0, -9.5], rotY: 0 },
+    ],
+  },
+  {
+    asset: "env-corridor-module-sc1",
+    zoneId: "robotics-sim",
+    segments: [
+      { offset: [-10, 0, 9.5], rotY: 0 },
+    ],
+  },
+  {
+    asset: "env-corridor-module-sc1",
+    zoneId: "engineering-workshop",
+    segments: [
+      { offset: [10, 0, 9.5], rotY: 0 },
+    ],
+  },
+  {
+    asset: "env-corridor-module-sc1",
+    zoneId: "observation-gallery",
+    segments: [
+      { offset: [-12.05, 0, -13.3], rotY: 0 },
+      { offset: [-7.55, 0, -13.3], rotY: 0 },
+      { offset: [7.55, 0, -13.3], rotY: 0 },
+      { offset: [12.05, 0, -13.3], rotY: 0 },
+    ],
+  },
+];

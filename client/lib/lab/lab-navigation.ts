@@ -23,6 +23,7 @@ import { generateSoloNavMeshData } from "@recast-navigation/generators";
 import { LAB_ZONES, zoneCenterToScene, type LabZoneId } from "./lab-zones";
 import { LAB_ZONE_PROPS } from "./lab-manifest";
 import { resetLabPathCache } from "./nav-path-cache";
+import { getActiveLabScene } from "./lab-scene-registry";
 
 export interface WalkRect {
   /** [xmin, xmax, zmin, zmax] in scene units (meters). */
@@ -83,8 +84,11 @@ const PROP_HALF_EXTENT: Record<string, readonly [number, number]> = {
 /** Procedural workstation half-extents (always rendered by LabZoneSet). */
 const WORKSTATION_HALF: readonly [number, number] = [0.95, 0.6];
 
-/** All obstacle footprints in scene coords (prop GLBs + workstations). */
-export function labObstacleRects(): WalkRect[] {
+/** Greybox-scene obstacle footprints in scene coords (prop GLBs +
+ *  workstations). This is the `prop-manifest` collision provider for
+ *  `sorl-greybox-tripo`; future scenes supply named collision proxies via
+ *  the scene registry instead of inheriting these estimates. */
+export function labManifestObstacleRects(): WalkRect[] {
   const out: WalkRect[] = [];
   for (const z of LAB_ZONES) {
     const [cx, cz] = zoneCenterToScene(z.center);
@@ -108,6 +112,24 @@ export function labObstacleRects(): WalkRect[] {
     }
   }
   return out;
+}
+
+/** Obstacles declared by the active scene registry entry, when present. */
+function sceneProvidedObstacleRects(): WalkRect[] | null {
+  const collision = getActiveLabScene().collisionSource;
+  if (collision.kind === "prop-manifest") return null;
+  if (collision.kind === "pending") return [];
+  return (collision.obstacles ?? []).map((rect) => ({
+    x: [rect.x[0], rect.x[1]],
+    z: [rect.z[0], rect.z[1]],
+  }));
+}
+
+/** Obstacle footprints for the ACTIVE lab scene. The greybox scene keeps
+ *  its manifest-derived provider; replacement scenes must declare
+ *  `collisionSource.obstacles` (or another provider kind) before activation. */
+export function labObstacleRects(): WalkRect[] {
+  return sceneProvidedObstacleRects() ?? labManifestObstacleRects();
 }
 
 /** Guillotine-cut `o` out of `r`; returns the remaining rectangles. */
@@ -300,7 +322,7 @@ function rectsToGeometry(): { positions: number[]; indices: number[] } {
 /**
  * Build (once) and return a NavMeshQuery over the lab walkable surface.
  * Returns null when wasm init or mesh generation fails — callers must
- * degrade to straight-line movement, never crash the stage.
+ * fail closed; never move without a verified navmesh path.
  */
 export function getLabNavQuery(): Promise<NavMeshQuery | null> {
   if (!navMeshPromise) {
@@ -312,7 +334,7 @@ export function getLabNavQuery(): Promise<NavMeshQuery | null> {
           cs: 0.2,
           ch: 0.2,
           walkableSlopeAngle: 45,
-          walkableHeight: 1.6,
+          walkableHeight: 1.9, // approved 1.690 m avatar + 0.210 m clearance margin
           walkableClimb: 0.3,
           walkableRadius: 0.35,
           maxEdgeLen: 4,
@@ -373,7 +395,7 @@ function smoothLabPath(
 
   const out: [number, number, number][] = [[...pts[0]]];
   let anchor = 0;
-  for (let i = 1; i < pts.length - 1; ) {
+  for (let i = 1; i < pts.length - 1;) {
     // Furthest visible waypoint from the anchor wins.
     let next = i;
     for (let j = pts.length - 1; j > i; j--) {
@@ -391,20 +413,15 @@ function smoothLabPath(
 }
 
 /**
- * Compute a walkable path between two scene positions. Falls back to a
- * straight two-point path when the navmesh is unavailable or no route
- * exists — the actor still moves, just without obstacle avoidance.
+ * Compute a walkable path between two scene positions. Missing navmesh,
+ * blocked routes and query errors return an empty path; never bypass obstacles.
  */
 export async function findLabPath(
   from: readonly [number, number, number],
   to: readonly [number, number, number],
 ): Promise<readonly [number, number, number][]> {
-  const fallback: [number, number, number][] = [
-    [from[0], from[1], from[2]],
-    [to[0], to[1], to[2]],
-  ];
   const query = await getLabNavQuery();
-  if (!query) return fallback;
+  if (!query) return [];
   try {
     _start.x = from[0]; _start.y = from[1] + 0.5; _start.z = from[2];
     _end.x = to[0]; _end.y = to[1] + 0.5; _end.z = to[2];
@@ -413,7 +430,7 @@ export async function findLabPath(
       maxPathPolys: 256,
       maxStraightPathPoints: 256,
     });
-    if (!result.success || result.path.length === 0) return fallback;
+    if (!result.success || result.path.length === 0) return [];
     const pts = result.path.map(
       (p) => [p.x, 0, p.z] as [number, number, number]
     );
@@ -424,9 +441,9 @@ export async function findLabPath(
     try {
       return smoothLabPath(query, pts);
     } catch {
-      return pts;
+      return pts; // The Recast path is valid; only optional smoothing failed.
     }
   } catch {
-    return fallback;
+    return [];
   }
 }

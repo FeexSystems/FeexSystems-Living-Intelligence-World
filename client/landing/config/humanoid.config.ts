@@ -105,7 +105,7 @@ export const HUMANOID_MODEL = {
   /** Gentle three-quarter rest rotation (radians). */
   rotationY: -0.28,
   /** Uniform scale applied after bounding-box normalisation. */
-  targetHeight: 1.9,
+  targetHeight: 1.69,
 };
 
 export const HUMANOID_CAMERA = {

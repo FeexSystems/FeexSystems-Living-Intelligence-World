@@ -8,6 +8,7 @@ import {
   labObstacleRects,
   resetNavCache,
 } from "@/lib/lab/lab-navigation";
+import { getActiveLabScene } from "@/lib/lab/lab-scene-registry";
 import { LAB_ZONES, LAB_HUMANOID_STAGING } from "@/lib/lab/lab-zones";
 import { LAB_ZONE_IDS } from "@/lib/lab/lab-zone-graph";
 import type { NavMeshQuery } from "@recast-navigation/core";
@@ -47,9 +48,20 @@ describe("lab navmesh", () => {
     expect(query).not.toBeNull();
   });
 
-  it("carves prop footprints without emptying the walkable set", () => {
+  it("carves scene-proxy footprints without emptying the walkable set", () => {
     expect(effectiveWalkRects().length).toBeGreaterThan(5);
-    expect(labObstacleRects().length).toBeGreaterThan(10);
+    expect(labObstacleRects().length).toBeGreaterThan(0);
+  });
+
+  it("sources the active scene's obstacles from its declared collisionSource", () => {
+    const scene = getActiveLabScene();
+    expect(scene.collisionSource.kind).toBe("scene-proxies");
+    expect(labObstacleRects()).toEqual(
+      (scene.collisionSource.obstacles ?? []).map((rect) => ({
+        x: [rect.x[0], rect.x[1]],
+        z: [rect.z[0], rect.z[1]],
+      })),
+    );
   });
 
   it("keeps every zone approach anchor on the navmesh", () => {

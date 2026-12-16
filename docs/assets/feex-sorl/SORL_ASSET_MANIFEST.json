@@ -1,0 +1,1502 @@
+{
+  "version": 1,
+  "spec": "FEEX-SORL-REFINEMENT-LLMS-v2",
+  "deliverable": "7 — SORL_ASSET_MANIFEST.json",
+  "generated": "2026-12-16",
+  "status": "v2-decisions-recorded",
+  "coordinateSpace": "glTF/R3F Y-up; floor y=0; Blender (x,y) -> scene (x,-y) per client/lib/lab/lab-zones.ts",
+  "scenes": {
+    "sorl-greybox-tripo": {
+      "status": "active",
+      "rollbackTag": "lab-scene/v1-greybox-tripo"
+    },
+    "sorl-master-v2": {
+      "status": "candidate",
+      "zoneAssetSources": "see client/lib/lab/lab-scene-registry.ts"
+    }
+  },
+  "sharedSystems": [
+    "client/lib/lab/lab-zones.ts",
+    "client/lib/lab/lab-navigation.ts",
+    "client/lib/lab/lab-world-model.ts",
+    "client/components/sovereign/lab/SovereignCharacter.tsx",
+    "client/components/sovereign/lab/ActorNavigationRig.tsx",
+    "client/components/sovereign/lab/SorlCameraRig.tsx"
+  ],
+  "assets": [
+    {
+      "id": "sorl-cmd-console",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/command-centre/sorl-cmd-console.glb",
+      "exportPath": "public/models/feex-sorl/command-centre/sorl-cmd-console.glb",
+      "sha256": "2c9fdac09beacf0c3b47f85218e4d68441a204acf53f10ca4a160835d74440a2",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.2,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-evidence-wall",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/command-centre/sorl-evidence-wall.glb",
+      "exportPath": "public/models/feex-sorl/command-centre/sorl-evidence-wall.glb",
+      "sha256": "094691212a4aebd2802f0820cb9e8f231227bdf9e4f701f1d69b812da4f682b9",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 4.5,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-workstation",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/command-centre/sorl-workstation.glb",
+      "exportPath": "public/models/feex-sorl/command-centre/sorl-workstation.glb",
+      "sha256": "b2dcbc9a66d78645f8ed58b208cc9f97786d10f42a6feb9a19b431025cbb8df4",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 1.6,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-humanoid-platform",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "humanoid-bay",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb",
+      "exportPath": "public/models/feex-sorl/humanoid-bay/sorl-humanoid-platform.glb",
+      "sha256": "8db60d21d92a375fb61f7c0a2ad89890d23ed11948714df34afb136c5233c9ff",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.6,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-calibration-rig",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "humanoid-bay",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb",
+      "exportPath": "public/models/feex-sorl/humanoid-bay/sorl-calibration-rig.glb",
+      "sha256": "dd52fb744c60b5339b49caece395ebd2731926dbee21861d538cf2966a5c8ddd",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.4,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-robotic-arm",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "robotics-sim",
+      "equipmentClass": "SIMULATED",
+      "src": "/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb",
+      "exportPath": "public/models/feex-sorl/robotics-sim/sorl-robotic-arm.glb",
+      "sha256": "2b72e6b3c194df85565ce41467c9e24958c5fc80b4fb09963c815efc47fcadb2",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 1.6,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-sim-platform",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "robotics-sim",
+      "equipmentClass": "SIMULATED",
+      "src": "/models/feex-sorl/robotics-sim/sorl-sim-platform.glb",
+      "exportPath": "public/models/feex-sorl/robotics-sim/sorl-sim-platform.glb",
+      "sha256": "57666baa2f0994480d08035727c52b841c799c0758fcc19d09733305c5c3a2db",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 3.2,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-server-rack",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "ai-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/ai-research/sorl-server-rack.glb",
+      "exportPath": "public/models/feex-sorl/ai-research/sorl-server-rack.glb",
+      "sha256": "76e3752f0609d5ca750c593d775bbd5d0930df9735ee2f99540f0569cdd0ac76",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.2,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-lab-bench",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "bio-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/bio-research/sorl-lab-bench.glb",
+      "exportPath": "public/models/feex-sorl/bio-research/sorl-lab-bench.glb",
+      "sha256": "23d4ec30a486db70e2a4f84fca311365d5d3a9a988c7f40d2297b105fbcf6d21",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.4,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-lab-instrument",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "bio-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/bio-research/sorl-lab-instrument.glb",
+      "exportPath": "public/models/feex-sorl/bio-research/sorl-lab-instrument.glb",
+      "sha256": "63bb226a92e01fd0091d963099a0fd8af2396414c88021aaf59447069b3dfe57",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 0.8,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-sample-storage",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "bio-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/bio-research/sorl-sample-storage.glb",
+      "exportPath": "public/models/feex-sorl/bio-research/sorl-sample-storage.glb",
+      "sha256": "0990261bf3e601ec58f9a512725f792cba228c0bfd8dee516ef3f8e63231c86d",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-fab-bench",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "engineering-workshop",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb",
+      "exportPath": "public/models/feex-sorl/engineering-workshop/sorl-fab-bench.glb",
+      "sha256": "92c5d1f10503005f859ece3a24e58a5d1ac57e5e9130b92cddd51d18eba83eac",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 2.4,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "sorl-observation-deck",
+      "scene": "sorl-greybox-tripo",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "observation-gallery",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/observation-gallery/sorl-observation-deck.glb",
+      "exportPath": "public/models/feex-sorl/observation-gallery/sorl-observation-deck.glb",
+      "sha256": "ce78c218b47419bb181d7475156a20edd63b0183b5a0a191989e81edcf4bc90f",
+      "sha256Status": "registered",
+      "provenance": {
+        "pipeline": "Tripo Studio text-to-model (geometry-only) → assign_noir_materials.mjs",
+        "license": null,
+        "terms": null,
+        "commercialUse": "moot-retired-approved-2026-12-16",
+        "visualReviewAt": null
+      },
+      "bounds": null,
+      "normalization": {
+        "targetSize": 24,
+        "note": "unit-normalized GLB; real-world scale applied at placement (D3)"
+      },
+      "lods": "none",
+      "collisionRef": "client/lib/lab/lab-navigation.ts#PROP_HALF_EXTENT",
+      "notes": "Tripo free-plan commercial-use review pending (v2 Q4).",
+      "retirement": "approved-not-needed-v2-owner-decision-2026-12-16"
+    },
+    {
+      "id": "env-corridor-module-sc1",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "corridor-module",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/corridors/sorl-corridor-module-sc1.glb",
+      "sha256": "cdf6a2cbe515a3d5ffd355fdb332f5a3ffdbc73d134ae25cab13918487c99bb1",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 — Space Corridor by Socialmen, CC-BY 4.0 (blendswap.com/blend/28200)",
+        "terms": "Commercial use permitted with attribution to Socialmen.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -2.25,
+            -0.00002472945360088019,
+            -1.2001374776203952
+          ],
+          "max": [
+            2.2498722076416016,
+            3.2000247771373167,
+            1.2012042815525852
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -12.25,
+              -0.00002472945360088019,
+              -10.700137477620395
+            ],
+            "max": [
+              -7.750127792358398,
+              3.2000247771373167,
+              -8.298795718447415
+            ]
+          },
+          {
+            "min": [
+              7.75,
+              -0.00002472945360088019,
+              -10.700137477620395
+            ],
+            "max": [
+              12.249872207641602,
+              3.2000247771373167,
+              -8.298795718447415
+            ]
+          },
+          {
+            "min": [
+              -12.25,
+              -0.00002472945360088019,
+              8.299862522379605
+            ],
+            "max": [
+              -7.750127792358398,
+              3.2000247771373167,
+              10.701204281552585
+            ]
+          },
+          {
+            "min": [
+              7.75,
+              -0.00002472945360088019,
+              8.299862522379605
+            ],
+            "max": [
+              12.249872207641602,
+              3.2000247771373167,
+              10.701204281552585
+            ]
+          },
+          {
+            "min": [
+              -14.3,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              -9.8001277923584,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          },
+          {
+            "min": [
+              -9.8,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              -5.300127792358398,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          },
+          {
+            "min": [
+              5.3,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              9.799872207641602,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          },
+          {
+            "min": [
+              9.8,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              14.299872207641602,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "corridor-module-fit",
+        "fit": {
+          "policy": "corridor-module-fit",
+          "maxY": 3.2,
+          "cropLocal": {
+            "min": [
+              -5,
+              -5,
+              -5
+            ],
+            "max": [
+              -0.06,
+              5,
+              5
+            ]
+          }
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "corridor-envelope",
+          "envelopeId": "sc1-runs"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-corridor-module-sc2",
+      "scene": "sorl-master-v2",
+      "status": "excluded",
+      "kind": "corridor-module",
+      "zoneId": null,
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/corridors/sorl-corridor-module-sc2.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/corridors/sorl-corridor-module-sc2.glb",
+      "sha256": "cd332ea15f6f9f57059c851178d9ce3ecc09c946cc53a8001e23b602deabafe4",
+      "sha256Status": "excluded-tombstone",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY — Space Corridor Volume 2 by Socialmen, CC-BY (blendswap.com/blend/28224)",
+        "terms": "Commercial use permitted with attribution to Socialmen.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -2.01,
+            -1.03,
+            -14.74
+          ],
+          "max": [
+            1.98,
+            1.05,
+            1
+          ]
+        },
+        "note": "donor-measured pre-normalization"
+      },
+      "normalization": null,
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "excluded: unused alternate corridor module — 15.7m donor cannot fit corridor envelope without equivalent re-author; sc1 is canonical"
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-door-leaf.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-door-leaf.glb",
+      "sha256": "a94b46f54ace331cef01108648f185618180bfe340a29dd21264d2bf163941f4",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY — Space Corridor Volume 2 by Socialmen, CC-BY (blendswap.com/blend/28224)",
+        "terms": "Commercial use permitted with attribution to Socialmen.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -0.49399702881574886,
+            9.540144778608095e-7,
+            -1.2000000476837158
+          ],
+          "max": [
+            0.49399702881574886,
+            1.0275470014985226,
+            1.2000000476837158
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -6.993997028815749,
+              9.540144778608095e-7,
+              -8.200000047683716
+            ],
+            "max": [
+              -6.006002971184251,
+              1.0275470014985226,
+              -5.799999952316284
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 2.4,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "command-centre"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-prop-syd-monitors",
+      "scene": "sorl-master-v2",
+      "status": "excluded",
+      "kind": "prop",
+      "zoneId": "ai-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-syd-monitors.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-syd-monitors.glb",
+      "sha256": "d15fa94f92fc6520514c6732887fa117d427ba13220fb45fd90aa138a6232d69",
+      "sha256Status": "excluded-tombstone",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 — Space Corridor by Socialmen, CC-BY 4.0 (blendswap.com/blend/28200)",
+        "terms": "Commercial use permitted with attribution to Socialmen.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -17.52,
+            -0.03,
+            -7.94
+          ],
+          "max": [
+            17.52,
+            0.03,
+            0
+          ]
+        },
+        "note": "donor-measured pre-normalization"
+      },
+      "normalization": null,
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "excluded: re-author attempt failed height gate: normalized bounds 3.0x0.011x0.68m — donor SYD Mon2 is a flat cladding slice; height 0.011m << 1.2m requirement (task 2.5)"
+    },
+    {
+      "id": "env-prop-hologram-table",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "ai-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-hologram-table.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-hologram-table.glb",
+      "sha256": "0856c297d6f61f3b958eb2e33803c8098d501f825955eb230bcb0699058d7c8d",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+        "terms": "Commercial use permitted with attribution to JustMarkus.",
+        "commercialUse": "commercial-cleared-owner-decision-2026-12-16",
+        "visualReviewAt": "2026-12-16"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -1.1999999284744263,
+            -0.00004649086113883705,
+            -0.9423260944275692
+          ],
+          "max": [
+            1.1999999284744263,
+            0.687645353277561,
+            0.9423260348229244
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              8.800000071525574,
+              -0.00004649086113883705,
+              -7.34232609442757
+            ],
+            "max": [
+              11.199999928474426,
+              0.687645353277561,
+              -5.457673965177076
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 2.4,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "ai-research"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-prop-lamp-cluster",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "humanoid-bay",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-lamp-cluster.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-lamp-cluster.glb",
+      "sha256": "1fe3961e4aaf5abe71d52664e405fb8c597b98f0179450ce3d6b61504dd6e850",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+        "terms": "Commercial use permitted with attribution to JustMarkus.",
+        "commercialUse": "commercial-cleared-owner-decision-2026-12-16",
+        "visualReviewAt": "2026-12-16"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -0.7634853480132306,
+            -0.000008404270374740008,
+            -0.5344861018721856
+          ],
+          "max": [
+            0.7634852884085859,
+            1.6304620504379272,
+            0.5350451934401788
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -3.763485348013231,
+              -0.000008404270374740008,
+              -6.734486101872185
+            ],
+            "max": [
+              -2.236514711591414,
+              1.6304620504379272,
+              -5.6649548065598205
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 1.63,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "humanoid-bay"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "ai-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-equipment-rack.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-equipment-rack.glb",
+      "sha256": "3c148343cd6c8d550315cb516bc0bd4e628915c8ead1c6d67323fdf803bcb932",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+        "terms": "Commercial use permitted with attribution to JustMarkus.",
+        "commercialUse": "commercial-cleared-owner-decision-2026-12-16",
+        "visualReviewAt": "2026-12-16"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -1.100000023841858,
+            0.000026842712661151458,
+            -0.5853999577548851
+          ],
+          "max": [
+            1.100000023841858,
+            0.35076997602055415,
+            0.5853999577548851
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              5.899999976158142,
+              0.000026842712661151458,
+              -10.585399957754886
+            ],
+            "max": [
+              8.100000023841858,
+              0.35076997602055415,
+              -9.414600042245114
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 2.2,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "ai-research"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "engineering-workshop",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-storage-cabinet.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-storage-cabinet.glb",
+      "sha256": "97448277094c9164520474f863d1fd57dd36f87f7e99fd064d39cd2bee063aed",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+        "terms": "Commercial use permitted with attribution to JustMarkus.",
+        "commercialUse": "commercial-cleared-owner-decision-2026-12-16",
+        "visualReviewAt": "2026-12-16"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -1,
+            -0.0000066088694046506635,
+            -0.9587389751884517
+          ],
+          "max": [
+            1,
+            0.43897163143333895,
+            0.9587389751884517
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              12,
+              -0.0000066088694046506635,
+              3.4412610248115487
+            ],
+            "max": [
+              14,
+              0.43897163143333895,
+              5.358738975188452
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 2,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "engineering-workshop"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "prop",
+      "zoneId": "engineering-workshop",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/props/sorl-env-buffet-door.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/props/sorl-env-buffet-door.glb",
+      "sha256": "af08ecb8681bcc372a7381f0976b93f35accf399a60aecf6e5d6a0403f08795b",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC-BY 4.0 (owner-attested) — Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+        "terms": "Commercial use permitted with attribution to JustMarkus.",
+        "commercialUse": "commercial-cleared-owner-decision-2026-12-16",
+        "visualReviewAt": "2026-12-16"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -0.03236682748935168,
+            -0.00003225382670507537,
+            -1.100000023841858
+          ],
+          "max": [
+            0.032356828810190606,
+            0.6830773430892949,
+            1.100000023841858
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              6.967633172510649,
+              -0.00003225382670507537,
+              8.799999976158142
+            ],
+            "max": [
+              7.03235682881019,
+              0.6830773430892949,
+              11.000000023841858
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "target-largest-dim",
+        "fit": {
+          "policy": "target-largest-dim",
+          "largestDimM": 2.2,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "engineering-workshop"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "pending:scene-proxies",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-shell-command-centre",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "zone-shell",
+      "zoneId": "command-centre",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/command-centre/sorl-env-command-centre.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/command-centre/sorl-env-command-centre.glb",
+      "sha256": "0a4305b01c0ff488aa5ce6c104fbd2b266e4d62492cb7489c3c3799f25437d4f",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC0 1.0 — BlendSwap #87024 'Office Building - Creative Headquarters'",
+        "terms": "No requirements.",
+        "commercialUse": "permitted-no-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -2.788094848662703,
+            0.00010438942511248328,
+            -3.750022011524001
+          ],
+          "max": [
+            2.7880946102441237,
+            4.2106980420225195,
+            3.7500887487257506
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -12.788094848662702,
+              0.00010438942511248328,
+              -10.750022011524
+            ],
+            "max": [
+              -7.211905389755876,
+              4.2106980420225195,
+              -3.2499112512742494
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "inscribe-uniform-xz",
+        "fit": {
+          "policy": "inscribe-uniform-xz",
+          "zoneInsetM": 0.25,
+          "maxY": 4.4,
+          "cropLocal": {
+            "min": [
+              -6.42,
+              1.42,
+              -0.19
+            ],
+            "max": [
+              -0.58,
+              9.42,
+              4.41
+            ]
+          }
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "command-centre"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-shell-ai-research",
+      "scene": "sorl-master-v2",
+      "status": "excluded",
+      "kind": "zone-shell",
+      "zoneId": "ai-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/ai-research/sorl-env-ai-research.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/ai-research/sorl-env-ai-research.glb",
+      "sha256": "ea6e282e1107d3ca8202f7fb0c50d38cb2a754afe655976effa75d50c5459590",
+      "sha256Status": "excluded-tombstone",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC0 1.0 — BlendSwap #87024 'Office Building - Creative Headquarters'",
+        "terms": "No requirements.",
+        "commercialUse": "permitted-no-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -2.17,
+            -0.4,
+            -12.07
+          ],
+          "max": [
+            2.17,
+            0.4,
+            0
+          ]
+        },
+        "note": "donor-measured pre-normalization"
+      },
+      "normalization": null,
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "excluded: re-author attempt failed coverage gate: tower-shaft slice inscribe coverage 0.36 < 0.55 (Collection 16 spans 105m shaft; no coherent room vignette at ground level) — excluded per task 2.2"
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "zone-shell",
+      "zoneId": "engineering-workshop",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "sha256": "e76d085779e2ce5541f7add8b05109c4b8f1ca87c4fa46bb6b2b1f9d75a200c6",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC0 1.0 — BlendSwap #87024 'Office Building - Creative Headquarters'",
+        "terms": "No requirements.",
+        "commercialUse": "permitted-no-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -2.3467705029754704,
+            -0.00005988885235308494,
+            -3.75
+          ],
+          "max": [
+            2.3467642523660524,
+            2.919017726725434,
+            3.75
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              7.65322949702453,
+              -0.00005988885235308494,
+              3.25
+            ],
+            "max": [
+              12.346764252366052,
+              2.919017726725434,
+              10.75
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "inscribe-uniform-xz",
+        "fit": {
+          "policy": "inscribe-uniform-xz",
+          "zoneInsetM": 0.25,
+          "maxY": 4.4
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "engineering-workshop"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "zone-shell",
+      "zoneId": "humanoid-bay",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "sha256": "4b92f1c85d5e64d2538034412f6e9d5f6982f2b87c25f4f91b98c04da601e169",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+        "terms": "Commercial use permitted; MUST give credit to masterxeon1001.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -4.125188779535519,
+            0.00001689169886548436,
+            -2.7502234464533277
+          ],
+          "max": [
+            4.125243186950684,
+            4.2452297987704934,
+            2.7502232080347486
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -4.125188779535519,
+              0.00001689169886548436,
+              -11.350223446453327
+            ],
+            "max": [
+              4.125243186950684,
+              4.2452297987704934,
+              -5.849776791965251
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "inscribe-uniform-xz",
+        "fit": {
+          "policy": "inscribe-uniform-xz",
+          "zoneInsetM": 0.25,
+          "maxY": 4.4,
+          "cropLocal": {
+            "min": [
+              -5.65,
+              -15.3,
+              -0.05
+            ],
+            "max": [
+              3.35,
+              -9.3,
+              4.7
+            ]
+          }
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "humanoid-bay"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "zone-shell",
+      "zoneId": "robotics-sim",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/robotics-sim/sorl-env-robotics-sim.glb",
+      "sha256": "a9ad98d03a87dd5f730baff71b8cdb1c2935a5bf7da292d404d5e0f556399609",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+        "terms": "Commercial use permitted; MUST give credit to masterxeon1001.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -4.21883487701416,
+            0.00015487415774195767,
+            -3.750175560623427
+          ],
+          "max": [
+            4.218835353851318,
+            4.3216057794705405,
+            3.750176037460585
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -14.21883487701416,
+              0.00015487415774195767,
+              3.249824439376573
+            ],
+            "max": [
+              -5.781164646148682,
+              4.3216057794705405,
+              10.750176037460585
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "inscribe-uniform-xz",
+        "fit": {
+          "policy": "inscribe-uniform-xz",
+          "zoneInsetM": 0.25,
+          "maxY": 4.4,
+          "cropLocal": {
+            "min": [
+              -5.65,
+              3.7,
+              -0.05
+            ],
+            "max": [
+              3.35,
+              11.7,
+              4.7
+            ]
+          }
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "robotics-sim"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    },
+    {
+      "id": "env-shell-bio-research",
+      "scene": "sorl-master-v2",
+      "status": "excluded",
+      "kind": "zone-shell",
+      "zoneId": "bio-research",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/bio-research/sorl-env-bio-research.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/bio-research/sorl-env-bio-research.glb",
+      "sha256": "744c0e1d4ec2a31c75ccc726f276af9cb91229ee14a7d63138f4297b56c7bc2d",
+      "sha256Status": "excluded-tombstone",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+        "terms": "Commercial use permitted; MUST give credit to masterxeon1001.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -0.67,
+            -0.57,
+            -9
+          ],
+          "max": [
+            0.67,
+            0.57,
+            0
+          ]
+        },
+        "note": "donor-measured pre-normalization"
+      },
+      "normalization": null,
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "excluded: sliver donor slice — inscribe coverage ~0.10, anisotropy ~10.5 (design §Asset disposition); excluded outright"
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "scene": "sorl-master-v2",
+      "status": "active",
+      "kind": "zone-shell",
+      "zoneId": "observation-gallery",
+      "equipmentClass": "DECORATIVE",
+      "src": "/models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb",
+      "exportPath": "assets/feex-sorl/env/staging/glb/env/observation-gallery/sorl-env-observation-gallery.glb",
+      "sha256": "c3913707af29ba99fedc01653428c6d0538e435bd58d246a09d2e4edfd6ea093",
+      "sha256Status": "pending-env-fit-promotion",
+      "provenance": {
+        "pipeline": "donor .blend → extract_feex_sorl_env.py → export_feex_sorl_env_glb.py → optimize_feex_assets.mjs",
+        "license": "CC BY 3.0 — Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+        "terms": "Commercial use permitted; MUST give credit to masterxeon1001.",
+        "commercialUse": "permitted-with-attribution",
+        "visualReviewAt": "2026-12-15"
+      },
+      "bounds": {
+        "local": {
+          "min": [
+            -7.582402229309082,
+            1.8643264709794494e-10,
+            -1.2960659290348153
+          ],
+          "max": [
+            7.598983287811279,
+            4.400000095367432,
+            1.3207273508106332
+          ]
+        },
+        "world": [
+          {
+            "min": [
+              -7.582402229309082,
+              1.8643264709794494e-10,
+              -14.696065929034816
+            ],
+            "max": [
+              7.598983287811279,
+              4.400000095367432,
+              -12.079272649189367
+            ]
+          }
+        ],
+        "violations": [],
+        "source": "assets/feex-sorl/env/staging/env-bounds-report.candidate.json"
+      },
+      "normalization": {
+        "policy": "inscribe-uniform-xz",
+        "fit": {
+          "policy": "inscribe-uniform-xz",
+          "zoneInsetM": 0.25,
+          "maxY": 4.4,
+          "cropLocal": {
+            "min": [
+              -8.15,
+              -11.3,
+              -0.05
+            ],
+            "max": [
+              7.85,
+              -8.55,
+              4.7
+            ]
+          }
+        },
+        "pivot": {
+          "type": "floor-center"
+        },
+        "worldRegion": {
+          "type": "zone-footprint",
+          "zoneId": "observation-gallery"
+        }
+      },
+      "lods": "none-declared",
+      "collisionRef": "n/a-architecture",
+      "notes": "candidate pending env-fit Phase-6 STOP gate + v2 G-LIC/G4-G10"
+    }
+  ],
+  "decisions": {
+    "date": "2026-12-16",
+    "source": "owner answers to FEEX-SORL-REFINEMENT-LLMS-v2 §11",
+    "entries": [
+      "Q1 commercial status: FeexSystems IS commercial — CC-BY/CC0 donors cleared with attribution; gamerhacker discrepancy resolved (both records good to go).",
+      "Q4 Tripo props: NOT needed — v1 Tripo prop set approved for retirement when sorl-master-v2 activates.",
+      "Q5 target devices: ALL devices — no low-end carve-out; keep G9 budgets generic.",
+      "Q7 corridor modules: USE corridor — sc1 modules approved; 2.08 m cells = thresholds/airlocks only (avatar 1.690 m, ~0.39 m headroom).",
+      "env-fit STOP gate: APPROVED 2026-12-16 — promotion committed as 2bfdb5c."
+    ]
+  }
+}

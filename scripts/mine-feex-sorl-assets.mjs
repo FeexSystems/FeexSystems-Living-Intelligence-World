@@ -213,7 +213,10 @@ function parseAssetFiles(source) {
 function parseZoneAssets(source) {
   const section = block(source, "export const LAB_ZONE_ASSETS", "\n};");
   const out = {};
-  for (const m of section.matchAll(/"([a-z-]+)":\s*"([a-z0-9-]+)"/g)) out[m[1]] = m[2];
+  // Values are either an asset id string or `null` (retired binding).
+  for (const m of section.matchAll(/"([a-z-]+)":\s*(?:"([a-z0-9-]+)"|(null))/g)) {
+    out[m[1]] = m[2] ?? null;
+  }
   return out;
 }
 

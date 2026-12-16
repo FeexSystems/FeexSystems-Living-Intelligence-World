@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "generated": "2026-12-15",
+  "note": "Machine-readable license verdicts for feex-sorl-env-assets donors. 'permitted' gates extraction-map entries (Req 1.2 fail-closed). Human-readable record: assets/feex-sorl/env/incoming/PROVENANCE.md.",
+  "licenses": {
+    "cc-by-4.0-socialmen-corridor": {
+      "donor": "space-corridor.blend",
+      "source": "BlendSwap #28200 'Space Corridor'",
+      "author": "Socialmen",
+      "license": "CC-BY 4.0",
+      "doc": "owner-attested 2026-12-15 (no license file shipped with download)",
+      "terms": "Commercial use permitted with attribution to Socialmen.",
+      "attribution": "Space Corridor by Socialmen, CC-BY 4.0 (blendswap.com/blend/28200)",
+      "permitted": true
+    },
+    "cc-by-socialmen-corridor-v2": {
+      "donor": "space-corridor-volume-2.blend",
+      "source": "BlendSwap #28224 'Space Corridor Volume 2'",
+      "author": "Socialmen",
+      "license": "CC-BY",
+      "doc": "owner-attested 2026-12-15 (no license file shipped with download)",
+      "terms": "Commercial use permitted with attribution to Socialmen.",
+      "attribution": "Space Corridor Volume 2 by Socialmen, CC-BY (blendswap.com/blend/28224)",
+      "permitted": true
+    },
+    "cc-by-3.0-masterxeon-sciroom": {
+      "donor": "sciroom2.blend",
+      "source": "BlendSwap #45526 'Blender 2.63: Build Your Own Sci-Fi Room'",
+      "author": "masterxeon1001",
+      "license": "CC BY 3.0",
+      "doc": "sciroom2-BLENDSWAP_LICENSE.txt",
+      "terms": "Commercial use permitted; MUST give credit to masterxeon1001.",
+      "attribution": "Blender 2.63: Build Your Own Sci-Fi Room by masterxeon1001, CC BY 3.0 (blendswap.com/blends/view/45526)",
+      "permitted": true
+    },
+    "cc0-office-warehouse": {
+      "donor": "office-building.blend",
+      "source": "BlendSwap #87024 'Office Building - Creative Headquarters'",
+      "author": "BlendSwap #87024 uploader",
+      "license": "CC0 1.0",
+      "doc": "office-87024-LICENSE.html",
+      "terms": "No requirements.",
+      "attribution": null,
+      "permitted": true
+    },
+    "cc-by-justmarkus-gamer": {
+      "donor": "gamerhacker-room.blend",
+      "source": "BlendSwap #21341 'Sci-Fi Apartment, Gamer/Hacker Room'",
+      "author": "JustMarkus",
+      "license": "CC-BY 4.0 (owner-attested)",
+      "doc": "owner-attested 2026-12-15; conflicting gamerhacker-91432-LICENSE.html (Fan-Art CC BY 3.0 non-commercial) retained as evidence — see PROVENANCE.md discrepancy note",
+      "terms": "Commercial use permitted with attribution to JustMarkus.",
+      "attribution": "Sci-Fi Apartment, Gamer/Hacker Room by JustMarkus, CC-BY (blendswap.com/blend/21341)",
+      "permitted": true
+    }
+  }
+}

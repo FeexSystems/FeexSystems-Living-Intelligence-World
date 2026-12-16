@@ -176,3 +176,10 @@ assets/feex-sorl/character/incoming/*.fbx
 # bytes; git stores it once — blob-identical to the public/ copy).
 assets/feex-sorl/character/v2/*.glb
 !assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb
+
+# feex-sorl-env-assets staged donor .blend evidence — ~370MB intermediates
+# stay untracked (see .claude/specs/feex-sorl-env-assets +
+# incoming/PROVENANCE.md). Manifests/provenance/license docs remain
+# committable; staging/ is fully regenerable.
+assets/feex-sorl/env/incoming/*.blend
+assets/feex-sorl/env/staging/

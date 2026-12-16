@@ -1,0 +1,145 @@
+{
+  "generated": "2026-12-15T21:30:14.035Z",
+  "budgets": {
+    "kind": {
+      "zone-shell": {
+        "maxTriangles": 120000,
+        "maxBytes": 2097152
+      },
+      "corridor-module": {
+        "maxTriangles": 8000,
+        "maxBytes": 358400
+      },
+      "prop": {
+        "maxTriangles": 20000,
+        "maxBytes": 614400
+      }
+    },
+    "totalEnvMaxBytes": 10485760
+  },
+  "assets": [
+    {
+      "assetId": "env-shell-command-centre",
+      "output": "env/command-centre/sorl-env-command-centre.glb",
+      "bytes": 44516,
+      "tris": 3555,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/command-centre/sorl-env-command-centre.glb"
+    },
+    {
+      "assetId": "env-corridor-module-sc1",
+      "output": "env/corridors/sorl-corridor-module-sc1.glb",
+      "bytes": 11604,
+      "tris": 1247,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb"
+    },
+    {
+      "assetId": "env-shell-engineering-workshop",
+      "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "bytes": 93884,
+      "tris": 10919,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb"
+    },
+    {
+      "assetId": "env-shell-humanoid-bay",
+      "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "bytes": 30744,
+      "tris": 2463,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb"
+    },
+    {
+      "assetId": "env-shell-observation-gallery",
+      "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
+      "bytes": 29100,
+      "tris": 1480,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb"
+    },
+    {
+      "assetId": "env-prop-buffet-door",
+      "output": "env/props/sorl-env-buffet-door.glb",
+      "bytes": 84912,
+      "tris": 9022,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-buffet-door.glb"
+    },
+    {
+      "assetId": "env-prop-door-leaf",
+      "output": "env/props/sorl-env-door-leaf.glb",
+      "bytes": 78264,
+      "tris": 9958,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-door-leaf.glb"
+    },
+    {
+      "assetId": "env-prop-equipment-rack",
+      "output": "env/props/sorl-env-equipment-rack.glb",
+      "bytes": 89140,
+      "tris": 15764,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-equipment-rack.glb"
+    },
+    {
+      "assetId": "env-prop-hologram-table",
+      "output": "env/props/sorl-env-hologram-table.glb",
+      "bytes": 29532,
+      "tris": 3009,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-hologram-table.glb"
+    },
+    {
+      "assetId": "env-prop-lamp-cluster",
+      "output": "env/props/sorl-env-lamp-cluster.glb",
+      "bytes": 72444,
+      "tris": 13837,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-lamp-cluster.glb"
+    },
+    {
+      "assetId": "env-prop-storage-cabinet",
+      "output": "env/props/sorl-env-storage-cabinet.glb",
+      "bytes": 189104,
+      "tris": 11193,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/props/sorl-env-storage-cabinet.glb"
+    },
+    {
+      "assetId": "env-shell-robotics-sim",
+      "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
+      "bytes": 51312,
+      "tris": 4495,
+      "status": "ok",
+      "issues": [],
+      "promoted": true,
+      "dest": "public/models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb"
+    }
+  ],
+  "promotedBytes": 804556,
+  "promotedTris": 86942,
+  "ok": true
+}

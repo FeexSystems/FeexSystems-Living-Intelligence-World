@@ -1,0 +1,1191 @@
+{
+  "version": 1,
+  "spec": ".claude/specs/feex-sorl-env-fit",
+  "note": "Known-bad pre-fix fixture (feex-sorl-env-fit task 1.10): measured GLB local bounds + pre-fix LAB_ENV_* placements/runs. Static data — bounds injected, bad GLBs not required on disk. The bounds layer MUST fail and name all 16 assets.",
+  "defaults": {
+    "tolerances": {
+      "fitEpsilonM": 0.1,
+      "centerToleranceM": 0.05,
+      "floorEpsilonM": 0.05,
+      "localBoundsToleranceM": 0.03,
+      "propLargestDimToleranceM": 0.02,
+      "maxEnvHeightM": 4.4,
+      "ceilingHeightM": 5.5,
+      "zoneInsetM": 0.25,
+      "zoneShellCoverageMin": 0.55,
+      "navClearanceM": 0.6,
+      "stagingRadiusM": 0.8,
+      "sightlineClearanceM": 0.5
+    },
+    "pivot": {
+      "type": "floor-center"
+    }
+  },
+  "protected": {
+    "labShell": {
+      "min": [
+        -15,
+        0,
+        -15
+      ],
+      "max": [
+        15,
+        5.5,
+        15
+      ]
+    },
+    "actorStaging": {
+      "position": [
+        0,
+        0,
+        -6.8
+      ],
+      "radiusM": 0.8
+    },
+    "sightlines": [
+      {
+        "id": "humanoid-anchor",
+        "camera": [
+          0,
+          1.7,
+          3.2
+        ],
+        "target": [
+          0,
+          1.2,
+          -6.8
+        ]
+      },
+      {
+        "id": "overview-anchor",
+        "camera": [
+          -13.5,
+          7.2,
+          10.5
+        ],
+        "target": [
+          0,
+          1.2,
+          -0.5
+        ]
+      }
+    ],
+    "walkableRectsRef": "client/lib/lab/lab-navigation.ts",
+    "inspectionPadRef": "client/lib/lab/lab-navigation.ts"
+  },
+  "zoneContractRef": "client/lib/lab/lab-zones.ts",
+  "corridorPolicy": {
+    "moduleAsset": "env-corridor-module-sc1",
+    "moduleLocalBounds": {
+      "min": [
+        -2.25,
+        0,
+        -1.2
+      ],
+      "max": [
+        2.25,
+        3.2,
+        1.2
+      ]
+    },
+    "edgeStandoffM": 0.6,
+    "centralGapM": 1.6,
+    "maxSegments": 40,
+    "envelopeKinds": [
+      "zone-edge",
+      "atrium-ring",
+      "zone-return",
+      "portal-flank"
+    ]
+  },
+  "assets": [
+    {
+      "id": "env-corridor-module-sc1",
+      "kind": "corridor-module",
+      "status": "reexport",
+      "zoneId": "command-centre",
+      "output": "env/corridors/sorl-corridor-module-sc1.glb",
+      "worldRegion": {
+        "type": "corridor-envelope",
+        "envelopeId": "knownbad"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "corridor-module-fit",
+        "maxY": 3.2
+      }
+    },
+    {
+      "id": "env-corridor-module-sc2",
+      "kind": "corridor-module",
+      "status": "reexport",
+      "zoneId": "command-centre",
+      "output": "env/corridors/sorl-corridor-module-sc2.glb",
+      "worldRegion": {
+        "type": "corridor-envelope",
+        "envelopeId": "knownbad"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "corridor-module-fit",
+        "maxY": 3.2
+      }
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "command-centre",
+      "output": "env/props/sorl-env-door-leaf.glb",
+      "worldRegion": {
+        "type": "corridor-envelope",
+        "envelopeId": "knownbad"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 2.4,
+        "maxY": 2.4
+      }
+    },
+    {
+      "id": "env-prop-syd-monitors",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "ai-research",
+      "output": "env/props/sorl-env-syd-monitors.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "ai-research"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 35.04,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-prop-hologram-table",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "ai-research",
+      "output": "env/props/sorl-env-hologram-table.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "ai-research"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 2.4,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-prop-lamp-cluster",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "humanoid-bay",
+      "output": "env/props/sorl-env-lamp-cluster.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "humanoid-bay"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 1.98,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "ai-research",
+      "output": "env/props/sorl-env-equipment-rack.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "ai-research"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 2.2,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "engineering-workshop",
+      "output": "env/props/sorl-env-storage-cabinet.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "engineering-workshop"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 2,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "kind": "prop",
+      "status": "reexport",
+      "zoneId": "engineering-workshop",
+      "output": "env/props/sorl-env-buffet-door.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "engineering-workshop"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "target-largest-dim",
+        "largestDimM": 2.2,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-command-centre",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "command-centre",
+      "output": "env/command-centre/sorl-env-command-centre.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "command-centre"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-ai-research",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "ai-research",
+      "output": "env/ai-research/sorl-env-ai-research.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "ai-research"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "engineering-workshop",
+      "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "engineering-workshop"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "humanoid-bay",
+      "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "humanoid-bay"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "robotics-sim",
+      "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "robotics-sim"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-bio-research",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "bio-research",
+      "output": "env/bio-research/sorl-env-bio-research.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "bio-research"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "zoneId": "observation-gallery",
+      "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
+      "worldRegion": {
+        "type": "zone-footprint",
+        "zoneId": "observation-gallery"
+      },
+      "pivot": {
+        "type": "floor-center"
+      },
+      "fit": {
+        "policy": "inscribe-uniform-xz",
+        "zoneInsetM": 0.25,
+        "maxY": 4.4
+      }
+    }
+  ],
+  "corridorRuns": [
+    {
+      "runId": "knownbad-0",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -14.56,
+          -2.04,
+          -5.09
+        ],
+        "max": [
+          -5.44,
+          2.04,
+          -1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-1",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -4.56,
+          -2.04,
+          -7.69
+        ],
+        "max": [
+          4.56,
+          2.04,
+          -3.6
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -3.6
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-2",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "ai-research",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          5.44,
+          -2.04,
+          -5.09
+        ],
+        "max": [
+          14.56,
+          2.04,
+          -1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-3",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "robotics-sim",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -14.56,
+          -2.04,
+          -3.09
+        ],
+        "max": [
+          -5.44,
+          2.04,
+          1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-4",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -4.56,
+          -2.04,
+          -0.49
+        ],
+        "max": [
+          4.56,
+          2.04,
+          3.6
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            3.6
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-5",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          5.44,
+          -2.04,
+          -3.09
+        ],
+        "max": [
+          14.56,
+          2.04,
+          1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-6",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -13.68,
+          -2.04,
+          -13.89
+        ],
+        "max": [
+          13.68,
+          2.04,
+          -9.8
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -9.12,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            0,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            9.12,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-7",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -4.56,
+          -2.04,
+          -5.09
+        ],
+        "max": [
+          4.56,
+          2.04,
+          -1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-8",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -4.56,
+          -2.04,
+          -3.09
+        ],
+        "max": [
+          4.56,
+          2.04,
+          1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "knownbad-9",
+      "asset": "env-prop-door-leaf",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "envelope": {
+        "min": [
+          -0.64,
+          -0.92,
+          -3.4
+        ],
+        "max": [
+          0.64,
+          0.92,
+          3.4
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -1
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "rotY": 3.141592653589793
+        }
+      ]
+    }
+  ],
+  "placements": [
+    {
+      "asset": "env-prop-syd-monitors",
+      "zoneId": "ai-research",
+      "offset": [
+        0,
+        0,
+        -3.4
+      ],
+      "rotY": 3.141592653589793
+    },
+    {
+      "asset": "env-prop-hologram-table",
+      "zoneId": "ai-research",
+      "offset": [
+        0,
+        0,
+        0.6
+      ]
+    },
+    {
+      "asset": "env-prop-lamp-cluster",
+      "zoneId": "humanoid-bay",
+      "offset": [
+        -3,
+        0,
+        2.6
+      ]
+    },
+    {
+      "asset": "env-prop-equipment-rack",
+      "zoneId": "ai-research",
+      "offset": [
+        -3,
+        0,
+        -3
+      ]
+    },
+    {
+      "asset": "env-prop-storage-cabinet",
+      "zoneId": "engineering-workshop",
+      "offset": [
+        3,
+        0,
+        -2.6
+      ]
+    },
+    {
+      "asset": "env-prop-buffet-door",
+      "zoneId": "engineering-workshop",
+      "offset": [
+        -3,
+        0,
+        2.9
+      ]
+    },
+    {
+      "asset": "env-shell-command-centre",
+      "zoneId": "command-centre",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-ai-research",
+      "zoneId": "ai-research",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-engineering-workshop",
+      "zoneId": "engineering-workshop",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-humanoid-bay",
+      "zoneId": "humanoid-bay",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-robotics-sim",
+      "zoneId": "robotics-sim",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-bio-research",
+      "zoneId": "bio-research",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "asset": "env-shell-observation-gallery",
+      "zoneId": "observation-gallery",
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "command-centre",
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "humanoid-bay",
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -3.6
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "ai-research",
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "robotics-sim",
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "bio-research",
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            3.6
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "engineering-workshop",
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "segments": [
+        {
+          "offset": [
+            -9.12,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            0,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            9.12,
+            0,
+            -9.8
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "humanoid-bay",
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "bio-research",
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "asset": "env-prop-door-leaf",
+      "zoneId": "command-centre",
+      "segments": [
+        {
+          "offset": [
+            0,
+            0,
+            -1
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "rotY": 3.141592653589793
+        }
+      ]
+    }
+  ],
+  "localBounds": {
+    "env-corridor-module-sc1": {
+      "min": [
+        -4.56,
+        -2.04,
+        -4.09
+      ],
+      "max": [
+        4.56,
+        2.04,
+        0
+      ]
+    },
+    "env-corridor-module-sc2": {
+      "min": [
+        -2.01,
+        -1.03,
+        -14.74
+      ],
+      "max": [
+        1.98,
+        1.05,
+        1
+      ]
+    },
+    "env-prop-door-leaf": {
+      "min": [
+        -0.64,
+        -0.92,
+        -2.4
+      ],
+      "max": [
+        0.64,
+        0.92,
+        0
+      ]
+    },
+    "env-prop-syd-monitors": {
+      "min": [
+        -17.52,
+        -0.03,
+        -7.94
+      ],
+      "max": [
+        17.52,
+        0.03,
+        0
+      ]
+    },
+    "env-prop-hologram-table": {
+      "min": [
+        -1.2,
+        -0.34,
+        -1.89
+      ],
+      "max": [
+        1.2,
+        0.34,
+        0
+      ]
+    },
+    "env-prop-lamp-cluster": {
+      "min": [
+        -0.83,
+        -1.03,
+        -1.23
+      ],
+      "max": [
+        0.87,
+        0.95,
+        -0.12
+      ]
+    },
+    "env-prop-equipment-rack": {
+      "min": [
+        -11.05,
+        -0.86,
+        -11.72
+      ],
+      "max": [
+        11.05,
+        0.86,
+        0
+      ]
+    },
+    "env-prop-storage-cabinet": {
+      "min": [
+        -8.5,
+        -0.5,
+        -15.89
+      ],
+      "max": [
+        8.5,
+        0.5,
+        0
+      ]
+    },
+    "env-prop-buffet-door": {
+      "min": [
+        -0.54,
+        -2.26,
+        -8.89
+      ],
+      "max": [
+        0.54,
+        2.26,
+        0
+      ]
+    },
+    "env-shell-command-centre": {
+      "min": [
+        -5.53,
+        -2.58,
+        -14.33
+      ],
+      "max": [
+        5.53,
+        2.58,
+        0
+      ]
+    },
+    "env-shell-ai-research": {
+      "min": [
+        -2.17,
+        -0.4,
+        -12.07
+      ],
+      "max": [
+        2.17,
+        0.4,
+        0
+      ]
+    },
+    "env-shell-engineering-workshop": {
+      "min": [
+        -6.41,
+        -4.1,
+        -18.85
+      ],
+      "max": [
+        6.41,
+        4.1,
+        0
+      ]
+    },
+    "env-shell-humanoid-bay": {
+      "min": [
+        -9.27,
+        -3.32,
+        -15.71
+      ],
+      "max": [
+        9.27,
+        3.39,
+        4.48
+      ]
+    },
+    "env-shell-robotics-sim": {
+      "min": [
+        -11.98,
+        -4.23,
+        -29.94
+      ],
+      "max": [
+        10.12,
+        2.92,
+        0
+      ]
+    },
+    "env-shell-bio-research": {
+      "min": [
+        -0.67,
+        -0.57,
+        -9
+      ],
+      "max": [
+        0.67,
+        0.57,
+        0
+      ]
+    },
+    "env-shell-observation-gallery": {
+      "min": [
+        -7.41,
+        -1.92,
+        -5.96
+      ],
+      "max": [
+        7.41,
+        1.92,
+        0
+      ]
+    }
+  }
+}

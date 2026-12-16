@@ -45,7 +45,7 @@ function stepFrames(n: number) {
 }
 
 async function flush() {
-  await act(async () => {});
+  await act(async () => { });
 }
 
 beforeEach(() => {
@@ -91,5 +91,24 @@ describe("LabPatrolAgents navmesh cache", () => {
     // Frozen clock → TTL never expires → still exactly one computation
     // per agent.
     expect(findLabPathSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears mutable patrol state on unmount", async () => {
+    const { unmount } = render(<LabPatrolAgents />);
+    await flush();
+
+    for (const d of labPatrolDrones) {
+      d.pathPending = true;
+      d.path = [[0, 0, 0], [1, 0, 0]];
+      d.group = {} as THREE.Group;
+    }
+
+    unmount();
+
+    for (const d of labPatrolDrones) {
+      expect(d.path).toEqual([]);
+      expect(d.pathPending).toBe(false);
+      expect(d.group).toBeNull();
+    }
   });
 });

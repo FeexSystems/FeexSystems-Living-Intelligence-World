@@ -15,6 +15,8 @@ import {
   LAB_ASSET_FILES,
   LAB_ASSET_SHA256,
   LAB_ASSETS,
+  LAB_ENV_ASSETS,
+  LAB_ENV_ZONE_PLACEMENTS,
   LAB_ZONE_ASSETS,
 } from "./lab-manifest";
 import type { EvidenceClass } from "../../world-model/registry/evidence";
@@ -93,14 +95,22 @@ function worldRef(view: WorldEvidenceView, role: LabZoneWorldRole): LabEvidenceR
 }
 
 function assetRef(zoneId: LabZoneId): LabEvidenceRef {
-  // Resolve the zone's signature prop through the Gate 7 registries: the
-  // zone → asset binding (LAB_ZONE_ASSETS), the tracked file (LAB_ASSET_FILES)
-  // and its pinned digest (LAB_ASSET_SHA256). A prop that resolves is
-  // ASSET_PINNED — the bytes are pinned, nothing about art approval is
-  // claimed.
-  const assetId = LAB_ZONE_ASSETS[zoneId] ?? null;
-  const file = assetId ? LAB_ASSET_FILES[assetId] : undefined;
-  const digest = assetId ? LAB_ASSET_SHA256[assetId] : undefined;
+  // Resolve the zone's dressing asset: the retired Tripo prop binding
+  // (LAB_ZONE_ASSETS — all null since the 2026-10-16 strip) first, then the
+  // zone's env-fit shell GLB (LAB_ENV_ZONE_PLACEMENTS kind=zone-shell).
+  // A resolved asset is ASSET_PINNED — the bytes are pinned, nothing about
+  // art approval is claimed.
+  const propId = LAB_ZONE_ASSETS[zoneId] ?? null;
+  const propFile = propId ? LAB_ASSET_FILES[propId] : undefined;
+  const propDigest = propId ? LAB_ASSET_SHA256[propId] : undefined;
+  const envShellId = LAB_ENV_ZONE_PLACEMENTS.find(
+    (p) => p.zoneId === zoneId && LAB_ENV_ASSETS[p.asset]?.kind === "zone-shell",
+  )?.asset;
+  const envFile = envShellId ? LAB_ENV_ASSETS[envShellId] : undefined;
+  const envDigest = envShellId ? LAB_ASSET_SHA256[envShellId] : undefined;
+  const assetId = propId ?? envShellId ?? null;
+  const file = propFile ?? envFile;
+  const digest = propDigest ?? envDigest;
   if (assetId && file && digest) {
     return {
       kind: "asset",

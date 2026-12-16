@@ -1,0 +1,1573 @@
+{
+  "version": 1,
+  "spec": ".claude/specs/feex-sorl-env-fit",
+  "moduleAsset": "env-corridor-module-sc1",
+  "moduleLocalBounds": {
+    "min": [
+      -2.25,
+      0,
+      -1.2
+    ],
+    "max": [
+      2.25,
+      3.2,
+      1.2
+    ]
+  },
+  "policy": {
+    "edgeStandoffM": 0.6,
+    "centralGapM": 1.6,
+    "maxSegments": 40,
+    "envelopeKinds": [
+      "zone-edge",
+      "atrium-ring",
+      "zone-return",
+      "portal-flank"
+    ],
+    "tolerances": {
+      "fitEpsilonM": 0.1,
+      "navClearanceM": 0.6,
+      "sightlineClearanceM": 0.5,
+      "maxEnvHeightM": 4.4,
+      "stagingRadiusM": 0.8
+    }
+  },
+  "runs": [
+    {
+      "runId": "command-centre-zone-return-back-wall",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "command-centre",
+      "kind": "zone-return",
+      "envelope": {
+        "min": [
+          -12.25,
+          0,
+          -10.7
+        ],
+        "max": [
+          -7.75,
+          3.2,
+          -8.3
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            -9.5
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "ai-research-zone-return-back-wall",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "ai-research",
+      "kind": "zone-return",
+      "envelope": {
+        "min": [
+          7.75,
+          0,
+          -10.7
+        ],
+        "max": [
+          12.25,
+          3.2,
+          -8.3
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            -9.5
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "robotics-sim-zone-return-back-wall",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "robotics-sim",
+      "kind": "zone-return",
+      "envelope": {
+        "min": [
+          -12.25,
+          0,
+          8.3
+        ],
+        "max": [
+          -7.75,
+          3.2,
+          10.7
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -10,
+            0,
+            9.5
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "engineering-workshop-zone-return-back-wall",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-return",
+      "envelope": {
+        "min": [
+          7.75,
+          0,
+          8.3
+        ],
+        "max": [
+          12.25,
+          3.2,
+          10.7
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            10,
+            0,
+            9.5
+          ],
+          "rotY": 0
+        }
+      ]
+    },
+    {
+      "runId": "observation-gallery-portal-flank-inside-edge",
+      "asset": "env-corridor-module-sc1",
+      "zoneId": "observation-gallery",
+      "kind": "portal-flank",
+      "envelope": {
+        "min": [
+          -14.3,
+          0,
+          -14.5
+        ],
+        "max": [
+          14.3,
+          3.2,
+          -12.1
+        ]
+      },
+      "segments": [
+        {
+          "offset": [
+            -12.05,
+            0,
+            -13.3
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            -7.55,
+            0,
+            -13.3
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            7.55,
+            0,
+            -13.3
+          ],
+          "rotY": 0
+        },
+        {
+          "offset": [
+            12.05,
+            0,
+            -13.3
+          ],
+          "rotY": 0
+        }
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "runId": "command-centre-zone-edge-edge+1.8",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          -1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "command-centre-zone-edge-edge+1.8",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          -1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "command-centre-zone-edge-edge+2.4",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          -0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "command-centre-zone-edge-edge+2.4",
+      "zoneId": "command-centre",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          -0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "command-centre-portal-flank-inside-edge",
+      "zoneId": "command-centre",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          -4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "command-centre-portal-flank-inside-edge",
+      "zoneId": "command-centre",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          -4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "command-centre-zone-return-side-margin",
+      "zoneId": "command-centre",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -13,
+          0,
+          -5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "command-centre-zone-return-side-margin",
+      "zoneId": "command-centre",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -7,
+          0,
+          -5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-edge-edge+1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -3.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-edge-edge+1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -3.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-edge-edge+2.4",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -3.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-edge-edge+2.4",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -3.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-portal-flank-inside-edge",
+      "zoneId": "humanoid-bay",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -7.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-portal-flank-inside-edge",
+      "zoneId": "humanoid-bay",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -7.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-return-side-margin",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -3,
+          0,
+          -8.15
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-return-side-margin",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          3,
+          0,
+          -8.15
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-zone-return-back-wall",
+      "zoneId": "humanoid-bay",
+      "kind": "zone-return",
+      "edgeId": "back-wall",
+      "candidate": {
+        "offset": [
+          0,
+          0,
+          -10.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "ai-research-zone-edge-edge+1.8",
+      "zoneId": "ai-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          -1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "ai-research-zone-edge-edge+1.8",
+      "zoneId": "ai-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          -1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "ai-research-zone-edge-edge+2.4",
+      "zoneId": "ai-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          -0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "ai-research-zone-edge-edge+2.4",
+      "zoneId": "ai-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          -0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "ai-research-portal-flank-inside-edge",
+      "zoneId": "ai-research",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          -4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "ai-research-portal-flank-inside-edge",
+      "zoneId": "ai-research",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          -4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "ai-research-zone-return-side-margin",
+      "zoneId": "ai-research",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          7,
+          0,
+          -5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "ai-research-zone-return-side-margin",
+      "zoneId": "ai-research",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          13,
+          0,
+          -5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "robotics-sim-zone-edge-edge+1.8",
+      "zoneId": "robotics-sim",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "robotics-sim-zone-edge-edge+1.8",
+      "zoneId": "robotics-sim",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "robotics-sim-zone-edge-edge+2.4",
+      "zoneId": "robotics-sim",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "robotics-sim-zone-edge-edge+2.4",
+      "zoneId": "robotics-sim",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "robotics-sim-portal-flank-inside-edge",
+      "zoneId": "robotics-sim",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -13.05,
+          0,
+          4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "robotics-sim-portal-flank-inside-edge",
+      "zoneId": "robotics-sim",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -6.95,
+          0,
+          4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "robotics-sim-zone-return-side-margin",
+      "zoneId": "robotics-sim",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -13,
+          0,
+          5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "robotics-sim-zone-return-side-margin",
+      "zoneId": "robotics-sim",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -7,
+          0,
+          5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-edge-edge+1.8",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          3.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-edge-edge+1.8",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          3.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-edge-edge+2.4",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          3.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-edge-edge+2.4",
+      "zoneId": "bio-research",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          3.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-portal-flank-inside-edge",
+      "zoneId": "bio-research",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          7.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-portal-flank-inside-edge",
+      "zoneId": "bio-research",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          7.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-return-side-margin",
+      "zoneId": "bio-research",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -3,
+          0,
+          8.15
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-return-side-margin",
+      "zoneId": "bio-research",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          3,
+          0,
+          8.15
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-zone-return-back-wall",
+      "zoneId": "bio-research",
+      "kind": "zone-return",
+      "edgeId": "back-wall",
+      "candidate": {
+        "offset": [
+          0,
+          0,
+          10.1
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "engineering-workshop-zone-edge-edge+1.8",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "engineering-workshop-zone-edge-edge+1.8",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          1.2
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "engineering-workshop-zone-edge-edge+2.4",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "engineering-workshop-zone-edge-edge+2.4",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          0.6
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "engineering-workshop-portal-flank-inside-edge",
+      "zoneId": "engineering-workshop",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          6.95,
+          0,
+          4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "engineering-workshop-portal-flank-inside-edge",
+      "zoneId": "engineering-workshop",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          13.05,
+          0,
+          4.5
+        ],
+        "rotY": 0
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "engineering-workshop-zone-return-side-margin",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          7,
+          0,
+          5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "engineering-workshop-zone-return-side-margin",
+      "zoneId": "engineering-workshop",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          13,
+          0,
+          5.55
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint command-centre"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint command-centre"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint humanoid-bay"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint humanoid-bay"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint ai-research"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+1.8",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+1.8",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          -10
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint ai-research"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint command-centre"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint command-centre"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint humanoid-bay"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint humanoid-bay"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint ai-research"
+    },
+    {
+      "runId": "observation-gallery-zone-edge-edge+2.4",
+      "zoneId": "observation-gallery",
+      "kind": "zone-edge",
+      "edgeId": "edge+2.4",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          -9.4
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects zone footprint ai-research"
+    },
+    {
+      "runId": "observation-gallery-portal-flank-inside-edge",
+      "zoneId": "observation-gallery",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -13.3
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "observation-gallery-portal-flank-inside-edge",
+      "zoneId": "observation-gallery",
+      "kind": "portal-flank",
+      "edgeId": "inside-edge",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -13.3
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "observation-gallery-zone-return-side-margin",
+      "zoneId": "observation-gallery",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          -11.5,
+          0,
+          -14.35
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "observation-gallery-zone-return-side-margin",
+      "zoneId": "observation-gallery",
+      "kind": "zone-return",
+      "edgeId": "side-margin",
+      "candidate": {
+        "offset": [
+          11.5,
+          0,
+          -14.35
+        ],
+        "rotY": 1.5708
+      },
+      "reason": "outside lab shell bounds"
+    },
+    {
+      "runId": "observation-gallery-zone-return-back-wall",
+      "zoneId": "observation-gallery",
+      "kind": "zone-return",
+      "edgeId": "back-wall",
+      "candidate": {
+        "offset": [
+          0,
+          0,
+          -13.5
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z-1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "humanoid-bay-atrium-ring-ring-z1.8",
+      "zoneId": "humanoid-bay",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z-1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z-1.8",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          -1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -12.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -7.55,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          -3.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          3.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          7.55,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    },
+    {
+      "runId": "bio-research-atrium-ring-ring-z1.8",
+      "zoneId": "bio-research",
+      "kind": "atrium-ring",
+      "edgeId": "ring-z1.8",
+      "candidate": {
+        "offset": [
+          12.05,
+          0,
+          1.8
+        ],
+        "rotY": 0
+      },
+      "reason": "intersects walkable rect / inspection pad (navClearance)"
+    }
+  ],
+  "totals": {
+    "runs": 5,
+    "segments": 8,
+    "rejected": 91
+  }
+}

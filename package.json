@@ -82,15 +82,20 @@
     "test:e2e:smoke": "playwright test e2e/living-world-smoke.spec.ts",
     "skills:import": "node scripts/import-agent-skill.mjs",
     "skills:validate": "node scripts/validate-agent-skill-sources.mjs",
-    "verify:feex-sorl": "npm run verify:feex-sorl:manifest && npm run verify:feex-sorl:inventory && npm run verify:feex-sorl:sha256 && npm run verify:feex-sorl:provenance && npm run verify:feex-sorl:v2 && npm run verify:feex-sorl:invariants",
+    "verify:feex-sorl": "npm run verify:feex-sorl:manifest && npm run verify:feex-sorl:inventory && npm run verify:feex-sorl:sha256 && npm run verify:feex-sorl:provenance && npm run verify:feex-sorl:v2 && npm run verify:feex-sorl:invariants && npm run verify:feex-sorl:env",
     "verify:feex-sorl:manifest": "node scripts/verify-feex-lab-manifest.mjs docs/assets/feex-sorl/asset-manifest.json",
     "verify:feex-sorl:inventory": "node scripts/mine-feex-sorl-assets.mjs --check",
     "verify:feex-sorl:sha256": "node scripts/verify-feex-lab-sha256.mjs",
     "verify:feex-sorl:provenance": "node scripts/verify-feex-lab-provenance.mjs --lab-manifest",
     "verify:feex-sorl:invariants": "node scripts/verify-no-duplicate-humanoid-canvas.mjs && node scripts/verify-no-physical-actuation-surface.mjs",
     "author:feex-sorl:v2": "node scripts/authoring/convert-feex-sorl-v2-avatar.mjs && node scripts/authoring/bake-feex-sorl-v2-clips.mjs && node scripts/authoring/optimize_feex_assets.mjs --manifest assets/feex-sorl/character/v2/optimize-manifest.json",
+    "author:feex-sorl-env": "node scripts/authoring/run-env-extraction.mjs",
+    "author:feex-sorl-env:glb": "node scripts/authoring/run-env-glb-pipeline.mjs",
+    "author:feex-sorl-env:corridors": "node scripts/authoring/layout_feex_sorl_corridors.mjs",
+    "review:env-fit": "node scripts/capture-env-fit-review.mjs",
     "verify:feex-sorl:v2": "node scripts/verify-feex-sorl-v2-assets.mjs && node scripts/verify-feex-humanoid-clips.mjs assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb --clip-manifest assets/feex-sorl/character/v2/clip-manifest.json",
-    "smoke:e2b": "node scripts/e2b-smoke.mjs"
+    "smoke:e2b": "node scripts/e2b-smoke.mjs",
+    "verify:feex-sorl:env": "node scripts/verify-feex-sorl-env.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
