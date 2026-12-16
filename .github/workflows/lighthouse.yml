@@ -44,7 +44,7 @@ jobs:
       JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long!!'
       JWT_REFRESH_SECRET: 'test-jwt-refresh-secret-at-least-32!!'
       PORT: '8080'
-      GITHUB_TOKEN: ${{ github.token }}
+      LHCI_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,7 +55,7 @@ jobs:
       # vite.config.ts imports server code that requires generated enums (UserRole).
       - name: Generate Prisma client
         run: npx prisma generate
-      - run: npm run build
+      # The ephemeral PostgreSQL service is empty; apply the repository's checked-in schema migrations\n      # before booting the production server so readiness probes exercise a real schema.\n      - name: Apply database migrations\n        run: npx prisma migrate deploy\n      - run: npm run build
       - name: Run Lighthouse CI
         run: npx lhci autorun --config=config/lighthouserc.json
 
@@ -68,4 +68,4 @@ jobs:
             .lighthouseci/
             lhci_reports/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 30\n          include-hidden-files: true
