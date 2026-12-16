@@ -409,6 +409,14 @@ export interface LabEnvPlacement {
   /** Scene-coord offset from zone centre [dx, y, dz]. */
   offset: readonly [number, number, number];
   rotY?: number;
+  /**
+   * Optional pitch correction (radians about X). Used when a donor asset's
+   * up-axis exported into glTF Z instead of Y — e.g. env-prop-door-leaf,
+   * whose 2.4 m span lies along local Z; rotX -90° stands it upright
+   * (2.4 m tall × 0.99 m wide × ~1.03 m deep) and offset[1] re-seats the
+   * floor pivot.
+   */
+  rotX?: number;
 }
 
 export const LAB_ENV_ZONE_PLACEMENTS: readonly LabEnvPlacement[] = [
@@ -417,7 +425,9 @@ export const LAB_ENV_ZONE_PLACEMENTS: readonly LabEnvPlacement[] = [
   { asset: "env-prop-equipment-rack", zoneId: "ai-research", offset: [-3, 0, -3] },
   { asset: "env-prop-storage-cabinet", zoneId: "engineering-workshop", offset: [3, 0, -2.6] },
   { asset: "env-prop-buffet-door", zoneId: "engineering-workshop", offset: [-3, 0, 2.9] },
-  { asset: "env-prop-door-leaf", zoneId: "command-centre", offset: [3.5, 0, 0], rotY: 0 },
+  // door-leaf exports with its 2.4 m span on local Z (1.03 m tall as-is);
+  // rotX -90° stands it upright — see LabEnvPlacement.rotX.
+  { asset: "env-prop-door-leaf", zoneId: "command-centre", offset: [3.5, 1.2, 0], rotX: -1.5707963267948966 },
   { asset: "env-shell-command-centre", zoneId: "command-centre", offset: [0, 0, 0] },
   { asset: "env-shell-engineering-workshop", zoneId: "engineering-workshop", offset: [0, 0, 0] },
   { asset: "env-shell-humanoid-bay", zoneId: "humanoid-bay", offset: [0, 0, 0] },

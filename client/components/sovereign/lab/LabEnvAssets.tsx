@@ -26,16 +26,18 @@ function EnvPlacement({
   assetKey,
   offset,
   rotY,
+  rotX,
 }: {
   assetKey: string;
   offset: readonly [number, number, number];
   rotY?: number;
+  rotX?: number;
 }) {
   const file = LAB_ENV_ASSETS[assetKey];
   const { scene } = useGLTF(file.src);
   const object = useMemo(() => scene.clone(true), [scene]);
   return (
-    <primitive object={object} position={[...offset]} rotation={[0, rotY ?? 0, 0]} />
+    <primitive object={object} position={[...offset]} rotation={[rotX ?? 0, rotY ?? 0, 0]} />
   );
 }
 
@@ -91,6 +93,7 @@ export function LabEnvAssets({ zone }: { zone: LabZone }) {
               assetKey={p.asset}
               offset={[cx + p.offset[0], p.offset[1], cz + p.offset[2]]}
               rotY={p.rotY}
+              rotX={p.rotX}
             />
           </Suspense>
         </LabPropErrorBoundary>
@@ -111,6 +114,7 @@ export function LabEnvAssets({ zone }: { zone: LabZone }) {
               assetKey={p.asset}
               offset={[cx + p.offset[0], p.offset[1], cz + p.offset[2]]}
               rotY={p.rotY}
+              rotX={p.rotX}
             />
           </Suspense>
         </LabPropErrorBoundary>
