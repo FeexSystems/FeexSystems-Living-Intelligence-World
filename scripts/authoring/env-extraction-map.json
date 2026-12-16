@@ -1,475 +1,439 @@
 {
- "version": 1,
- "generated": "2026-12-15",
- "spec": ".claude/specs/feex-sorl-env-assets",
- "licensesRef": "scripts/authoring/env-licenses.json",
- "auditRef": ".temp/sorl-assets/*-audit.json",
- "globalExcludes": {
-  "comment": "Req 2.5 / design global exclusions — enforced as a second filter layer on top of the whitelist.",
-  "types": [
-   "MESH"
-  ],
-  "objectNamePatterns": [
-   "FlexformFeelGoodBed*",
-   "Bandy_TeleRead_*",
-   "Artboard *",
-   "Curtain*",
-   "curtain*",
-   "*camera*",
-   "*Camera*"
-  ],
-  "collectionsByDonor": {
-   "office-building": [
-    "Collection 14",
-    "Collection 15",
-    "Collection 20"
-   ],
-   "gamerhacker-room": []
-  }
- },
- "assets": [
-  {
-   "id": "env-corridor-module-sc1",
-   "kind": "corridor-module",
-   "donor": "space-corridor",
-   "licenseId": "cc-by-4.0-socialmen-corridor",
-   "selectors": {
-    "objects": [
-     "Cube"
+  "version": 1,
+  "generated": "2026-12-15",
+  "spec": ".claude/specs/feex-sorl-env-assets",
+  "licensesRef": "scripts/authoring/env-licenses.json",
+  "auditRef": ".temp/sorl-assets/*-audit.json",
+  "globalExcludes": {
+    "comment": "Req 2.5 / design global exclusions — enforced as a second filter layer on top of the whitelist.",
+    "types": [
+      "MESH"
     ],
-    "collections": []
-   },
-   "note": "Single 9.1x4.1x4.1 m hall bay (32.9k verts) — candidate module source; extraction splits/decimates to the ~4-5 m module budget. CANDIDATE — visual review: bay boundaries must be verified before promotion.",
-   "vertexBudget": 8000,
-   "decimateRatio": 0.12,
-   "maxTriangles": 8000,
-   "maxBytes": 358400,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/corridors/sorl-corridor-module-sc1.glb"
-  },
-  {
-   "id": "env-corridor-module-sc2",
-   "kind": "corridor-module",
-   "donor": "space-corridor-v2",
-   "licenseId": "cc-by-socialmen-corridor-v2",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection"
-    ]
-   },
-   "note": "Whole ~4x14.7x2.1 m corridor segment (41 meshes, ~4.8k verts) — alternate module source; may need splitting at bay joints. CANDIDATE — visual review.",
-   "vertexBudget": 8000,
-   "decimateRatio": 1,
-   "maxTriangles": 8000,
-   "maxBytes": 358400,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/corridors/sorl-corridor-module-sc2.glb"
-  },
-  {
-   "id": "env-prop-door-leaf",
-   "kind": "prop",
-   "donor": "space-corridor-v2",
-   "licenseId": "cc-by-socialmen-corridor-v2",
-   "zoneId": null,
-   "selectors": {
-    "objects": [
-     "Cube",
-     "Cube.001"
+    "objectNamePatterns": [
+      "FlexformFeelGoodBed*",
+      "Bandy_TeleRead_*",
+      "Artboard *",
+      "Curtain*",
+      "curtain*",
+      "*camera*",
+      "*Camera*"
     ],
-    "collections": [
-     "Door"
-    ],
-    "excludeObjects": [
-     "SYD Mon2 *",
-     "Logo*"
-    ]
-   },
-   "note": "Airlock/portal door leaf + frame (16.5k+2.2k verts). Artboard decal planes already covered by globalExcludes; SYD monitor bits excluded — palette risk. CANDIDATE — visual review.",
-   "vertexBudget": 20000,
-   "decimateRatio": 0.3,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 2.4,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-door-leaf.glb"
-  },
-  {
-   "id": "env-prop-syd-monitors",
-   "kind": "prop",
-   "donor": "space-corridor",
-   "licenseId": "cc-by-4.0-socialmen-corridor",
-   "zoneId": "ai-research",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "SYD Mon2"
-    ]
-   },
-   "note": "Monitor/screen cladding array (72 meshes, ~17.9k verts) — wall display banks for ai-research/command-centre. CANDIDATE — visual review.",
-   "vertexBudget": 20000,
-   "decimateRatio": 0.6,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "targetSize": 3,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-syd-monitors.glb"
-  },
-  {
-   "id": "env-prop-hologram-table",
-   "kind": "prop",
-   "donor": "gamerhacker-room",
-   "licenseId": "cc-by-justmarkus-gamer",
-   "zoneId": "ai-research",
-   "selectors": {
-    "objects": [
-     "Hologram table"
-    ],
-    "collections": []
-   },
-   "note": "Signature hacker-room holo table (20.9k verts -> <=8k, scaled ~2.4 m). CANDIDATE — visual review.",
-   "vertexBudget": 8000,
-   "decimateRatio": 0.38,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 2.4,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-hologram-table.glb"
-  },
-  {
-   "id": "env-prop-lamp-cluster",
-   "kind": "prop",
-   "donor": "gamerhacker-room",
-   "licenseId": "cc-by-justmarkus-gamer",
-   "zoneId": "humanoid-bay",
-   "selectors": {
-    "objects": [
-     "Lamp Base",
-     "Lamp Arm 1_1",
-     "Lamp Arm 1_2",
-     "Lamp arm 2",
-     "Lamp arm 2_2",
-     "Lamp Connection",
-     "Lamp Socket",
-     "Lampshade",
-     "Lampshade rotator_1",
-     "Lampshade rotator_2",
-     "Light bulb"
-    ],
-    "collections": []
-   },
-   "note": "Task-lighting cluster (~5.7k verts) — humanoid-bay work lights. CANDIDATE — visual review.",
-   "vertexBudget": 8000,
-   "decimateRatio": 1,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 1.6,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-lamp-cluster.glb"
-  },
-  {
-   "id": "env-prop-equipment-rack",
-   "kind": "prop",
-   "donor": "gamerhacker-room",
-   "licenseId": "cc-by-justmarkus-gamer",
-   "zoneId": "ai-research",
-   "selectors": {
-    "objects": [
-     "Panel.01.Master.base.000",
-     "Panel.01.Master.base.001",
-     "Panel.01.Master.base.008"
-    ],
-    "collections": []
-   },
-   "note": "Server/equipment rack panels (~17.3k verts total, ~0.5x3x1.5 m each) — replaces original Shelf.000/.001 pick which were 8-vert decal planes, not furniture. CANDIDATE — visual review.",
-   "vertexBudget": 12000,
-   "decimateRatio": 0.6,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 2.2,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-equipment-rack.glb"
-  },
-  {
-   "id": "env-prop-storage-cabinet",
-   "kind": "prop",
-   "donor": "gamerhacker-room",
-   "licenseId": "cc-by-justmarkus-gamer",
-   "zoneId": "engineering-workshop",
-   "selectors": {
-    "objects": [
-     "Cube.015",
-     "Cube.019"
-    ],
-    "collections": []
-   },
-   "note": "Tall storage cabinets (~6.1k verts, 0.55x3.85x1.6 m each) — workshop storage dressing. CANDIDATE — visual review.",
-   "vertexBudget": 8000,
-   "decimateRatio": 1,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 2,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-storage-cabinet.glb"
-  },
-  {
-   "id": "env-prop-buffet-door",
-   "kind": "prop",
-   "donor": "gamerhacker-room",
-   "licenseId": "cc-by-justmarkus-gamer",
-   "zoneId": "engineering-workshop",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "BuffetDoor.000",
-     "BuffetDoor.001"
-    ]
-   },
-   "note": "Pair of cabinet doors with hardware (~18k verts total) — workshop storage dressing. CANDIDATE — visual review.",
-   "vertexBudget": 12000,
-   "decimateRatio": 0.6,
-   "maxTriangles": 20000,
-   "maxBytes": 614400,
-   "materialPolicy": "runtime-prop",
-   "texturePolicy": "palette-fit-only",
-   "targetSize": 2.2,
-   "reviewStatus": "approved",
-   "output": "env/props/sorl-env-buffet-door.glb"
-  },
-  {
-   "id": "env-shell-command-centre",
-   "kind": "zone-shell",
-   "donor": "office-building",
-   "licenseId": "cc0-office-warehouse",
-   "zoneId": "command-centre",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 4"
-    ]
-   },
-   "note": "Office interior architecture (25 meshes, ~2.3k verts) — command-centre wall/structure dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 60000,
-   "decimateRatio": 1,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/command-centre/sorl-env-command-centre.glb",
-   "targetSize": 9
-  },
-  {
-   "id": "env-shell-ai-research",
-   "kind": "zone-shell",
-   "donor": "office-building",
-   "licenseId": "cc0-office-warehouse",
-   "zoneId": "ai-research",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 16",
-     "Collection 18"
-    ],
-    "excludeObjects": [
-     "Tube04"
-    ]
-   },
-   "note": "Office structure + trim collections (11 meshes, ~1.1k verts) — ai-research architecture dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 60000,
-   "decimateRatio": 1,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/ai-research/sorl-env-ai-research.glb",
-   "targetSize": 9
-  },
-  {
-   "id": "env-shell-engineering-workshop",
-   "kind": "zone-shell",
-   "donor": "office-building",
-   "licenseId": "cc0-office-warehouse",
-   "zoneId": "engineering-workshop",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 3",
-     "Collection 5",
-     "Collection 10",
-     "Collection 11",
-     "Collection 12",
-     "Collection 13"
-    ]
-   },
-   "note": "Titanium structure + floor plates + glass/trim (25 meshes, ~1.7k verts). Collections 14 (JBL gold), 15 (car paint), 20 (cameras) excluded via globalExcludes. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 60000,
-   "decimateRatio": 1,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
-   "targetSize": 9
-  },
-  {
-   "id": "env-shell-humanoid-bay",
-   "kind": "zone-shell",
-   "donor": "sciroom2",
-   "licenseId": "cc-by-3.0-masterxeon-sciroom",
-   "zoneId": "humanoid-bay",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 1"
-    ],
-    "region": {
-     "min": [
-      -8,
-      -2,
-      -1
-     ],
-     "max": [
-      14,
-      10,
-      8
-     ]
+    "collectionsByDonor": {
+      "office-building": [
+        "Collection 14",
+        "Collection 15",
+        "Collection 20"
+      ],
+      "gamerhacker-room": []
     }
-   },
-   "note": "Sci-fi room interior panels (60 meshes, ~27.9k verts) — humanoid-bay wall/panel dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 60000,
-   "decimateRatio": 0.5,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
-   "targetSize": 9
   },
-  {
-   "id": "env-shell-robotics-sim",
-   "kind": "zone-shell",
-   "donor": "sciroom2",
-   "licenseId": "cc-by-3.0-masterxeon-sciroom",
-   "zoneId": "robotics-sim",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 1",
-     "Collection 3"
-    ],
-    "region": {
-     "min": [
-      -8,
-      10,
-      -1
-     ],
-     "max": [
-      20,
-      24,
-      8
-     ]
+  "assets": [
+    {
+      "id": "env-corridor-module-sc1",
+      "kind": "corridor-module",
+      "donor": "space-corridor",
+      "licenseId": "cc-by-4.0-socialmen-corridor",
+      "selectors": {
+        "objects": [
+          "Cube"
+        ],
+        "collections": []
+      },
+      "note": "Single 9.1x4.1x4.1 m hall bay (32.9k verts) — candidate module source; extraction splits/decimates to the ~4-5 m module budget. CANDIDATE — visual review: bay boundaries must be verified before promotion.",
+      "vertexBudget": 8000,
+      "decimateRatio": 0.12,
+      "maxTriangles": 8000,
+      "maxBytes": 358400,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/corridors/sorl-corridor-module-sc1.glb"
+    },
+    {
+      "id": "env-corridor-module-sc2",
+      "kind": "corridor-module",
+      "donor": "space-corridor-v2",
+      "licenseId": "cc-by-socialmen-corridor-v2",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection"
+        ]
+      },
+      "note": "Whole ~4x14.7x2.1 m corridor segment (41 meshes, ~4.8k verts) — alternate module source; may need splitting at bay joints. CANDIDATE — visual review.",
+      "vertexBudget": 8000,
+      "decimateRatio": 1,
+      "maxTriangles": 8000,
+      "maxBytes": 358400,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/corridors/sorl-corridor-module-sc2.glb"
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "kind": "prop",
+      "donor": "space-corridor-v2",
+      "licenseId": "cc-by-socialmen-corridor-v2",
+      "zoneId": null,
+      "selectors": {
+        "objects": [
+          "Cube",
+          "Cube.001"
+        ],
+        "collections": [
+          "Door"
+        ],
+        "excludeObjects": [
+          "SYD Mon2 *",
+          "Logo*"
+        ]
+      },
+      "note": "Airlock/portal door leaf + frame (16.5k+2.2k verts). Artboard decal planes already covered by globalExcludes; SYD monitor bits excluded — palette risk. CANDIDATE — visual review.",
+      "vertexBudget": 20000,
+      "decimateRatio": 0.3,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2.4,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-door-leaf.glb"
+    },
+    {
+      "id": "env-prop-syd-monitors",
+      "kind": "prop",
+      "donor": "space-corridor",
+      "licenseId": "cc-by-4.0-socialmen-corridor",
+      "zoneId": "ai-research",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "SYD Mon2"
+        ]
+      },
+      "note": "Monitor/screen cladding array (72 meshes, ~17.9k verts) — wall display banks for ai-research/command-centre. CANDIDATE — visual review.",
+      "vertexBudget": 20000,
+      "decimateRatio": 0.6,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "targetSize": 3,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-syd-monitors.glb"
+    },
+    {
+      "id": "env-prop-hologram-table",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "ai-research",
+      "selectors": {
+        "objects": [
+          "Hologram table"
+        ],
+        "collections": []
+      },
+      "note": "Signature hacker-room holo table (20.9k verts -> <=8k, scaled ~2.4 m). CANDIDATE — visual review.",
+      "vertexBudget": 8000,
+      "decimateRatio": 0.38,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2.4,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-hologram-table.glb"
+    },
+    {
+      "id": "env-prop-lamp-cluster",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "humanoid-bay",
+      "selectors": {
+        "objects": [
+          "Lamp Base",
+          "Lamp Arm 1_1",
+          "Lamp Arm 1_2",
+          "Lamp arm 2",
+          "Lamp arm 2_2",
+          "Lamp Connection",
+          "Lamp Socket",
+          "Lampshade",
+          "Lampshade rotator_1",
+          "Lampshade rotator_2",
+          "Light bulb"
+        ],
+        "collections": []
+      },
+      "note": "Task-lighting cluster (~5.7k verts) — humanoid-bay work lights. CANDIDATE — visual review.",
+      "vertexBudget": 8000,
+      "decimateRatio": 1,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 1.6,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-lamp-cluster.glb"
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "ai-research",
+      "selectors": {
+        "objects": [
+          "Panel.01.Master.base.000",
+          "Panel.01.Master.base.001",
+          "Panel.01.Master.base.008"
+        ],
+        "collections": []
+      },
+      "note": "Server/equipment rack panels (~17.3k verts total, ~0.5x3x1.5 m each) — replaces original Shelf.000/.001 pick which were 8-vert decal planes, not furniture. CANDIDATE — visual review.",
+      "vertexBudget": 12000,
+      "decimateRatio": 0.6,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2.2,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-equipment-rack.glb"
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "engineering-workshop",
+      "selectors": {
+        "objects": [
+          "Cube.015",
+          "Cube.019"
+        ],
+        "collections": []
+      },
+      "note": "Tall storage cabinets (~6.1k verts, 0.55x3.85x1.6 m each) — workshop storage dressing. CANDIDATE — visual review.",
+      "vertexBudget": 8000,
+      "decimateRatio": 1,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-storage-cabinet.glb"
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "kind": "prop",
+      "donor": "gamerhacker-room",
+      "licenseId": "cc-by-justmarkus-gamer",
+      "zoneId": "engineering-workshop",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "BuffetDoor.000",
+          "BuffetDoor.001"
+        ]
+      },
+      "note": "Pair of cabinet doors with hardware (~18k verts total) — workshop storage dressing. CANDIDATE — visual review.",
+      "vertexBudget": 12000,
+      "decimateRatio": 0.6,
+      "maxTriangles": 20000,
+      "maxBytes": 614400,
+      "materialPolicy": "runtime-prop",
+      "texturePolicy": "palette-fit-only",
+      "targetSize": 2.2,
+      "reviewStatus": "approved",
+      "output": "env/props/sorl-env-buffet-door.glb"
+    },
+    {
+      "id": "env-shell-command-centre",
+      "kind": "zone-shell",
+      "donor": "office-building",
+      "licenseId": "cc0-office-warehouse",
+      "zoneId": "command-centre",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 4"
+        ]
+      },
+      "note": "Office interior architecture (25 meshes, ~2.3k verts) — command-centre wall/structure dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
+      "vertexBudget": 60000,
+      "decimateRatio": 1,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/command-centre/sorl-env-command-centre.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-ai-research",
+      "kind": "zone-shell",
+      "donor": "office-building",
+      "licenseId": "cc0-office-warehouse",
+      "zoneId": "ai-research",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 16",
+          "Collection 18"
+        ],
+        "excludeObjects": [
+          "Tube04"
+        ]
+      },
+      "note": "Office structure + trim collections (11 meshes, ~1.1k verts) — ai-research architecture dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
+      "vertexBudget": 60000,
+      "decimateRatio": 1,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/ai-research/sorl-env-ai-research.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "kind": "zone-shell",
+      "donor": "office-building",
+      "licenseId": "cc0-office-warehouse",
+      "zoneId": "engineering-workshop",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 3",
+          "Collection 5",
+          "Collection 10",
+          "Collection 11",
+          "Collection 12",
+          "Collection 13"
+        ]
+      },
+      "note": "Titanium structure + floor plates + glass/trim (25 meshes, ~1.7k verts). Collections 14 (JBL gold), 15 (car paint), 20 (cameras) excluded via globalExcludes. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
+      "vertexBudget": 60000,
+      "decimateRatio": 1,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "kind": "zone-shell",
+      "donor": "sciroom2",
+      "licenseId": "cc-by-3.0-masterxeon-sciroom",
+      "zoneId": "humanoid-bay",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 1"
+        ]
+      },
+      "note": "Sci-fi room interior panels (60 meshes, ~27.9k verts) — humanoid-bay wall/panel dressing. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review. | env-fit re-author: region removed — centroid filter excluded spanning floor/wall geometry; cropLocal in normalization manifest now carves the shell slice.",
+      "vertexBudget": 60000,
+      "decimateRatio": 0.5,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "kind": "zone-shell",
+      "donor": "sciroom2",
+      "licenseId": "cc-by-3.0-masterxeon-sciroom",
+      "zoneId": "robotics-sim",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 1",
+          "Collection 3"
+        ]
+      },
+      "note": "Modular wall/floor panels + trim — robotics-sim dressing (SIMULATED badge convention unchanged). Shares Collection 1 source with humanoid-bay; export splits by placement. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review. | env-fit re-author: region removed — centroid filter excluded spanning floor/wall geometry; cropLocal in normalization manifest now carves the shell slice.",
+      "vertexBudget": 60000,
+      "decimateRatio": 0.5,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-bio-research",
+      "kind": "zone-shell",
+      "donor": "sciroom2",
+      "licenseId": "cc-by-3.0-masterxeon-sciroom",
+      "zoneId": "bio-research",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 2"
+        ],
+        "region": {
+          "min": [
+            -4,
+            -4,
+            -2
+          ],
+          "max": [
+            8,
+            12,
+            14
+          ]
+        }
+      },
+      "note": "Interior panels + denseFloorPanel* deck surfacing (201k verts -> planar decimate ~0.10 per design). CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
+      "vertexBudget": 90000,
+      "decimateRatio": 0.45,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/bio-research/sorl-env-bio-research.glb",
+      "targetSize": 9
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "kind": "zone-shell",
+      "donor": "sciroom2",
+      "licenseId": "cc-by-3.0-masterxeon-sciroom",
+      "zoneId": "observation-gallery",
+      "selectors": {
+        "objects": [],
+        "collections": [
+          "Collection 1"
+        ]
+      },
+      "note": "denseFloorPanel* decimates as gallery deck surfacing. v1 sorl-observation-deck (real-scale) unchanged. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review. | env-fit re-author: region removed — centroid filter excluded spanning floor/wall geometry; cropLocal in normalization manifest now carves the shell slice.",
+      "vertexBudget": 90000,
+      "decimateRatio": 0.1,
+      "maxTriangles": 120000,
+      "maxBytes": 2097152,
+      "materialPolicy": "baked-palette",
+      "texturePolicy": "none",
+      "reviewStatus": "approved",
+      "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
+      "targetSize": 10
     }
-   },
-   "note": "Modular wall/floor panels + trim — robotics-sim dressing (SIMULATED badge convention unchanged). Shares Collection 1 source with humanoid-bay; export splits by placement. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 60000,
-   "decimateRatio": 0.5,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/robotics-sim/sorl-env-robotics-sim.glb",
-   "targetSize": 9
-  },
-  {
-   "id": "env-shell-bio-research",
-   "kind": "zone-shell",
-   "donor": "sciroom2",
-   "licenseId": "cc-by-3.0-masterxeon-sciroom",
-   "zoneId": "bio-research",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 2"
-    ],
-    "region": {
-     "min": [
-      -4,
-      -4,
-      -2
-     ],
-     "max": [
-      8,
-      12,
-      14
-     ]
-    }
-   },
-   "note": "Interior panels + denseFloorPanel* deck surfacing (201k verts -> planar decimate ~0.10 per design). CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 90000,
-   "decimateRatio": 0.45,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/bio-research/sorl-env-bio-research.glb",
-   "targetSize": 9
-  },
-  {
-   "id": "env-shell-observation-gallery",
-   "kind": "zone-shell",
-   "donor": "sciroom2",
-   "licenseId": "cc-by-3.0-masterxeon-sciroom",
-   "zoneId": "observation-gallery",
-   "selectors": {
-    "objects": [],
-    "collections": [
-     "Collection 1"
-    ],
-    "region": {
-     "min": [
-      -6,
-      24,
-      -1
-     ],
-     "max": [
-      18,
-      33,
-      8
-     ]
-    }
-   },
-   "note": "denseFloorPanel* decimates as gallery deck surfacing. v1 sorl-observation-deck (real-scale) unchanged. CANDIDATE — visual review. Region/targetSize added post-audit: donor collections span whole-scene extents; region carves one cluster, targetSize fits the ~9 m zone footprint. CANDIDATE — visual review.",
-   "vertexBudget": 90000,
-   "decimateRatio": 0.1,
-   "maxTriangles": 120000,
-   "maxBytes": 2097152,
-   "materialPolicy": "baked-palette",
-   "texturePolicy": "none",
-   "reviewStatus": "approved",
-   "output": "env/observation-gallery/sorl-env-observation-gallery.glb",
-   "targetSize": 10
-  }
- ]
+  ]
 }

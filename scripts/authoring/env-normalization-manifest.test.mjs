@@ -181,7 +181,20 @@ describe("env-normalization-manifest.json", () => {
     }
   });
 
-  it("all entries are currently pending (dormant-gate window)", () => {
-    for (const a of manifest.assets) expect(a.status).toBe("pending");
+  it("post-promotion dispositions are final (Commit 2, 2026-12-16)", () => {
+    const byStatus = new Map();
+    for (const a of manifest.assets) {
+      expect(a.status).not.toBe("pending");
+      byStatus.set(a.status, (byStatus.get(a.status) ?? 0) + 1);
+    }
+    expect(byStatus.get("reexport")).toBe(12);
+    expect(byStatus.get("exclude")).toBe(4);
+    const excluded = manifest.assets.filter((a) => a.status === "exclude").map((a) => a.id).sort();
+    expect(excluded).toEqual([
+      "env-corridor-module-sc2",
+      "env-prop-syd-monitors",
+      "env-shell-ai-research",
+      "env-shell-bio-research",
+    ]);
   });
 });

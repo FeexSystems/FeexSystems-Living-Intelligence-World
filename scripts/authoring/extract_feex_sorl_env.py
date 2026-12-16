@@ -311,6 +311,34 @@ def _write_co(me, co):
     me.update()
 
 
+def apply_all_modifiers(copies):
+    """Apply every modifier so the staged base mesh equals the evaluated
+    result. Required before bake_world_into_mesh: CURVE/ARRAY/MIRROR mods
+    evaluate in local space, so baking world transforms while modifiers
+    remain flings geometry (observed: SciRoom2 Plane.096 evaluated to
+    y=+742 m). Returns list of (name, error) for objects whose modifiers
+    could not be applied — callers should drop those objects."""
+    failed = []
+    view_layer = bpy.context.view_layer
+    for ob in copies:
+        if not ob.modifiers:
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        ob.select_set(True)
+        view_layer.objects.active = ob
+        ok = True
+        for mod in list(ob.modifiers):
+            try:
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            except Exception as e:
+                failed.append((ob.name, str(e)))
+                ok = False
+                break
+        ob.select_set(False)
+    view_layer.objects.active = None
+    return failed
+
+
 def bake_world_into_mesh(ob):
     """Bake matrix_world into mesh verts; reset object transform to identity
     so every staged object shares one coordinate frame for crop/bounds."""
@@ -598,6 +626,22 @@ def process_asset(asset, donor_key, donor_sha, geomap, out_dir, norm_ctx=None):
     if fit:
         for ob in copies:
             ensure_unique_mesh(ob)
+        mod_failures = apply_all_modifiers(copies)
+        if mod_failures:
+            bad = {n for n, _ in mod_failures}
+            rec["excluded"].extend(
+                {"name": n, "reason": f"modifier apply failed: {e}"}
+                for n, e in mod_failures
+            )
+            copies = [o for o in copies if o.name not in bad]
+            for n, _ in mod_failures:
+                ob = bpy.data.objects.get(n)
+                if ob:
+                    bpy.data.objects.remove(ob, do_unlink=True)
+        if not copies:
+            rec["status"] = "failed"
+            rec["errors"].append("normalization: all objects lost to modifier apply")
+            return rec, None
         for ob in copies:
             bake_world_into_mesh(ob)
         bpy.context.view_layer.update()

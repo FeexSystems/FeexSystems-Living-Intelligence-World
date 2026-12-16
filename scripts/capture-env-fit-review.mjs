@@ -88,7 +88,7 @@ function loadCorridorRuns() {
 
 const shot = async (page, name) => {
   const file = join(OUT, `${name}.png`);
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, timeout: 150000, animations: "disabled" });
   console.log(`  shot ${name}.png`);
   return file;
 };
@@ -101,7 +101,20 @@ const shot = async (page, name) => {
 async function driveNode(page, nodeId) {
   const label = NODE_TO_LAB_LABEL[nodeId];
   const pill = page.locator(`#humanoid-hero button[aria-label^="LAB ${label}"]`).first();
-  await pill.click();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await pill.click({ timeout: 15000 });
+      break;
+    } catch (e) {
+      if (attempt === 2) {
+        // Last resort: DOM click — the dock re-renders under the pointer
+        // often enough that actionability never settles on this page.
+        await pill.evaluate((el) => el.click());
+        break;
+      }
+      await page.waitForTimeout(1500); // dock may remount while scene settles
+    }
+  }
   if (ZONE_NODES.includes(nodeId)) {
     // Arrival marks the zone visited — the pill accessible name gains
     // " — visited". Timeout falls through to a fixed settle (reduced-motion
@@ -139,7 +152,17 @@ async function main() {
   // scene (scroll-snap may leave it partially off-screen on small viewports).
   const hero = page.locator('[data-testid="humanoid-hero"]');
   await hero.waitFor({ state: "visible", timeout: TIMEOUT });
-  await hero.scrollIntoViewIfNeeded();
+  // Scene 01 is the landing default — the hero is already in view. A
+  // programmatic scroll fights the scrollytelling snap container (the
+  // section never reports a stable box), so only nudge if it is actually
+  // off-screen.
+  const heroBox = await hero.boundingBox().catch(() => null);
+  if (heroBox && (heroBox.y < -50 || heroBox.y > 950)) {
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="humanoid-hero"]')?.scrollIntoView({ block: "start" });
+    });
+    await page.waitForTimeout(1500);
+  }
 
   // WebGL stage + LAB dock + model-ready: the dock's interact-verb buttons
   // stay `disabled` until the humanoid GLB reports ready

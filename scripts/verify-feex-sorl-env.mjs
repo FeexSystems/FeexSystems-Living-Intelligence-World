@@ -90,7 +90,11 @@ function extractBlock(src, constName) {
 function extractArrayBlock(src, constName) {
   const start = src.indexOf(`export const ${constName}`);
   if (start === -1) return null;
-  const open = src.indexOf("[", start);
+  // Skip the `readonly T[]` type annotation — the literal array opens at
+  // the first `[` after the `=` that follows the declaration name.
+  const eq = src.indexOf("=", start);
+  if (eq === -1) return null;
+  const open = src.indexOf("[", eq);
   if (open === -1) return null;
   let depth = 0;
   for (let i = open; i < src.length; i += 1) {
@@ -695,17 +699,24 @@ function selfTest() {
   failures.length = 0;
   notes.length = 0;
 
-  // (a) Dormant mode: committed manifest is all-pending -> the bounds layer
-  // must emit the dormant note and produce ZERO bounds failures against the
-  // current (known-bad) promoted GLBs — boundsFor is never consulted for
-  // pending entries, so a throwing provider proves the skip is real.
+  // (a) Dormant mode: a synthetic all-pending manifest (the committed
+  // manifest is post-promotion since Commit 2) -> the bounds layer must
+  // emit the dormant note and produce ZERO bounds failures — boundsFor is
+  // never consulted for pending entries, so a throwing provider proves
+  // the skip is real.
   {
     const norm = loadNormManifest(NORM_MANIFEST_JSON);
+    const pendingNorm = {
+      ...norm,
+      assets: (norm.assets ?? [])
+        .filter((a) => reg.envAssets.has(a.id))
+        .map((a) => ({ ...a, status: "pending" })),
+    };
     const throwingBounds = () => {
       throw new Error("boundsFor must not be called for pending assets");
     };
     const res = runWorldBoundsGate({
-      normManifest: norm,
+      normManifest: pendingNorm,
       envAssets: reg.envAssets,
       placements: reg.placements,
       runs: reg.runs,

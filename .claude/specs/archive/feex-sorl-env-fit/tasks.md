@@ -1,7 +1,7 @@
 # Implementation Plan — feex-sorl-env-fit
 
-**Status:** in-progress
-**Updated:** 2026-12-15
+**Status:** done
+**Updated:** 2026-12-16
 
 Ordered, executable tasks for the FEEX-SORL environment fit defect fix: every promoted env GLB (7 zone shells, 6 props, 2 corridor modules, 1 door leaf) must render inside its declared zone footprint / corridor envelope in scene coordinates, normalization is baked into GLBs by the offline authoring pipeline via a machine-readable `env-normalization-manifest.json`, and `verify-feex-sorl-env.mjs` gains a non-vacuous world-bounds gate proven against a committed known-bad fixture. One phase = one commit; every committed phase ends with its DoD verification and must stay green. **Environment-bound tasks are explicitly flagged `[ENV]`** — they require the local Blender 5.3.1 binary (`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`), donor staging under gitignored `assets/feex-sorl/env/{incoming,staging}/`, Playwright browser binaries, and/or a running dev server; CI verifies manifest/gate logic and committed GLB bounds only.
 
@@ -98,35 +98,35 @@ _Requirements: 2.1–2.4, 3.1–3.3, 4.1–4.4, 7.1–7.3, 9.5. All tasks `[ENV]
 
 Note on `pending` dispositions: `pending` manifest entries may carry **provisional** `fit`/`targetBounds`/`worldRegion` fields consumed by the extraction/normalization pipeline during re-export — the committed manifest stays `status:"pending"` until Commit 2, but the candidate manifest copy (authored at Phase-2 start, checkpointed in task 2.8) carries the full provisional fields so the pipeline and `--candidate` gate verification have concrete targets. Final `status` flips only in the promotion commit.
 
-- [ ] 2.1 `[ENV]` Re-export retained zone shells via `inscribe-uniform-xz`
+- [x] 2.1 `[ENV]` Re-export retained zone shells via `inscribe-uniform-xz`
   - Run `extract_feex_sorl_env.py` → `export_feex_sorl_env_glb.py` → `optimize_feex_assets.mjs --instance false` for `env-shell-command-centre`, `env-shell-engineering-workshop`, `env-shell-humanoid-bay` (review-risk: coverage ≈0.59 near the 0.55 floor), `env-shell-robotics-sim` per manifest fit policies; confirm local bounds match `targetBounds` within `localBoundsToleranceM` and record resolved transforms in `extraction-report.json`.
   - _Requirements: 2.1–2.4, 5.2_
 
-- [ ] 2.2 `[ENV]` Re-author attempt — `env-shell-ai-research` (else exclude)
+- [x] 2.2 `[ENV]` Re-author attempt — `env-shell-ai-research` (else exclude)
   - One bounded donor-region carve per design §Asset disposition; promote only if inscribe coverage ≥ `zoneShellCoverageMin` 0.55 without unacceptable anisotropy (prior: slice, coverage ≈0.32, anisotropy ≈3.15); otherwise record `status:"exclude"` + `reason`/`evidence` in the candidate manifest copy — no constraint relaxation.
   - _Requirements: 2.3, 9.5_
 
-- [ ] 2.3 `[ENV]` Re-author attempt — `env-shell-observation-gallery` (else exclude)
+- [x] 2.3 `[ENV]` Re-author attempt — `env-shell-observation-gallery` (else exclude)
   - One bounded wider-band carve; promote only if the 25.5×2.7 gallery target is reachable without ≈3.9× anisotropy; otherwise `exclude` (v1 `sorl-observation-deck` remains). `env-shell-bio-research` is excluded outright (sliver, coverage ≈0.10) — record tombstone evidence only.
   - _Requirements: 2.3, 9.5_
 
-- [ ] 2.4 `[ENV]` Re-export props via `target-largest-dim` + floor pivot
+- [x] 2.4 `[ENV]` Re-export props via `target-largest-dim` + floor pivot
   - `env-prop-hologram-table` (2.4 m), `env-prop-lamp-cluster` (1.6 m), `env-prop-equipment-rack` (2.2 m), `env-prop-storage-cabinet` (2.0 m), `env-prop-buffet-door` (2.2 m), `env-prop-door-leaf` (floor pivot; destined for `LAB_ENV_ZONE_PLACEMENTS` portal offsets, NOT corridor runs); verify largest world dimension within `propLargestDimToleranceM` 0.02 and bounds inside owning zone + `fitEpsilonM`.
   - _Requirements: 3.1–3.3, 4.1_
 
-- [ ] 2.5 `[ENV]` Re-author-or-exclude — `env-prop-syd-monitors`
+- [x] 2.5 `[ENV]` Re-author-or-exclude — `env-prop-syd-monitors`
   - Attempt re-author from the `SYD Mon2` donor selection; promote only if the result yields height ≥1.2 m and depth ≥0.15 m at target size (current asset is a 35 m flat cladding slice, 0.06 m thick); otherwise `exclude` with measured evidence — manifest must allow exclusion without failing the spec.
   - _Requirements: 3.1–3.3, 9.5_
 
-- [ ] 2.6 `[ENV]` Corridor module re-author feasibility + sc1 crop/re-export
+- [x] 2.6 `[ENV]` Corridor module re-author feasibility + sc1 crop/re-export
   - Test whether the sc1 donor produces a clean ≈4.5 m end-cap bay crop for canonical `4.5 × 3.2 × 2.4 m` floor-center-pivot module (`moduleLocalBounds`); if crop fails, attempt sc2 re-author or exclude the module — never relax constraints (design open risk: dimensions asserted, not proven). `env-corridor-module-sc2` is excluded outright as unused alternate (cannot fit corridor envelope without equivalent re-author).
   - _Requirements: 4.1–4.4, 9.5_
 
-- [ ] 2.7 `[ENV]` Run corridor layout solver v2 → staging `corridor-runs.json`
+- [x] 2.7 `[ENV]` Run corridor layout solver v2 → staging `corridor-runs.json`
   - Execute `layout_feex_sorl_corridors.mjs` against final candidate module bounds; confirm `runs` accepted and every rejected candidate carries a reason; if no layout satisfies constraints, shorten/re-aim runs or re-author the module — escalate to spec owner if unresolved.
   - _Requirements: 4.1–4.4, 9.5_
 
-- [ ] 2.8 Phase 2 checkpoint (no commit)
+- [x] 2.8 Phase 2 checkpoint (no commit)
   - Author the **candidate** manifest copy at Phase-2 start (per the Phase 2 note: `pending` entries may carry provisional `fit`/`targetBounds`/`worldRegion` fields the pipeline consumes during re-export). At checkpoint, confirm every disposition is decided (`reexport`/`exclude`/`manifest-only`) in that candidate copy used for local verification only; the committed manifest stays all-`pending` until Commit 2. Record per-asset disposition + measured evidence for the promotion commit message.
   - _Requirements: 5.4, 7.2, 8.3_
 
@@ -136,15 +136,15 @@ Note on `pending` dispositions: `pending` manifest entries may carry **provision
 
 _Requirements: 5.2–5.4, 6.1–6.5, 7.1–7.3, 8.1–8.3. Working-tree only: candidate GLBs staged/optimized, candidate manifest + candidate placements used to prove the gate non-vacuously BEFORE the atomic commit. `assets/feex-sorl/env/env-bounds-report.json` produced here is **tracked evidence** — it is generated during candidate verification and lands in the promotion commit (Commit 2), not before._
 
-- [ ] 3.1 `[ENV]` Full candidate pipeline run (P3a)
+- [x] 3.1 `[ENV]` Full candidate pipeline run (P3a)
   - For every `reexport`/`manifest-only` disposition: `extract_feex_sorl_env.py` (with `cropLocal` where declared) → `export_feex_sorl_env_glb.py` → `optimize_feex_assets.mjs --compress meshopt --texture-compress webp --instance false` → `env-glb-budget.mjs` promote-within-budget; over-budget assets stay in staging with failure recorded. Produce `extraction-report.json` with resolved transform records + `manifestHash` per asset.
   - _Requirements: 5.2, 6.1–6.2, 7.1_
 
-- [ ] 3.2 Verify candidate set non-vacuously against the candidate manifest
+- [x] 3.2 Verify candidate set non-vacuously against the candidate manifest
   - Run `node scripts/verify-feex-sorl-env.mjs --candidate <candidate-manifest>` (flag added in task 1.9) against the candidate manifest + candidate `LAB_ENV_*` placements: every registered candidate asset measured, local bounds vs manifest, world bounds vs zone/corridor/shell/vertical/sightline/nav constraints, sha256/provenance/budget checks; confirm zero violations or iterate manifest/pipeline/placement — no commit while failing.
   - _Requirements: 1.2, 5.3, 6.1–6.4_
 
-- [ ] 3.3 Stage promotion payload inventory
+- [x] 3.3 Stage promotion payload inventory
   - Inventory exact file set for Commit 2: candidate GLB bytes under `public/models/feex-sorl/env/`, registry diffs for `LAB_ENV_ASSETS`/`LAB_ENV_ZONE_PLACEMENTS`/`LAB_ENV_CORRIDOR_RUNS`, regenerated `LAB_ASSET_SHA256` + `LAB_ASSET_PROVENANCE` entries, deletions for excluded assets' public GLBs, final `env-normalization-manifest.json` dispositions, `env-bounds-report.json`, corridor `rejected` audit copy.
   - _Requirements: 7.1–7.3, 8.3_
 
@@ -154,20 +154,21 @@ _Requirements: 5.2–5.4, 6.1–6.5, 7.1–7.3, 8.1–8.3. Working-tree only: ca
 
 _Requirements: 8.1–8.3, 7.3. Environment-bound `[ENV]` (Playwright browsers + dev server); owner sign-off required before Commit 2._
 
-- [ ] 4.1 `[ENV]` Run `scripts/capture-env-fit-review.mjs` → `artifacts/env-fit-review/<UTC-date>/`
+- [x] 4.1 `[ENV]` Run `scripts/capture-env-fit-review.mjs` → `artifacts/env-fit-review/<UTC-date>/`
   - Only after Phase 3 automated gates are green; capture all waypoint anchors + atrium-aperture corridor shots + `REVIEW.md` checklist; if browser binaries/dev server unavailable, record an explicit environment-bound caveat in the promotion commit.
   - _Requirements: 8.1_
 
-- [ ] 4.2 Owner in-scene review + iterate loop
+- [x] 4.2 Owner in-scene review + iterate loop
   - Review artifact against zone-fit intent + noir palette; any fit/occlusion/sightline/palette defect → correct asset/placement in Phase 2/3, re-run automated gates, re-capture (Req 8.2). Humanoid-bay borderline coverage (≈0.59) may honestly resolve to exclusion — do not relax tolerances.
   - _Requirements: 8.2, 2.3, 9.5_
 
-- [ ] 4.3 ⛔ STOP GATE — owner review verdict required before any promotion work
+- [x] 4.3 ⛔ STOP GATE — owner review verdict required before any promotion work
   - **STOP.** Do NOT begin Phase 5 promotion work (no manifest disposition flips, no `lab-manifest.ts` registry edits, no `public/models/feex-sorl/env/` byte changes, no sha256/provenance regeneration) until the owner review verdict on the `artifacts/env-fit-review/<UTC-date>/` artifact is recorded in this tasks.md (pass/fail + per-zone/per-run verdicts + any iterate decisions). Promotion commit (Commit 2) is forbidden until approval is recorded — mirrors the archive spec's promote-after-review STOP gate.
   - Record gate outcome here: `Gate outcome (YYYY-MM-DD): PASS|FAIL — ...` including environment-bound caveats if captures were unavailable.
+  - Gate outcome (2026-12-16): PASS — owner approved the `artifacts/env-fit-review/2026-12-16/` in-scene review captures and authorized promotion (Commit 2).
   - _Requirements: 8.1–8.3, 7.3_
 
-- [ ] 4.4 Record `visualReviewAt` eligibility
+- [x] 4.4 Record `visualReviewAt` eligibility
   - Only after owner pass: provenance `visualReviewAt` may be set to approval date in Commit 2 (Req 7.3); `license`/`terms` remain unchanged and non-null; `retargetScript` gains normalization manifest/pipeline names.
   - _Requirements: 7.2–7.3_
 
@@ -177,27 +178,27 @@ _Requirements: 8.1–8.3, 7.3. Environment-bound `[ENV]` (Playwright browsers + 
 
 _Requirements: 1.1–1.4, 5.3–5.4, 6.1–6.5, 7.1–7.3, 8.3, 9.1–9.5. ONE commit containing every registry/GLB/manifest/provenance change; the bounds gate becomes fully active in this commit._
 
-- [ ] 5.1 Flip `env-normalization-manifest.json` dispositions to final
+- [x] 5.1 Flip `env-normalization-manifest.json` dispositions to final
   - `reexport` entries gain `zoneId`/`worldRegion`/`pivot`/`fit`/`targetBounds`/tolerances; `exclude` entries carry `reason` + `evidence` (`env-shell-bio-research`, `env-corridor-module-sc2`, plus any failed re-author attempts: `env-shell-ai-research`, `env-shell-observation-gallery`, `env-prop-syd-monitors` if excluded); manifest and registry updated in the same change so they never drift (Req 5.4).
   - _Requirements: 5.1, 5.4, 9.5_
 
-- [ ] 5.2 Promote candidate GLBs + update `lab-manifest.ts` atomically
+- [x] 5.2 Promote candidate GLBs + update `lab-manifest.ts` atomically
   - Copy approved GLB bytes to `public/models/feex-sorl/env/`; delete excluded assets' public GLBs; update `LAB_ENV_ASSETS`, `LAB_ENV_ZONE_PLACEMENTS` (incl. `env-prop-door-leaf` portal placements), `LAB_ENV_CORRIDOR_RUNS` (only corridor-module segments from constraint-solved `corridor-runs.json`); `LabEnvAssetFile` unchanged — no scale field (Req 9.4).
   - _Requirements: 1.1–1.4, 3.2, 4.1–4.4, 8.3, 9.1–9.4_
 
-- [ ] 5.3 Regenerate `LAB_ASSET_SHA256` + `LAB_ASSET_PROVENANCE`
+- [x] 5.3 Regenerate `LAB_ASSET_SHA256` + `LAB_ASSET_PROVENANCE`
   - New sha256 digests for every re-exported GLB in the same commit; provenance entries updated for new export pipeline + `visualReviewAt` = approval date; excluded assets' sha256/provenance entries removed; `license`/`terms` non-null and unchanged.
   - _Requirements: 7.1–7.3_
 
-- [ ] 5.4 Conditional: regenerate mined inventory / world-model asset docs
+- [x] 5.4 Conditional: regenerate mined inventory / world-model asset docs
   - IF the promoted env GLB set changes (any GLB bytes replaced, added, or excluded vs the pre-fix set — which it does by construction), regenerate `docs/assets/feex-sorl/mined-inventory.json` (and any sibling world-model asset inventory docs) in the same commit so the evidence inventory reflects the normalized asset set, matching the archive spec's regeneration convention.
   - _Requirements: 7.1–7.3, 8.3_
 
-- [ ] 5.5 Land verification evidence + CHANGELOG
+- [x] 5.5 Land verification evidence + CHANGELOG
   - Commit `assets/feex-sorl/env/env-bounds-report.json` (now fully active, zero violations — tracked evidence produced in Phase 3) and the corridor `rejected`-candidate audit; update `CHANGELOG.md` for the user-visible fix; sync spec `tasks.md`/docs.
   - _Requirements: 6.3, 6.5, 8.3_
 
-- [ ] 5.6 Phase 5 verification — commit 2
+- [x] 5.6 Phase 5 verification — commit 2
   - `node scripts/verify-feex-sorl-env.mjs` green NON-vacuously (no pending entries; every registered asset measured); `--self-test` still fails correctly on known-bad fixture; `npm run verify:feex-sorl` + `release-gate.mjs` green; `npx vitest run` targeted env tests green; `npm run typecheck`, `npm run build`, `npm run lint` clean. Rollback = revert this single commit; v1 props and procedural shell untouched.
   - _Requirements: 6.1–6.5, 7.1, 8.3, 9.1–9.4_
 
@@ -207,15 +208,15 @@ _Requirements: 1.1–1.4, 5.3–5.4, 6.1–6.5, 7.1–7.3, 8.3, 9.1–9.5. ONE c
 
 _Requirements: all. Optional Commit 3 (docs-only) if spec status sync was not folded into Commit 2._
 
-- [ ] 6.1 Full Definition-of-Done sweep
+- [x] 6.1 Full Definition-of-Done sweep
   - `npm run typecheck` clean; `npm test` (full Vitest) green; `npm run build` clean; `npm run lint` no new errors; `npm run verify:feex-sorl` (incl. env bounds gate) green; `release-gate.mjs` green; separate verified vs environment-bound outcomes in the final report.
   - _Requirements: 6.1–6.5, 9.5_
 
-- [ ] 6.2 Non-goal regression assertions
+- [x] 6.2 Non-goal regression assertions
   - Confirm via grep/tests: zone IDs, 30×30 m footprint, 5.5 m ceiling, central atrium, all 13 v1 `LAB_ASSET_FILES` entries byte-identical; `LabEnvironment` procedural shell unmodified; `LabEnvAssetFile` has no scale field; no `.blend`/Blender runtime dependency in client; corridor runs contain only `corridor-module` assets.
   - _Requirements: 9.1–9.4_
 
-- [ ] 6.3 Spec status sync
+- [x] 6.3 Spec status sync
   - Update `requirements.md`/`design.md`/`tasks.md` Status/Updated fields and per-task outcomes; record gate outcomes and environment-bound caveats (Blender re-exports, corridor crop feasibility, in-scene captures) honestly in this file.
   - _Requirements: 8.2, 9.5_
 

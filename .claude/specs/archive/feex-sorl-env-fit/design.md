@@ -1,7 +1,7 @@
 # Design Document — feex-sorl-env-fit
 
-**Status:** in-progress
-**Updated:** 2026-12-15
+**Status:** done
+**Updated:** 2026-12-16
 
 ## Overview
 

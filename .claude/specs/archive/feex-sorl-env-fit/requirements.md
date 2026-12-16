@@ -1,7 +1,7 @@
 # Requirements Document — FEEX-SORL Environment Fit & Normalization
 
-**Status:** in-progress
-**Updated:** 2026-12-15
+**Status:** done
+**Updated:** 2026-12-16
 
 ## Introduction
 

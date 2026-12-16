@@ -1,5 +1,657 @@
 {
   "spec": ".claude/specs/feex-sorl-env-fit",
-  "dormant": true,
-  "assets": []
+  "dormant": false,
+  "assets": [
+    {
+      "id": "env-corridor-module-sc1",
+      "kind": "corridor-module",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/corridors/sorl-corridor-module-sc1.glb",
+      "localBounds": {
+        "min": [
+          -2.25,
+          -0.00002472945360088019,
+          -1.2001374776203952
+        ],
+        "max": [
+          2.2498722076416016,
+          3.2000247771373167,
+          1.2012042815525852
+        ]
+      },
+      "placements": [
+        {
+          "via": "corridor-segment",
+          "zoneId": "command-centre",
+          "position": [
+            -10,
+            0,
+            -9.5
+          ],
+          "world": {
+            "min": [
+              -12.25,
+              -0.00002472945360088019,
+              -10.700137477620395
+            ],
+            "max": [
+              -7.750127792358398,
+              3.2000247771373167,
+              -8.298795718447415
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "ai-research",
+          "position": [
+            10,
+            0,
+            -9.5
+          ],
+          "world": {
+            "min": [
+              7.75,
+              -0.00002472945360088019,
+              -10.700137477620395
+            ],
+            "max": [
+              12.249872207641602,
+              3.2000247771373167,
+              -8.298795718447415
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "robotics-sim",
+          "position": [
+            -10,
+            0,
+            9.5
+          ],
+          "world": {
+            "min": [
+              -12.25,
+              -0.00002472945360088019,
+              8.299862522379605
+            ],
+            "max": [
+              -7.750127792358398,
+              3.2000247771373167,
+              10.701204281552585
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "engineering-workshop",
+          "position": [
+            10,
+            0,
+            9.5
+          ],
+          "world": {
+            "min": [
+              7.75,
+              -0.00002472945360088019,
+              8.299862522379605
+            ],
+            "max": [
+              12.249872207641602,
+              3.2000247771373167,
+              10.701204281552585
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "observation-gallery",
+          "position": [
+            -12.05,
+            0,
+            -13.3
+          ],
+          "world": {
+            "min": [
+              -14.3,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              -9.8001277923584,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "observation-gallery",
+          "position": [
+            -7.55,
+            0,
+            -13.3
+          ],
+          "world": {
+            "min": [
+              -9.8,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              -5.300127792358398,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "observation-gallery",
+          "position": [
+            7.55,
+            0,
+            -13.3
+          ],
+          "world": {
+            "min": [
+              5.3,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              9.799872207641602,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          }
+        },
+        {
+          "via": "corridor-segment",
+          "zoneId": "observation-gallery",
+          "position": [
+            12.05,
+            0,
+            -13.3
+          ],
+          "world": {
+            "min": [
+              9.8,
+              -0.00002472945360088019,
+              -14.500137477620395
+            ],
+            "max": [
+              14.299872207641602,
+              3.2000247771373167,
+              -12.098795718447416
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-door-leaf",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-door-leaf.glb",
+      "localBounds": {
+        "min": [
+          -0.49399702881574886,
+          9.540144778608095e-7,
+          -1.2000000476837158
+        ],
+        "max": [
+          0.49399702881574886,
+          1.0275470014985226,
+          1.2000000476837158
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "command-centre",
+          "position": [
+            -6.5,
+            0,
+            -7
+          ],
+          "world": {
+            "min": [
+              -6.993997028815749,
+              9.540144778608095e-7,
+              -8.200000047683716
+            ],
+            "max": [
+              -6.006002971184251,
+              1.0275470014985226,
+              -5.799999952316284
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-hologram-table",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-hologram-table.glb",
+      "localBounds": {
+        "min": [
+          -1.1999999284744263,
+          -0.00004649086113883705,
+          -0.9423260944275692
+        ],
+        "max": [
+          1.1999999284744263,
+          0.687645353277561,
+          0.9423260348229244
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "ai-research",
+          "position": [
+            10,
+            0,
+            -6.4
+          ],
+          "world": {
+            "min": [
+              8.800000071525574,
+              -0.00004649086113883705,
+              -7.34232609442757
+            ],
+            "max": [
+              11.199999928474426,
+              0.687645353277561,
+              -5.457673965177076
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-lamp-cluster",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-lamp-cluster.glb",
+      "localBounds": {
+        "min": [
+          -0.7634853480132306,
+          -0.000008404270374740008,
+          -0.5344861018721856
+        ],
+        "max": [
+          0.7634852884085859,
+          1.6304620504379272,
+          0.5350451934401788
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "humanoid-bay",
+          "position": [
+            -3,
+            0,
+            -6.199999999999999
+          ],
+          "world": {
+            "min": [
+              -3.763485348013231,
+              -0.000008404270374740008,
+              -6.734486101872185
+            ],
+            "max": [
+              -2.236514711591414,
+              1.6304620504379272,
+              -5.6649548065598205
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-equipment-rack",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-equipment-rack.glb",
+      "localBounds": {
+        "min": [
+          -1.100000023841858,
+          0.000026842712661151458,
+          -0.5853999577548851
+        ],
+        "max": [
+          1.100000023841858,
+          0.35076997602055415,
+          0.5853999577548851
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "ai-research",
+          "position": [
+            7,
+            0,
+            -10
+          ],
+          "world": {
+            "min": [
+              5.899999976158142,
+              0.000026842712661151458,
+              -10.585399957754886
+            ],
+            "max": [
+              8.100000023841858,
+              0.35076997602055415,
+              -9.414600042245114
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-storage-cabinet",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-storage-cabinet.glb",
+      "localBounds": {
+        "min": [
+          -1,
+          -0.0000066088694046506635,
+          -0.9587389751884517
+        ],
+        "max": [
+          1,
+          0.43897163143333895,
+          0.9587389751884517
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "engineering-workshop",
+          "position": [
+            13,
+            0,
+            4.4
+          ],
+          "world": {
+            "min": [
+              12,
+              -0.0000066088694046506635,
+              3.4412610248115487
+            ],
+            "max": [
+              14,
+              0.43897163143333895,
+              5.358738975188452
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-prop-buffet-door",
+      "kind": "prop",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/props/sorl-env-buffet-door.glb",
+      "localBounds": {
+        "min": [
+          -0.03236682748935168,
+          -0.00003225382670507537,
+          -1.100000023841858
+        ],
+        "max": [
+          0.032356828810190606,
+          0.6830773430892949,
+          1.100000023841858
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "engineering-workshop",
+          "position": [
+            7,
+            0,
+            9.9
+          ],
+          "world": {
+            "min": [
+              6.967633172510649,
+              -0.00003225382670507537,
+              8.799999976158142
+            ],
+            "max": [
+              7.03235682881019,
+              0.6830773430892949,
+              11.000000023841858
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-shell-command-centre",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/command-centre/sorl-env-command-centre.glb",
+      "localBounds": {
+        "min": [
+          -2.788094848662703,
+          0.00010438942511248328,
+          -3.750022011524001
+        ],
+        "max": [
+          2.7880946102441237,
+          4.2106980420225195,
+          3.7500887487257506
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "command-centre",
+          "position": [
+            -10,
+            0,
+            -7
+          ],
+          "world": {
+            "min": [
+              -12.788094848662702,
+              0.00010438942511248328,
+              -10.750022011524
+            ],
+            "max": [
+              -7.211905389755876,
+              4.2106980420225195,
+              -3.2499112512742494
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-shell-engineering-workshop",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/engineering-workshop/sorl-env-engineering-workshop.glb",
+      "localBounds": {
+        "min": [
+          -2.3467705029754704,
+          -0.00005988885235308494,
+          -3.75
+        ],
+        "max": [
+          2.3467642523660524,
+          2.919017726725434,
+          3.75
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "engineering-workshop",
+          "position": [
+            10,
+            0,
+            7
+          ],
+          "world": {
+            "min": [
+              7.65322949702453,
+              -0.00005988885235308494,
+              3.25
+            ],
+            "max": [
+              12.346764252366052,
+              2.919017726725434,
+              10.75
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-shell-humanoid-bay",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/humanoid-bay/sorl-env-humanoid-bay.glb",
+      "localBounds": {
+        "min": [
+          -4.125188779535519,
+          0.00001689169886548436,
+          -2.7502234464533277
+        ],
+        "max": [
+          4.125243186950684,
+          4.2452297987704934,
+          2.7502232080347486
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "humanoid-bay",
+          "position": [
+            0,
+            0,
+            -8.6
+          ],
+          "world": {
+            "min": [
+              -4.125188779535519,
+              0.00001689169886548436,
+              -11.350223446453327
+            ],
+            "max": [
+              4.125243186950684,
+              4.2452297987704934,
+              -5.849776791965251
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-shell-robotics-sim",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/robotics-sim/sorl-env-robotics-sim.glb",
+      "localBounds": {
+        "min": [
+          -4.21883487701416,
+          0.00015487415774195767,
+          -3.750175560623427
+        ],
+        "max": [
+          4.218835353851318,
+          4.3216057794705405,
+          3.750176037460585
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "robotics-sim",
+          "position": [
+            -10,
+            0,
+            7
+          ],
+          "world": {
+            "min": [
+              -14.21883487701416,
+              0.00015487415774195767,
+              3.249824439376573
+            ],
+            "max": [
+              -5.781164646148682,
+              4.3216057794705405,
+              10.750176037460585
+            ]
+          }
+        }
+      ],
+      "violations": []
+    },
+    {
+      "id": "env-shell-observation-gallery",
+      "kind": "zone-shell",
+      "status": "reexport",
+      "glb": "public/models/feex-sorl/env/observation-gallery/sorl-env-observation-gallery.glb",
+      "localBounds": {
+        "min": [
+          -7.582402229309082,
+          1.8643264709794494e-10,
+          -1.2960659290348153
+        ],
+        "max": [
+          7.598983287811279,
+          4.400000095367432,
+          1.3207273508106332
+        ]
+      },
+      "placements": [
+        {
+          "via": "zone-placement",
+          "zoneId": "observation-gallery",
+          "position": [
+            0,
+            0,
+            -13.4
+          ],
+          "world": {
+            "min": [
+              -7.582402229309082,
+              1.8643264709794494e-10,
+              -14.696065929034816
+            ],
+            "max": [
+              7.598983287811279,
+              4.400000095367432,
+              -12.079272649189367
+            ]
+          }
+        }
+      ],
+      "violations": []
+    }
+  ]
 }
