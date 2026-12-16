@@ -160,6 +160,8 @@ workers/autoresearch/shadow/*
 
 # Stray local diagnostics (e.g. redirected `tsc` output) — never source
 /*.txt
+# llms.txt is a deliberate agent-facing spec, not a stray diagnostic
+!llms.txt
 
 # Vitest JSON reporter output (scratch)
 .vitest-report.json
