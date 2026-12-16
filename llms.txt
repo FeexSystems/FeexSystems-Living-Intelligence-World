@@ -133,14 +133,15 @@ This section records what the repository actually contains at audit time. It is 
 - Archived specs: `.claude/specs/archive/feex-sorl-avatar-v2`, `feex-sorl-env-assets`, `feex-sorl-env-fit` (each with requirements/design/tasks + review evidence).
 - Agent surface: `client/lib/webmcp/` + `useWebMCP` hook (WebMCP tool registration for browser agents) and `.agents/skills/` repository skills.
 
-## Known gaps at audit time
+## Known gaps — status after implementation pass (main @ `542d01a`)
 
-1. `lab-interaction-lifecycle` reducer is unwired — no runtime consumer; Navigator dock / actor bus / zone inspector integration is a documented remaining gate.
-2. `LabPatrolAgents` has no unreachable-target backoff (see Navigation above).
-3. Zone capability execution is intent→animation/cue level; there is no typed capability executor with runtime schema validation, permissions, idempotency, or world-state mutation records yet.
-4. Conversation intent is keyword-regex + Navigator retrieval; no structured `LabIntent` validation pipeline, target disambiguation, or clarification flow.
-5. Observation-gallery is a balcony strip — access route/elevation needs executable verification (flagged in `FEEX-SORL-INTERACTION-REMEDIATION.md` remaining gates).
-6. AI/Bio zone shells and collision proxies from approved GLBs need verification; atrium/shell authored dressing pending (scene registry "T5").
+1. ~~`lab-interaction-lifecycle` unwired~~ **RESOLVED (Gate 4, `542d01a`)**: `lab-interaction-session.ts` holds the single active session; `SorlConversationDock` advances it through navigate→arrive→orient→inspect→confirm/execute→result→complete (or UNREACHABLE/CANCELLED), and the dock status line surfaces the live phase. Stale-answer `interactionId` guards prevent cross-session mutation.
+2. ~~`LabPatrolAgents` no unreachable-target backoff~~ **RESOLVED (`a075c72`)**: per-drone failure backoff reuses the dwell mechanism; regression test in `LabPatrolAgents.test.tsx`.
+3. Zone capability execution is intent→animation/cue level; there is no typed capability executor with runtime schema validation, permissions, idempotency, or world-state mutation records yet. **OPEN.**
+4. Conversation intent is keyword-regex + Navigator retrieval; no structured `LabIntent` validation pipeline, target disambiguation, or clarification flow. **OPEN.**
+5. Observation-gallery elevation: the navmesh is a single flat y=0 plane (`walkableHeight: 1.9`), so the avatar reaches the gallery floor approach band but cannot climb the elevated deck baked into `sorl-env-observation-gallery.glb` (4.4 m tall). All-pairs approach-anchor reachability is proven (`lab-navigation.test.ts` matrix, `615d92f`); deck access is **OPEN** — needs either a ramp walkable-rect + staged y or an explicit design decision that the deck is vista-only.
+6. **AI/Bio zone shells — verified gap, environment-bound.** `env-shell-ai-research` and `env-shell-bio-research` were *deliberately excluded* by the donor pipeline's coverage gates (`assets/feex-sorl/env/staging/env-normalization-manifest.candidate.json`: ai-research tower-shaft slice coverage 0.36 < 0.55; bio-research sliver coverage ~0.10). `verify:feex-sorl:env` passes with these as known exclusions. Consequence: ai-research renders 2 props + 1 corridor run over bare floor; **bio-research renders no env dressing at all** (all corridor candidates nav-rejected in `staging/corridor-runs.json`). Re-authoring needs Blender 5.3.1 + new donor art — not installed on this machine. Codified in `client/lib/lab/lab-manifest.test.ts` so the coverage state cannot silently change.
+7. NEW — `SorlConversationDock` submit early-returns while `loading`; an interaction fired in that window leaves its session in `presenting-result` until the next interaction/stop cancels it. Bounded, cosmetic; **OPEN** (low priority).
 
 ---
 
@@ -1634,7 +1635,7 @@ Do not optimize decorative effects while P0/P1 correctness is unresolved.
 | Avatar | `client/components/sovereign/lab/SovereignCharacter.tsx` → `client/lib/lab/actor-runtime.ts` (`labActor`) | One persistent entity; mounts once per lab session. |
 | Movement | `client/components/sovereign/lab/ActorNavigationRig.tsx`, `client/lib/lab/actor-state-machine.ts`, `actor-contracts.ts` | Single transform writer; bounded failure policy. |
 | Navigation | `client/lib/lab/lab-navigation.ts`, `nav-path-cache.ts`, `lab-zone-graph.ts` | Recast navmesh, fail-closed paths, waypoint graph for camera. |
-| Interaction | `client/lib/lab/lab-interactions.ts`, `lab-interaction-lifecycle.ts` (unwired), `SorlConversationDock.tsx` | Registry complete; orchestrator wiring is Gate 4. |
+| Interaction | `client/lib/lab/lab-interactions.ts`, `lab-interaction-lifecycle.ts`, `lab-interaction-session.ts`, `SorlConversationDock.tsx` | Registry + session store + dock wiring complete (Gate 4, `542d01a`). |
 | Conversation | `client/components/sovereign/lab/SorlConversationDock.tsx`, `client/hooks/useSpeechNavigation.ts`, `client/lib/lab/voice-contract.ts`, `viseme.ts`, `voice-timeline.ts`, `speechLevel.ts`, `phoneme-morphs.ts` | Dock→`/api/world-model/navigator`; provider-neutral voice runtime. |
 | World Model | `client/lib/lab/lab-world-model.ts`, `client/landing/world` (`PLANETARY_ECOSYSTEMS`, `getWorldEvidence`), server `/api/world-model/navigator` | Read projection; evidence provenance honest (`bytes-only` vs `visual-and-bytes`). |
 | Assets | `client/lib/lab/lab-manifest.ts`, `zone-asset-loader.ts`, `public/models/feex-sorl/env/**`, `assets/feex-sorl/env/**`, `docs/assets/feex-sorl/*`, `scripts/authoring/*`, `scripts/verify-feex-sorl-env.mjs` | Manifest+SHA256+provenance; authoring pipeline with tests. |
