@@ -42,6 +42,8 @@ interface Drone {
   dwell: number;
   speed: number;
   phase: number;
+  /** Consecutive empty-path (unreachable) results — drives repick backoff. */
+  failStreak: number;
   /** Flight level — path y-coords are ground-plane (y=0); the drone keeps
    *  its own altitude instead of snapping to the navmesh surface. */
   altitude: number;
@@ -68,6 +70,7 @@ function makeDrone(i: number): Drone {
     speed: DRONE_SPEED * (0.85 + i * 0.12),
     phase: i * 2.1,
     altitude: 1.55 + i * 0.28,
+    failStreak: 0,
   };
 }
 
@@ -100,6 +103,18 @@ function pickTarget(drone: Drone): void {
   // 500 ms share one navmesh computation instead of re-pathing.
   void getCachedLabPath(drone.id, target, () => findLabPath(from, target)).then(
     (path) => {
+      if (path.length === 0) {
+        // findLabPath fails closed ([]) on missing navmesh/blocked routes.
+        // Without a cooldown the frame loop would repick a random target
+        // every frame and spam navmesh queries — back off exponentially
+        // (capped) and reuse `dwell` as the hover pause before repicking.
+        drone.failStreak += 1;
+        drone.dwell =
+          Math.min(1.5 * 2 ** (drone.failStreak - 1), 12) +
+          Math.random() * 1.5;
+      } else {
+        drone.failStreak = 0;
+      }
       // Navmesh paths are ground-plane (y=0); carry the drone's own altitude
       // so segments never read as altitude changes.
       drone.path = path.map(
@@ -137,6 +152,7 @@ export function LabPatrolAgents() {
       d.speed = fresh.speed;
       d.phase = fresh.phase;
       d.altitude = fresh.altitude;
+      d.failStreak = fresh.failStreak;
       d.group = null;
       pickTarget(d);
     });
