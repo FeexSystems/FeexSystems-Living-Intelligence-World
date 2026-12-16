@@ -322,7 +322,7 @@ function rectsToGeometry(): { positions: number[]; indices: number[] } {
 /**
  * Build (once) and return a NavMeshQuery over the lab walkable surface.
  * Returns null when wasm init or mesh generation fails — callers must
- * degrade to straight-line movement, never crash the stage.
+ * fail closed; never move without a verified navmesh path.
  */
 export function getLabNavQuery(): Promise<NavMeshQuery | null> {
   if (!navMeshPromise) {
@@ -334,7 +334,7 @@ export function getLabNavQuery(): Promise<NavMeshQuery | null> {
           cs: 0.2,
           ch: 0.2,
           walkableSlopeAngle: 45,
-          walkableHeight: 1.6,
+          walkableHeight: 1.9, // approved 1.690 m avatar + 0.210 m clearance margin
           walkableClimb: 0.3,
           walkableRadius: 0.35,
           maxEdgeLen: 4,
@@ -413,20 +413,15 @@ function smoothLabPath(
 }
 
 /**
- * Compute a walkable path between two scene positions. Falls back to a
- * straight two-point path when the navmesh is unavailable or no route
- * exists — the actor still moves, just without obstacle avoidance.
+ * Compute a walkable path between two scene positions. Missing navmesh,
+ * blocked routes and query errors return an empty path; never bypass obstacles.
  */
 export async function findLabPath(
   from: readonly [number, number, number],
   to: readonly [number, number, number],
 ): Promise<readonly [number, number, number][]> {
-  const fallback: [number, number, number][] = [
-    [from[0], from[1], from[2]],
-    [to[0], to[1], to[2]],
-  ];
   const query = await getLabNavQuery();
-  if (!query) return fallback;
+  if (!query) return [];
   try {
     _start.x = from[0]; _start.y = from[1] + 0.5; _start.z = from[2];
     _end.x = to[0]; _end.y = to[1] + 0.5; _end.z = to[2];
@@ -435,7 +430,7 @@ export async function findLabPath(
       maxPathPolys: 256,
       maxStraightPathPoints: 256,
     });
-    if (!result.success || result.path.length === 0) return fallback;
+    if (!result.success || result.path.length === 0) return [];
     const pts = result.path.map(
       (p) => [p.x, 0, p.z] as [number, number, number]
     );
@@ -446,9 +441,9 @@ export async function findLabPath(
     try {
       return smoothLabPath(query, pts);
     } catch {
-      return pts;
+      return pts; // The Recast path is valid; only optional smoothing failed.
     }
   } catch {
-    return fallback;
+    return [];
   }
 }

@@ -136,13 +136,22 @@ export function ActorNavigationRig() {
           // destination array, so a reference check catches superseded paths
           // even when the request id has not advanced yet.
           if (id !== pathRequestId.current || actor.destination !== to) return;
+          if (path.length < 2) {
+            // No verified route: use the existing bounded retry, never direct movement.
+            actor.pathPending = false;
+            failNavigation();
+            return;
+          }
           actor.path = [...path];
           actor.pathIndex = 0;
           actor.pathPending = false;
         })
         .catch(() => {
-          // findLabPath is contractually non-throwing, but never leave
-          // pathInFlight stuck — the next frame retries the request.
+          // Path computation failure must fail closed, not bypass obstacles.
+          if (id === pathRequestId.current && actor.destination === to) {
+            actor.pathPending = false;
+            failNavigation();
+          }
         })
         .finally(() => {
           pathInFlight.current = false;

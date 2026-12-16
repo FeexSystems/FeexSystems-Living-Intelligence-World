@@ -6,7 +6,7 @@
  * wiring) use this registry to drive embodied turns.
  */
 
-import { zoneCenterToScene, type LabZoneId } from "./lab-zones";
+import type { LabZoneId } from "./lab-zones";
 import { zoneInspectionAnchor, zoneApproachAnchor, yawToward } from "./lab-navigation";
 import type { SorlAnimation } from "./animation-contract";
 
@@ -40,12 +40,8 @@ export interface InteractionAnchors {
 export function interactionAnchors(zoneId: LabZoneId): InteractionAnchors {
   const approach = zoneApproachAnchor(zoneId);
   const inspection = zoneInspectionAnchor(zoneId);
-  const [cx, cz] = zoneCenterToScene(
-    // zoneCenterToScene expects zone.center; we derive from inspection/approach
-    // For simplicity, use inspection as proxy for center-facing yaw
-    [inspection[0], inspection[2]] as [number, number]
-  );
-  const faceYaw = yawToward(approach, [cx, 0, cz]);
+  // Both anchors are already in three.js scene coordinates.
+  const faceYaw = yawToward(approach, inspection);
   return {
     approachPoint: approach,
     faceYaw,
@@ -72,36 +68,20 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
     },
   ],
   "humanoid-bay": [
-    {
-      id: "bay-observe",
-      zoneId: "humanoid-bay",
-      label: "Observe calibration",
-      intent: { type: "OBSERVE", zoneId: "humanoid-bay" },
-    },
+    { id: "bay-observe", zoneId: "humanoid-bay", label: "Observe calibration", intent: { type: "OBSERVE", zoneId: "humanoid-bay" } },
+    { id: "bay-explain", zoneId: "humanoid-bay", label: "Explain humanoid research and calibration", intent: { type: "EXPLAIN", zoneId: "humanoid-bay", topic: "humanoid research, motion and calibration" } },
   ],
   "robotics-sim": [
-    {
-      id: "robot-explain",
-      zoneId: "robotics-sim",
-      label: "Explain robotic arm kinematics",
-      intent: { type: "EXPLAIN", zoneId: "robotics-sim", topic: "kinematics" },
-    },
+    { id: "robot-explain", zoneId: "robotics-sim", label: "Explain robotic arm kinematics", intent: { type: "EXPLAIN", zoneId: "robotics-sim", topic: "kinematics" } },
+    { id: "robot-observe", zoneId: "robotics-sim", label: "Observe robotics simulation workspace", intent: { type: "OBSERVE", zoneId: "robotics-sim" } },
   ],
   "ai-research": [
-    {
-      id: "ai-inspect",
-      zoneId: "ai-research",
-      label: "Inspect server racks",
-      intent: { type: "INSPECT", assetId: "sorl-server-rack" },
-    },
+    { id: "ai-inspect", zoneId: "ai-research", label: "Inspect server racks", intent: { type: "INSPECT", assetId: "sorl-server-rack" } },
+    { id: "ai-explain", zoneId: "ai-research", label: "Explain AI research infrastructure", intent: { type: "EXPLAIN", zoneId: "ai-research", topic: "AI infrastructure, models and inference" } },
   ],
   "bio-research": [
-    {
-      id: "bio-explain",
-      zoneId: "bio-research",
-      label: "Explain sample analysis",
-      intent: { type: "EXPLAIN", zoneId: "bio-research", topic: "analysis" },
-    },
+    { id: "bio-explain", zoneId: "bio-research", label: "Explain sample analysis", intent: { type: "EXPLAIN", zoneId: "bio-research", topic: "analysis" } },
+    { id: "bio-observe", zoneId: "bio-research", label: "Observe bio-research workflow", intent: { type: "OBSERVE", zoneId: "bio-research" } },
   ],
   "engineering-workshop": [
     {
@@ -114,12 +94,8 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
     },
   ],
   "observation-gallery": [
-    {
-      id: "obs-point",
-      zoneId: "observation-gallery",
-      label: "Point at evidence wall",
-      intent: { type: "POINT", zoneId: "observation-gallery" },
-    },
+    { id: "obs-point", zoneId: "observation-gallery", label: "Point at evidence wall", intent: { type: "POINT", zoneId: "observation-gallery" } },
+    { id: "obs-explain", zoneId: "observation-gallery", label: "Explain World Model evidence and provenance", intent: { type: "EXPLAIN", zoneId: "observation-gallery", topic: "World Model evidence, provenance and relationships" } },
   ],
 };
 
