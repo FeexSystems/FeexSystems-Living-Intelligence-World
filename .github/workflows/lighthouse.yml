@@ -12,6 +12,31 @@ jobs:
     # `lhci autorun` starts the production server (`npm run start`), which runs
     # validateEnv() at module scope — mirror the env block from test.yml /
     # deploy.yml or the server exits before Lighthouse can collect.
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: testdb
+        options: >-
+          --health-cmd "pg_isready -U test -d testdb"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 6379:6379
     env:
       NODE_ENV: test
       DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb'
@@ -19,6 +44,7 @@ jobs:
       JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long!!'
       JWT_REFRESH_SECRET: 'test-jwt-refresh-secret-at-least-32!!'
       PORT: '8080'
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +58,14 @@ jobs:
       - run: npm run build
       - name: Run Lighthouse CI
         run: npx lhci autorun --config=config/lighthouserc.json
+
+      - name: Retain Lighthouse diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-ci-diagnostics
+          path: |
+            .lighthouseci/
+            lhci_reports/
+          if-no-files-found: warn
+          retention-days: 30
