@@ -45,6 +45,11 @@ initPerformanceMonitoring();
 import { initAnnouncementRegions } from "@/lib/announcements";
 initAnnouncementRegions();
 
+// WebMCP polyfills (imperative + declarative) — progressive enhancement;
+// no-ops on browsers without document.modelContext.
+import { initWebMcp } from "@/lib/webmcp";
+initWebMcp();
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

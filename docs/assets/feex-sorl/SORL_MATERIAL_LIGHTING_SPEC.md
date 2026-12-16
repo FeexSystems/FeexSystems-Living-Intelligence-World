@@ -65,6 +65,28 @@ during G8 visual QA; adjust with evidence, not taste).
   clearances from the file before layout (do not trust this doc's
   rounded numbers).
 
+## 4a. Owner visual targets (2026-12-16)
+
+Nine owner-supplied reference images live in
+`docs/assets/feex-sorl/visual-targets/ref-01..09.jpg`. They are the
+G5/G8 visual-QA targets for `sorl-master-v2`. Measured palette (64×64
+luma-quantized sampling, since agents cannot view pixels directly):
+
+- **Value range**: mean luminance 33–106; dark-pixel share 4–65%;
+  near-black `#000000` dominates 36–55% of most frames. Target is a
+  genuinely dark scene — void blacks, not lifted greys.
+- **Palette**: cool desaturated blue-teal-slate (`#002020`, `#002040`,
+  `#202040`, `#404060`, `#406080` quantized buckets). The references run
+  **cooler** than `FEEX_NOIR`'s neutral-warm tokens — interpret as: keep
+  the noir structure, allow the key/fill/rim light and emissive accents
+  to carry a restrained cyan-steel cast rather than pure neutral white.
+- **Outlier**: ref-05 is markedly brighter (lum ~106, only 4% dark) with
+  `#406080`/`#606080` dominance — likely a lit-workshop/atrium view;
+  treat as the "lit zone" target, not the room average.
+- **Not measurable from pixels**: composition, prop styling, signage,
+  materials naming. Owner confirmation of per-image intent is needed
+  before T5 zone dressing (which ref maps to which zone).
+
 ## 5. Donor-pack material notes
 
 - **Office Building #87024 (CC0)**: reuse glazing/door-frame/truss
