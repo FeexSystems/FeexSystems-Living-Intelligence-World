@@ -92,6 +92,12 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
       requiresConfirmation: true,
       allowedTools: ["simulation-only"],
     },
+    {
+      id: "eng-explain",
+      zoneId: "engineering-workshop",
+      label: "Explain fabrication workflow and safety checks",
+      intent: { type: "EXPLAIN", zoneId: "engineering-workshop", topic: "fabrication workflow, tooling and safety checks" },
+    },
   ],
   "observation-gallery": [
     { id: "obs-point", zoneId: "observation-gallery", label: "Point at evidence wall", intent: { type: "POINT", zoneId: "observation-gallery" } },
