@@ -6,7 +6,9 @@
  * `registerWebMcpTool` resolves false with a single dev warning.
  *
  * Load order matters: imperative polyfill first, then the declarative
- * `<form toolname>` layer, then the batch helper.
+ * `<form toolname>` layer. webmcp-batch.js is intentionally not loaded —
+ * it is an ES module whose exports nothing imports, and injecting it as a
+ * classic script throws `SyntaxError: Unexpected token 'export'`.
  */
 
 let loaded: Promise<boolean> | null = null;
@@ -29,7 +31,6 @@ async function loadPolyfills(): Promise<boolean> {
   try {
     await injectScript(`${base}/webmcp-polyfill.js`);
     await injectScript(`${base}/webmcp-declarative.js`);
-    await injectScript(`${base}/webmcp-batch.js`);
   } catch {
     return false;
   }
