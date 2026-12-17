@@ -1,6 +1,6 @@
 # Tasks Document — FEEX-SORL Conversational-First Scene 01
 
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-17  
 **Design Reference:** `.claude/specs/feex-sorl-conversational-first/design.md`
 

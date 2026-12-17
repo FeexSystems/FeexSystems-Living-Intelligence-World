@@ -1,6 +1,6 @@
 # Requirements Document — FEEX-SORL Conversational-First Scene 01
 
-**Status:** draft  
+**Status:** done  
 **Updated:** 2026-12-17
 
 ---
