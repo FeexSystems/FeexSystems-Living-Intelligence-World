@@ -27,27 +27,34 @@ Transform Scene 01 (Humanoid Hero / FEEX-SORL Laboratory) into a minimalist, imm
 ## 3. EARS Functional Requirements
 
 ### REQ-001: Pure Visual Minimalism
+
 - **WHEN** Scene 01 is rendered, the system **SHALL** display only the 3D stage (`HumanoidStage`), the 3D laboratory environment (`LabSceneHost`), props, and the avatar.
 - **WHEN** Scene 01 is rendered, the system **SHALL NOT** display any DOM buttons, zone selection pills, INTERACT verb buttons, static text overlays, card scrims, or HUD indicators.
 
 ### REQ-002: Proactive Conversational Engine
+
 - **WHEN** the user enters Scene 01 or pauses for more than 4 seconds without speaking, the avatar **SHALL** proactively generate contextual conversation prompts or observations based on the active zone or camera view.
 - **WHEN** the avatar is idle, the system **SHALL** transition the avatar state to `listening` or `observing` with subtle idle gestures.
 
 ### REQ-003: Automatic 5-Second Welcome Sequence
+
 - **WHEN** the user first lands on Scene 01 within the first 5 seconds, the avatar **SHALL** automatically execute a greeting gesture (waving or salute via dedicated GLB animation clip) and speak a welcoming introduction to FEEXSYSTEMS.
 
 ### REQ-004: Waist-to-Head Camera Framing
+
 - **WHEN** Scene 01 initializes or the user focuses on the avatar, the camera rig (`SorlCameraRig`) **SHALL** frame the avatar from the waist up to the head, ensuring facial geometry, eyes, and mouth morph targets are prominent.
 
 ### REQ-005: Physical Floor & Disappearing Tile System
+
 - **WHEN** the avatar navigates across the laboratory floor, the floor **SHALL** consist of modular industrial deck plates with PBR textures (albedo, normal, roughness, metallic).
 - **WHEN** the avatar steps onto a designated floor tile, the tile **SHALL** trigger a disappearing floor tile animation (e.g. holographic dissolve or mechanical drop) before seamlessly refilling or resetting.
 
 ### REQ-006: Full Zone Physical Interaction
+
 - **WHEN** the user issues a voice or chat command targeting a lab zone (e.g. "turn on the command console", "search the bio-research samples", "climb the gallery ladder"), the avatar **SHALL** navigate to the zone, approach the target object, and execute physical animations (reach, touch, toggle switch, inspect scanner).
 
 ### REQ-007: ElevenLabs & Deepgram Voice Pipeline
+
 - **WHEN** voice input is captured, the system **SHALL** stream audio to Deepgram Nova-3 for low-latency streaming transcription.
 - **WHEN** the avatar generates a response, the system **SHALL** stream text to ElevenLabs for natural neural speech synthesis with phoneme/viseme timestamps to drive ARKit blendshape lip-sync.
 
