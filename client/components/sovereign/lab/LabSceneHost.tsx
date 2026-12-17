@@ -1,6 +1,7 @@
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
 import type { LabSceneDefinition } from "../../../lib/lab/lab-scene-registry";
 import { LabZoneSet } from "./LabZoneSet";
+import { FloorTileSystem } from "./FloorTileSystem";
 import { LabAtmosphere } from "./LabAtmosphere";
 import { LabPatrolAgents } from "./LabPatrolAgents";
 import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
@@ -30,6 +31,9 @@ export function LabSceneHost({
     return (
       <>
         <LabZoneSet onHotspotClick={onHotspotActivate} />
+        <LabSubsystemErrorBoundary label="floor-tiles">
+          <FloorTileSystem />
+        </LabSubsystemErrorBoundary>
         <LabSubsystemErrorBoundary label="atmosphere">
           <LabAtmosphere />
         </LabSubsystemErrorBoundary>

@@ -30,10 +30,10 @@
   - [x] T4.2: Implement contextual proactive dialogue generation for all 7 zones when user dwells > 6s.
   - [x] T4.3: Connect open-ended conversational queries directly to `matchZoneInteraction` and World Model Navigator.
 
-- [ ] **T5: Enrich Physical Environment (Floor Mesh, PBR Materials, Disappearing Tiles)**
-  - [ ] T5.1: Create procedural modular floor deck system with PBR textures (albedo, normal, roughness, metallic).
-  - [ ] T5.2: Implement `FloorTileSystem.tsx` with glowing circuit traces and proximity sensors.
-  - [ ] T5.3: Implement disappearing floor tile dissolve animation & under-plate LED illumination.
+- [x] **T5: Enrich Physical Environment (Floor Mesh, PBR Materials, Disappearing Tiles)**
+  - [x] T5.1: Create procedural modular floor deck system with PBR textures (albedo, normal, roughness, metallic).
+  - [x] T5.2: Implement `FloorTileSystem.tsx` with glowing circuit traces and proximity sensors.
+  - [x] T5.3: Implement disappearing floor tile dissolve animation & under-plate LED illumination.
 
 - [ ] **T6: Expand Avatar Physical Interaction State Machine (Enter, Climb, Touch, Toggle, Search)**
   - [ ] T6.1: Extend `lab-interactions.ts` with physical execution verbs (`ENTER`, `CLIMB`, `TOUCH`, `TOGGLE`, `SEARCH`).
