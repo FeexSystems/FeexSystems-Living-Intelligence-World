@@ -142,7 +142,7 @@ describe("Scene 01 — conversational-first surface (feex-sorl-conversational-fi
     }
 
     expect(screen.getByLabelText(/microphone/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Open text console")).toBeInTheDocument();
+    expect(screen.getByLabelText(/open text console/i)).toBeInTheDocument();
   });
 });
 

@@ -74,7 +74,7 @@ describe("character-failure isolation (P1.10)", () => {
     expect(screen.getByLabelText(/microphone/i)).toBeDisabled();
     // The TYPE toggle itself stays enabled (it only reveals the console);
     // the input inside is what the `disabled` prop gates.
-    expect(screen.getByLabelText("Open text console")).toBeEnabled();
+    expect(screen.getByLabelText(/open text console/i)).toBeEnabled();
 
     // No zone pills or INTERACT verbs exist to isolate (conversational-
     // first spec) — voice/chat is the whole DOM contract.

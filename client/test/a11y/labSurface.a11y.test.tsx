@@ -74,7 +74,7 @@ describe("lab surface DOM accessibility (P2.7)", () => {
     const mic = screen.getByLabelText(/microphone/i);
     expect(mic).toBeInTheDocument();
     expect(mic.className).toContain("focus-visible:outline");
-    const openConsole = screen.getByLabelText("Open text console");
+    const openConsole = screen.getByLabelText(/open text console/i);
     expect(openConsole).toBeInTheDocument();
 
     // No INTERACT verb cluster, no mute chrome in ambient mode.

@@ -263,6 +263,12 @@ export function SorlConversationDock({
   const [, setActorTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeakRef = useRef<string | null>(null);
+  // Chrome deprecation gate: speechSynthesis.speak() (and AudioContext
+  // playback) require user activation. Utterances requested before the
+  // visitor's first gesture — the auto greeting, proactive dwell prompts —
+  // are queued here (latest wins) and flushed on activation.
+  const pendingActivatedSpeechRef = useRef<string | null>(null);
+  const speakRef = useRef<(text: string) => void>(() => { });
   const safetyTimerRef = useRef<number | null>(null);
   const fetchAbortRef = useRef<AbortController | null>(null);
   // P2.13 — voice runtime (env-gated; null → labeled fallback path) and
@@ -464,6 +470,19 @@ export function SorlConversationDock({
         stopVoiceTimeline();
         return;
       }
+      // User-activation gate — see pendingActivatedSpeechRef. Browsers
+      // without the User Activation API (jsdom, older engines) are treated
+      // as activated so tests and legacy clients keep working.
+      const userActivation = (
+        navigator as Navigator & {
+          userActivation?: { hasBeenActive?: boolean };
+        }
+      ).userActivation;
+      if (userActivation && userActivation.hasBeenActive !== true) {
+        pendingActivatedSpeechRef.current = text;
+        return;
+      }
+      pendingActivatedSpeechRef.current = null;
       window.speechSynthesis.cancel();
       voiceAbortRef.current?.abort();
       voiceRuntimeRef.current?.cancel();
@@ -480,6 +499,28 @@ export function SorlConversationDock({
     },
     [muted, speakViaRuntime, speakFallback],
   );
+
+  // Keep a stable ref for the activation-flush listener.
+  useEffect(() => {
+    speakRef.current = speak;
+  }, [speak]);
+
+  // Flush the queued utterance on the visitor's first gesture — the
+  // greeting/proactive line still lands, one activation later.
+  useEffect(() => {
+    const flush = () => {
+      const pending = pendingActivatedSpeechRef.current;
+      if (pending === null) return;
+      pendingActivatedSpeechRef.current = null;
+      speakRef.current(pending);
+    };
+    window.addEventListener("pointerdown", flush);
+    window.addEventListener("keydown", flush);
+    return () => {
+      window.removeEventListener("pointerdown", flush);
+      window.removeEventListener("keydown", flush);
+    };
+  }, []);
 
   // Unmount safety: never leave the speech bus or viseme sequencer running
   // after the dock is gone.
@@ -498,6 +539,7 @@ export function SorlConversationDock({
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
       advanceLabInteraction({ type: "CANCELLED" });
+      pendingActivatedSpeechRef.current = null;
     },
     [],
   );
@@ -1277,7 +1319,7 @@ export function SorlConversationDock({
             <button
               type="button"
               onClick={() => setConsoleOpen(true)}
-              aria-label="Open text console"
+              aria-label="TYPE — open text console"
               title="Text console — press Space"
               className="rounded-full border border-white/15 bg-black/40 px-3 py-2 font-mono text-[9px] tracking-[0.2em] text-white/50 backdrop-blur-sm transition hover:border-white/40 hover:text-white/80 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
