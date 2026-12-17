@@ -10,7 +10,7 @@
 
 The Conversational-First Scene 01 architecture decouples the visual presentation layer from the interaction layer:
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                        React DOM (Minimal / No Buttons)                     │
 │  - Invisible Floating Chat / Voice Console Overlay (Auto-dismissing toasts) │
@@ -38,6 +38,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
 ## 2. Component Specifications
 
 ### 2.1. Minimalist DOM Presentation Layer (`HumanoidHeroScene.tsx`)
+
 - **Strip all static overlays**: Remove zone mode pills (`LAB_MODES.map`), INTERACT item buttons, inspector cards (`World Inspector`), status readouts (`STATE_LABELS`), and decorative scrims.
 - **Retain `SorlConversationDock` in "Ambient Mode"**: Refactor `SorlConversationDock` so it defaults to an invisible state. It renders only:
   - A minimal glowing microphone / waveform pulse when Deepgram is actively listening.
@@ -45,6 +46,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
   - No buttons, no headers, no borders.
 
 ### 2.2. Proactive Context & Intent Engine (`client/lib/lab/proactive-intent.ts`)
+
 - **Dwell Timer**: Tracks time since last user voice/chat input or pointer movement.
 - **Viewport Entity Raycast**: Uses Three.js raycasting from camera center to detect which lab zone or equipment the camera is currently framing.
 - **Proactive Prompts**:
@@ -53,6 +55,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
 - **Clarification Handling**: If voice input is ambiguous, SORL asks a short conversational clarifying question.
 
 ### 2.3. Voice Integration Stack (ElevenLabs + Deepgram)
+
 - **Client Audio Pipeline (`client/lib/lab/voice-pipeline.ts`)**:
   - Captures microphone audio via `AudioWorkletNode` (16kHz PCM mono).
   - Streams PCM chunks to `/api/lab/voice/deepgram-token` to obtain temporary ephemeral tokens.
@@ -65,6 +68,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
   - Maps ElevenLabs character timestamps directly to ARKit / MetaHuman blendshape coefficients (`viseme_aa`, `viseme_E`, `viseme_O`, `jawOpen`, `mouthSmile`).
 
 ### 2.4. 5-Second Welcome & Waist-Up Camera Director (`SorlCameraRig.ts` & `WelcomeDirector.ts`)
+
 - **Camera Framing**:
   - Default camera distance and FOV tuned so the frame captures from the avatar's waist to the top of the head (~1.2m vertical span).
   - Slight low-angle (+5 degrees) to convey authority and presence.
@@ -74,6 +78,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
   - `t=4.5s`: Arm lowers smoothly back to idle rest pose.
 
 ### 2.5. Enriched Physical Environment & Disappearing Floor Tiles (`FloorTileSystem.tsx`)
+
 - **Modular Deck Geometry**:
   - Procedural grid of 2m x 2m industrial floor plates with PBR materials:
     - Brushed dark gunmetal base with subtle anti-slip tread normal map.
@@ -87,6 +92,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
     4. Plate materializes back to solid with a soft rising glow over 600ms once the avatar steps off.
 
 ### 2.6. Full Zone Physical Interaction State Machine (`LabPhysicalInteractionsRig.tsx`)
+
 - Extends `LabInteraction` contracts with physical execution verbs:
   - `ENTER`: Avatar walks through zone door/airlock and steps onto zone platform.
   - `CLIMB`: Avatar IK adjusts legs and moves up stairs/ladders (e.g., Observation Gallery deck).
@@ -99,6 +105,7 @@ The Conversational-First Scene 01 architecture decouples the visual presentation
 ## 3. Data Contracts & Interfaces
 
 ### 3.1. Voice Session Event Schema
+
 ```typescript
 export interface VoiceSessionEvent {
   type: "transcript.partial" | "transcript.final" | "tts.start" | "tts.chunk" | "tts.end";
@@ -111,6 +118,7 @@ export interface VoiceSessionEvent {
 ```
 
 ### 3.2. Physical Interaction Action Contract
+
 ```typescript
 export interface PhysicalInteractionAction {
   actionId: string;
