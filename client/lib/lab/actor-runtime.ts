@@ -202,3 +202,10 @@ export function stopActor(): void {
   labActor.currentIntent = { type: "STOP" };
   emitActorEvent({ type: "STOP" });
 }
+
+// Dev-only read handle for E2E probes and headless diagnostics — the
+// runtime is otherwise module-private. Never exposed in production builds.
+if (import.meta.env?.DEV && typeof window !== "undefined") {
+  (window as unknown as { __labActor?: LabActorRuntime }).__labActor =
+    labActor;
+}

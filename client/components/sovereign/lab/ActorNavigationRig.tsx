@@ -18,10 +18,17 @@ const ARRIVE_DIST = 0.15;
 const YAW_DAMP = 7;
 const FACE_DAMP = 4;
 
-/** Req 11.2 — bounded navigation: 15 s total path-execution budget, stuck
- *  detection at ≤0.05 u of horizontal travel over 3 consecutive ~1 s ticks,
- *  exactly one re-path, then an honest ROUTE UNREACHABLE stop. */
-const NAV_TIMEOUT_S = 15;
+/** Req 11.2 — bounded navigation: path-computation wait is capped at
+ *  NAV_PENDING_TIMEOUT_S; walking gets NAV_WALK_TIMEOUT_S of motion budget.
+ *  The two are separate because async findLabPath latency must not consume
+ *  the walk budget — on slow devices it can take seconds, which previously
+ *  caused spurious ROUTE UNREACHABLE on long traversals (robotics-sim,
+ *  observation-gallery). Walk budget is sized for the longest lab crossing
+ *  (~30 m) at degraded frame rates, still strictly bounded. */
+const NAV_PENDING_TIMEOUT_S = 15;
+// 45 s: headless/software-GL sessions run rAF at ~1 fps, stretching wall
+// time far beyond the 1.35 m/s speed implies; still strictly bounded.
+const NAV_WALK_TIMEOUT_S = 45;
 const STUCK_TICK_S = 1;
 const STUCK_DELTA = 0.05;
 const STUCK_TICKS = 3;
@@ -35,6 +42,11 @@ export function ActorNavigationRig() {
   const lastDestRef = useRef<typeof labActor.destination>(null);
   const repathUsed = useRef(false);
   const navElapsed = useRef(0);
+  // Path-computation wait gets its own bound: async findLabPath latency
+  // must not consume the motion budget — on slow devices it can take
+  // seconds, which previously caused spurious ROUTE UNREACHABLE on
+  // long traversals (robotics-sim, observation-gallery).
+  const pendingElapsed = useRef(0);
   const stuckTimer = useRef(0);
   const stuckAnchor = useRef<{ x: number; z: number } | null>(null);
   const stuckTicks = useRef(0);
@@ -54,6 +66,7 @@ export function ActorNavigationRig() {
       lastDestRef.current = actor.destination;
       repathUsed.current = false;
       navElapsed.current = 0;
+      pendingElapsed.current = 0;
       stuckTimer.current = 0;
       stuckTicks.current = 0;
       stuckAnchor.current = null;
@@ -64,6 +77,7 @@ export function ActorNavigationRig() {
         // Exactly one re-path through the normal findLabPath pipeline.
         repathUsed.current = true;
         navElapsed.current = 0;
+        pendingElapsed.current = 0;
         stuckTimer.current = 0;
         stuckTicks.current = 0;
         stuckAnchor.current = null;
@@ -84,30 +98,36 @@ export function ActorNavigationRig() {
     };
 
     if (navigating) {
-      navElapsed.current += delta;
-      if (navElapsed.current >= NAV_TIMEOUT_S) {
-        failNavigation();
-      } else if (
-        actor.isMoving &&
-        !actor.pathPending &&
-        actor.path.length > 0
-      ) {
-        // Anchor at eligibility start so each ~1 s tick measures a full
-        // 1 s window of travel — three consecutive still ticks ⇒ stuck.
-        if (!stuckAnchor.current) {
-          stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
-        }
-        stuckTimer.current += delta;
-        if (stuckTimer.current >= STUCK_TICK_S) {
-          stuckTimer.current = 0;
-          const moved = Math.hypot(
-            actor.position.x - stuckAnchor.current.x,
-            actor.position.z - stuckAnchor.current.z,
-          );
-          if (moved <= STUCK_DELTA) stuckTicks.current += 1;
-          else stuckTicks.current = 0;
-          stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
-          if (stuckTicks.current >= STUCK_TICKS) failNavigation();
+      if (actor.pathPending) {
+        pendingElapsed.current += delta;
+        if (pendingElapsed.current >= NAV_PENDING_TIMEOUT_S) failNavigation();
+      } else {
+        pendingElapsed.current = 0;
+        navElapsed.current += delta;
+        if (navElapsed.current >= NAV_WALK_TIMEOUT_S) {
+          failNavigation();
+        } else if (
+          actor.isMoving &&
+          !actor.pathPending &&
+          actor.path.length > 0
+        ) {
+          // Anchor at eligibility start so each ~1 s tick measures a full
+          // 1 s window of travel — three consecutive still ticks ⇒ stuck.
+          if (!stuckAnchor.current) {
+            stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
+          }
+          stuckTimer.current += delta;
+          if (stuckTimer.current >= STUCK_TICK_S) {
+            stuckTimer.current = 0;
+            const moved = Math.hypot(
+              actor.position.x - stuckAnchor.current.x,
+              actor.position.z - stuckAnchor.current.z,
+            );
+            if (moved <= STUCK_DELTA) stuckTicks.current += 1;
+            else stuckTicks.current = 0;
+            stuckAnchor.current = { x: actor.position.x, z: actor.position.z };
+            if (stuckTicks.current >= STUCK_TICKS) failNavigation();
+          }
         }
       }
     }
