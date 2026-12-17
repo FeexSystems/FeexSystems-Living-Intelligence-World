@@ -265,6 +265,7 @@ export function SorlConversationDock({
         simulate?: boolean;
         direct?: boolean;
         onAnswer?: (answer: DockMessage) => void;
+        onBusy?: () => void;
         zoneId?: LabZoneId | null;
       },
     ) => void
@@ -532,6 +533,26 @@ export function SorlConversationDock({
     [],
   );
 
+  /** Submit suppressed (dock busy) → FAIL the session honestly and tell
+      the operator, instead of leaving it non-terminal. Guarded by
+      interactionId like onInteractionAnswer. */
+  const onInteractionBusy = useCallback((ix: LabInteraction) => {
+    if (getActiveInteractionSession()?.interactionId === ix.id) {
+      advanceLabInteraction({
+        type: "FAILED",
+        reason: "dock busy — prior request in flight",
+      });
+    }
+    setMessages((prev) => [
+      ...prev.slice(-7),
+      {
+        role: "sorl",
+        text: "Still processing the previous request — try again in a moment.",
+        sourceLabel: "UNAVAILABLE" as SorlSourceState,
+      },
+    ]);
+  }, []);
+
   // Speak-on-arrival: when a zone walk completes, fire the deferred answer.
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -588,6 +609,7 @@ export function SorlConversationDock({
                 : {}),
               onAnswer: (answer: DockMessage) =>
                 onInteractionAnswer(pendingIx, answer),
+              onBusy: () => onInteractionBusy(pendingIx),
               zoneId: pendingIx.zoneId,
             },
           );
@@ -600,7 +622,12 @@ export function SorlConversationDock({
       }
     }, 120);
     return () => window.clearInterval(id);
-  }, [speak, advanceSessionToExecution, onInteractionAnswer]);
+  }, [
+    speak,
+    advanceSessionToExecution,
+    onInteractionAnswer,
+    onInteractionBusy,
+  ]);
 
   const submit = useCallback(
     async (
@@ -609,11 +636,19 @@ export function SorlConversationDock({
         simulate?: boolean;
         direct?: boolean;
         onAnswer?: (answer: DockMessage) => void;
+        onBusy?: () => void;
         zoneId?: LabZoneId | null;
       },
     ) => {
       const text = raw.trim();
-      if (!text || loading || disabled) return;
+      if (!text) return;
+      // A suppressed submit (dock busy/disabled) must still resolve any
+      // interaction session that delegated here — otherwise it would sit
+      // non-terminal forever.
+      if (loading || disabled) {
+        opts?.onBusy?.();
+        return;
+      }
       // Gate 5: structured text→interaction handoff — a unique zone match
       // plus interaction keywords routes to the registered interaction
       // (OPERATE still passes the DOM confirmation gate inside
@@ -801,6 +836,7 @@ export function SorlConversationDock({
         direct: true,
         ...(simulate ? { simulate: true } : {}),
         onAnswer: (answer: DockMessage) => onInteractionAnswer(ix, answer),
+        onBusy: () => onInteractionBusy(ix),
         zoneId: ix.zoneId,
       };
       // Gate 4: every zone interaction opens a lifecycle session. A prior
@@ -831,6 +867,7 @@ export function SorlConversationDock({
       reducedMotion,
       advanceSessionToExecution,
       onInteractionAnswer,
+      onInteractionBusy,
     ],
   );
 
