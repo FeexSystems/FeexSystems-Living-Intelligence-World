@@ -7,10 +7,12 @@ import { MemoryRouter } from "react-router-dom";
  *
  * When the humanoid character fails (GLB error or render error caught by
  * HumanoidErrorBoundary/HumanoidFallback), the lab shell must survive:
- * zone navigation, the inspector, and the SORL conversation dock are DOM
- * overlays OUTSIDE the Canvas in HumanoidHeroScene and must remain
- * mounted. This test simulates the failure at the stage boundary and
- * asserts the DOM surface is untouched.
+ * the ambient SORL conversation dock is a DOM overlay OUTSIDE the Canvas
+ * in HumanoidHeroScene and must remain mounted. Conversational-first
+ * spec: zone pills and INTERACT verbs no longer exist — voice/chat is
+ * the only surface, and it is character-independent. This test simulates
+ * the failure at the stage boundary and asserts the DOM surface is
+ * untouched.
  */
 
 // Simulate the character failure path: the stage reports a model error
@@ -63,26 +65,21 @@ describe("character-failure isolation (P1.10)", () => {
     expect(
       screen.getByText(/CHARACTER UNAVAILABLE — GLB_LOAD_FAILED/)
     ).toBeInTheDocument();
-    expect(screen.getByText("LOAD FAILED")).toBeInTheDocument();
 
-    // …but the lab shell survives: zone navigation stays available.
-    const zoneNav = screen.getByRole("navigation", {
-      name: "Laboratory zones",
-    });
-    expect(zoneNav).toBeInTheDocument();
+    // …and the ambient conversation surface survives: mic + text console
+    // remain mounted but disabled while the model is down.
+    const dock = screen.getByTestId("sorl-conversation-dock");
+    expect(dock).toBeInTheDocument();
+    expect(dock).toHaveAttribute("data-ambient", "true");
+    expect(screen.getByLabelText(/microphone/i)).toBeDisabled();
+    // The TYPE toggle itself stays enabled (it only reveals the console);
+    // the input inside is what the `disabled` prop gates.
+    expect(screen.getByLabelText("Open text console")).toBeEnabled();
+
+    // No zone pills or INTERACT verbs exist to isolate (conversational-
+    // first spec) — voice/chat is the whole DOM contract.
     expect(
-      screen.getByRole("button", {
-        name: /^LAB COMMAND — Sovereign Command Centre$/,
-      })
-    ).toBeEnabled();
-
-    // INTERACT prompts remain mounted inside the dock (disabled while the
-    // model is down — they are character-coupled by design, but they must
-    // not unmount). P2.6: verbs moved from the scene overlay into the dock.
-    expect(screen.getByRole("button", { name: "GREET" })).toBeInTheDocument();
-
-    // The conversation dock stays mounted — the Navigator is a DOM surface
-    // independent of the 3D character.
-    expect(screen.getByTestId("sorl-conversation-dock")).toBeInTheDocument();
+      screen.queryAllByRole("button", { name: /^LAB /i }),
+    ).toHaveLength(0);
   });
 });

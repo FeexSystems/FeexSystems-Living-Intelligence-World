@@ -73,7 +73,7 @@ vi.mock("@/landing/components/NavigationOverlay", () => ({
   NavigationOverlay: () => <nav data-testid="navigation-overlay" />,
 }));
 
-describe("Scene 01 — lab dock accessible names", () => {
+describe("Scene 01 — conversational-first surface (feex-sorl-conversational-first)", () => {
   beforeEach(() => {
     // HumanoidHeroScene owns IntersectionObserver-driven visibility.
     vi.stubGlobal(
@@ -94,7 +94,7 @@ describe("Scene 01 — lab dock accessible names", () => {
     vi.unstubAllGlobals();
   });
 
-  it("has no global command control — /command/i matches only the LAB zone", async () => {
+  it("has zero command/zone DOM controls — the dock is the only surface", async () => {
     const { HumanoidHeroScene } = await import("@/landing/scenes/HumanoidHeroScene");
     render(
       <MemoryRouter>
@@ -102,34 +102,23 @@ describe("Scene 01 — lab dock accessible names", () => {
       </MemoryRouter>
     );
 
-    // The floating launcher is gone (spec §14); the only /command/i match
-    // is the lab dock's scoped zone control.
-    const commandButtons = screen.getAllByRole("button", { name: /command/i });
-    expect(commandButtons).toHaveLength(1);
-
-    // The lab dock exposes the zone with a scoped, explicit name that ALSO
-    // contains the visible label ("COMMAND") — WCAG 2.5.3 Label in Name.
-    const zone = screen.getByRole("button", { name: /^LAB COMMAND — Sovereign Command Centre$/ });
-    expect(zone).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("scopes overview and humanoid travel controls too", async () => {
-    const { HumanoidHeroScene } = await import("@/landing/scenes/HumanoidHeroScene");
-    render(
-      <MemoryRouter>
-        <HumanoidHeroScene />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByRole("button", { name: "LAB OVERVIEW" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "LAB HUMANOID" })).toBeInTheDocument();
-    // Zone modes must carry both the visible label and the zone title.
+    // The floating launcher AND the LAB zone pills are both gone: zone
+    // travel is voice/chat → matchZoneInteraction → embodied actor walk.
+    // No /command/i or /^LAB /i accessible name may survive in the DOM.
     expect(
-      screen.getByRole("button", { name: /^LAB BAY — Humanoid Research Bay$/ })
+      screen.queryAllByRole("button", { name: /command/i }),
+    ).toHaveLength(0);
+    expect(
+      screen.queryAllByRole("button", { name: /^LAB /i }),
+    ).toHaveLength(0);
+
+    // The ambient dock is the sole interactive surface and is named.
+    expect(
+      screen.getByRole("region", { name: "SORL conversation" }),
     ).toBeInTheDocument();
   });
 
-  it("labels OBSERVE as an inspection intent that holds Idle", async () => {
+  it("exposes only mic + text-console affordances in ambient mode", async () => {
     const { HumanoidHeroScene } = await import("@/landing/scenes/HumanoidHeroScene");
     render(
       <MemoryRouter>
@@ -137,11 +126,23 @@ describe("Scene 01 — lab dock accessible names", () => {
       </MemoryRouter>
     );
 
-    // P2.6: the verb moved into the SORL dock; its title now carries the
-    // registry cue text describing the inspection intent.
-    const observe = screen.getByRole("button", { name: /observe/i });
-    expect(observe).toHaveTextContent(/INSPECT/i);
-    expect(observe).toHaveAttribute("title", expect.stringMatching(/inspection/i));
+    // Zone travel controls (OVERVIEW / HUMANOID / BAY) and INTERACT verbs
+    // were removed with the chrome strip — nothing may resurrect them.
+    for (const name of [
+      /LAB OVERVIEW/i,
+      /LAB HUMANOID/i,
+      /LAB BAY/i,
+      /^GREET$/i,
+      /^OBSERVE/i,
+      /^EXPLAIN/i,
+    ]) {
+      expect(
+        screen.queryAllByRole("button", { name }),
+      ).toHaveLength(0);
+    }
+
+    expect(screen.getByLabelText(/microphone/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Open text console")).toBeInTheDocument();
   });
 });
 
