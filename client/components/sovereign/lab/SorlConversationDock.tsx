@@ -4,7 +4,9 @@ import { normalizeNavigatorResponse } from "@/lib/normalizeNavigatorResponse";
 import { setSpeechLevel } from "@/lib/lab/speechLevel";
 import { startVisemeSequence, stopVisemeSequence } from "@/lib/lab/viseme";
 import { labActor, stopActor, emitActorEvent } from "@/lib/lab/actor-runtime";
-import { useSpeechNavigation } from "@/hooks/useSpeechNavigation";
+import { useConversationalSpeech } from "@/hooks/useConversationalSpeech";
+// Side-effect: registers the ElevenLabs VoiceRuntime (env-gated selection).
+import "@/lib/lab/elevenlabs-runtime";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { getLabZone } from "@/lib/lab/lab-zones";
 import {
@@ -284,7 +286,7 @@ export function SorlConversationDock({
   // below) through a ref — same pattern as submitRef.
   const runInteractionRef = useRef<(ix: LabInteraction) => void>(() => { });
 
-  const speech = useSpeechNavigation({
+  const speech = useConversationalSpeech({
     autoSubmit: false,
     onFinalTranscript: (text) => {
       setInput(text);

@@ -19,11 +19,11 @@
   - [x] T2.2: Create `WelcomeDirector.ts` to trigger wave/salute gesture at `t=0s` and play ElevenLabs greeting audio at `t=0.5s`.
   - [x] T2.3: Verify animation smoothness and audio-visual synchronization.
 
-- [ ] **T3: Integrate ElevenLabs & Deepgram Voice Pipeline**
-  - [ ] T3.1: Create server-side Deepgram ephemeral token route (`/api/lab/voice/deepgram-token`).
-  - [ ] T3.2: Create client-side `voice-pipeline.ts` using `AudioWorkletNode` streaming to Deepgram Nova-3.
-  - [ ] T3.3: Create server-side ElevenLabs TTS proxy (`/api/lab/voice/tts`) with streaming audio & timestamp alignment.
-  - [ ] T3.4: Implement `elevenlabs-visemes.ts` to drive ARKit facial blendshapes from phoneme timestamps.
+- [x] **T3: Integrate ElevenLabs & Deepgram Voice Pipeline**
+  - [x] T3.1: Create server-side Deepgram ephemeral token route (`/api/lab/voice/deepgram-token`).
+  - [x] T3.2: Create client-side `voice-pipeline.ts` using `AudioWorkletNode` streaming to Deepgram Nova-3.
+  - [x] T3.3: Create server-side ElevenLabs TTS proxy (`/api/lab/voice/tts`) with streaming audio & timestamp alignment.
+  - [x] T3.4: Implement `elevenlabs-visemes.ts` to drive ARKit facial blendshapes from phoneme timestamps.
 
 - [ ] **T4: Implement Proactive Context & Intent Engine**
   - [ ] T4.1: Build `proactive-intent.ts` tracking user dwell time and camera viewport raycast targets.
