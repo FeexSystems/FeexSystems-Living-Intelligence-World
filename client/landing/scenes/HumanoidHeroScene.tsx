@@ -504,7 +504,7 @@ export function HumanoidHeroScene() {
                       className={cn(
                         "truncate",
                         z.status === "unvisited"
-                          ? "text-white/40"
+                          ? "text-white/50"
                           : "text-white/80",
                       )}
                     >
@@ -519,7 +519,7 @@ export function HumanoidHeroScene() {
                             ? "text-emerald-200/80"
                             : z.status === "active"
                               ? "text-white/70"
-                              : "text-white/30",
+                              : "text-white/50",
                       )}
                     >
                       {enRoute
