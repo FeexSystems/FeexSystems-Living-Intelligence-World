@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { detectZoneIntent } from "@/components/sovereign/lab/SorlConversationDock";
+import {
+  detectZoneIntent,
+  detectZoneIntentCandidates,
+} from "@/components/sovereign/lab/SorlConversationDock";
 
 /**
  * Zone-intent contract: navigation triggers must be explicit commands.
@@ -35,5 +38,31 @@ describe("detectZoneIntent", () => {
     expect(detectZoneIntent("walk the patrol drones")).toBe("robotics-sim");
     expect(detectZoneIntent("show the drone simulation")).toBe("robotics-sim");
     expect(detectZoneIntent("open the AI model bench")).toBe("ai-research");
+  });
+});
+
+describe("detectZoneIntentCandidates", () => {
+  it("returns a single candidate for unambiguous commands", () => {
+    expect(detectZoneIntentCandidates("take me to the command centre")).toEqual([
+      "command-centre",
+    ]);
+  });
+
+  it("returns every matching zone for multi-zone text", () => {
+    // "AI research" + "bio research" match two different zone rows.
+    const c = detectZoneIntentCandidates(
+      "compare the AI research wing and the bio research lab",
+    );
+    expect(c).toContain("ai-research");
+    expect(c).toContain("bio-research");
+    expect(c.length).toBeGreaterThan(1);
+    // First-match behaviour is preserved for callers that need one zone.
+    expect(detectZoneIntent("compare the AI research wing and the bio research lab"))
+      .toBe(c[0]);
+  });
+
+  it("returns empty for negations and non-zone text", () => {
+    expect(detectZoneIntentCandidates("don't go to the command centre")).toEqual([]);
+    expect(detectZoneIntentCandidates("what is the weather?")).toEqual([]);
   });
 });

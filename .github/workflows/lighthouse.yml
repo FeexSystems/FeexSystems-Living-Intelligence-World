@@ -2,9 +2,9 @@ name: Lighthouse CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   lighthouse:
@@ -16,7 +16,9 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:15
+        # pgvector image: migration 20261204000000_world_model_embeddings runs
+        # CREATE EXTENSION vector, unavailable on plain postgres:15.
+        image: pgvector/pgvector:pg15
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -39,11 +41,15 @@ jobs:
           - 6379:6379
     env:
       NODE_ENV: test
-      DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb'
-      REDIS_URL: 'redis://localhost:6379'
-      JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long!!'
-      JWT_REFRESH_SECRET: 'test-jwt-refresh-secret-at-least-32!!'
-      PORT: '8080'
+      DATABASE_URL: "postgresql://test:test@localhost:5432/testdb"
+      # prisma/schema.prisma declares directUrl = env("DIRECT_URL"); the var must
+      # exist for `prisma migrate deploy` even though the ephemeral service has
+      # no pooler/direct split.
+      DIRECT_URL: "postgresql://test:test@localhost:5432/testdb"
+      REDIS_URL: "redis://localhost:6379"
+      JWT_SECRET: "test-jwt-secret-at-least-32-chars-long!!"
+      JWT_REFRESH_SECRET: "test-jwt-refresh-secret-at-least-32!!"
+      PORT: "8080"
       LHCI_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

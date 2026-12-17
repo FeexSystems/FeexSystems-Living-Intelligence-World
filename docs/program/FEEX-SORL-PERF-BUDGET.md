@@ -137,6 +137,28 @@ chords/hangers/diagonals), `sorl-physics-props` 20, each `sorl-zone-*` 16
 reduction vs baseline peak).** No renegotiation required. Still env-bound:
 mid-range mobile FPS floor, 3G TTI delta, and per-device draw calls.
 
+## Measured results — env-assets composition, headless pass (2026-12-16, `a03f459`+)
+
+Environment: `npx vite --port 8090` (8080 occupied by system Apache),
+**headless Chromium, software GL** — draw calls/triangles are real
+`renderer.info` values; FPS is NOT measurable here (env-bound). `?profile=1`,
+`window.__sorlProfile` sampled over ~120 frames per viewpoint after actor
+settle (`SORL // READY`).
+
+| Viewpoint | Draw calls/frame | Triangles/frame (avg) | Visible meshes |
+| --- | --- | --- | --- |
+| Atrium / idle (`zone: none`) | 78.7 | ~117,800 | 76 |
+| command-centre (post-walk) | 62.0 | ~91,700 | 76 |
+
+`topGroups`: `sorl-lab-zones` 14, corridor module 8, `sorl-patrol-agents` 6,
+remainder unnamed/shell meshes ≤3 each. Command-centre reads lower than
+atrium because frustum culling drops off-screen zone shells at close range.
+
+**Result: ≤250 draw-call budget met with ~69% headroom at both viewpoints.**
+Env-assets composition is dramatically lighter than the retired greybox
+(152–204 calls/viewpoint in the P1.8 headed pass). Still env-bound: real-GPU
+FPS, mid-range mobile, per-zone sweeps beyond command-centre, 3G TTI.
+
 ## Measured results — throttled-3G TTI pass (2026-12-12, commit `9fbe414`+)
 
 Environment: local `npm run dev` (Vite+Express :8080), **headed-equivalent

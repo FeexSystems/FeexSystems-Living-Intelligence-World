@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   interactionAnchors,
   getZoneInteractions,
+  matchZoneInteraction,
   requiresConfirmation,
   type LabIntent,
 } from "./lab-interactions";
@@ -69,5 +70,43 @@ describe("lab-interactions", () => {
   it("non-OPERATE intents do not require confirmation", () => {
     const observeIntent: LabIntent = { type: "OBSERVE", zoneId: "command-centre" };
     expect(requiresConfirmation(observeIntent)).toBe(false);
+  });
+});
+
+describe("matchZoneInteraction", () => {
+  it("matches OPERATE commands to the simulate interaction", () => {
+    expect(matchZoneInteraction("run a system check", "command-centre")?.id)
+      .toBe("cmd-operate");
+    expect(matchZoneInteraction("simulate the fabrication check", "engineering-workshop")?.id)
+      .toBe("eng-operate");
+  });
+
+  it("matches EXPLAIN/INSPECT/OBSERVE/POINT commands", () => {
+    expect(matchZoneInteraction("explain the command protocols", "command-centre")?.id)
+      .toBe("cmd-explain");
+    expect(matchZoneInteraction("inspect the server rack", "ai-research")?.id)
+      .toBe("ai-inspect");
+    expect(matchZoneInteraction("explain ai models and inference", "ai-research")?.id)
+      .toBe("ai-explain");
+    expect(matchZoneInteraction("observe the bio research workflow", "bio-research")?.id)
+      .toBe("bio-observe");
+    expect(matchZoneInteraction("explain sample analysis", "bio-research")?.id)
+      .toBe("bio-explain");
+    expect(matchZoneInteraction("explain robotic arm kinematics", "robotics-sim")?.id)
+      .toBe("robot-explain");
+    expect(matchZoneInteraction("observe calibration", "humanoid-bay")?.id)
+      .toBe("bay-observe");
+    expect(matchZoneInteraction("point at the evidence wall", "observation-gallery")?.id)
+      .toBe("obs-point");
+    expect(matchZoneInteraction("explain evidence provenance", "observation-gallery")?.id)
+      .toBe("obs-explain");
+  });
+
+  it("returns null on ties and weak matches — never guesses", () => {
+    // "fabrication" + "check" tie between eng-operate and eng-explain stems
+    expect(matchZoneInteraction("tell me about fabrication", "engineering-workshop"))
+      .toBeNull();
+    expect(matchZoneInteraction("hello there", "command-centre")).toBeNull();
+    expect(matchZoneInteraction("", "command-centre")).toBeNull();
   });
 });

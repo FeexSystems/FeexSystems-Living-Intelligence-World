@@ -28,8 +28,24 @@ import {
   intentToAnimation,
   interactionQuery,
   requiresConfirmation,
+  matchZoneInteraction,
   type LabInteraction,
 } from "@/lib/lab/lab-interactions";
+import {
+  advanceLabInteraction,
+  beginLabInteraction,
+  getActiveInteractionSession,
+  isLabInteractionTerminal,
+} from "@/lib/lab/lab-interaction-session";
+import {
+  capabilityIdempotencyKey,
+  resolveLabCapability,
+  validateLabCapabilityRequest,
+} from "@/lib/lab/lab-capabilities";
+import {
+  conversationContextHint,
+  recordConversationTurn,
+} from "@/lib/lab/lab-conversation-session";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -90,12 +106,18 @@ const ZONE_KEYWORDS: ReadonlyArray<readonly [RegExp, LabZoneId]> = [
 const ZONE_NEGATION =
   /\b(?:don't|do not|didn't|doesn't|isn't|aren't|won't|can't|cannot|never|without|not)\b/i;
 
-export function detectZoneIntent(text: string): LabZoneId | null {
-  if (ZONE_NEGATION.test(text)) return null;
+/** All zones whose keywords match — negations suppress everything. */
+export function detectZoneIntentCandidates(text: string): LabZoneId[] {
+  if (ZONE_NEGATION.test(text)) return [];
+  const out: LabZoneId[] = [];
   for (const [re, zoneId] of ZONE_KEYWORDS) {
-    if (re.test(text)) return zoneId;
+    if (re.test(text)) out.push(zoneId);
   }
-  return null;
+  return out;
+}
+
+export function detectZoneIntent(text: string): LabZoneId | null {
+  return detectZoneIntentCandidates(text)[0] ?? null;
 }
 
 /**
@@ -237,8 +259,20 @@ export function SorlConversationDock({
   const arrivalSeenRef = useRef(labActor.arrivalCount);
   const navErrorSeenRef = useRef(labActor.navErrorCount);
   const submitRef = useRef<
-    (text: string, opts?: { simulate?: boolean; direct?: boolean }) => void
+    (
+      text: string,
+      opts?: {
+        simulate?: boolean;
+        direct?: boolean;
+        onAnswer?: (answer: DockMessage) => void;
+        onBusy?: () => void;
+        zoneId?: LabZoneId | null;
+      },
+    ) => void
   >(() => { });
+  // Gate 5: text→interaction handoff delegates to runInteraction (defined
+  // below) through a ref — same pattern as submitRef.
+  const runInteractionRef = useRef<(ix: LabInteraction) => void>(() => { });
 
   const speech = useSpeechNavigation({
     autoSubmit: false,
@@ -445,9 +479,79 @@ export function SorlConversationDock({
       stopVoiceTimeline();
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
+      advanceLabInteraction({ type: "CANCELLED" });
     },
     [],
   );
+
+  // ── Gate 4: shared interaction lifecycle session ──────────────────────
+  // The dock already owns the P2.10 interaction sequence; these helpers
+  // mirror each step into the lab-interaction-lifecycle reducer so there
+  // is one auditable session record per zone interaction.
+
+  /** arrived → orientation → inspection → (awaiting-confirmation →
+      CONFIRMED for OPERATE). The dock collects OPERATE confirmation in
+      the pre-walk dialog, so CONFIRMED is recorded as execution begins. */
+  const advanceSessionToExecution = useCallback(() => {
+    advanceLabInteraction({ type: "ORIENTATION_STARTED" });
+    advanceLabInteraction({ type: "ORIENTED" });
+    advanceLabInteraction({ type: "INSPECTION_COMPLETE" });
+    if (getActiveInteractionSession()?.phase === "awaiting-confirmation") {
+      advanceLabInteraction({ type: "CONFIRMED" });
+    }
+  }, []);
+
+  /** Answer composed → RESULT_READY (simulated executions only) →
+      COMPLETED. Guarded by interactionId so a stale in-flight answer can
+      never mutate a newer session; no-ops when no session is active. */
+  const onInteractionAnswer = useCallback(
+    (ix: LabInteraction, answer: DockMessage) => {
+      if (getActiveInteractionSession()?.interactionId !== ix.id) return;
+      if (getActiveInteractionSession()?.phase === "executing-simulation") {
+        // Gate 4: record the typed capability outcome — idempotency key
+        // binds the execution to this session so retries are recognisable.
+        const session = getActiveInteractionSession();
+        const capability = resolveLabCapability(ix);
+        advanceLabInteraction({
+          type: "RESULT_READY",
+          result: {
+            simulated: true,
+            sourceState: answer.sourceLabel ?? "unknown",
+            capabilityId: capability?.capabilityId ?? null,
+            idempotencyKey:
+              session && capability
+                ? capabilityIdempotencyKey(
+                  session.sessionId,
+                  capability.capabilityId,
+                )
+                : null,
+          },
+        });
+      }
+      advanceLabInteraction({ type: "COMPLETED" });
+    },
+    [],
+  );
+
+  /** Submit suppressed (dock busy) → FAIL the session honestly and tell
+      the operator, instead of leaving it non-terminal. Guarded by
+      interactionId like onInteractionAnswer. */
+  const onInteractionBusy = useCallback((ix: LabInteraction) => {
+    if (getActiveInteractionSession()?.interactionId === ix.id) {
+      advanceLabInteraction({
+        type: "FAILED",
+        reason: "dock busy — prior request in flight",
+      });
+    }
+    setMessages((prev) => [
+      ...prev.slice(-7),
+      {
+        role: "sorl",
+        text: "Still processing the previous request — try again in a moment.",
+        sourceLabel: "UNAVAILABLE" as SorlSourceState,
+      },
+    ]);
+  }, []);
 
   // Speak-on-arrival: when a zone walk completes, fire the deferred answer.
   useEffect(() => {
@@ -458,7 +562,13 @@ export function SorlConversationDock({
         // the answer nor the intent clip may fire on a later arrival.
         navErrorSeenRef.current = labActor.navErrorCount;
         pendingSpeakRef.current = null;
+        // Gate 4: only an in-flight interaction WALK owns a session —
+        // zone-intent walks and post-arrival failures must not mutate it.
         if (pendingInteractionRef.current) {
+          advanceLabInteraction({
+            type: "UNREACHABLE",
+            reason: "ROUTE UNREACHABLE",
+          });
           pendingInteractionRef.current = null;
           setMessages((prev) => [
             ...prev.slice(-7),
@@ -477,6 +587,13 @@ export function SorlConversationDock({
         const pendingIx = pendingInteractionRef.current;
         if (pendingIx) {
           pendingInteractionRef.current = null;
+          // Gate 4: record arrival → orientation → inspection through the
+          // shared lifecycle reducer (only when this arrival belongs to
+          // the active session).
+          if (getActiveInteractionSession()?.interactionId === pendingIx.id) {
+            advanceLabInteraction({ type: "ARRIVED" });
+            advanceSessionToExecution();
+          }
           emitActorEvent({
             type: "INTENT",
             animation: intentToAnimation(pendingIx.intent),
@@ -490,6 +607,10 @@ export function SorlConversationDock({
               ...(pendingIx.intent.type === "OPERATE"
                 ? { simulate: true }
                 : {}),
+              onAnswer: (answer: DockMessage) =>
+                onInteractionAnswer(pendingIx, answer),
+              onBusy: () => onInteractionBusy(pendingIx),
+              zoneId: pendingIx.zoneId,
             },
           );
         }
@@ -501,18 +622,65 @@ export function SorlConversationDock({
       }
     }, 120);
     return () => window.clearInterval(id);
-  }, [speak]);
+  }, [
+    speak,
+    advanceSessionToExecution,
+    onInteractionAnswer,
+    onInteractionBusy,
+  ]);
 
   const submit = useCallback(
-    async (raw: string, opts?: { simulate?: boolean; direct?: boolean }) => {
+    async (
+      raw: string,
+      opts?: {
+        simulate?: boolean;
+        direct?: boolean;
+        onAnswer?: (answer: DockMessage) => void;
+        onBusy?: () => void;
+        zoneId?: LabZoneId | null;
+      },
+    ) => {
       const text = raw.trim();
-      if (!text || loading || disabled) return;
+      if (!text) return;
+      // A suppressed submit (dock busy/disabled) must still resolve any
+      // interaction session that delegated here — otherwise it would sit
+      // non-terminal forever.
+      if (loading || disabled) {
+        opts?.onBusy?.();
+        return;
+      }
+      // Gate 5: structured text→interaction handoff — a unique zone match
+      // plus interaction keywords routes to the registered interaction
+      // (OPERATE still passes the DOM confirmation gate inside
+      // runInteraction). direct submits are interaction answers already.
+      if (!opts?.direct) {
+        const handoffZones = detectZoneIntentCandidates(text);
+        if (handoffZones.length === 1) {
+          const matched = matchZoneInteraction(text, handoffZones[0]);
+          if (matched) {
+            setInput("");
+            runInteractionRef.current(matched);
+            return;
+          }
+        }
+      }
       setInput("");
       speech.stop();
       setNavError(null);
       emitActorEvent({ type: "USER_ENGAGED" });
       emitActorEvent({ type: "TASK_STARTED" });
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
+      // Gate 5 / CONV-002: record the turn in the persistent conversation
+      // session — zone = explicit interaction zone, a UNIQUE detected
+      // intent, or the actor's current zone (ambiguous matches tag null).
+      const zoneCandidates = opts?.direct
+        ? []
+        : detectZoneIntentCandidates(text);
+      const turnZone =
+        opts?.zoneId ??
+        (zoneCandidates.length === 1 ? zoneCandidates[0] : null) ??
+        ((context?.activeZone as LabZoneId | undefined) ?? null);
+      recordConversationTurn({ role: "user", text, zoneId: turnZone });
       setLoading(true);
       labActor.mode = "listening";
 
@@ -521,11 +689,21 @@ export function SorlConversationDock({
 
       let answer: DockMessage;
       try {
+        // Gate 5 / CONV-002: forward conversation continuity (last zone,
+        // topic, turn count) so the Navigator answers in context.
+        const convHint = conversationContextHint();
         const response = await fetchNavigator(
           JSON.stringify({
             query: text,
             hybrid: true,
-            ...(context ? { context } : {}),
+            ...(context || convHint
+              ? {
+                context: {
+                  ...(context ?? {}),
+                  ...(convHint ? { conversation: convHint } : {}),
+                },
+              }
+              : {}),
             history: messages.slice(-6).map((m) => ({
               role: m.role === "sorl" ? "assistant" : "user",
               text: m.text,
@@ -588,19 +766,44 @@ export function SorlConversationDock({
         };
       }
       setMessages((prev) => [...prev.slice(-7), answer]);
+      recordConversationTurn({
+        role: "sorl",
+        text: answer.text,
+        zoneId: turnZone,
+      });
       setLoading(false);
+      opts?.onAnswer?.(answer);
       if (labActor.mode === "listening") labActor.mode = "idle";
       // P2.9: the navigator round-trip is the semantic task — THINK while
       // it runs, then clear on completion (zone walks defer speech but the
       // task itself is done once the answer is composed).
       emitActorEvent({ type: "TASK_COMPLETED" });
 
-      // Embodied turn: if the query names a zone, walk there first and
-      // speak on arrival; otherwise answer in place.
-      const zoneId = opts?.direct ? null : detectZoneIntent(text);
-      if (zoneId && onZoneIntent && !reducedMotion) {
+      // Embodied turn: if the query names exactly one zone, walk there
+      // first and speak on arrival; multiple matches get a clarification
+      // instead of a guessed walk; otherwise answer in place.
+      if (zoneCandidates.length > 1) {
+        const names = zoneCandidates
+          .map((z) => getLabZone(z).name)
+          .join(" or ");
+        const clarify = `Multiple zones matched — did you mean ${names}? Name one zone and I'll walk there.`;
+        setMessages((prev) => [
+          ...prev.slice(-7),
+          {
+            role: "sorl",
+            text: clarify,
+            sourceLabel: answer.sourceLabel,
+          },
+        ]);
+        recordConversationTurn({ role: "sorl", text: clarify, zoneId: null });
+        speak(clarify);
+      } else if (
+        zoneCandidates.length === 1 &&
+        onZoneIntent &&
+        !reducedMotion
+      ) {
         pendingSpeakRef.current = muted ? null : answer.text;
-        onZoneIntent(zoneId);
+        onZoneIntent(zoneCandidates[0]);
         if (muted) speak(answer.text); // muted: no deferred speech needed
       } else {
         speak(answer.text);
@@ -632,9 +835,22 @@ export function SorlConversationDock({
       const opts = {
         direct: true,
         ...(simulate ? { simulate: true } : {}),
+        onAnswer: (answer: DockMessage) => onInteractionAnswer(ix, answer),
+        onBusy: () => onInteractionBusy(ix),
+        zoneId: ix.zoneId,
       };
+      // Gate 4: every zone interaction opens a lifecycle session. A prior
+      // in-flight session is cancelled inside beginLabInteraction.
+      beginLabInteraction(ix);
+      advanceLabInteraction({ type: "NAVIGATION_STARTED" });
       if (!onZoneIntent || reducedMotion) {
-        // No embodied walk available — fire the intent beat + answer in place.
+        // No embodied walk available — the actor is already "there", so
+        // the session records arrival + inspection in place, then fires
+        // the intent beat + answer immediately.
+        if (getActiveInteractionSession()?.interactionId === ix.id) {
+          advanceLabInteraction({ type: "ARRIVED" });
+          advanceSessionToExecution();
+        }
         emitActorEvent({
           type: "INTENT",
           animation: intentToAnimation(ix.intent),
@@ -646,11 +862,31 @@ export function SorlConversationDock({
       pendingSpeakRef.current = null;
       onZoneIntent(ix.zoneId);
     },
-    [onZoneIntent, reducedMotion],
+    [
+      onZoneIntent,
+      reducedMotion,
+      advanceSessionToExecution,
+      onInteractionAnswer,
+      onInteractionBusy,
+    ],
   );
 
   const runInteraction = useCallback(
     (ix: LabInteraction) => {
+      // Gate 4: runtime capability validation before any session, walk,
+      // or confirmation prompt — unsafe/unmappable intents fail closed.
+      const validation = validateLabCapabilityRequest(ix);
+      if (!validation.ok) {
+        setMessages((prev) => [
+          ...prev.slice(-7),
+          {
+            role: "sorl",
+            text: `INTERACTION REJECTED — ${validation.reason}`,
+            sourceLabel: "UNAVAILABLE" as SorlSourceState,
+          },
+        ]);
+        return;
+      }
       if (requiresConfirmation(ix.intent) || ix.requiresConfirmation) {
         setConfirmInteraction(ix);
         return;
@@ -659,6 +895,10 @@ export function SorlConversationDock({
     },
     [fireInteraction],
   );
+
+  useEffect(() => {
+    runInteractionRef.current = runInteraction;
+  });
 
   const stopAll = useCallback(() => {
     speech.stop();
@@ -674,6 +914,8 @@ export function SorlConversationDock({
     pendingSpeakRef.current = null;
     pendingInteractionRef.current = null;
     setConfirmInteraction(null);
+    // Gate 4: an explicit stop cancels any in-flight interaction session.
+    advanceLabInteraction({ type: "CANCELLED" });
     setSpeaking(false);
     labActor.isSpeaking = false;
     if (labActor.isMoving || labActor.pathPending) stopActor();
@@ -710,6 +952,14 @@ export function SorlConversationDock({
                   ? "LISTENING"
                   : "READY";
 
+  // Gate 4: surface the active interaction-lifecycle session phase so the
+  // dock doubles as the audit/inspector surface for zone interactions.
+  const interactionSession = getActiveInteractionSession();
+  const sessionLabel =
+    interactionSession && !isLabInteractionTerminal(interactionSession.phase)
+      ? interactionSession.phase
+      : null;
+
   return (
     <div
       role="region"
@@ -735,6 +985,18 @@ export function SorlConversationDock({
                 {labActor.mode === "walking" || labActor.pathPending
                   ? "EN ROUTE"
                   : "TRAVELLING"}
+              </span>
+            </>
+          )}
+          {sessionLabel && (
+            <>
+              {" "}
+              <span className="text-white/50">·</span>{" "}
+              <span
+                data-testid="interaction-session-phase"
+                className="text-sky-200/80"
+              >
+                IX {sessionLabel.toUpperCase().replace(/-/g, " ")}
               </span>
             </>
           )}

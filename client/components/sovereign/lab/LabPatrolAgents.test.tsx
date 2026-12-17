@@ -93,6 +93,39 @@ describe("LabPatrolAgents navmesh cache", () => {
     expect(findLabPathSpy).toHaveBeenCalledTimes(3);
   });
 
+  it("backs off exponentially when paths are unreachable", async () => {
+    render(<LabPatrolAgents />);
+    for (const d of labPatrolDrones) {
+      d.group = {
+        position: { set: vi.fn() },
+        rotation: { set: vi.fn() },
+      } as unknown as THREE.Group;
+    }
+    await flush();
+
+    // Every mount pick resolved [] → failStreak 1 and a positive dwell
+    // backoff instead of an immediate next-frame repick.
+    for (const d of labPatrolDrones) {
+      expect(d.failStreak).toBe(1);
+      expect(d.dwell).toBeGreaterThan(0);
+    }
+    const firstBackoff = labPatrolDrones.map((d) => d.dwell);
+
+    // ~4 simulated seconds: the first backoff (1.5–3 s) expires once per
+    // drone → one repick (cache hit under the frozen clock) → failStreak 2
+    // with a strictly longer dwell. A third repick cannot fit in the window.
+    stepFrames(40);
+    await flush();
+
+    for (let i = 0; i < labPatrolDrones.length; i++) {
+      const d = labPatrolDrones[i];
+      expect(d.failStreak).toBe(2);
+      expect(d.dwell).toBeGreaterThan(firstBackoff[i]);
+    }
+    // Cache hits mean no additional navmesh computations were needed.
+    expect(findLabPathSpy).toHaveBeenCalledTimes(3);
+  });
+
   it("clears mutable patrol state on unmount", async () => {
     const { unmount } = render(<LabPatrolAgents />);
     await flush();
