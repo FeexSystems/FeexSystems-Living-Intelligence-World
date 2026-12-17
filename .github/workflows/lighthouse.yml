@@ -16,7 +16,9 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:15
+        # pgvector image: migration 20261204000000_world_model_embeddings runs
+        # CREATE EXTENSION vector, unavailable on plain postgres:15.
+        image: pgvector/pgvector:pg15
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test

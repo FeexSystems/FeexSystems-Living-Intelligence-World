@@ -218,7 +218,7 @@ CREATE INDEX "marketing_campaign_versions_campaign_id_version_idx" ON "marketing
 CREATE INDEX "marketing_observations_variant_id_metric_occurred_at_idx" ON "marketing_observations"("variant_id", "metric", "occurred_at" DESC);
 
 -- CreateIndex
-CREATE INDEX "advisory_requests_status_idx" ON "advisory_requests"("status");
+CREATE INDEX IF NOT EXISTS "advisory_requests_status_idx" ON "advisory_requests"("status");
 
 -- CreateIndex
 CREATE INDEX "ai_requests_user_id_idx" ON "ai_requests"("user_id");
