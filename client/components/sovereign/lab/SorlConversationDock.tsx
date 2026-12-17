@@ -48,6 +48,10 @@ import {
   conversationContextHint,
   recordConversationTurn,
 } from "@/lib/lab/lab-conversation-session";
+import {
+  nextProactivePrompt,
+  type ProactiveZone,
+} from "@/lib/lab/proactive-intent";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -1039,6 +1043,54 @@ export function SorlConversationDock({
     }, 900);
     return () => window.clearTimeout(id);
   }, [ambient, disabled, greeting, speak]);
+
+  // Proactive engagement (feex-sorl-conversational-first T4 / REQ-002):
+  // after ~6 s of visitor stillness SORL offers a zone-appropriate prompt.
+  // Never fires while speaking, listening, travelling, muted, or inside
+  // the post-prompt cooldown — at most one proactive line per window.
+  const lastActivityRef = useRef(Date.now());
+  const lastProactiveRef = useRef(0);
+  useEffect(() => {
+    lastActivityRef.current = Date.now();
+  }, [messages.length, loading, speech.isListening, consoleOpen]);
+  useEffect(() => {
+    if (!ambient || muted) return;
+    const id = window.setInterval(() => {
+      if (
+        speaking ||
+        loading ||
+        speech.isListening ||
+        travelling ||
+        labActor.isMoving ||
+        labActor.pathPending
+      ) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastActivityRef.current < 6000) return;
+      if (now - lastProactiveRef.current < 45000) return;
+      const zoneId =
+        (context?.activeZone as LabZoneId | null | undefined) ??
+        (labActor.targetZone as LabZoneId | null) ??
+        null;
+      const zone: ProactiveZone = zoneId ?? "atrium";
+      const prompt = nextProactivePrompt(zone);
+      lastProactiveRef.current = now;
+      lastActivityRef.current = now;
+      setMessages((prev) => [...prev.slice(-7), { role: "sorl", text: prompt }]);
+      speak(prompt);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    ambient,
+    muted,
+    speaking,
+    loading,
+    speech.isListening,
+    travelling,
+    context?.activeZone,
+    speak,
+  ]);
 
   if (ambient) {
     return (

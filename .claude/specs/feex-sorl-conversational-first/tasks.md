@@ -25,10 +25,10 @@
   - [x] T3.3: Create server-side ElevenLabs TTS proxy (`/api/lab/voice/tts`) with streaming audio & timestamp alignment.
   - [x] T3.4: Implement `elevenlabs-visemes.ts` to drive ARKit facial blendshapes from phoneme timestamps.
 
-- [ ] **T4: Implement Proactive Context & Intent Engine**
-  - [ ] T4.1: Build `proactive-intent.ts` tracking user dwell time and camera viewport raycast targets.
-  - [ ] T4.2: Implement contextual proactive dialogue generation for all 7 zones when user dwells > 6s.
-  - [ ] T4.3: Connect open-ended conversational queries directly to `matchZoneInteraction` and World Model Navigator.
+- [x] **T4: Implement Proactive Context & Intent Engine**
+  - [x] T4.1: Build `proactive-intent.ts` tracking user dwell time and camera viewport raycast targets.
+  - [x] T4.2: Implement contextual proactive dialogue generation for all 7 zones when user dwells > 6s.
+  - [x] T4.3: Connect open-ended conversational queries directly to `matchZoneInteraction` and World Model Navigator.
 
 - [ ] **T5: Enrich Physical Environment (Floor Mesh, PBR Materials, Disappearing Tiles)**
   - [ ] T5.1: Create procedural modular floor deck system with PBR textures (albedo, normal, roughness, metallic).
