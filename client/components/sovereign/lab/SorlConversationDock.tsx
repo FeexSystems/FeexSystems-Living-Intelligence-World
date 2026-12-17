@@ -41,6 +41,10 @@ import {
   resolveLabCapability,
   validateLabCapabilityRequest,
 } from "@/lib/lab/lab-capabilities";
+import {
+  conversationContextHint,
+  recordConversationTurn,
+} from "@/lib/lab/lab-conversation-session";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -254,6 +258,7 @@ export function SorlConversationDock({
         simulate?: boolean;
         direct?: boolean;
         onAnswer?: (answer: DockMessage) => void;
+        zoneId?: LabZoneId | null;
       },
     ) => void
   >(() => { });
@@ -573,6 +578,7 @@ export function SorlConversationDock({
                 : {}),
               onAnswer: (answer: DockMessage) =>
                 onInteractionAnswer(pendingIx, answer),
+              zoneId: pendingIx.zoneId,
             },
           );
         }
@@ -593,6 +599,7 @@ export function SorlConversationDock({
         simulate?: boolean;
         direct?: boolean;
         onAnswer?: (answer: DockMessage) => void;
+        zoneId?: LabZoneId | null;
       },
     ) => {
       const text = raw.trim();
@@ -603,6 +610,14 @@ export function SorlConversationDock({
       emitActorEvent({ type: "USER_ENGAGED" });
       emitActorEvent({ type: "TASK_STARTED" });
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
+      // Gate 5 / CONV-002: record the turn in the persistent conversation
+      // session — zone = explicit interaction zone, detected intent, or
+      // the actor's current zone.
+      const turnZone =
+        opts?.zoneId ??
+        (opts?.direct ? null : detectZoneIntent(text)) ??
+        ((context?.activeZone as LabZoneId | undefined) ?? null);
+      recordConversationTurn({ role: "user", text, zoneId: turnZone });
       setLoading(true);
       labActor.mode = "listening";
 
@@ -611,11 +626,21 @@ export function SorlConversationDock({
 
       let answer: DockMessage;
       try {
+        // Gate 5 / CONV-002: forward conversation continuity (last zone,
+        // topic, turn count) so the Navigator answers in context.
+        const convHint = conversationContextHint();
         const response = await fetchNavigator(
           JSON.stringify({
             query: text,
             hybrid: true,
-            ...(context ? { context } : {}),
+            ...(context || convHint
+              ? {
+                context: {
+                  ...(context ?? {}),
+                  ...(convHint ? { conversation: convHint } : {}),
+                },
+              }
+              : {}),
             history: messages.slice(-6).map((m) => ({
               role: m.role === "sorl" ? "assistant" : "user",
               text: m.text,
@@ -678,6 +703,11 @@ export function SorlConversationDock({
         };
       }
       setMessages((prev) => [...prev.slice(-7), answer]);
+      recordConversationTurn({
+        role: "sorl",
+        text: answer.text,
+        zoneId: turnZone,
+      });
       setLoading(false);
       opts?.onAnswer?.(answer);
       if (labActor.mode === "listening") labActor.mode = "idle";
@@ -724,6 +754,7 @@ export function SorlConversationDock({
         direct: true,
         ...(simulate ? { simulate: true } : {}),
         onAnswer: (answer: DockMessage) => onInteractionAnswer(ix, answer),
+        zoneId: ix.zoneId,
       };
       // Gate 4: every zone interaction opens a lifecycle session. A prior
       // in-flight session is cancelled inside beginLabInteraction.
