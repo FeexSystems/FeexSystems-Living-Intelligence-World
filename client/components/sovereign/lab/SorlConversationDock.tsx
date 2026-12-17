@@ -36,6 +36,11 @@ import {
   getActiveInteractionSession,
   isLabInteractionTerminal,
 } from "@/lib/lab/lab-interaction-session";
+import {
+  capabilityIdempotencyKey,
+  resolveLabCapability,
+  validateLabCapabilityRequest,
+} from "@/lib/lab/lab-capabilities";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -487,11 +492,23 @@ export function SorlConversationDock({
     (ix: LabInteraction, answer: DockMessage) => {
       if (getActiveInteractionSession()?.interactionId !== ix.id) return;
       if (getActiveInteractionSession()?.phase === "executing-simulation") {
+        // Gate 4: record the typed capability outcome — idempotency key
+        // binds the execution to this session so retries are recognisable.
+        const session = getActiveInteractionSession();
+        const capability = resolveLabCapability(ix);
         advanceLabInteraction({
           type: "RESULT_READY",
           result: {
             simulated: true,
             sourceState: answer.sourceLabel ?? "unknown",
+            capabilityId: capability?.capabilityId ?? null,
+            idempotencyKey:
+              session && capability
+                ? capabilityIdempotencyKey(
+                  session.sessionId,
+                  capability.capabilityId,
+                )
+                : null,
           },
         });
       }
@@ -741,6 +758,20 @@ export function SorlConversationDock({
 
   const runInteraction = useCallback(
     (ix: LabInteraction) => {
+      // Gate 4: runtime capability validation before any session, walk,
+      // or confirmation prompt — unsafe/unmappable intents fail closed.
+      const validation = validateLabCapabilityRequest(ix);
+      if (!validation.ok) {
+        setMessages((prev) => [
+          ...prev.slice(-7),
+          {
+            role: "sorl",
+            text: `INTERACTION REJECTED — ${validation.reason}`,
+            sourceLabel: "UNAVAILABLE" as SorlSourceState,
+          },
+        ]);
+        return;
+      }
       if (requiresConfirmation(ix.intent) || ix.requiresConfirmation) {
         setConfirmInteraction(ix);
         return;
