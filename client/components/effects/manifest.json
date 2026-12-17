@@ -1073,22 +1073,6 @@
       "tier": "free"
     },
     {
-      "name": "chess-grid-transition",
-      "title": "Chess Grid Transition",
-      "category": "transitions",
-      "exportName": "ChessGridTransition",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [
-        "gsap",
-        "next-transition-router"
-      ],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
       "name": "fractal-glass",
       "title": "Fractal Glass",
       "category": "webgl",
