@@ -485,6 +485,57 @@ export function HumanoidHeroScene() {
             </div>
           </dl>
 
+          {/* Gate 6 — zone wayfinding: per-zone visit state plus an
+              EN ROUTE marker on the current navigation target. */}
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <p className="font-mono text-[9px] tracking-[0.3em] text-white/50">
+              ZONES
+            </p>
+            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-[9px] tracking-widest">
+              {labState.zones.map((z) => {
+                const zone = getLabZone(z.zoneId);
+                const enRoute = labNav.state.targetZone === z.zoneId;
+                return (
+                  <li
+                    key={z.zoneId}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span
+                      className={cn(
+                        "truncate",
+                        z.status === "unvisited"
+                          ? "text-white/40"
+                          : "text-white/80",
+                      )}
+                    >
+                      {zone.short}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[8px] tracking-widest",
+                        enRoute
+                          ? "text-sky-200"
+                          : z.status === "inspected"
+                            ? "text-emerald-200/80"
+                            : z.status === "active"
+                              ? "text-white/70"
+                              : "text-white/30",
+                      )}
+                    >
+                      {enRoute
+                        ? "EN ROUTE"
+                        : z.status === "inspected"
+                          ? "SEEN"
+                          : z.status === "active"
+                            ? "HERE"
+                            : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
           {/* Evidence Fabric read projection — canonical refs only. */}
           <div className="mt-5 border-t border-white/10 pt-4">
             <p className="font-mono text-[9px] tracking-[0.3em] text-white/50">
