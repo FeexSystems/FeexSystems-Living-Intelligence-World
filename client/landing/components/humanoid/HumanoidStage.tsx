@@ -15,6 +15,7 @@ import {
 } from "./HumanoidFallback";
 import { SovereignCharacter } from "@/components/sovereign/lab/SovereignCharacter";
 import { ActorNavigationRig } from "@/components/sovereign/lab/ActorNavigationRig";
+import { LabPhysicalInteractionsRig } from "@/components/sovereign/lab/LabPhysicalInteractionsRig";
 import { SorlCameraRig } from "@/components/sovereign/lab/SorlCameraRig";
 import { LabSceneHost } from "@/components/sovereign/lab/LabSceneHost";
 import { getActiveLabScene } from "@/lib/lab/lab-scene-registry";
@@ -229,6 +230,7 @@ function StageContent({
             onOneShotFinished={onOneShotFinished}
           />
           <ActorNavigationRig />
+          <LabPhysicalInteractionsRig />
           <SorlCameraRig nav={lab.nav} />
           <DrawCallProfiler activeZoneId={lab.activeZoneId ?? null} />
         </>

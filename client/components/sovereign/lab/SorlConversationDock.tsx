@@ -27,12 +27,14 @@ import {
 } from "@/lib/lab/feex-lab-state";
 import {
   getZoneInteractions,
+  interactionAnchors,
   intentToAnimation,
   interactionQuery,
   requiresConfirmation,
   matchZoneInteraction,
   type LabInteraction,
 } from "@/lib/lab/lab-interactions";
+import { physicalActionFor } from "@/lib/lab/lab-physical-actions";
 import {
   advanceLabInteraction,
   beginLabInteraction,
@@ -517,6 +519,21 @@ export function SorlConversationDock({
     }
   }, []);
 
+  /** T6/REQ-006: stamp the world-space physical beat for an interaction —
+      verb + tone + inspection anchor + deadline. EXPLAIN beats carry
+      durationMs 0 (the spoken answer is the action) and stamp nothing. */
+  const stampPhysicalAction = useCallback((ix: LabInteraction) => {
+    const spec = physicalActionFor(ix);
+    if (spec.durationMs <= 0) return;
+    const anchors = interactionAnchors(ix.zoneId);
+    labActor.physicalAction = {
+      verb: spec.verb,
+      tone: spec.tone,
+      point: anchors.inspectionPoint ?? anchors.approachPoint,
+      until: performance.now() + spec.durationMs,
+    };
+  }, []);
+
   /** Answer composed → RESULT_READY (simulated executions only) →
       COMPLETED. Guarded by interactionId so a stale in-flight answer can
       never mutate a newer session; no-ops when no session is active. */
@@ -614,6 +631,7 @@ export function SorlConversationDock({
             type: "INTENT",
             animation: intentToAnimation(pendingIx.intent),
           });
+          stampPhysicalAction(pendingIx);
           void submitRef.current(
             interactionQuery(pendingIx, pendingIx.zoneId),
             {
@@ -643,6 +661,7 @@ export function SorlConversationDock({
     advanceSessionToExecution,
     onInteractionAnswer,
     onInteractionBusy,
+    stampPhysicalAction,
   ]);
 
   const submit = useCallback(
@@ -871,6 +890,7 @@ export function SorlConversationDock({
           type: "INTENT",
           animation: intentToAnimation(ix.intent),
         });
+        stampPhysicalAction(ix);
         void submitRef.current(interactionQuery(ix, ix.zoneId), opts);
         return;
       }
@@ -884,6 +904,7 @@ export function SorlConversationDock({
       advanceSessionToExecution,
       onInteractionAnswer,
       onInteractionBusy,
+      stampPhysicalAction,
     ],
   );
 

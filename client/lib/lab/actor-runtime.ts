@@ -58,6 +58,17 @@ export interface LabActorRuntime extends ActorRuntimeState {
   /** True between TASK_STARTED and TASK_COMPLETED/STOP — drives the
    *  camera rig's task-follow framing without a React subscription. */
   taskActive: boolean;
+  /** Active world-space physical beat (touch/search/toggle) stamped by
+   *  the dock on interaction arrival; LabPhysicalInteractionsRig renders
+   *  it and clears it at `until`. Null = no effect in flight. */
+  physicalAction: {
+    verb: string;
+    tone: "scan" | "contact" | "toggle";
+    /** Interaction target point in scene coords (effect anchor). */
+    point: [number, number, number];
+    /** performance.now() ms deadline — rig clears on expiry. */
+    until: number;
+  } | null;
 }
 
 /** Semantic + lifecycle events the actor runtime understands (Req 30). */
@@ -86,6 +97,7 @@ export const labActor: LabActorRuntime = {
   semanticClip: null,
   semanticClipOneShot: false,
   taskActive: false,
+  physicalAction: null,
   ...ACTOR_IDLE_STATE,
 };
 

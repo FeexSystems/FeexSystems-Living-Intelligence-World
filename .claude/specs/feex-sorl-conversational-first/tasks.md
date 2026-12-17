@@ -35,10 +35,10 @@
   - [x] T5.2: Implement `FloorTileSystem.tsx` with glowing circuit traces and proximity sensors.
   - [x] T5.3: Implement disappearing floor tile dissolve animation & under-plate LED illumination.
 
-- [ ] **T6: Expand Avatar Physical Interaction State Machine (Enter, Climb, Touch, Toggle, Search)**
-  - [ ] T6.1: Extend `lab-interactions.ts` with physical execution verbs (`ENTER`, `CLIMB`, `TOUCH`, `TOGGLE`, `SEARCH`).
-  - [ ] T6.2: Implement `LabPhysicalInteractionsRig.tsx` for arm reach IK, object toggling, and scanner tool animations.
-  - [ ] T6.3: Test end-to-end voice command execution across all zones.
+- [x] **T6: Expand Avatar Physical Interaction State Machine (Enter, Climb, Touch, Toggle, Search)**
+  - [x] T6.1: Physical execution verbs (`ENTER`, `CLIMB`, `TOUCH`, `TOGGLE`, `SEARCH`, `POINT`, `EXPLAIN`) — implemented as `client/lib/lab/lab-physical-actions.ts` (separate module rather than extending `lab-interactions.ts`; registry stays pure data).
+  - [x] T6.2: `LabPhysicalInteractionsRig.tsx` — world-space contact/scan/toggle pulse effects at the inspection anchor + facing steer via `labActor.desiredYaw`. **Deviation:** no arm-reach IK — the v2 GLB has no IK rig; honest visual beats instead. CLIMB declared but unresolvable (gallery deck navmesh-unreachable — documented gap).
+  - [x] T6.3: Voice/text → interaction → verb mapping covered for all 7 zones by `lab-physical-actions.test.ts` (registry-wide sweep) + existing `matchZoneInteraction`/dock wiring tests. Full embodied E2E remains environment-bound (headless GL starvation — see prior diagnosis).
 
 - [ ] **T7: Verification & Quality Assurance**
   - [ ] T7.1: Run `npm run typecheck` and targeted `vitest` unit tests.
