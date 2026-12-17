@@ -105,12 +105,18 @@ const ZONE_KEYWORDS: ReadonlyArray<readonly [RegExp, LabZoneId]> = [
 const ZONE_NEGATION =
   /\b(?:don't|do not|didn't|doesn't|isn't|aren't|won't|can't|cannot|never|without|not)\b/i;
 
-export function detectZoneIntent(text: string): LabZoneId | null {
-  if (ZONE_NEGATION.test(text)) return null;
+/** All zones whose keywords match — negations suppress everything. */
+export function detectZoneIntentCandidates(text: string): LabZoneId[] {
+  if (ZONE_NEGATION.test(text)) return [];
+  const out: LabZoneId[] = [];
   for (const [re, zoneId] of ZONE_KEYWORDS) {
-    if (re.test(text)) return zoneId;
+    if (re.test(text)) out.push(zoneId);
   }
-  return null;
+  return out;
+}
+
+export function detectZoneIntent(text: string): LabZoneId | null {
+  return detectZoneIntentCandidates(text)[0] ?? null;
 }
 
 /**
@@ -611,11 +617,14 @@ export function SorlConversationDock({
       emitActorEvent({ type: "TASK_STARTED" });
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
       // Gate 5 / CONV-002: record the turn in the persistent conversation
-      // session — zone = explicit interaction zone, detected intent, or
-      // the actor's current zone.
+      // session — zone = explicit interaction zone, a UNIQUE detected
+      // intent, or the actor's current zone (ambiguous matches tag null).
+      const zoneCandidates = opts?.direct
+        ? []
+        : detectZoneIntentCandidates(text);
       const turnZone =
         opts?.zoneId ??
-        (opts?.direct ? null : detectZoneIntent(text)) ??
+        (zoneCandidates.length === 1 ? zoneCandidates[0] : null) ??
         ((context?.activeZone as LabZoneId | undefined) ?? null);
       recordConversationTurn({ role: "user", text, zoneId: turnZone });
       setLoading(true);
@@ -716,12 +725,31 @@ export function SorlConversationDock({
       // task itself is done once the answer is composed).
       emitActorEvent({ type: "TASK_COMPLETED" });
 
-      // Embodied turn: if the query names a zone, walk there first and
-      // speak on arrival; otherwise answer in place.
-      const zoneId = opts?.direct ? null : detectZoneIntent(text);
-      if (zoneId && onZoneIntent && !reducedMotion) {
+      // Embodied turn: if the query names exactly one zone, walk there
+      // first and speak on arrival; multiple matches get a clarification
+      // instead of a guessed walk; otherwise answer in place.
+      if (zoneCandidates.length > 1) {
+        const names = zoneCandidates
+          .map((z) => getLabZone(z).name)
+          .join(" or ");
+        const clarify = `Multiple zones matched — did you mean ${names}? Name one zone and I'll walk there.`;
+        setMessages((prev) => [
+          ...prev.slice(-7),
+          {
+            role: "sorl",
+            text: clarify,
+            sourceLabel: answer.sourceLabel,
+          },
+        ]);
+        recordConversationTurn({ role: "sorl", text: clarify, zoneId: null });
+        speak(clarify);
+      } else if (
+        zoneCandidates.length === 1 &&
+        onZoneIntent &&
+        !reducedMotion
+      ) {
         pendingSpeakRef.current = muted ? null : answer.text;
-        onZoneIntent(zoneId);
+        onZoneIntent(zoneCandidates[0]);
         if (muted) speak(answer.text); // muted: no deferred speech needed
       } else {
         speak(answer.text);
