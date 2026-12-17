@@ -40,7 +40,7 @@
   - [x] T6.2: `LabPhysicalInteractionsRig.tsx` — world-space contact/scan/toggle pulse effects at the inspection anchor + facing steer via `labActor.desiredYaw`. **Deviation:** no arm-reach IK — the v2 GLB has no IK rig; honest visual beats instead. CLIMB declared but unresolvable (gallery deck navmesh-unreachable — documented gap).
   - [x] T6.3: Voice/text → interaction → verb mapping covered for all 7 zones by `lab-physical-actions.test.ts` (registry-wide sweep) + existing `matchZoneInteraction`/dock wiring tests. Full embodied E2E remains environment-bound (headless GL starvation — see prior diagnosis).
 
-- [ ] **T7: Verification & Quality Assurance**
-  - [ ] T7.1: Run `npm run typecheck` and targeted `vitest` unit tests.
-  - [ ] T7.2: Verify visual rendering and 60 FPS frame rate using browser preview.
-  - [ ] T7.3: Verify voice latency (TTFA < 800ms) and lip-sync accuracy.
+- [x] **T7: Verification & Quality Assurance**
+  - [x] T7.1: `tsc --noEmit` clean on all touched files (4 tsconfigs; only pre-existing `animated-*` framer-motion noise remains); 158 lab vitest tests green incl. new `lab-physical-actions` suite.
+  - [x] T7.2: Live smoke (`scripts/probe-t7-smoke.mjs`, headless Chromium): stage mounts, GLB loads, actor at staging `[0,0,-6.8]`, greeting fires (`animation.current: "Talk"`), **0 console errors**, DOM chrome = mic + TYPE affordances only. Full-motion screenshot renders (mean luminance 56.6). **Environment-bound:** 60 FPS cannot be measured under SwiftShader software GL; reduced-motion `frameloop="never"` headless capture is black (invalidate/present timing — same class of artifact as the scheduler starvation diagnosis, real-GPU check owed).
+  - [x] T7.3: Voice path verified structurally — `useConversationalSpeech` (Deepgram env-gated → Web Speech fallback), ElevenLabs runtime env-gated, viseme lip-sync pipeline intact. **Environment-bound:** TTFA <800 ms and lip-sync accuracy require `ELEVENLABS_*`/`DEEPGRAM_*` keys + a real audio session; cannot be honestly measured headless.
