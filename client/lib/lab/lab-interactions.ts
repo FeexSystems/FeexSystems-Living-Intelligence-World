@@ -154,3 +154,76 @@ export function interactionQuery(
       : "";
   return `${interaction.label}${topic} — ${zoneName} zone`;
 }
+
+// ---------------------------------------------------------------------------
+// Gate 5 — text → registered interaction matching (conservative).
+//
+// Free-text commands can name a zone AND an interaction ("simulate the
+// system check"). Matching is deliberately strict: a candidate needs at
+// least two distinct keyword hits (or the exact label phrase) and a
+// UNIQUE top score — ties return null so the caller falls back to the
+// ordinary zone walk + Navigator answer rather than guessing.
+// ---------------------------------------------------------------------------
+
+const MATCH_STOPWORDS = new Set([
+  "the", "and", "for", "zone", "lab", "show", "me", "take", "walk",
+  "go", "to", "open", "visit", "into", "please", "sorl", "what",
+  "is", "are", "does", "do", "can", "could", "would", "should", "with",
+  "that", "this", "from", "your", "our", "its", "his", "her", "their",
+]);
+
+function keywordsFor(ix: LabInteraction): string[] {
+  const out = new Set<string>();
+  const push = (raw: string) => {
+    for (const tok of raw.toLowerCase().split(/[^a-z0-9]+/)) {
+      if (tok.length < 3 || MATCH_STOPWORDS.has(tok)) continue;
+      // crude singular/plural tolerance: keep the token and its stem
+      out.add(tok);
+      if (tok.endsWith("s") && tok.length > 3) out.add(tok.slice(0, -1));
+      else if (tok.length > 4) out.add(`${tok}s`);
+    }
+  };
+  push(ix.label);
+  if ("assetId" in ix.intent && ix.intent.assetId) {
+    // "sorl-cmd-console" → cmd, console (drop the sorl prefix)
+    push(ix.intent.assetId.replace(/^sorl-/, ""));
+  }
+  if (ix.intent.type === "EXPLAIN" && ix.intent.topic) push(ix.intent.topic);
+  if (ix.intent.type === "OPERATE") push(ix.intent.operation);
+  return [...out];
+}
+
+function wordHit(text: string, keyword: string): boolean {
+  // whole-word match, case-insensitive
+  return new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text);
+}
+
+/**
+ * Resolve free text to a registered interaction within `zoneId`, or null.
+ * Requires >=2 keyword hits (or the exact normalized label) and a unique
+ * top score. OPERATE results are returned like any other — the caller's
+ * confirmation gate still applies.
+ */
+export function matchZoneInteraction(
+  text: string,
+  zoneId: LabZoneId,
+): LabInteraction | null {
+  const norm = text.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!norm) return null;
+  let best: { ix: LabInteraction; score: number } | null = null;
+  let tie = false;
+  for (const ix of getZoneInteractions(zoneId)) {
+    const kws = keywordsFor(ix);
+    let score = kws.filter((k) => wordHit(norm, k)).length;
+    const labelNorm = ix.label.toLowerCase().replace(/\s+/g, " ");
+    if (labelNorm.length > 3 && norm.includes(labelNorm)) score += 3;
+    if (score < 2) continue;
+    if (!best || score > best.score) {
+      best = { ix, score };
+      tie = false;
+    } else if (score === best.score) {
+      tie = true;
+    }
+  }
+  return best && !tie ? best.ix : null;
+}

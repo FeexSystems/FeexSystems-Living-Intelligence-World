@@ -28,6 +28,7 @@ import {
   intentToAnimation,
   interactionQuery,
   requiresConfirmation,
+  matchZoneInteraction,
   type LabInteraction,
 } from "@/lib/lab/lab-interactions";
 import {
@@ -268,6 +269,9 @@ export function SorlConversationDock({
       },
     ) => void
   >(() => { });
+  // Gate 5: text→interaction handoff delegates to runInteraction (defined
+  // below) through a ref — same pattern as submitRef.
+  const runInteractionRef = useRef<(ix: LabInteraction) => void>(() => { });
 
   const speech = useSpeechNavigation({
     autoSubmit: false,
@@ -610,6 +614,21 @@ export function SorlConversationDock({
     ) => {
       const text = raw.trim();
       if (!text || loading || disabled) return;
+      // Gate 5: structured text→interaction handoff — a unique zone match
+      // plus interaction keywords routes to the registered interaction
+      // (OPERATE still passes the DOM confirmation gate inside
+      // runInteraction). direct submits are interaction answers already.
+      if (!opts?.direct) {
+        const handoffZones = detectZoneIntentCandidates(text);
+        if (handoffZones.length === 1) {
+          const matched = matchZoneInteraction(text, handoffZones[0]);
+          if (matched) {
+            setInput("");
+            runInteractionRef.current(matched);
+            return;
+          }
+        }
+      }
       setInput("");
       speech.stop();
       setNavError(null);
@@ -839,6 +858,10 @@ export function SorlConversationDock({
     },
     [fireInteraction],
   );
+
+  useEffect(() => {
+    runInteractionRef.current = runInteraction;
+  });
 
   const stopAll = useCallback(() => {
     speech.stop();
