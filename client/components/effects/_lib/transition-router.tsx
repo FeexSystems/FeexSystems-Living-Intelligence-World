@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 /**
  * TransitionRouter — React Router / Vite adaptation of `next-transition-router`'s
  * TransitionRouter, covering the API surface used by Hyperiux transition effects
- * (`block-transition`, `chess-grid-transition`).
+ * (`block-transition`).
  *
  * Semantics preserved:
  *   - `leave(next)`  : cover animation; `next()` is invoked on completion.
@@ -52,17 +52,17 @@ export function TransitionRouter({
 
   useEffect(() => {
     if (auto) {
-      runPhase(enterRef.current, () => {});
+      runPhase(enterRef.current, () => { });
     }
 
     const onPlay = (event: Event) => {
       const detail = (event as CustomEvent<{ sequence?: boolean }>).detail;
       if (detail?.sequence === false) {
-        runPhase(enterRef.current, () => {});
+        runPhase(enterRef.current, () => { });
         return;
       }
       runPhase(leaveRef.current, () => {
-        runPhase(enterRef.current, () => {});
+        runPhase(enterRef.current, () => { });
       });
     };
 

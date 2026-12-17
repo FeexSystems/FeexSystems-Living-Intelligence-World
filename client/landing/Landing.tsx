@@ -22,7 +22,6 @@ import { SectionArchitectOrigin } from "./scenes/SectionArchitectOrigin";
 import { PipelineSection } from "./sections/PipelineSection";
 import { FaqSection } from "./sections/FaqSection";
 import { Effect } from "./effects/EffectGate";
-import { playHyperiuxTransition } from "../components/effects/_lib/transition-router";
 import { HoloKaiProvider } from "@/features/holokai/context/HoloKaiContext";
 import { FeexLabProvider } from "./feex-lab/FeexLabContext";
 
@@ -114,10 +113,6 @@ export function Landing() {
     setScrollTarget(index);
     if (scrollTargetTimer.current) window.clearTimeout(scrollTargetTimer.current);
     scrollTargetTimer.current = window.setTimeout(() => setScrollTarget(null), 1500);
-    // Cinematic block wipe covers the scroll jump, then reveals the new scene.
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      playHyperiuxTransition();
-    }
   }, []);
 
   return (
@@ -153,90 +148,36 @@ export function Landing() {
             />
           )}
 
-          {/* Cursor layer: dot trail + phantom image trail over every scene.
-            Both track the pointer via window listeners, so the wrapper is
-            pointer-events-none and never intercepts scene controls. */}
-          <div className="pointer-events-none fixed inset-0 z-[70]" aria-hidden="true">
-            <Effect
-              name="dotted-trail"
-              transparent
-              dotColor="#a3a3a3"
-              className="!h-screen pointer-events-none"
-              fallback={null}
-              gate={["reducedMotion", "lowPower", "coarsePointer"]}
-            />
-            <Effect
-              name="phantom-image-trail"
-              images={[
-                "/media/landing/scenes/hero-poster.webp",
-                "/media/landing/scenes/galaxy-poster.webp",
-                "/media/landing/scenes/systems-poster.webp",
-                "/media/landing/scenes/worlds-poster.webp",
-                "/media/landing/scenes/missions-poster.webp",
-                "/media/landing/scenes/convergence-poster.webp",
-                "/media/landing/scenes/ui-loops-poster.webp",
-              ]}
-              disableOnMobile
-              imageClassName="opacity-70 saturate-0"
-              className="!h-screen pointer-events-none"
-              fallback={null}
-              gate={["reducedMotion", "lowPower", "coarsePointer", "saveData"]}
-            />
-          </div>
-
-          {/* Chess-grid transition wipe: cinematic cover/reveal on mount and
-            on every scene jump via the `hyperiux:transition` window event.
-            Gated off for reduced-motion / low-power clients — in that case
-            the fallback renders the scenes directly with no wrapper. */}
-          {(() => {
-            const scenes = (
-              // SectionArchitectOrigin and Section03CoreArchitecture both call
-              // useHoloKai(), which throws outside this provider — it must wrap
-              // the whole scene list, not just the individual consumer.
-              <HoloKaiProvider>
-                <ScrollytellingManager scrollRef={captureScrollContainer}>
-                  {/* Scene 01 — Humanoid Hero: rigged glTF character, local
+          {/* SectionArchitectOrigin and Section03CoreArchitecture both call
+              useHoloKai(), which throws outside this provider — it must wrap
+              the whole scene list, not just the individual consumer. */}
+          <HoloKaiProvider>
+            <ScrollytellingManager scrollRef={captureScrollContainer}>
+              {/* Scene 01 — Humanoid Hero: rigged glTF character, local
                     visual simulation. Must remain the first section. */}
-                  <HumanoidHeroScene />
-                  {/* Scene 02 — Cinematic: the FEEXSYSTEMS identity film. */}
-                  <HeroScene />
-                  <GalaxySequenceScene />
-                  {/* Section03 (not CoreSystemsScene) owns the `systems` slot: it is
+              <HumanoidHeroScene />
+              {/* Scene 02 — Cinematic: the FEEXSYSTEMS identity film. */}
+              <HeroScene />
+              <GalaxySequenceScene />
+              {/* Section03 (not CoreSystemsScene) owns the `systems` slot: it is
                     the HoloKai-wired scene that mounts <HoloKaiRoboticCore /> (the
                     WebGL servo core) plus the pillar tabs. CoreSystemsScene renders
                     only an SVG topology and product cards, so mounting it here left
                     scene 3 with no 3D core at all. Both declare id="systems" and
                     data-testid="core-systems-scene", so only one may be mounted. */}
-                  <Section03CoreArchitecture />
-                  <WorldsScene />
-                  <MissionCapabilityScene />
-                  <ConvergenceScene />
-                  <UILoopsScene />
-                  <SectionArchitectOrigin />
-                  {/* Consolidated sections — re-homed content from the retired
+              <Section03CoreArchitecture />
+              <WorldsScene />
+              <MissionCapabilityScene />
+              <ConvergenceScene />
+              <UILoopsScene />
+              <SectionArchitectOrigin />
+              {/* Consolidated sections — re-homed content from the retired
                       fx-* scenes (Req 26). Not scrubber scenes: the observer
                       only tracks ACTIVE_SCENE_IDS. */}
-                  <PipelineSection />
-                  <FaqSection />
-                </ScrollytellingManager>
-              </HoloKaiProvider>
-            );
-            return (
-              <Effect
-                name="chess-grid-transition"
-                gridSize={8}
-                color="#0a0a0a"
-                // Shorter than upstream's 1s default: the wipe is a cover for the
-                // scroll jump, not a set piece. At 0.8s it read as a second intro
-                // stacked on the stack-loader.
-                duration={0.45}
-                gate={['reducedMotion', 'lowPower']}
-                fallback={scenes}
-              >
-                {scenes}
-              </Effect>
-            );
-          })()}
+              <PipelineSection />
+              <FaqSection />
+            </ScrollytellingManager>
+          </HoloKaiProvider>
         </div>
       </>
     </FeexLabProvider>
