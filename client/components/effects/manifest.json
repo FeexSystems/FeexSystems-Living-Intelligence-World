@@ -630,19 +630,6 @@
       "tier": "free"
     },
     {
-      "name": "dotted-trail",
-      "title": "Dotted Trail",
-      "category": "cursor",
-      "exportName": "DottedTrail",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
       "name": "liquid-glass-cursor",
       "title": "Liquid Glass Cursor",
       "category": "cursor",
@@ -651,21 +638,6 @@
       "main": "index.tsx",
       "dependencies": [
         "motion"
-      ],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
-      "name": "phantom-image-trail",
-      "title": "Phantom Image Trail",
-      "category": "cursor",
-      "exportName": "PhantomImageTrail",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [
-        "gsap"
       ],
       "files": [
         "index.tsx"

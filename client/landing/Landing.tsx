@@ -153,37 +153,6 @@ export function Landing() {
             />
           )}
 
-          {/* Cursor layer: dot trail + phantom image trail over every scene.
-            Both track the pointer via window listeners, so the wrapper is
-            pointer-events-none and never intercepts scene controls. */}
-          <div className="pointer-events-none fixed inset-0 z-[70]" aria-hidden="true">
-            <Effect
-              name="dotted-trail"
-              transparent
-              dotColor="#a3a3a3"
-              className="!h-screen pointer-events-none"
-              fallback={null}
-              gate={["reducedMotion", "lowPower", "coarsePointer"]}
-            />
-            <Effect
-              name="phantom-image-trail"
-              images={[
-                "/media/landing/scenes/hero-poster.webp",
-                "/media/landing/scenes/galaxy-poster.webp",
-                "/media/landing/scenes/systems-poster.webp",
-                "/media/landing/scenes/worlds-poster.webp",
-                "/media/landing/scenes/missions-poster.webp",
-                "/media/landing/scenes/convergence-poster.webp",
-                "/media/landing/scenes/ui-loops-poster.webp",
-              ]}
-              disableOnMobile
-              imageClassName="opacity-70 saturate-0"
-              className="!h-screen pointer-events-none"
-              fallback={null}
-              gate={["reducedMotion", "lowPower", "coarsePointer", "saveData"]}
-            />
-          </div>
-
           {/* Chess-grid transition wipe: cinematic cover/reveal on mount and
             on every scene jump via the `hyperiux:transition` window event.
             Gated off for reduced-motion / low-power clients — in that case

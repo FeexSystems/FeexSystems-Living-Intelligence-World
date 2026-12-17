@@ -39,7 +39,6 @@ const WEBGL_EFFECTS = new Set([
   "arc-light",
   "ascii-band",
   "aurora-ribbon",
-  "dotted-trail",
   "fractal-glass",
   "interactive-blur-reveal",
   "metallic-button",
