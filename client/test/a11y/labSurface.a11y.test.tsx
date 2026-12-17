@@ -1,17 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-
-import { LAB_MODES } from "@/lib/lab/feex-lab-state";
-import { LAB_ZONE_IDS } from "@/lib/lab/lab-zone-graph";
-import { LAB_MODE_TO_NODE } from "@/lib/lab/feex-lab-state";
 
 /**
  * P2.7 — Req 28: DOM accessibility equivalence + CTA audit.
  *
- * Every lab control must exist in the DOM with an accessible name and a
- * visible focus state; every 3D-clickable hotspot (one navigate beacon per
- * lab zone) must have an equivalent DOM control — the LAB_MODES pill nav.
+ * Conversational-first spec (feex-sorl-conversational-first): Scene 01 no
+ * longer exposes zone pills, INTERACT verbs, or hero CTAs in the DOM —
+ * the 3D stage plus the ambient voice/chat dock IS the surface. These
+ * tests now assert the inverse contract: zero navigation chrome, and every
+ * remaining control (mic, text console) carries an accessible name.
  */
 
 vi.mock("@/landing/components/humanoid/HumanoidStage", () => ({
@@ -23,9 +21,9 @@ describe("lab surface DOM accessibility (P2.7)", () => {
     vi.stubGlobal(
       "IntersectionObserver",
       class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe() { }
+        unobserve() { }
+        disconnect() { }
         takeRecords() {
           return [];
         }
@@ -36,7 +34,7 @@ describe("lab surface DOM accessibility (P2.7)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("exposes a DOM control for every LAB mode (3D hotspot equivalence)", async () => {
+  it("exposes NO zone-pill DOM controls — voice/chat is the only surface", async () => {
     const { HumanoidHeroScene } = await import(
       "@/landing/scenes/HumanoidHeroScene"
     );
@@ -46,25 +44,20 @@ describe("lab surface DOM accessibility (P2.7)", () => {
       </MemoryRouter>,
     );
 
-    // 1:1 coverage — every registry mode renders a focusable button whose
-    // accessible name contains the visible label (WCAG 2.5.3).
-    for (const mode of LAB_MODES) {
-      const button = screen.getByRole("button", {
-        name: new RegExp(`LAB ${mode.label}\\b`),
-      });
-      expect(button).toBeEnabled();
-      expect(button.className).toContain("focus-visible:outline");
-    }
+    // The 3D stage is present (hotspots remain the embodied nav path)…
+    expect(screen.getByTestId("humanoid-stage-stub")).toBeInTheDocument();
 
-    // Every zone hotspot kind="navigate" maps to a zone-backed LAB mode —
-    // no zone may lack a DOM navigation control.
-    const zoneModes = LAB_MODES.filter((m) =>
-      (LAB_ZONE_IDS as readonly string[]).includes(LAB_MODE_TO_NODE[m.id]),
-    );
-    expect(zoneModes.length).toBe(LAB_ZONE_IDS.length);
+    // …and no LAB mode pill survives in the DOM. Zone travel happens via
+    // voice/chat → matchZoneInteraction → embodied actor walk.
+    expect(
+      screen.queryAllByRole("button", { name: /^LAB /i }),
+    ).toHaveLength(0);
+    expect(
+      screen.queryByRole("navigation", { name: /laborator/i }),
+    ).not.toBeInTheDocument();
   });
 
-  it("exposes every dock control with an accessible name", async () => {
+  it("exposes every ambient dock control with an accessible name", async () => {
     const { HumanoidHeroScene } = await import(
       "@/landing/scenes/HumanoidHeroScene"
     );
@@ -75,35 +68,38 @@ describe("lab surface DOM accessibility (P2.7)", () => {
     );
 
     const dock = screen.getByTestId("sorl-conversation-dock");
-    expect(dock).toBeInTheDocument();
+    expect(dock).toHaveAttribute("data-ambient", "true");
 
-    // Conversation controls.
+    // Ambient surface: mic toggle + focus-revealed text console only.
+    const mic = screen.getByLabelText(/microphone/i);
+    expect(mic).toBeInTheDocument();
+    expect(mic.className).toContain("focus-visible:outline");
+    const openConsole = screen.getByLabelText(/open text console/i);
+    expect(openConsole).toBeInTheDocument();
+
+    // No INTERACT verb cluster, no mute chrome in ambient mode.
+    for (const name of [/^GREET$/i, /^OBSERVE/i, /^EXPLAIN/i]) {
+      expect(
+        screen.queryAllByRole("button", { name }),
+      ).toHaveLength(0);
+    }
+    expect(
+      screen.queryByLabelText(/mute sorl voice/i),
+    ).not.toBeInTheDocument();
+
+    // Status line is an sr-only aria-live region (kept honest, unpainted).
+    expect(dock.querySelector('[role="status"]')).not.toBeNull();
+
+    // Opening the console reveals the chat input + send with names.
+    fireEvent.click(openConsole);
     expect(screen.getByLabelText("Message SORL")).toBeInTheDocument();
     expect(screen.getByLabelText("Send message")).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/microphone/i),
+      screen.getByRole("log", { name: /conversation with sorl/i }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText(/mute sorl voice/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Stop SORL speech and movement"),
-    ).toBeInTheDocument();
-
-    // Absorbed INTERACT verbs (P2.6) — all three present as buttons.
-    for (const name of [/GREET/, /OBSERVE/, /EXPLAIN/]) {
-      expect(
-        screen.getAllByRole("button", { name }).length,
-      ).toBeGreaterThan(0);
-    }
-
-    // Status line is an aria-live region.
-    expect(dock.querySelector('[role="status"]')).not.toBeNull();
-    // Transcript log keeps its accessible name.
-    expect(screen.getByRole("log", { name: /conversation with sorl/i })).toBeInTheDocument();
   });
 
-  it("hero CTAs are anchors for navigation (no dead buttons)", async () => {
+  it("hero carries no CTA links or dead buttons", async () => {
     const { HumanoidHeroScene } = await import(
       "@/landing/scenes/HumanoidHeroScene"
     );
@@ -113,9 +109,13 @@ describe("lab surface DOM accessibility (P2.7)", () => {
       </MemoryRouter>,
     );
 
-    const world = screen.getByRole("link", { name: /ENTER FEEX WORLD/i });
-    expect(world).toHaveAttribute("href", "/world");
-    const systems = screen.getByRole("link", { name: /EXPLORE THE SYSTEMS/i });
-    expect(systems).toHaveAttribute("href", "#systems");
+    // ENTER FEEX WORLD / EXPLORE THE SYSTEMS were removed with the chrome
+    // strip — navigation continues by scrolling the scrollytelling rail.
+    expect(
+      screen.queryByRole("link", { name: /ENTER FEEX WORLD/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /EXPLORE THE SYSTEMS/i }),
+    ).not.toBeInTheDocument();
   });
 });

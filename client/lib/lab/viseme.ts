@@ -47,7 +47,7 @@ const CONSONANT_MS = 55;
 const PAUSE_MS = 140;
 const EDGE_BLEND_MS = 30;
 
-function classifyChar(ch: string): VisemeClass {
+export function visemeClassForChar(ch: string): VisemeClass {
   const c = ch.toLowerCase();
   if ("aeiouy".includes(c)) {
     if (c === "a") return "AA";
@@ -95,7 +95,7 @@ export function startVisemeSequence(
       cursor += CONSONANT_MS * 0.6;
       continue;
     }
-    const cls = classifyChar(ch);
+    const cls = visemeClassForChar(ch);
     const duration = cls === "REST" ? 46 : cls === "PP" || cls === "NN" ? 60 : 88;
     built.push({ cls, startMs: cursor, endMs: cursor + duration });
     cursor += duration;

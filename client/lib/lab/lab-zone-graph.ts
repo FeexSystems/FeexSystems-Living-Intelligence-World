@@ -7,7 +7,7 @@
  * there is no pathfinding randomness.
  */
 
-import { LAB_ZONES, LAB_HUMANOID_STAGING, zoneCenterToScene, zoneSizeToScene, type LabZoneId } from "./lab-zones";
+import { LAB_ZONES, zoneCenterToScene, zoneSizeToScene, type LabZoneId } from "./lab-zones";
 import type { LabCameraMode } from "./lab-contracts";
 
 /** Navigable nodes: overview + humanoid + each zone. The generic "zone"
@@ -49,8 +49,12 @@ export const LAB_WAYPOINTS: Record<LabNodeId, LabWaypoint> = {
   },
   humanoid: {
     id: "humanoid",
-    position: [0, 1.7, 3.2],
-    target: [LAB_HUMANOID_STAGING[0], 1.2, LAB_HUMANOID_STAGING[2]],
+    // Conversational-first spec: waist-to-head medium close-up so the
+    // face and mouth are readable at first glance. Staging sits at
+    // [0,0,-6.8] facing +z; ~2.2 m out at chest height, aimed at the
+    // upper body (~0.6–2.0 m coverage at fov 35).
+    position: [0, 1.5, -4.6],
+    target: [0, 1.28, -6.8],
   },
   "command-centre": zoneWaypoint("command-centre"),
   "humanoid-bay": zoneWaypoint("humanoid-bay"),

@@ -47,6 +47,7 @@ import rentalRoutes from "./routes/rental";
 import farmRoutes from "./routes/farm";
 import knowledgeRoutes from "./routes/knowledge";
 import mcpRoutes from "./routes/mcp";
+import labVoiceRoutes from "./routes/lab-voice";
 import bqRemoteRoutes from "./routes/bq-remote";
 import e2bRoutes from "./routes/e2b";
 import { apiVersionMiddleware } from "./lib/middleware/api-version.middleware";
@@ -239,6 +240,9 @@ export function createServer(): express.Application {
   app.use("/api/world-model/telemetry", worldModelTelemetryStreamRoutes);
   app.use("/api/world-model", worldModelRoutes);
   app.use("/api/robotics", roboticsRoutes);
+  // SORL lab voice proxy (ElevenLabs TTS + Deepgram token) — public landing
+  // surface, provider keys stay server-side, fail-closed 503 when unset.
+  app.use("/api/lab/voice", labVoiceRoutes);
   // Mount sub-routers BEFORE the /api/marketing router: Express runs middleware
   // in registration order, and marketingRoutes applies a blanket authMiddleware
   // at the /api/marketing prefix. Mounting the sub-paths first keeps them

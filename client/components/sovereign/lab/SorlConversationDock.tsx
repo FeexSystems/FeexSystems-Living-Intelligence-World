@@ -4,7 +4,9 @@ import { normalizeNavigatorResponse } from "@/lib/normalizeNavigatorResponse";
 import { setSpeechLevel } from "@/lib/lab/speechLevel";
 import { startVisemeSequence, stopVisemeSequence } from "@/lib/lab/viseme";
 import { labActor, stopActor, emitActorEvent } from "@/lib/lab/actor-runtime";
-import { useSpeechNavigation } from "@/hooks/useSpeechNavigation";
+import { useConversationalSpeech } from "@/hooks/useConversationalSpeech";
+// Side-effect: registers the ElevenLabs VoiceRuntime (env-gated selection).
+import "@/lib/lab/elevenlabs-runtime";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { getLabZone } from "@/lib/lab/lab-zones";
 import {
@@ -25,12 +27,14 @@ import {
 } from "@/lib/lab/feex-lab-state";
 import {
   getZoneInteractions,
+  interactionAnchors,
   intentToAnimation,
   interactionQuery,
   requiresConfirmation,
   matchZoneInteraction,
   type LabInteraction,
 } from "@/lib/lab/lab-interactions";
+import { physicalActionFor } from "@/lib/lab/lab-physical-actions";
 import {
   advanceLabInteraction,
   beginLabInteraction,
@@ -46,6 +50,10 @@ import {
   conversationContextHint,
   recordConversationTurn,
 } from "@/lib/lab/lab-conversation-session";
+import {
+  nextProactivePrompt,
+  type ProactiveZone,
+} from "@/lib/lab/proactive-intent";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -85,6 +93,14 @@ interface SorlConversationDockProps {
   activeInteract?: InteractVerb | null;
   /** Verb registry — defaults to the canonical INTERACT_ITEMS. */
   interactItems?: readonly InteractItemMeta[];
+  /** Conversational-first ambient mode (feex-sorl-conversational-first):
+      no status strip, verb buttons, zone chips or bordered transcript.
+      Renders only a mic affordance, a speech caption bubble and a
+      focus-revealed text input. Voice/chat remain the only channels. */
+  ambient?: boolean;
+  /** One-shot opening line spoken once the character model is ready
+      (ambient mode only). The scene owns the matching gesture. */
+  greeting?: string;
 }
 
 /** Zone keyword → LabZoneId. First match wins; order = most specific first.
@@ -225,6 +241,8 @@ export function SorlConversationDock({
   onInteractVerb,
   activeInteract = null,
   interactItems = INTERACT_ITEMS,
+  ambient = false,
+  greeting,
 }: SorlConversationDockProps) {
   const [messages, setMessages] = useState<DockMessage[]>([]);
   const [input, setInput] = useState("");
@@ -245,6 +263,12 @@ export function SorlConversationDock({
   const [, setActorTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeakRef = useRef<string | null>(null);
+  // Chrome deprecation gate: speechSynthesis.speak() (and AudioContext
+  // playback) require user activation. Utterances requested before the
+  // visitor's first gesture — the auto greeting, proactive dwell prompts —
+  // are queued here (latest wins) and flushed on activation.
+  const pendingActivatedSpeechRef = useRef<string | null>(null);
+  const speakRef = useRef<(text: string) => void>(() => { });
   const safetyTimerRef = useRef<number | null>(null);
   const fetchAbortRef = useRef<AbortController | null>(null);
   // P2.13 — voice runtime (env-gated; null → labeled fallback path) and
@@ -274,7 +298,7 @@ export function SorlConversationDock({
   // below) through a ref — same pattern as submitRef.
   const runInteractionRef = useRef<(ix: LabInteraction) => void>(() => { });
 
-  const speech = useSpeechNavigation({
+  const speech = useConversationalSpeech({
     autoSubmit: false,
     onFinalTranscript: (text) => {
       setInput(text);
@@ -446,6 +470,19 @@ export function SorlConversationDock({
         stopVoiceTimeline();
         return;
       }
+      // User-activation gate — see pendingActivatedSpeechRef. Browsers
+      // without the User Activation API (jsdom, older engines) are treated
+      // as activated so tests and legacy clients keep working.
+      const userActivation = (
+        navigator as Navigator & {
+          userActivation?: { hasBeenActive?: boolean };
+        }
+      ).userActivation;
+      if (userActivation && userActivation.hasBeenActive !== true) {
+        pendingActivatedSpeechRef.current = text;
+        return;
+      }
+      pendingActivatedSpeechRef.current = null;
       window.speechSynthesis.cancel();
       voiceAbortRef.current?.abort();
       voiceRuntimeRef.current?.cancel();
@@ -462,6 +499,28 @@ export function SorlConversationDock({
     },
     [muted, speakViaRuntime, speakFallback],
   );
+
+  // Keep a stable ref for the activation-flush listener.
+  useEffect(() => {
+    speakRef.current = speak;
+  }, [speak]);
+
+  // Flush the queued utterance on the visitor's first gesture — the
+  // greeting/proactive line still lands, one activation later.
+  useEffect(() => {
+    const flush = () => {
+      const pending = pendingActivatedSpeechRef.current;
+      if (pending === null) return;
+      pendingActivatedSpeechRef.current = null;
+      speakRef.current(pending);
+    };
+    window.addEventListener("pointerdown", flush);
+    window.addEventListener("keydown", flush);
+    return () => {
+      window.removeEventListener("pointerdown", flush);
+      window.removeEventListener("keydown", flush);
+    };
+  }, []);
 
   // Unmount safety: never leave the speech bus or viseme sequencer running
   // after the dock is gone.
@@ -480,6 +539,7 @@ export function SorlConversationDock({
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
       advanceLabInteraction({ type: "CANCELLED" });
+      pendingActivatedSpeechRef.current = null;
     },
     [],
   );
@@ -499,6 +559,21 @@ export function SorlConversationDock({
     if (getActiveInteractionSession()?.phase === "awaiting-confirmation") {
       advanceLabInteraction({ type: "CONFIRMED" });
     }
+  }, []);
+
+  /** T6/REQ-006: stamp the world-space physical beat for an interaction —
+      verb + tone + inspection anchor + deadline. EXPLAIN beats carry
+      durationMs 0 (the spoken answer is the action) and stamp nothing. */
+  const stampPhysicalAction = useCallback((ix: LabInteraction) => {
+    const spec = physicalActionFor(ix);
+    if (spec.durationMs <= 0) return;
+    const anchors = interactionAnchors(ix.zoneId);
+    labActor.physicalAction = {
+      verb: spec.verb,
+      tone: spec.tone,
+      point: anchors.inspectionPoint ?? anchors.approachPoint,
+      until: performance.now() + spec.durationMs,
+    };
   }, []);
 
   /** Answer composed → RESULT_READY (simulated executions only) →
@@ -598,6 +673,7 @@ export function SorlConversationDock({
             type: "INTENT",
             animation: intentToAnimation(pendingIx.intent),
           });
+          stampPhysicalAction(pendingIx);
           void submitRef.current(
             interactionQuery(pendingIx, pendingIx.zoneId),
             {
@@ -627,6 +703,7 @@ export function SorlConversationDock({
     advanceSessionToExecution,
     onInteractionAnswer,
     onInteractionBusy,
+    stampPhysicalAction,
   ]);
 
   const submit = useCallback(
@@ -855,6 +932,7 @@ export function SorlConversationDock({
           type: "INTENT",
           animation: intentToAnimation(ix.intent),
         });
+        stampPhysicalAction(ix);
         void submitRef.current(interactionQuery(ix, ix.zoneId), opts);
         return;
       }
@@ -868,6 +946,7 @@ export function SorlConversationDock({
       advanceSessionToExecution,
       onInteractionAnswer,
       onInteractionBusy,
+      stampPhysicalAction,
     ],
   );
 
@@ -877,11 +956,15 @@ export function SorlConversationDock({
       // or confirmation prompt — unsafe/unmappable intents fail closed.
       const validation = validateLabCapabilityRequest(ix);
       if (!validation.ok) {
+        // strict:false client tsconfig does not narrow the ok-literal
+        // discriminated union — narrow on the payload key instead.
+        const reason =
+          "reason" in validation ? validation.reason : "capability rejected";
         setMessages((prev) => [
           ...prev.slice(-7),
           {
             role: "sorl",
-            text: `INTERACTION REJECTED — ${validation.reason}`,
+            text: `INTERACTION REJECTED — ${reason}`,
             sourceLabel: "UNAVAILABLE" as SorlSourceState,
           },
         ]);
@@ -959,6 +1042,314 @@ export function SorlConversationDock({
     interactionSession && !isLabInteractionTerminal(interactionSession.phase)
       ? interactionSession.phase
       : null;
+
+  // Ambient mode (feex-sorl-conversational-first): the text console is
+  // revealed on demand (Space / click) and the mic is the only persistent
+  // affordance. Keyboard contract: V toggles listening, Space opens the
+  // console, Escape stops speech/movement and closes the console.
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const consoleInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!ambient) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing =
+        !!t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.isContentEditable);
+      if (typing) {
+        if (e.key === "Escape") {
+          setConsoleOpen(false);
+          t.blur();
+          stopAll();
+        }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "v" || e.key === "V") {
+        e.preventDefault();
+        speech.toggle();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setConsoleOpen(true);
+      } else if (e.key === "Escape") {
+        stopAll();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ambient]);
+
+  useEffect(() => {
+    if (ambient && consoleOpen) consoleInputRef.current?.focus();
+  }, [ambient, consoleOpen]);
+
+  const lastSorlMessage = [...messages]
+    .reverse()
+    .find((m) => m.role === "sorl");
+
+  // Opening greeting (ambient mode): fires once, after the character
+  // model reports ready, so the first five seconds always contain the
+  // introduction. The matching gesture is owned by the scene.
+  const greetedRef = useRef(false);
+  useEffect(() => {
+    if (!ambient || greetedRef.current || disabled || !greeting) return;
+    greetedRef.current = true;
+    const id = window.setTimeout(() => {
+      setMessages((prev) => [
+        ...prev.slice(-7),
+        { role: "sorl", text: greeting },
+      ]);
+      speak(greeting);
+    }, 900);
+    return () => window.clearTimeout(id);
+  }, [ambient, disabled, greeting, speak]);
+
+  // Proactive engagement (feex-sorl-conversational-first T4 / REQ-002):
+  // after ~6 s of visitor stillness SORL offers a zone-appropriate prompt.
+  // Never fires while speaking, listening, travelling, muted, or inside
+  // the post-prompt cooldown — at most one proactive line per window.
+  const lastActivityRef = useRef(Date.now());
+  const lastProactiveRef = useRef(0);
+  useEffect(() => {
+    lastActivityRef.current = Date.now();
+  }, [messages.length, loading, speech.isListening, consoleOpen]);
+  useEffect(() => {
+    if (!ambient || muted) return;
+    const id = window.setInterval(() => {
+      if (
+        speaking ||
+        loading ||
+        speech.isListening ||
+        travelling ||
+        labActor.isMoving ||
+        labActor.pathPending
+      ) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastActivityRef.current < 6000) return;
+      if (now - lastProactiveRef.current < 45000) return;
+      const zoneId =
+        (context?.activeZone as LabZoneId | null | undefined) ??
+        (labActor.targetZone as LabZoneId | null) ??
+        null;
+      const zone: ProactiveZone = zoneId ?? "atrium";
+      const prompt = nextProactivePrompt(zone);
+      lastProactiveRef.current = now;
+      lastActivityRef.current = now;
+      setMessages((prev) => [...prev.slice(-7), { role: "sorl", text: prompt }]);
+      speak(prompt);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    ambient,
+    muted,
+    speaking,
+    loading,
+    speech.isListening,
+    travelling,
+    context?.activeZone,
+    speak,
+  ]);
+
+  if (ambient) {
+    return (
+      <div
+        role="region"
+        aria-label="SORL conversation"
+        data-testid="sorl-conversation-dock"
+        data-ambient="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-5"
+      >
+        {/* Speech caption — latest SORL line while the actor talks. */}
+        {speaking && lastSorlMessage && (
+          <p className="pointer-events-none max-w-lg rounded-md bg-black/60 px-4 py-2 text-center font-mono text-[12px] leading-relaxed text-white/90 backdrop-blur-sm">
+            {lastSorlMessage.text}
+          </p>
+        )}
+
+        {/* Console transcript — only while the text console is open. */}
+        {consoleOpen && (
+          <div
+            id="sorl-ambient-transcript"
+            className="pointer-events-auto max-h-40 w-full max-w-lg space-y-2 overflow-y-auto rounded-md border border-white/15 bg-black/55 p-3 font-mono text-[11px] leading-relaxed backdrop-blur-sm"
+            role="log"
+            aria-live="polite"
+            aria-label="Conversation with SORL"
+          >
+            {messages.length === 0 && (
+              <p className="text-white/55">
+                Ask about a lab zone or any World Model entity. SORL walks to
+                the relevant zone, then answers aloud.
+              </p>
+            )}
+            {messages.map((m, i) => (
+              <div
+                key={i}
+                className={
+                  m.role === "user"
+                    ? "ml-6 border border-white/15 bg-white/5 p-2 text-white/85"
+                    : "mr-2 border border-white/10 bg-white/[0.03] p-2 text-white/75"
+                }
+              >
+                <span className="mb-1 block text-[8px] tracking-[0.25em] text-white/55">
+                  {m.role === "user" ? "OPERATOR" : "SORL"}
+                  {m.sourceLabel ? ` · ${m.sourceLabel}` : ""}
+                </span>
+                {m.text}
+              </div>
+            ))}
+            {loading && (
+              <p className="text-[10px] tracking-widest text-white/45">
+                NAVIGATOR UPLINK…
+              </p>
+            )}
+          </div>
+        )}
+
+        {navError && (
+          <p
+            role="alert"
+            className="pointer-events-none rounded border border-red-400/40 bg-red-500/10 px-2 py-1 font-mono text-[9px] tracking-[0.2em] text-red-200"
+          >
+            {navError}
+          </p>
+        )}
+
+        {/* OPERATE confirmation — voice/chat triggered, still explicit. */}
+        {confirmInteraction && (
+          <div
+            role="alertdialog"
+            aria-label="Confirm zone simulation"
+            className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-md border border-amber-300/30 bg-black/70 px-4 py-2"
+          >
+            <span className="font-mono text-[10px] tracking-[0.1em] text-amber-100/90">
+              SIMULATE “{confirmInteraction.label.toUpperCase()}”? VISUAL
+              SIMULATION ONLY — NO PHYSICAL ACTUATION
+            </span>
+            <span className="ml-auto flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const ix = confirmInteraction;
+                  setConfirmInteraction(null);
+                  fireInteraction(ix);
+                }}
+                className="border border-amber-200/50 bg-amber-300/20 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.2em] text-amber-50 hover:bg-amber-300/30 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-amber-100"
+              >
+                CONFIRM
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmInteraction(null)}
+                className="border border-white/20 px-2.5 py-1 font-mono text-[9px] tracking-[0.2em] text-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+              >
+                CANCEL
+              </button>
+            </span>
+          </div>
+        )}
+
+        {/* Bottom control row — mic pulse + focus-revealed text console. */}
+        <div className="pointer-events-auto flex items-center gap-2">
+          {speech.isListening && (
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-300/80"
+            />
+          )}
+          <button
+            type="button"
+            onClick={speech.toggle}
+            disabled={!speech.supported || disabled}
+            aria-label={
+              speech.isListening ? "Stop microphone" : "Start microphone"
+            }
+            aria-pressed={speech.isListening}
+            title="Voice — press V"
+            className="rounded-full border border-white/20 bg-black/50 p-2.5 text-white/70 backdrop-blur-sm transition hover:border-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
+          >
+            {speech.isListening ? (
+              <MicOff className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
+
+          {consoleOpen ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(input);
+                setInput("");
+              }}
+              className="flex items-center gap-2 rounded-full border border-white/20 bg-black/60 py-1.5 pl-4 pr-1.5 backdrop-blur-sm"
+            >
+              <input
+                ref={consoleInputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setConsoleOpen(false);
+                    (e.target as HTMLElement).blur();
+                    stopAll();
+                  }
+                }}
+                placeholder={
+                  speech.isListening ? "Listening…" : "Ask SORL…"
+                }
+                aria-label="Message SORL"
+                disabled={disabled}
+                className="w-56 bg-transparent font-mono text-[11px] text-white outline-hidden placeholder:text-white/50 focus-visible:outline-none disabled:opacity-50 sm:w-72"
+              />
+              <button
+                type="submit"
+                disabled={disabled || loading || !input.trim()}
+                aria-label="Send message"
+                className="rounded-full border border-white/25 bg-white/10 p-1.5 text-white/80 transition hover:bg-white/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConsoleOpen(true)}
+              aria-label="TYPE — open text console"
+              title="Text console — press Space"
+              className="rounded-full border border-white/15 bg-black/40 px-3 py-2 font-mono text-[9px] tracking-[0.2em] text-white/50 backdrop-blur-sm transition hover:border-white/40 hover:text-white/80 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+            >
+              TYPE
+            </button>
+          )}
+
+          {(travelling || speaking) && (
+            <button
+              type="button"
+              onClick={stopAll}
+              aria-label="Stop SORL speech and movement"
+              title="Stop — Esc"
+              className="rounded-full border border-white/15 bg-black/40 p-2 text-white/50 backdrop-blur-sm transition hover:border-white/40 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <Square className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
+        {/* Screen-reader status — keeps the live region honest without
+            painting status chrome on the scene. */}
+        <p role="status" aria-live="polite" className="sr-only">
+          SORL {statusLabel}
+          {travelling ? " — en route" : ""}
+          {sessionLabel ? ` — interaction ${sessionLabel}` : ""}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div
