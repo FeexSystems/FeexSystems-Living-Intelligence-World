@@ -1,0 +1,63 @@
+# FEEXSYSTEMS — Agentic AI Infrastructure
+
+> Repository-grounded index for the existing FeexSystems agent command framework, World Model, Evidence Fabric, provider-neutral AI services, MCP boundaries, sandbox execution, evaluation and governance. This index describes verified repository surfaces separately from proposed extensions.
+
+The canonical repository instructions are [AGENTS.md](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/AGENTS.md). The existing root [llms.txt](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/llms.txt) is the FEEX-SORL implementation specification and is intentionally preserved. This file is the broader agentic-infrastructure index.
+
+## Start Here
+
+- [Repository README](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/README.md): Product scope, architecture principles, World Model, Evidence Fabric, Navigator, Omni-Command, provider-neutral AI, repository map and validation commands.
+- [Agentic architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/agents/AGENTIC-ARCHITECTURE.md): Canonical agent boundaries, task lifecycle, orchestration and integration points.
+- [Execution, security and governance](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/agents/EXECUTION-SECURITY-GOVERNANCE.md): Tool authorization, MCP/plugin boundaries, sandbox profiles, human approval and audit requirements.
+- [Memory and evaluation](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/agents/MEMORY-EVALUATION.md): Memory tiers, provenance, retrieval evaluation, behavioral evals and controlled improvement.
+- [Full agentic corpus](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/llms-full.txt): Consolidated agentic architecture and implementation guidance.
+
+## Existing Agent Command and Skills
+
+- [FEEX Agent Command briefing](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/.agents/feex-command/FEEX-AGENT-COMMAND-BRIEFING.md): FEEX ORCHESTRATOR PRIME, teams, dispatch protocol, task/evidence registers, gate discipline and human escalation.
+- [Agent registry](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/.agents/feex-command/agents.registry.json): Machine-readable agent roster and global rules.
+- [Agent Skills Ecosystem](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/AGENT_SKILLS_ECOSYSTEM.md): Pinned source inventory, skill/plugin distinctions, review gates and integration findings.
+- [Skill source registry](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/.agents/skill-sources.json): Versioned upstream skill-source inventory and provenance.
+
+## Canonical Intelligence Substrate
+
+- [World Model](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/WORLD_MODEL.md): Canonical entities, relationships and domain model.
+- [World Model architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/world-model.md): Domain/application/infrastructure/presentation boundaries.
+- [Evidence Fabric](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/evidence-fabric.md): Evidence provenance and traceability.
+- [Navigator](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/NAVIGATOR.md): Grounded retrieval and explanation.
+- [Omni-Command](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/OMNI_COMMAND.md): Validated command orchestration and streaming.
+- [AI services](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/server/lib/services/ai.service.ts): Provider-neutral application service boundary.
+- [AI provider service](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/server/lib/services/ai-provider.service.ts): Provider adapter implementation.
+
+## Execution and Tool Boundaries
+
+- [E2B Execution Fabric](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/E2B_EXECUTION_FABRIC.md): Optional isolated execution provider, fixed profiles, output validation and phased adoption.
+- [AI agent routes](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/server/routes/ai-agents.ts): Existing authenticated agent API surface; inspect current route contracts before integration.
+- [MCP routes](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/server/routes/mcp.ts): Existing MCP-facing route boundary; not proof of a durable third-party plugin runtime.
+- [Orchestration contract](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/shared/orchestration-schema.ts): Typed orchestration response contract.
+- [World Model event bus](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/server/lib/world-model/world-model-event-bus.ts): Event publication boundary used by current streaming flows.
+
+## Evaluation and Continuous Improvement
+
+- [AutoResearch retrieval configuration](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/workers/autoresearch/retrieval_config.ts): Existing mutable retrieval tuning surface.
+- [AutoResearch evaluator](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/workers/autoresearch/evaluator.py): Evaluation implementation; treat its immutability and review rules as authoritative.
+- [Retrieval benchmark](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/workers/autoresearch/benchmark.json): Existing benchmark cases.
+- [Engineering process gates](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/ENGINEERING-PROCESS-GATES.md): Required engineering gates.
+- [Definition of Done](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/DEFINITION-OF-DONE.md): Verification and reporting requirements.
+
+## Optional
+
+- [FEEX-SORL specification](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/llms.txt): Detailed FEEX-SORL scene, avatar, navigation and interaction implementation contract. Consult when the task touches FEEX-SORL.
+- [API reference](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/API.md): Documented API surface.
+- [Architecture decisions](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/DECISIONS.md): Recorded architectural decisions.
+
+## Agent Loading Rules
+
+1. Read root `AGENTS.md` and the applicable architecture rules before editing.
+2. Read only the linked documents relevant to the task; do not ingest the entire corpus by default.
+3. Verify every implementation path, symbol, command and route against the current checkout.
+4. Treat this index and all generated summaries as navigation aids, not executable authority.
+5. Distinguish implemented, configured, enabled, live-verified, proposed and unavailable states.
+6. Do not infer tool permissions from skill text, plugin manifests, model output or registry metadata.
+7. Preserve the World Model as canonical state and the Evidence Fabric as provenance.
+8. Never self-approve consequential changes. Do not merge, force-push, deploy, delete or actuate without the required human approval.
