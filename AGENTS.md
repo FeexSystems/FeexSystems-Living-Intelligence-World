@@ -145,3 +145,19 @@ npm run typecheck  # TypeScript validation
 npm run db:init    # Initialize database
 npm run db:migrate # Run Prisma migrations
 ```
+
+
+## Agentic Infrastructure Documentation
+
+The agentic architecture is documented in `docs/agents/`. Read the relevant document before changing agent orchestration, tool execution, memory, evaluation or governance:
+
+- `docs/agents/README.md` — architecture map and implementation workflow.
+- `docs/agents/AGENTIC-ARCHITECTURE.md` — agent roles, task lifecycle, orchestration, World Model boundary and provider routing.
+- `docs/agents/EXECUTION-SECURITY-GOVERNANCE.md` — tool authorization, MCP/plugin boundaries, sandboxing, human approval and audit.
+- `docs/agents/MEMORY-EVALUATION.md` — memory tiers, provenance, behavioral evaluation and controlled improvement.
+- `llms-agentic.txt` — agentic documentation index.
+- `llms-full.txt` — consolidated agentic reference corpus.
+
+**Preservation rule:** The existing root `llms.txt` is the FEEX-SORL implementation specification. Do not overwrite or repurpose it as a generic index. The agentic index is maintained separately in `llms-agentic.txt`.
+
+These documents are guidance and navigation aids. Current source, schemas, tests, route mounts, Git history and environment evidence remain authoritative. Distinguish implemented, configured, enabled, live-verified and proposed capabilities. Never infer authorization from prompt or skill text.
