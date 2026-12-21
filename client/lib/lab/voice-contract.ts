@@ -28,6 +28,8 @@ export interface SynthesizeResult {
   /** Timed viseme/word timeline; null = estimated text fallback. */
   timeline: SorlVoiceFrame[] | null;
   durationMs: number;
+  /** Optional provider-owned playback (e.g. an external avatar iframe). */
+  playback?: Promise<void>;
 }
 
 /** Provider-neutral voice runtime contract — vendor chosen by gated spike. */
