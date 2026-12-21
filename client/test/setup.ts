@@ -183,50 +183,50 @@ if (hasDom) {
 
 // Mock HTMLCanvasElement.getContext for axe-core (Task 17: Phase 2, Sprint 5)
 if (hasDom) {
-// The stub is CONTEXT-TYPE-AWARE: it only answers '2d' requests with the
-// 2D drawing stub. Every other context id (webgl, webgl2, experimental-webgl,
-// bitmaprenderer) returns null, mirroring a headless browser with no GPU.
-//
-// Returning the 2D stub for webgl requests (the old behaviour) made
-// `probeWebGL()` in landing/effects/capabilities.ts report WebGL as
-// available, so gated effects (dotted-trail, milky-way, …) mounted in jsdom
-// and crashed on `gl.createShader`, failing whole page-level suites.
-const twoDStub: Record<string, unknown> = {
-  createLinearGradient: vi.fn(),
-  createRadialGradient: vi.fn(),
-  fillText: vi.fn(),
-  fillRect: vi.fn(),
-  clearRect: vi.fn(),
-  strokeRect: vi.fn(),
-  arc: vi.fn(),
-  rect: vi.fn(),
-  quadraticCurveTo: vi.fn(),
-  bezierCurveTo: vi.fn(),
-  clip: vi.fn(),
-  getImageData: vi.fn(),
-  putImageData: vi.fn(),
-  createImageData: vi.fn(),
-  drawImage: vi.fn(),
-  beginPath: vi.fn(),
-  moveTo: vi.fn(),
-  lineTo: vi.fn(),
-  closePath: vi.fn(),
-  stroke: vi.fn(),
-  fill: vi.fn(),
-  measureText: vi.fn(() => ({ width: 0 })),
-  save: vi.fn(),
-  restore: vi.fn(),
-  scale: vi.fn(),
-  rotate: vi.fn(),
-  translate: vi.fn(),
-  transform: vi.fn(),
-  setTransform: vi.fn(),
-  resetTransform: vi.fn(),
-  canvas: {
-    width: 0,
-    height: 0,
-  },
-};
+  // The stub is CONTEXT-TYPE-AWARE: it only answers '2d' requests with the
+  // 2D drawing stub. Every other context id (webgl, webgl2, experimental-webgl,
+  // bitmaprenderer) returns null, mirroring a headless browser with no GPU.
+  //
+  // Returning the 2D stub for webgl requests (the old behaviour) made
+  // `probeWebGL()` in landing/effects/capabilities.ts report WebGL as
+  // available, so gated effects (milky-way, …) mounted in jsdom
+  // and crashed on `gl.createShader`, failing whole page-level suites.
+  const twoDStub: Record<string, unknown> = {
+    createLinearGradient: vi.fn(),
+    createRadialGradient: vi.fn(),
+    fillText: vi.fn(),
+    fillRect: vi.fn(),
+    clearRect: vi.fn(),
+    strokeRect: vi.fn(),
+    arc: vi.fn(),
+    rect: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    bezierCurveTo: vi.fn(),
+    clip: vi.fn(),
+    getImageData: vi.fn(),
+    putImageData: vi.fn(),
+    createImageData: vi.fn(),
+    drawImage: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    stroke: vi.fn(),
+    fill: vi.fn(),
+    measureText: vi.fn(() => ({ width: 0 })),
+    save: vi.fn(),
+    restore: vi.fn(),
+    scale: vi.fn(),
+    rotate: vi.fn(),
+    translate: vi.fn(),
+    transform: vi.fn(),
+    setTransform: vi.fn(),
+    resetTransform: vi.fn(),
+    canvas: {
+      width: 0,
+      height: 0,
+    },
+  };
 
   const mockGetContext = vi.fn(
     (contextId: string) => (contextId === '2d' ? twoDStub : null)

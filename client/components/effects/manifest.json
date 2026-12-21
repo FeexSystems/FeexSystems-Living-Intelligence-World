@@ -630,19 +630,6 @@
       "tier": "free"
     },
     {
-      "name": "dotted-trail",
-      "title": "Dotted Trail",
-      "category": "cursor",
-      "exportName": "DottedTrail",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
       "name": "liquid-glass-cursor",
       "title": "Liquid Glass Cursor",
       "category": "cursor",
@@ -651,21 +638,6 @@
       "main": "index.tsx",
       "dependencies": [
         "motion"
-      ],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
-      "name": "phantom-image-trail",
-      "title": "Phantom Image Trail",
-      "category": "cursor",
-      "exportName": "PhantomImageTrail",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [
-        "gsap"
       ],
       "files": [
         "index.tsx"
@@ -1089,22 +1061,6 @@
       "title": "Block Transition",
       "category": "transitions",
       "exportName": "BlockTransition",
-      "exportKind": "default",
-      "main": "index.tsx",
-      "dependencies": [
-        "gsap",
-        "next-transition-router"
-      ],
-      "files": [
-        "index.tsx"
-      ],
-      "tier": "free"
-    },
-    {
-      "name": "chess-grid-transition",
-      "title": "Chess Grid Transition",
-      "category": "transitions",
-      "exportName": "ChessGridTransition",
       "exportKind": "default",
       "main": "index.tsx",
       "dependencies": [
