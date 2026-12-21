@@ -30,9 +30,13 @@ Client build-time configuration:
 
 - `VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak`
 - Optional `VITE_BUSHFEEXER_ASR=deepgram` to select the existing live Deepgram Nova-3 microphone path instead of browser Web Speech.
-- Optional `VITE_METAPERSON_MODEL_URL`: publicly reachable GLB URL, served
-  with appropriate CORS headers. Export the MetaPerson model with
-  **Visemes blendshapes** enabled. If omitted, LiveSpeak uses its default model.
+- Optional `VITE_METAPERSON_MODEL_URL`: public GLB URL override, served with
+  appropriate CORS headers. By default, the iframe loads the active Feex AvatarSDK
+  v2 persona at `/models/feex-sorl/character/feex-character-avatarsdk-v2.glb`.
+  The repository verifier confirms its 15 phoneme/viseme morph targets; the
+  LiveSpeak-specific compatibility and lip-sync still require browser smoke
+  testing. Any replacement GLB must have MetaPerson Creator **Visemes
+  blendshapes** enabled.
 
 The server exchanges MetaPerson client credentials for an OAuth access token
 at `POST /api/lab/voice/metaperson/token`. The client secret never enters the
