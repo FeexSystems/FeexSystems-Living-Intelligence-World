@@ -87,6 +87,9 @@ function waitForState(
   if (signal.aborted) {
     return Promise.reject(new DOMException("Playback aborted.", "AbortError"));
   }
+  if (state === "Error" || state === "Disconnected") {
+    return Promise.reject(new Error(`LiveSpeak is not ready (${state}).`));
+  }
   if (predicate(state, stateVersion)) return Promise.resolve(state);
   return new Promise((resolve, reject) => {
     let timeout: ReturnType<typeof setTimeout>;
