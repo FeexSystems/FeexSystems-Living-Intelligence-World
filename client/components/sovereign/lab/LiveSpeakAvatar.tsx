@@ -12,8 +12,12 @@ interface MetaPersonTokenResponse {
   error?: string;
 }
 
+interface LiveSpeakAvatarProps {
+  placement?: "top-left" | "top-right";
+}
+
 const ENABLED =
-  (import.meta.env?.VITE_SORL_VOICE_RUNTIME as string | undefined) ===
+  (import.meta.env?.VITE_BUSHFEEXER_VOICE_RUNTIME as string | undefined) ===
   "metaperson-livespeak";
 const MODEL_URL = (
   import.meta.env?.VITE_METAPERSON_MODEL_URL as string | undefined
@@ -34,7 +38,7 @@ function livespeakUrl(): string {
  * voice runtime. Provider credentials remain server-side; the iframe receives
  * only the OAuth access token required by the LiveSpeak integration.
  */
-export function LiveSpeakAvatar() {
+export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const modelRequestedRef = useRef(false);
   const [avatarState, setAvatarState] = useState<LiveSpeakState>("Loading");
@@ -133,7 +137,7 @@ export function LiveSpeakAvatar() {
     <section
       aria-label="BushFeexer MetaPerson avatar"
       data-testid="metaperson-livespeak"
-      className="pointer-events-auto fixed right-4 top-4 z-40 w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-white/15 bg-zinc-950/95 shadow-2xl backdrop-blur-xl"
+      className={`pointer-events-auto fixed ${placement === "top-left" ? "left-4" : "right-4"} top-4 z-40 w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-white/15 bg-zinc-950/95 shadow-2xl backdrop-blur-xl`}
     >
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
         <span className="font-mono text-[9px] tracking-[0.2em] text-white/75">
