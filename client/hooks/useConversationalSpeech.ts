@@ -22,7 +22,8 @@ import {
 export type AsrProvider = "deepgram" | "web-speech" | "unsupported";
 
 const DEEPGRAM_ENABLED =
-  (import.meta.env?.VITE_SORL_ASR as string | undefined) === "deepgram";
+  (import.meta.env?.VITE_SORL_ASR as string | undefined) === "deepgram" ||
+  (import.meta.env?.VITE_BUSHFEEXER_ASR as string | undefined) === "deepgram";
 
 const WORKLET_SOURCE = `
 class SorlPcmCapture extends AudioWorkletProcessor {
