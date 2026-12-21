@@ -170,4 +170,125 @@ router.get(
   }),
 );
 
+/** POST /metaperson/token — exchange server-held developer credentials for
+ *  the OAuth access token required by the LiveSpeak iframe. The client secret
+ *  never leaves this server route; the access token is not cacheable. */
+router.post(
+  "/metaperson/token",
+  voiceLimiter,
+  asyncHandler(async (_req, res) => {
+    const clientId = process.env.METAPERSON_CLIENT_ID;
+    const clientSecret = process.env.METAPERSON_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
+      res.status(503).json({
+        error: "METAPERSON_CLIENT_ID and METAPERSON_CLIENT_SECRET are not configured",
+      });
+      return;
+    }
+
+    const form = new FormData();
+    form.set("grant_type", "client_credentials");
+    let upstream: Response;
+    try {
+      upstream = await fetch("https://metaperson-api.avatarsdk.com/o/token/", {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+        },
+        body: form,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch {
+      res.status(502).json({ error: "MetaPerson authentication service unreachable" });
+      return;
+    }
+    if (!upstream.ok) {
+      res.status(502).json({ error: `MetaPerson authentication error ${upstream.status}` });
+      return;
+    }
+
+    const data = (await upstream.json()) as {
+      access_token?: string;
+      expires_in?: number;
+    };
+    if (!data.access_token) {
+      res.status(502).json({ error: "MetaPerson returned no access token" });
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store, private");
+    res.json({
+      accessToken: data.access_token,
+      expiresIn: data.expires_in ?? null,
+    });
+  }),
+);
+
+/** POST /metaperson/tts — { text } → raw mono linear16 PCM, 16 kHz.
+ *  LiveSpeak's raw_stream protocol consumes Float32 PCM; the browser bridge
+ *  performs the bounded PCM16 → Float32 conversion before posting chunks. */
+router.post(
+  "/metaperson/tts",
+  voiceLimiter,
+  asyncHandler(async (req, res) => {
+    const text =
+      typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
+      res.status(400).json({ error: "text is required" });
+      return;
+    }
+    if (text.length > 2000) {
+      res.status(413).json({ error: "text exceeds the 2,000-character Flux TTS limit" });
+      return;
+    }
+    const apiKey = process.env.DEEPGRAM_API_KEY;
+    if (!apiKey) {
+      res.status(503).json({ error: "DEEPGRAM_API_KEY is not configured" });
+      return;
+    }
+
+    const url = new URL("https://api.deepgram.com/v2/speak");
+    url.searchParams.set("model", process.env.DEEPGRAM_TTS_MODEL || "flux-ramon-en");
+    url.searchParams.set("encoding", "linear16");
+    url.searchParams.set("sample_rate", "16000");
+    url.searchParams.set("container", "none");
+    url.searchParams.set("mip_opt_out", "true");
+    url.searchParams.set("tag", "feexsystems-bushfeexer-metaperson");
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Token ${apiKey}`,
+          "Content-Type": "application/json",
+          Accept: "application/octet-stream",
+        },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch {
+      res.status(502).json({ error: "Deepgram TTS upstream unreachable" });
+      return;
+    }
+    if (!upstream.ok) {
+      res.status(502).json({ error: `Deepgram TTS upstream error ${upstream.status}` });
+      return;
+    }
+
+    const audio = Buffer.from(await upstream.arrayBuffer());
+    if (audio.length === 0 || audio.length % 2 !== 0) {
+      res.status(502).json({ error: "Deepgram returned invalid linear16 audio" });
+      return;
+    }
+    res.set({
+      "Content-Type": "application/octet-stream",
+      "Cache-Control": "no-store, private",
+      "X-Audio-Encoding": "linear16",
+      "X-Audio-Sample-Rate": "16000",
+      "X-Audio-Channels": "1",
+    });
+    res.status(200).send(audio);
+  }),
+);
+
 export default router;
