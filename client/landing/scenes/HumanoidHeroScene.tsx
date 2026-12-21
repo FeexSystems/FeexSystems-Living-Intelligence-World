@@ -213,7 +213,7 @@ export function HumanoidHeroScene() {
         onZoneIntent={navigateToZone}
         onInteractVerb={handleInteractVerb}
         activeInteract={feex?.state.activeInteraction ?? null}
-        greeting="Greetings. I am SORL, your synthetic engineering intelligence. Welcome to the FEEXSYSTEMS Living World."
+        greeting="Greetings. I am Bushfeexer — FeexSystems' Living Intelligence Director. Welcome to the Living World."
         context={{
           scene: "01 / 09 HUMANOID",
           environment: "OPEN CLEAR-SPAN WAREHOUSE — NO PILLARS OR DEMARCATION",

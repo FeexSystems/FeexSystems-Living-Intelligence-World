@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import { compression } from "vite-plugin-compression2";
 import "rollup-plugin-visualizer";
 import type { Request, Response } from "express";
+import fs from "node:fs";
 import path from "path";
 
 // https://vitejs.dev/config/
@@ -13,6 +14,9 @@ export default defineConfig(({ mode: _mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    // Allow Cloudflare quick tunnels (trycloudflare.com) so the Deepgram
+    // voice agent can reach the muse-think proxy during local dev.
+    allowedHosts: [".trycloudflare.com"],
   },
   build: {
     outDir: "dist/spa",
@@ -41,6 +45,7 @@ export default defineConfig(({ mode: _mode }) => ({
   plugins: [
     react(),
     glslPlugin(),
+    llmsBlueprintPlugin(),
     expressPlugin(),
     compression(),
   ],
@@ -72,6 +77,33 @@ export function glslPlugin(): Plugin {
   };
 }
 
+// The root llms.txt is the agent-facing Master Implementation Blueprint; the
+// public site index stays at public/llms.txt. Publish the blueprint at /llms-implementation-blueprint.txt
+// (copied to dist/spa on build, served from source during dev) without replacing the public index.
+function llmsBlueprintPlugin(): Plugin {
+  return {
+    name: "feex-llms-blueprint",
+    configureServer(server) {
+      server.middlewares.use("/llms-implementation-blueprint.txt", (req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") return next();
+        const source = path.resolve(__dirname, "llms.txt");
+        if (!fs.existsSync(source)) return next();
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.end(fs.readFileSync(source));
+      });
+    },
+    generateBundle() {
+      const source = path.resolve(__dirname, "llms.txt");
+      if (!fs.existsSync(source)) return;
+      this.emitFile({
+        type: "asset",
+        fileName: "llms-implementation-blueprint.txt",
+        source: fs.readFileSync(source),
+      });
+    },
+  };
+}
+
 function expressPlugin(): Plugin {
   return {
     name: "express-plugin",
@@ -86,7 +118,8 @@ function expressPlugin(): Plugin {
           if (
             req.url?.startsWith("/api") ||
             req.url?.startsWith("/health") ||
-            req.url?.startsWith("/uploads")
+            req.url?.startsWith("/uploads") ||
+            req.url?.startsWith("/llms-implementation-blueprint.txt")
           ) {
             // Connect's middleware hands us raw Node objects; Express expects the
             // express-shaped Request/Response. Narrow at the boundary only.
