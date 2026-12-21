@@ -576,6 +576,9 @@ router.post(
 
     const data = await upstream.json();
     res.status(200).json(data);
+  }),
+);
+
 /** POST /metaperson/token — exchange server-held developer credentials for
  *  the OAuth access token required by the LiveSpeak iframe. The client secret
  *  never leaves this server route; the access token is not cacheable. */
