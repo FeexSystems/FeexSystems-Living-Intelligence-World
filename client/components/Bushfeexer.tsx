@@ -417,7 +417,7 @@ export function Bushfeexer() {
         } else {
           await browserSpeak();
         }
-      } catch (error) {
+      } catch {
         if (!controller.signal.aborted) {
           try {
             await browserSpeak();
@@ -745,7 +745,10 @@ export function Bushfeexer() {
               </button>
               <button
                 type="button"
-                onClick={() => setVoiceEnabled((enabled) => !enabled)}
+                onClick={() => {
+                  if (voiceEnabled) stopSpeech();
+                  setVoiceEnabled(!voiceEnabled);
+                }}
                 aria-label={voiceEnabled ? "Disable Bushfeexer voice replies" : "Enable Bushfeexer voice replies"}
                 aria-pressed={voiceEnabled}
                 title={voiceEnabled ? "Mute voice replies" : "Enable voice replies"}
