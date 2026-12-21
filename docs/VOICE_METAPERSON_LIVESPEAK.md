@@ -16,7 +16,7 @@ Microphone → existing STT hook → /api/world-model/navigator
 The World Model and Evidence Fabric remain authoritative. LiveSpeak receives
 only generated audio for visual speech presentation. The provider-neutral
 `VoiceRuntime` registry selects this adapter only when
-`VITE_SORL_VOICE_RUNTIME=metaperson-livespeak`.
+`VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak`.
 
 ## Required configuration
 
@@ -29,7 +29,8 @@ Server-side secrets (never use the `VITE_` prefix):
 
 Client build-time configuration:
 
-- `VITE_SORL_VOICE_RUNTIME=metaperson-livespeak`
+- `VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak`
+- Optional `VITE_BUSHFEEXER_ASR=deepgram` to select the existing live Deepgram Nova-3 microphone path instead of browser Web Speech.
 - Optional `VITE_METAPERSON_MODEL_URL`: publicly reachable GLB URL, served
   with appropriate CORS headers. Export the MetaPerson model with
   **Visemes blendshapes** enabled. If omitted, LiveSpeak uses its default model.
@@ -59,12 +60,19 @@ and stream binary audio frames through a cancellable server response.
 
 ## Runtime behavior
 
-- `LiveSpeakAvatar.tsx` mounts the iframe only when the MetaPerson runtime is
-  selected.
+- `client/components/Bushfeexer.tsx` owns the chatbot voice controls, speech
+  input, response speech, and the MetaPerson runtime selection.
+- `LiveSpeakAvatar.tsx` mounts the iframe only when the BushFeexer MetaPerson
+  runtime is selected and the chat is open.
 - `metaperson-livespeak-bridge.ts` validates the iframe source/origin in the
   React host component, tracks avatar state, converts PCM, and sends chunks.
-- `metaperson-livespeak-runtime.ts` registers the provider-neutral runtime.
-- `SorlConversationDock` keeps Navigator/World Model orchestration unchanged.
+- `metaperson-livespeak-runtime.ts` exports the MetaPerson presentation runtime
+  for the BushFeexer chat only; it is deliberately not registered as the SORL
+  scene runtime.
+- The existing `useConversationalSpeech` hook uses its Deepgram Nova-3 stream
+  when `VITE_BUSHFEEXER_ASR=deepgram`; otherwise it retains browser Web Speech.
+- BushFeexer continues to send user text to `/api/world-model/navigator`;
+  Navigator/World Model orchestration is unchanged.
 - Runtime failures reject synthesis and use the dock's existing labeled
   browser `speechSynthesis` fallback.
 - Barge-in/stop aborts the active request and reloads the iframe. MetaPerson's
@@ -100,7 +108,7 @@ Before enabling this runtime in production:
 5. Verify iframe authentication, model load, audio playback, lip-sync, autoplay
    recovery, stop, barge-in, and fallback in Chrome, Safari, and iOS Safari.
 6. Run repository typecheck, unit tests, build, and the voice smoke matrix.
-7. Enable `VITE_SORL_VOICE_RUNTIME=metaperson-livespeak` only after those gates pass.
+7. Enable `VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak` only after those gates pass.
 
 ## Official references
 
