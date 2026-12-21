@@ -4,7 +4,8 @@
  *
  * Two providers behind one interface:
  *   - "deepgram" — streaming Nova-3 via /api/lab/voice/deepgram-token +
- *     WebSocket, enabled only when VITE_SORL_ASR=deepgram. Any failure
+ *     WebSocket, enabled by VITE_SORL_ASR=deepgram or
+ *     VITE_BUSHFEEXER_ASR=deepgram. Any failure
  *     (missing key → 503, WS error) permanently falls back to Web Speech
  *     for the session — never a silent dead mic.
  *   - "web-speech" — the existing browser SpeechRecognition path.
@@ -22,7 +23,8 @@ import {
 export type AsrProvider = "deepgram" | "web-speech" | "unsupported";
 
 const DEEPGRAM_ENABLED =
-  (import.meta.env?.VITE_SORL_ASR as string | undefined) === "deepgram";
+  (import.meta.env?.VITE_SORL_ASR as string | undefined) === "deepgram" ||
+  (import.meta.env?.VITE_BUSHFEEXER_ASR as string | undefined) === "deepgram";
 
 const WORKLET_SOURCE = `
 class SorlPcmCapture extends AudioWorkletProcessor {

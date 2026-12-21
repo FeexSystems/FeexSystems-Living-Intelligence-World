@@ -6,6 +6,11 @@
  * Fallback: local keyword heuristics when the server is unreachable.
  */
 import { useState, useRef, useEffect, useCallback } from "react";
+import { Mic, MicOff, Volume2, VolumeX, Square } from "lucide-react";
+import { useConversationalSpeech } from "@/hooks/useConversationalSpeech";
+import { LiveSpeakAvatar } from "@/components/sovereign/lab/LiveSpeakAvatar";
+import { metapersonLiveSpeakRuntime } from "@/lib/lab/metaperson-livespeak-runtime";
+import type { VoiceRuntime } from "@/lib/lab/voice-contract";
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/use-auth';
@@ -175,6 +180,8 @@ export function Bushfeexer() {
   const { user } = useAuth();
   const roomId = user?.id || 'guest-session';
   const [isOpen, setIsOpen] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -183,6 +190,14 @@ export function Bushfeexer() {
   const [warningDismissed, setWarningDismissed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const speechAbortRef = useRef<AbortController | null>(null);
+  const speakResponseRef = useRef<(text: string) => void>(() => undefined);
+  const voiceRuntimeRef = useRef<VoiceRuntime | null>(
+    (import.meta.env?.VITE_BUSHFEEXER_VOICE_RUNTIME as string | undefined) ===
+      "metaperson-livespeak"
+      ? metapersonLiveSpeakRuntime
+      : null,
+  );
 
   // Track provider status on mount
   useEffect(() => {
@@ -231,6 +246,7 @@ export function Bushfeexer() {
           setMessages([greeting]);
         }
         setHasGreeted(true);
+        speakResponseRef.current(greeting.text);
       }, 600);
       return () => clearTimeout(timer);
     }
@@ -263,6 +279,124 @@ export function Bushfeexer() {
 
     return () => unsubscribe();
   }, [roomId]);
+
+  const speakResponse = useCallback(
+    async (rawText: string) => {
+      if (!voiceEnabled || !rawText.trim() || typeof window === "undefined") return;
+      const clean = rawText
+        .replace(/```[\s\S]*?```/g, "Code sample omitted from spoken response.")
+        .replace(/[*_#`]/g, "")
+        .trim()
+        .slice(0, 1200);
+      if (!clean) return;
+
+      speechAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      const controller = new AbortController();
+      speechAbortRef.current = controller;
+      setIsSpeaking(true);
+
+      const browserSpeak = () =>
+        new Promise<void>((resolve, reject) => {
+          if (!("speechSynthesis" in window)) {
+            reject(new Error("Browser speech synthesis is unavailable."));
+            return;
+          }
+          const utterance = new SpeechSynthesisUtterance(clean);
+          const onAbort = () => {
+            window.speechSynthesis.cancel();
+            reject(new DOMException("Speech cancelled.", "AbortError"));
+          };
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+          utterance.onend = () => {
+            controller.signal.removeEventListener("abort", onAbort);
+            resolve();
+          };
+          utterance.onerror = () => {
+            controller.signal.removeEventListener("abort", onAbort);
+            reject(new Error("Browser speech synthesis failed."));
+          };
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utterance);
+        });
+
+      try {
+        const runtime = voiceRuntimeRef.current;
+        if (runtime) {
+          const result = await runtime.synthesize({
+            text: clean,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          if (result.playback) {
+            await result.playback;
+          } else if (result.audio) {
+            const context = new AudioContext();
+            try {
+              const reader = result.audio.getReader();
+              const chunks: Uint8Array[] = [];
+              for (;;) {
+                const part = await reader.read();
+                if (part.done) break;
+                if (part.value) chunks.push(part.value);
+              }
+              const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+              const bytes = new Uint8Array(total);
+              let offset = 0;
+              for (const chunk of chunks) {
+                bytes.set(chunk, offset);
+                offset += chunk.length;
+              }
+              const decoded = await context.decodeAudioData(bytes.buffer);
+              await new Promise<void>((resolve) => {
+                const source = context.createBufferSource();
+                source.buffer = decoded;
+                source.connect(context.destination);
+                source.onended = () => resolve();
+                source.start();
+              });
+            } finally {
+              void context.close().catch(() => undefined);
+            }
+          } else {
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, Math.max(300, result.durationMs)),
+            );
+          }
+        } else {
+          await browserSpeak();
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          try {
+            await browserSpeak();
+          } catch {
+            // Keep text chat usable when browser audio is unavailable.
+          }
+        }
+      } finally {
+        if (speechAbortRef.current === controller) {
+          speechAbortRef.current = null;
+          setIsSpeaking(false);
+        }
+      }
+    },
+    [voiceEnabled],
+  );
+
+  useEffect(() => {
+    speakResponseRef.current = (text) => {
+      void speakResponse(text);
+    };
+  }, [speakResponse]);
+
+  const stopSpeech = useCallback(() => {
+    speechAbortRef.current?.abort();
+    speechAbortRef.current = null;
+    voiceRuntimeRef.current?.cancel();
+    window.speechSynthesis?.cancel();
+    setIsSpeaking(false);
+  }, []);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -305,6 +439,7 @@ export function Bushfeexer() {
         } else {
           setMessages((prev) => [...prev, { ...botMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
         }
+        speakResponseRef.current(responseText);
 
       } catch (err: any) {
         if (err?.status === 429 || err?.message === "RATE_LIMIT_EXCEEDED" || err?.message?.includes("429")) {
@@ -329,6 +464,7 @@ export function Bushfeexer() {
           };
           if (db) addDoc(collection(db, "chat_rooms", roomId, "messages"), fallbackMsg);
           else setMessages((prev) => [...prev, { ...fallbackMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
+          speakResponseRef.current(fallback.text);
         }
       } finally {
         setIsTyping(false);
@@ -336,6 +472,23 @@ export function Bushfeexer() {
     },
     [isTyping, messages, roomId]
   );
+
+  const speech = useConversationalSpeech({
+    autoSubmit: false,
+    onFinalTranscript: (text) => {
+      setInput(text);
+      void sendMessage(text);
+    },
+    onInterimTranscript: setInput,
+  });
+
+  useEffect(() => {
+    return () => {
+      speechAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -349,7 +502,13 @@ export function Bushfeexer() {
       {/* ── Launcher button ── */}
       <button
         id="bushfeexer-toggle"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (isOpen) {
+            speech.stop();
+            stopSpeech();
+          }
+          setIsOpen(!isOpen);
+        }}
         aria-label="Toggle Bushfeexer AI assistant"
         aria-expanded={isOpen}
         aria-controls="bushfeexer-window"
@@ -378,6 +537,11 @@ export function Bushfeexer() {
         )}
       </button>
 
+      {/* MetaPerson LiveSpeak is mounted only while the BushFeexer chat is open. */}
+      {isOpen && voiceRuntimeRef.current?.id === "metaperson-livespeak" && (
+        <LiveSpeakAvatar placement="top-left" />
+      )}
+
       {/* ── Chat window ── */}
       {isOpen && (
         <div
@@ -403,7 +567,11 @@ export function Bushfeexer() {
               </p>
             </div>
             <button
-              onClick={() => setIsOpen(false)}
+              onClick={() => {
+                speech.stop();
+                stopSpeech();
+                setIsOpen(false);
+              }}
               aria-label="Close chat"
               className="p-1.5 rounded-lg hover:bg-white/10 transition-colors text-white/50 hover:text-white shrink-0"
             >
@@ -507,7 +675,50 @@ export function Bushfeexer() {
 
           {/* Input */}
           <div className="p-3 border-t border-white/10 bg-black/60">
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={speech.toggle}
+                disabled={!speech.supported || speech.status === "denied"}
+                aria-label={speech.isListening ? "Stop voice input" : "Start voice input"}
+                aria-pressed={speech.isListening}
+                title={speech.isListening ? "Stop listening" : "Speak to BushFeexer"}
+                className={`rounded-xl border p-2 transition-colors disabled:opacity-35 ${
+                  speech.isListening
+                    ? "border-rose-400/60 bg-rose-500/15 text-rose-300"
+                    : "border-white/20 bg-zinc-900 text-white/65 hover:text-white"
+                }`}
+              >
+                {speech.isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (voiceEnabled) stopSpeech();
+                  setVoiceEnabled(!voiceEnabled);
+                }}
+                aria-label={voiceEnabled ? "Disable Bushfeexer voice replies" : "Enable Bushfeexer voice replies"}
+                aria-pressed={voiceEnabled}
+                title={voiceEnabled ? "Mute voice replies" : "Enable voice replies"}
+                className={`rounded-xl border p-2 transition-colors ${
+                  voiceEnabled
+                    ? "border-white/50 bg-white/15 text-white"
+                    : "border-white/20 bg-zinc-900 text-white/50 hover:text-white"
+                }`}
+              >
+                {voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+              {isSpeaking && (
+                <button
+                  type="button"
+                  onClick={stopSpeech}
+                  aria-label="Stop Bushfeexer speech"
+                  title="Stop speech"
+                  className="rounded-xl border border-white/20 bg-zinc-900 p-2 text-white/60 hover:text-white"
+                >
+                  <Square className="h-4 w-4" />
+                </button>
+              )}
               <input
                 ref={inputRef}
                 id="bushfeexer-input"
@@ -518,7 +729,7 @@ export function Bushfeexer() {
                 placeholder="Query World Model..."
                 disabled={isTyping}
                 aria-label="Chat input"
-                className="flex-1 px-3.5 py-2 text-xs font-mono rounded-xl border border-white/20 bg-zinc-900
+                className="min-w-0 flex-1 px-3.5 py-2 text-xs font-mono rounded-xl border border-white/20 bg-zinc-900
                   text-white placeholder-white/30 focus:outline-hidden focus:ring-1
                   focus:ring-white focus:border-white
                   disabled:opacity-50 transition-all"
@@ -538,7 +749,11 @@ export function Bushfeexer() {
               </button>
             </div>
             <p className="text-[9px] text-white/50 text-center mt-2 font-mono uppercase tracking-wider">
-              FEEXSYSTEMS · MONOCHROME REASONING
+              {speech.isListening
+                ? "MICROPHONE ACTIVE · SPEAK YOUR QUESTION"
+                : voiceEnabled
+                  ? "VOICE REPLIES ENABLED · FEEXSYSTEMS"
+                  : "FEEXSYSTEMS · MONOCHROME REASONING"}
             </p>
           </div>
         </div>
