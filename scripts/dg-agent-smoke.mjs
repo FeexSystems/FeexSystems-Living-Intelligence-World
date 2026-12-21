@@ -101,7 +101,8 @@ ws.on("message", (d, isBinary) => {
       );
       break;
     case "ConversationText":
-      console.log(`[${msg.role}]`, msg.content);
+      // Literal format string — CodeQL flags template-built format strings.
+      console.log("[%s] %s", msg.role ?? "agent", msg.content);
       break;
     case "FunctionCallRequest":
       for (const fn of msg.functions) {

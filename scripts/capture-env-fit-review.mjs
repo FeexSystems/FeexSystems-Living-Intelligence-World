@@ -116,21 +116,29 @@ async function driveNode(page, nodeId) {
     }
   }
   if (ZONE_NODES.includes(nodeId)) {
-    // Arrival marks the zone visited — the pill accessible name gains
-    // " — visited". Timeout falls through to a fixed settle (reduced-motion
-    // or already-visited paths resolve instantly).
+    // Arrival marks THIS zone visited — wait for the specific pill's
+    // accessible name to gain " — visited". (Checking any pill would pass
+    // instantly after the first zone was visited, capturing pre-walk
+    // frames — the 2026-12-16 zone set was invalidated by exactly that.)
+    // Timeout falls through to a fixed settle (reduced-motion or
+    // already-visited paths resolve instantly).
     try {
       await page.waitForFunction(
-        () => {
-          const btns = [...document.querySelectorAll(`#humanoid-hero button[aria-label^="LAB "]`)];
-          return btns.some((b) => (b.getAttribute("aria-label") ?? "").includes("visited"));
+        (label) => {
+          const btn = document.querySelector(
+            `#humanoid-hero button[aria-label^="LAB ${label}"]`,
+          );
+          return (
+            btn && (btn.getAttribute("aria-label") ?? "").includes("visited")
+          );
         },
-        { timeout: 30000 },
+        label,
+        { timeout: 90000 },
       );
     } catch {
-      console.warn(`  warn: '${nodeId}' visited marker not seen in 30s — settling anyway`);
+      console.warn(`  warn: '${nodeId}' visited marker not seen in 90s — settling anyway`);
     }
-    await page.waitForTimeout(2500); // camera rig follow + prop stream settle
+    await page.waitForTimeout(3500); // camera rig follow + prop stream settle
   } else {
     await page.waitForTimeout(3500); // waypoint camera move + actor walk (humanoid)
   }
