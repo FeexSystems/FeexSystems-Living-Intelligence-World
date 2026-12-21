@@ -34,8 +34,8 @@ function livespeakUrl(): string {
 }
 
 /**
- * Authenticated MetaPerson LiveSpeak surface for the provider-neutral SORL
- * voice runtime. Provider credentials remain server-side; the iframe receives
+ * Authenticated MetaPerson LiveSpeak surface for the BushFeexer chatbot.
+ * Provider credentials remain server-side; the iframe receives
  * only the OAuth access token required by the LiveSpeak integration.
  */
 export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProps) {
