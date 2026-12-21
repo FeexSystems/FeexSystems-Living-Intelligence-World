@@ -25,11 +25,14 @@ const MODEL_URL = (
 
 function livespeakUrl(): string {
   const url = new URL("/livespeak/index.html", LIVESPEAK_ORIGIN);
+  const modelUrl =
+    MODEL_URL ||
+    `${window.location.origin}/models/feex-sorl/character/feex-character-avatarsdk-v2.glb`;
   url.searchParams.set("mode", "raw_stream");
   url.searchParams.set("progressive_playback", "1");
   url.searchParams.set("framing", "bust");
   url.searchParams.set("background", "09090b");
-  if (MODEL_URL) url.searchParams.set("custom_model", "");
+  if (modelUrl) url.searchParams.set("custom_model", "");
   return url.toString();
 }
 
@@ -105,11 +108,13 @@ export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProp
         setLiveSpeakState(next);
         if (
           next === "ModelAwaiting" &&
-          MODEL_URL &&
           !modelRequestedRef.current
         ) {
           modelRequestedRef.current = true;
-          send({ eventName: "load_model", modelUrl: MODEL_URL });
+          const modelUrl =
+            MODEL_URL ||
+            `${window.location.origin}/models/feex-sorl/character/feex-character-avatarsdk-v2.glb`;
+          send({ eventName: "load_model", modelUrl });
         }
         return;
       }
