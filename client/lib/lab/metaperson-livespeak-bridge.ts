@@ -6,7 +6,6 @@
  * state is forwarded here. Audio is transferred as mono Float32 PCM/16 kHz.
  */
 export const LIVESPEAK_ORIGIN = "https://metaperson.avatarsdk.com";
-const SAMPLE_RATE = 16_000;
 const CHUNK_SAMPLES = 1_600; // 100 ms at 16 kHz
 
 export type LiveSpeakState =
@@ -26,6 +25,7 @@ export type LiveSpeakState =
 let frame: HTMLIFrameElement | null = null;
 let state: LiveSpeakState = "Disconnected";
 let stateVersion = 0;
+let playbackActive = false;
 const listeners = new Set<(next: LiveSpeakState) => void>();
 
 interface StateWaiter {
@@ -146,31 +146,36 @@ export async function playLiveSpeakPcm(
   const target = frame?.contentWindow;
   if (!target) throw new Error("LiveSpeak iframe is unavailable.");
 
-  const beforeVersion = stateVersion;
-  for (let offset = 0; offset < samples.length; offset += CHUNK_SAMPLES) {
-    if (signal.aborted) {
-      throw new DOMException("Playback aborted.", "AbortError");
+  playbackActive = true;
+  try {
+    const beforeVersion = stateVersion;
+    for (let offset = 0; offset < samples.length; offset += CHUNK_SAMPLES) {
+      if (signal.aborted) {
+        throw new DOMException("Playback aborted.", "AbortError");
+      }
+      const chunk = samples.slice(offset, Math.min(offset + CHUNK_SAMPLES, samples.length));
+      target.postMessage(
+        { eventName: "pcm", buffer: chunk.buffer },
+        LIVESPEAK_ORIGIN,
+        [chunk.buffer],
+      );
     }
-    const chunk = samples.slice(offset, Math.min(offset + CHUNK_SAMPLES, samples.length));
-    target.postMessage(
-      { eventName: "pcm", buffer: chunk.buffer },
-      LIVESPEAK_ORIGIN,
-      [chunk.buffer],
-    );
-  }
-  target.postMessage({ eventName: "audio_end" }, LIVESPEAK_ORIGIN);
+    target.postMessage({ eventName: "audio_end" }, LIVESPEAK_ORIGIN);
 
-  // Progressive playback emits Speaking (or WaitingForTouch on autoplay
-  // block), then Ready after the utterance has finished.
-  await waitForState(
-    (next, version) =>
-      version > beforeVersion &&
-      (next === "Speaking" || next === "WaitingForTouch" || next === "Ready"),
-    signal,
-    15_000,
-  );
-  if (state !== "Ready") {
-    await waitForState((next) => next === "Ready", signal, 120_000);
+    // Progressive playback emits Speaking (or WaitingForTouch on autoplay
+    // block), then Ready after the utterance has finished.
+    await waitForState(
+      (next, version) =>
+        version > beforeVersion &&
+        (next === "Speaking" || next === "WaitingForTouch" || next === "Ready"),
+      signal,
+      15_000,
+    );
+    if (state !== "Ready") {
+      await waitForState((next) => next === "Ready", signal, 120_000);
+    }
+  } finally {
+    playbackActive = false;
   }
 }
 
@@ -178,7 +183,7 @@ export async function playLiveSpeakPcm(
  * supported hard-stop boundary and forces a fresh authenticated session. */
 export function cancelLiveSpeakPlayback(): void {
   rejectWaiters(new DOMException("Playback cancelled.", "AbortError"));
-  if (frame) {
+  if (frame && playbackActive) {
     setLiveSpeakState("Loading");
     frame.src = frame.src;
   }
