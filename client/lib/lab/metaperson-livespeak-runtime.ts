@@ -10,13 +10,9 @@ import {
   cancelLiveSpeakPlayback,
   playLiveSpeakPcm,
 } from "./metaperson-livespeak-bridge";
-import {
-  registerVoiceRuntime,
-  type SynthesizeResult,
-  type VoiceRuntime,
-} from "./voice-contract";
+import type { SynthesizeResult, VoiceRuntime } from "./voice-contract";
 
-const runtime: VoiceRuntime = {
+export const metapersonLiveSpeakRuntime: VoiceRuntime = {
   id: "metaperson-livespeak",
 
   async synthesize({ text, signal }): Promise<SynthesizeResult> {
@@ -52,4 +48,3 @@ const runtime: VoiceRuntime = {
   },
 };
 
-registerVoiceRuntime(runtime);
