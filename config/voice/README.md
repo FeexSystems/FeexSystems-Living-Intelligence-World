@@ -41,15 +41,22 @@ The Deepgram MIP opt-out does **not** establish the data-retention terms of any 
 
 ## BushFeexer identity and knowledge memory
 
-The configured voice-agent identity is **BushFeexer**. Its embedded knowledge memory is intentionally scoped to documented facts:
+The configured voice-agent identity is **BushFeexer**, the FeexSystems Living Intelligence chatbot and conversational intelligence interface. This aligns the voice persona with the existing `client/components/Bushfeexer.tsx` chat surface and the FeexSystems intelligence service.
 
-- BushFeexer is an AI agent within **VYRA Labs**, FeexSystems World #9: Creator Intelligence / Social Intelligence / Media.
-- Its primary intelligence domain is **content and virality optimization**.
-- VYRA's broader platform includes creator/fan interaction, content repurposing, Fan DNA analytics, and monetization tooling. The prompt explicitly avoids claiming that every platform capability is implemented by BushFeexer.
-- HoloKai is associated with conversation/personality modeling; Feexara is associated with business intelligence/monetization. Those responsibilities are not assigned to BushFeexer.
-- The FeexSystems World Model and Evidence Fabric remain canonical. BushFeexer interprets and navigates verified evidence; it does not create canonical facts.
+The embedded memory establishes these repository-grounded facts:
 
-This is an identity and domain memory baseline, **not** a live content database or a substitute for retrieval. Current audience metrics, trends, creator/account records, campaign performance, and platform state must come from approved session context, retrieved evidence, or successful authorized tools. The server must enforce tenant scope and compose only the session's approved permissions. Do not place credentials, customer secrets, or private tenant data in this committed file.
+- BushFeexer is the FeexSystems Living Intelligence Director and technical guide for the FeexSystems ecosystem.
+- Its intended conversational scope includes explaining FeexSystems, exploring the World Model, reviewing architecture, helping with code and debugging, and inspecting repository evidence when authorized retrieval/tools are available.
+- `PLANETARY_ECOSYSTEMS` is the canonical registry used by the World Model/landing projection. The World Model and Evidence Fabric—not generated model prose—determine canonical reality.
+- The existing Bushfeexer chat surface is designed to call the World Model Navigator for grounded retrieval and AI explanation, with local heuristic fallback when the server is unreachable. Fallback output must never be presented as live retrieval or verified current state.
+- The registry includes 3WM DSP SONIK (also referenced in mission material as 3WM DSP / BushFeexer DSP), YURRHEELER MED-NET, FARMPLUG AI, FIREHOUSE GRILLS, FEEXKEEAUTH SECURITY, KAPPAXCHANGEFIN, RENTALL SMARTS HOMES, FEEX WORLD OS, and VYRA LABS. Registry names and IDs must not be silently renamed or conflated.
+- **BushFeexer chatbot** and **3WM DSP SONIK / BushFeexer DSP** are distinct concepts: the former is the FeexSystems conversational interface; the latter is an ecosystem audio-platform project reference.
+
+This is a compact identity and operating-memory baseline, **not** a live database. Current repository state, implementation details, metrics, pricing, trends, deployments, and account-specific information must come from current session context, approved retrieval, or successful authorized tools. Never infer that a capability is live merely because it appears in a registry description, roadmap, design specification, or code comment.
+
+The World Model and Evidence Fabric remain canonical. The LLM interprets, reasons over, and explains retrieved evidence; it does not create canonical facts or write generated claims into canonical records. Keep evidence references and source states explicit, and distinguish LIVE, CACHED, FALLBACK, SIMULATED, UNAVAILABLE, and ERROR when supplied.
+
+The server must enforce tenant scope and compose only the session's approved permissions. Do not place credentials, customer secrets, private tenant data, or persistent conversation contents in this committed file.
 
 No `agent.think.functions` are declared here. Consequently, this settings payload does not grant tool execution, content publishing, call transfer, booking, messaging, payment, or other external-action capability. Add only individually authorized and server-implemented functions, with confirmation gates for irreversible actions.
 
