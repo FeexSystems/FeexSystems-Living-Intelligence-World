@@ -55,6 +55,18 @@ export default defineConfig({
         // project already uses.
         testTimeout: 60_000,
         hookTimeout: 30_000,
+        // Bounded worker parallelism for the jsdom project. The default
+        // (≈1 worker per logical CPU) spawns 8 forks on an 8-core / 8 GB
+        // host; under that load a worker can miss Vitest's 60 s START_TIMEOUT
+        // while spinning up a jsdom instance, which saw
+        // `protected-route-flow.test.tsx` time out in the full run while
+        // passing in isolation (and surfaced as "Timeout waiting for worker to
+        // respond" errors in the pool). Two workers keep the suite green and
+        // the failure mode gone — a ~37 min run on that host, an
+        // infrastructure limit documented alongside
+        // docs/cinematic-hero-lut-pipeline.md §4. CI can raise it with
+        // `--maxWorkers=N`.
+        maxWorkers: 2,
         setupFiles: ['./client/test/setup.ts', './client/test/canvas-polyfill.ts', './server/test/prisma-mock.ts'],
         include: ['client/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'server/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
         exclude: ['node_modules', 'dist', '.git', '.cache',

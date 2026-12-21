@@ -30,7 +30,7 @@ function okResponse() {
 function openAndAsk(text: string) {
   const toggle = screen.queryByTestId("sorl-dock-toggle");
   if (toggle) fireEvent.click(toggle);
-  fireEvent.change(screen.getByLabelText("Message SORL"), {
+  fireEvent.change(screen.getByLabelText("Message Bushfeexer"), {
     target: { value: text },
   });
   const form = document.querySelector("form");
@@ -112,9 +112,9 @@ describe("SorlConversationDock navigator resilience", () => {
     // 3 attempts total (initial + 2 retries), then the honest alert.
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(screen.getByRole("alert")).toHaveTextContent(/RETR/i);
-    expect(screen.getByText(/Navigator uplink failed/)).toBeInTheDocument();
+    expect(screen.getByText(/FALLBACK/)).toBeInTheDocument();
 
-    const input = screen.getByLabelText("Message SORL");
+    const input = screen.getByLabelText("Message Bushfeexer");
     expect(input).not.toBeDisabled();
     // A second submit is accepted (loading cleared).
     openAndAsk("retry please");
@@ -136,7 +136,7 @@ describe("SorlConversationDock navigator resilience", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Navigator uplink failed/)).toBeInTheDocument();
+    expect(screen.getByText(/FALLBACK/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe("SorlConversationDock navigator resilience", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Navigator uplink failed/)).toBeInTheDocument();
+    expect(screen.getByText(/FALLBACK/)).toBeInTheDocument();
   });
 
   it("aborts the in-flight request on unmount", async () => {
@@ -193,7 +193,7 @@ describe("SorlConversationDock navigator resilience", () => {
     await act(async () => {});
     expect(captured!.aborted).toBe(false);
 
-    fireEvent.click(screen.getByLabelText("Stop SORL speech and movement"));
+    fireEvent.click(screen.getByLabelText("Stop Bushfeexer speech and movement"));
     expect(captured!.aborted).toBe(true);
   });
 });

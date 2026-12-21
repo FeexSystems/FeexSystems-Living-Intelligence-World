@@ -11,6 +11,14 @@ import { vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
 import { cleanup } from '@testing-library/react';
 
+// Deterministic voice stack in tests: the developer .env may enable the live
+// ElevenLabs/Deepgram runtimes, which would fire real /api/lab/voice/* fetches
+// from jsdom. Unit tests exercise the labeled speechSynthesis fallback path;
+// provider-selection logic is covered by voice-contract.test.ts with explicit
+// env arguments.
+vi.stubEnv('VITE_SORL_VOICE_RUNTIME', '');
+vi.stubEnv('VITE_SORL_ASR', '');
+
 // Explicit DOM teardown between tests.
 //
 // RTL only auto-registers its `afterEach(cleanup)` when `globals` is enabled AND

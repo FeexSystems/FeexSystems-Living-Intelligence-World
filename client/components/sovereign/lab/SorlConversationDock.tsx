@@ -54,6 +54,17 @@ import {
   nextProactivePrompt,
   type ProactiveZone,
 } from "@/lib/lab/proactive-intent";
+import {
+  BUSHFEEXER_NAME,
+  BUSHFEEXER_PERSONA,
+  heuristicResponse,
+} from "@/lib/bushfeexer-knowledge";
+import {
+  AGENT_VOICE_ENABLED,
+  BushfeexerAgentSession,
+  type BushfeexerAgentEvents,
+  type BushfeexerAgentHandlers,
+} from "@/lib/lab/deepgram-agent";
 
 /**
  * SorlConversationDock — the embodied conversation surface (spec §6).
@@ -298,6 +309,24 @@ export function SorlConversationDock({
   // below) through a ref — same pattern as submitRef.
   const runInteractionRef = useRef<(ix: LabInteraction) => void>(() => { });
 
+  // ── Deepgram Voice Agent session (env-gated: VITE_SORL_VOICE_AGENT) ──
+  // When enabled the mic runs the full listen→think→speak pipeline over a
+  // single agent WebSocket; Navigator stays the brain via the client-side
+  // query_world_model function. Refs/events are stable so the session can
+  // be created once and survive re-renders.
+  const agentRef = useRef<BushfeexerAgentSession | null>(null);
+  const agentConnectingRef = useRef(false);
+  const agentLevelTimerRef = useRef<number | null>(null);
+  const agentAudioDrainedRef = useRef(false);
+  const [agentConnected, setAgentConnected] = useState(false);
+  const [agentThinking, setAgentThinking] = useState(false);
+  const agentLiveRef = useRef<{
+    context?: Record<string, unknown>;
+    onZoneIntent?: (zoneId: LabZoneId) => void;
+    beginAgentSpeech: (text: string) => void;
+    finishAgentSpeech: () => void;
+  }>({ beginAgentSpeech: () => { }, finishAgentSpeech: () => { } });
+
   const speech = useConversationalSpeech({
     autoSubmit: false,
     onFinalTranscript: (text) => {
@@ -486,6 +515,9 @@ export function SorlConversationDock({
       window.speechSynthesis.cancel();
       voiceAbortRef.current?.abort();
       voiceRuntimeRef.current?.cancel();
+      // A dock-initiated utterance (typed answer, proactive prompt) must not
+      // double up with live agent audio on the same output.
+      agentRef.current?.interrupt();
       setSpeechLevel(0);
       stopVisemeSequence();
       stopVoiceTimeline();
@@ -533,6 +565,12 @@ export function SorlConversationDock({
       window.speechSynthesis?.cancel();
       voiceAbortRef.current?.abort();
       voiceRuntimeRef.current?.cancel();
+      agentRef.current?.disconnect();
+      agentRef.current = null;
+      if (agentLevelTimerRef.current !== null) {
+        window.clearInterval(agentLevelTimerRef.current);
+        agentLevelTimerRef.current = null;
+      }
       setSpeechLevel(0);
       stopVisemeSequence();
       stopVoiceTimeline();
@@ -543,6 +581,193 @@ export function SorlConversationDock({
     },
     [],
   );
+
+  // ── Voice Agent speech driver ─────────────────────────────────────────
+  // Agent audio plays through the session's AgentPlayer; the avatar's
+  // speech envelope is driven by the player's real output level and the
+  // viseme sequence stays TEXT-ESTIMATED (honesty contract unchanged).
+  const finishAgentSpeech = useCallback(() => {
+    if (agentLevelTimerRef.current !== null) {
+      window.clearInterval(agentLevelTimerRef.current);
+      agentLevelTimerRef.current = null;
+    }
+    agentAudioDrainedRef.current = false;
+    finishSpeech();
+  }, [finishSpeech]);
+
+  const beginAgentSpeech = useCallback(
+    (text: string) => {
+      window.speechSynthesis?.cancel();
+      voiceAbortRef.current?.abort();
+      voiceRuntimeRef.current?.cancel();
+      setSpeechLevel(0);
+      stopVisemeSequence();
+      stopVoiceTimeline();
+      const clean = text.replace(/[*_#`]/g, "").slice(0, 600);
+      agentAudioDrainedRef.current = false;
+      setSpeaking(true);
+      labActor.isSpeaking = true;
+      labActor.mode = "talking";
+      emitActorEvent({ type: "SPEECH_STARTED" });
+      startVisemeSequence(clean, performance.now());
+      if (agentLevelTimerRef.current !== null) {
+        window.clearInterval(agentLevelTimerRef.current);
+      }
+      agentLevelTimerRef.current = window.setInterval(() => {
+        const s = agentRef.current;
+        if (!s) {
+          finishAgentSpeech();
+          return;
+        }
+        setSpeechLevel(Math.min(1, s.outputLevel() * 3));
+        if (
+          agentAudioDrainedRef.current &&
+          s.remainingPlaybackSeconds <= 0.05
+        ) {
+          finishAgentSpeech();
+        }
+      }, 90);
+      // Safety bound — same estimate style as the fallback path.
+      if (safetyTimerRef.current !== null) {
+        window.clearTimeout(safetyTimerRef.current);
+      }
+      safetyTimerRef.current = window.setTimeout(() => {
+        safetyTimerRef.current = null;
+        finishAgentSpeech();
+      }, Math.min(120000, Math.ceil(clean.length / 12) * 1000 + 8000));
+    },
+    [finishAgentSpeech],
+  );
+
+  useEffect(() => {
+    agentLiveRef.current = {
+      context,
+      onZoneIntent,
+      beginAgentSpeech,
+      finishAgentSpeech,
+    };
+  });
+
+  // Stable handler/event delegates — created once via lazy state, read
+  // latest props/state via agentLiveRef so the session never goes stale.
+  const [agentHandlers] = useState<BushfeexerAgentHandlers>(() => ({
+    queryWorldModel: async (query) => {
+      const live = agentLiveRef.current;
+      try {
+        const response = await fetch("/api/world-model/navigator", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            hybrid: true,
+            context: {
+              assistant_name: BUSHFEEXER_NAME,
+              persona: BUSHFEEXER_PERSONA,
+              ...(live.context ?? {}),
+            },
+          }),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const normalized = normalizeNavigatorResponse(await response.json());
+        const data =
+          normalized.kind === "success" && normalized.data
+            ? (normalized.data as Record<string, unknown>)
+            : null;
+        const text =
+          (typeof data?.explanation === "string" && data.explanation) ||
+          (typeof data?.summary === "string" && data.summary) ||
+          "";
+        if (text.trim()) return text.slice(0, 1500);
+      } catch {
+        /* fall through to heuristic */
+      }
+      return heuristicResponse(query).text.slice(0, 1200);
+    },
+    navigateToZone: (zoneId) => {
+      const live = agentLiveRef.current;
+      if (!live.onZoneIntent) {
+        return "Navigation is unavailable right now.";
+      }
+      live.onZoneIntent(zoneId);
+      return `Walking to ${getLabZone(zoneId).name}.`;
+    },
+  }));
+
+  const [agentEvents] = useState<BushfeexerAgentEvents>(() => ({
+    onUserText: (text) => {
+      setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
+      recordConversationTurn({ role: "user", text, zoneId: null });
+    },
+    onAgentText: (text) => {
+      const clean = text.slice(0, 600);
+      setMessages((prev) => [
+        ...prev.slice(-7),
+        { role: "sorl", text: clean, sourceLabel: "LIVE" },
+      ]);
+      recordConversationTurn({ role: "sorl", text: clean, zoneId: null });
+      agentLiveRef.current.beginAgentSpeech(clean);
+    },
+    onUserSpeaking: () => {
+      // Barge-in: the player was already flushed; stop the avatar too.
+      agentLiveRef.current.finishAgentSpeech();
+    },
+    onAgentActivity: (state) => {
+      setAgentThinking(state === "thinking");
+      if (state === "idle") agentAudioDrainedRef.current = true;
+    },
+    onError: (message) => {
+      setNavError(`AGENT ${message.toUpperCase()}`);
+    },
+    onClose: (reason) => {
+      agentRef.current = null;
+      setAgentConnected(false);
+      setAgentThinking(false);
+      if (reason) setNavError("AGENT SESSION CLOSED");
+    },
+  }));
+
+  const toggleVoice = useCallback(() => {
+    if (!AGENT_VOICE_ENABLED) {
+      speech.toggle();
+      return;
+    }
+    const existing = agentRef.current;
+    if (existing?.connected) {
+      existing.disconnect();
+      agentRef.current = null;
+      setAgentConnected(false);
+      setAgentThinking(false);
+      finishAgentSpeech();
+      return;
+    }
+    if (agentConnectingRef.current) return;
+    agentConnectingRef.current = true;
+    const session = new BushfeexerAgentSession(agentHandlers, agentEvents);
+    agentRef.current = session;
+    session
+      .connect()
+      .then(() => {
+        if (agentRef.current === session) setAgentConnected(true);
+      })
+      .catch((err: unknown) => {
+        if (agentRef.current === session) agentRef.current = null;
+        setAgentConnected(false);
+        setNavError(
+          `AGENT CONNECT FAILED — ${err instanceof Error ? err.message : "unavailable"}`,
+        );
+      })
+      .finally(() => {
+        agentConnectingRef.current = false;
+      });
+  }, [speech, finishAgentSpeech, agentHandlers, agentEvents]);
+
+  // Latest-callback ref for the ambient keyboard handler (registered once).
+  const toggleVoiceRef = useRef(toggleVoice);
+  useEffect(() => {
+    toggleVoiceRef.current = toggleVoice;
+  });
+
+  const voiceListening = AGENT_VOICE_ENABLED ? agentConnected : speech.isListening;
 
   // ── Gate 4: shared interaction lifecycle session ──────────────────────
   // The dock already owns the P2.10 interaction sequence; these helpers
@@ -773,14 +998,12 @@ export function SorlConversationDock({
           JSON.stringify({
             query: text,
             hybrid: true,
-            ...(context || convHint
-              ? {
-                context: {
-                  ...(context ?? {}),
-                  ...(convHint ? { conversation: convHint } : {}),
-                },
-              }
-              : {}),
+            context: {
+              assistant_name: BUSHFEEXER_NAME,
+              persona: BUSHFEEXER_PERSONA,
+              ...(context ?? {}),
+              ...(convHint ? { conversation: convHint } : {}),
+            },
             history: messages.slice(-6).map((m) => ({
               role: m.role === "sorl" ? "assistant" : "user",
               text: m.text,
@@ -820,13 +1043,20 @@ export function SorlConversationDock({
         if (error instanceof NavigatorUplinkError) {
           setNavError("NAVIGATOR UPLINK FAILED — RETRIES EXHAUSTED");
         }
-        answer = {
-          role: "sorl",
-          text: controller.signal.aborted
-            ? "Request cancelled."
-            : "Navigator uplink failed. No analysis was performed — retry or check backend availability.",
-          sourceLabel: "UNAVAILABLE" as SorlSourceState,
-        };
+        // The avatar carries the chatbot's mined knowledge: when the grounded
+        // uplink is unavailable it still answers from the shared heuristic
+        // base, honestly labeled FALLBACK (never dressed up as LIVE).
+        answer = controller.signal.aborted
+          ? {
+            role: "sorl",
+            text: "Request cancelled.",
+            sourceLabel: "UNAVAILABLE" as SorlSourceState,
+          }
+          : {
+            role: "sorl",
+            text: heuristicResponse(text).text.slice(0, 600),
+            sourceLabel: "FALLBACK" as SorlSourceState,
+          };
       } finally {
         if (fetchAbortRef.current === controller) {
           fetchAbortRef.current = null;
@@ -985,6 +1215,7 @@ export function SorlConversationDock({
 
   const stopAll = useCallback(() => {
     speech.stop();
+    agentRef.current?.interrupt();
     if (safetyTimerRef.current !== null) {
       window.clearTimeout(safetyTimerRef.current);
       safetyTimerRef.current = null;
@@ -1016,9 +1247,9 @@ export function SorlConversationDock({
   const travelling = labActor.isMoving || labActor.pathPending;
   const statusLabel = speaking
     ? "SPEAKING"
-    : loading
+    : loading || agentThinking
       ? "THINKING"
-      : speech.isListening
+      : voiceListening
         ? "LISTENING"
         : travelling
           ? "MOVING"
@@ -1069,7 +1300,7 @@ export function SorlConversationDock({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "v" || e.key === "V") {
         e.preventDefault();
-        speech.toggle();
+        toggleVoiceRef.current();
       } else if (e.key === " ") {
         e.preventDefault();
         setConsoleOpen(true);
@@ -1115,14 +1346,14 @@ export function SorlConversationDock({
   const lastProactiveRef = useRef(0);
   useEffect(() => {
     lastActivityRef.current = Date.now();
-  }, [messages.length, loading, speech.isListening, consoleOpen]);
+  }, [messages.length, loading, voiceListening, consoleOpen]);
   useEffect(() => {
     if (!ambient || muted) return;
     const id = window.setInterval(() => {
       if (
         speaking ||
         loading ||
-        speech.isListening ||
+        voiceListening ||
         travelling ||
         labActor.isMoving ||
         labActor.pathPending
@@ -1149,7 +1380,7 @@ export function SorlConversationDock({
     muted,
     speaking,
     loading,
-    speech.isListening,
+    voiceListening,
     travelling,
     context?.activeZone,
     speak,
@@ -1159,12 +1390,12 @@ export function SorlConversationDock({
     return (
       <div
         role="region"
-        aria-label="SORL conversation"
+        aria-label="Bushfeexer conversation"
         data-testid="sorl-conversation-dock"
         data-ambient="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-5"
       >
-        {/* Speech caption — latest SORL line while the actor talks. */}
+        {/* Speech caption — latest Bushfeexer line while the actor talks. */}
         {speaking && lastSorlMessage && (
           <p className="pointer-events-none max-w-lg rounded-md bg-black/60 px-4 py-2 text-center font-mono text-[12px] leading-relaxed text-white/90 backdrop-blur-sm">
             {lastSorlMessage.text}
@@ -1178,12 +1409,12 @@ export function SorlConversationDock({
             className="pointer-events-auto max-h-40 w-full max-w-lg space-y-2 overflow-y-auto rounded-md border border-white/15 bg-black/55 p-3 font-mono text-[11px] leading-relaxed backdrop-blur-sm"
             role="log"
             aria-live="polite"
-            aria-label="Conversation with SORL"
+            aria-label="Conversation with Bushfeexer"
           >
             {messages.length === 0 && (
               <p className="text-white/55">
-                Ask about a lab zone or any World Model entity. SORL walks to
-                the relevant zone, then answers aloud.
+                Ask about a lab zone or any World Model entity. Bushfeexer
+                walks to the relevant zone, then answers aloud.
               </p>
             )}
             {messages.map((m, i) => (
@@ -1196,7 +1427,7 @@ export function SorlConversationDock({
                 }
               >
                 <span className="mb-1 block text-[8px] tracking-[0.25em] text-white/55">
-                  {m.role === "user" ? "OPERATOR" : "SORL"}
+                  {m.role === "user" ? "OPERATOR" : "BUSHFEEXER"}
                   {m.sourceLabel ? ` · ${m.sourceLabel}` : ""}
                 </span>
                 {m.text}
@@ -1255,7 +1486,7 @@ export function SorlConversationDock({
 
         {/* Bottom control row — mic pulse + focus-revealed text console. */}
         <div className="pointer-events-auto flex items-center gap-2">
-          {speech.isListening && (
+          {voiceListening && (
             <span
               aria-hidden="true"
               className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-300/80"
@@ -1263,16 +1494,16 @@ export function SorlConversationDock({
           )}
           <button
             type="button"
-            onClick={speech.toggle}
-            disabled={!speech.supported || disabled}
+            onClick={toggleVoice}
+            disabled={!(AGENT_VOICE_ENABLED || speech.supported) || disabled}
             aria-label={
-              speech.isListening ? "Stop microphone" : "Start microphone"
+              voiceListening ? "Stop microphone" : "Start microphone"
             }
-            aria-pressed={speech.isListening}
+            aria-pressed={voiceListening}
             title="Voice — press V"
             className="rounded-full border border-white/20 bg-black/50 p-2.5 text-white/70 backdrop-blur-sm transition hover:border-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
           >
-            {speech.isListening ? (
+            {voiceListening ? (
               <MicOff className="h-4 w-4" />
             ) : (
               <Mic className="h-4 w-4" />
@@ -1300,9 +1531,9 @@ export function SorlConversationDock({
                   }
                 }}
                 placeholder={
-                  speech.isListening ? "Listening…" : "Ask SORL…"
+                  voiceListening ? "Listening…" : "Ask Bushfeexer…"
                 }
-                aria-label="Message SORL"
+                aria-label="Message Bushfeexer"
                 disabled={disabled}
                 className="w-56 bg-transparent font-mono text-[11px] text-white outline-hidden placeholder:text-white/50 focus-visible:outline-none disabled:opacity-50 sm:w-72"
               />
@@ -1331,7 +1562,7 @@ export function SorlConversationDock({
             <button
               type="button"
               onClick={stopAll}
-              aria-label="Stop SORL speech and movement"
+              aria-label="Stop Bushfeexer speech and movement"
               title="Stop — Esc"
               className="rounded-full border border-white/15 bg-black/40 p-2 text-white/50 backdrop-blur-sm transition hover:border-white/40 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
@@ -1343,7 +1574,7 @@ export function SorlConversationDock({
         {/* Screen-reader status — keeps the live region honest without
             painting status chrome on the scene. */}
         <p role="status" aria-live="polite" className="sr-only">
-          SORL {statusLabel}
+          BUSHFEEXER {statusLabel}
           {travelling ? " — en route" : ""}
           {sessionLabel ? ` — interaction ${sessionLabel}` : ""}
         </p>
@@ -1354,7 +1585,7 @@ export function SorlConversationDock({
   return (
     <div
       role="region"
-      aria-label="SORL conversation dock"
+      aria-label="Bushfeexer conversation dock"
       data-testid="sorl-conversation-dock"
       className="relative z-10 border-t border-white/15 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
     >
@@ -1366,7 +1597,7 @@ export function SorlConversationDock({
           aria-live="polite"
           className="font-mono text-[9px] tracking-[0.28em] text-white/60"
         >
-          SORL <span className="text-white/50">//</span>{" "}
+          BUSHFEEXER <span className="text-white/50">//</span>{" "}
           <span className="text-white/85">{statusLabel}</span>
           {travelling && (
             <>
@@ -1440,20 +1671,21 @@ export function SorlConversationDock({
           <button
             type="button"
             onClick={() => {
-              setMuted((m) => {
-                if (!m) {
-                  window.speechSynthesis?.cancel();
-                  setSpeechLevel(0);
-                  stopVisemeSequence();
-                  setSpeaking(false);
-                  labActor.isSpeaking = false;
-                  if (labActor.mode === "talking") labActor.mode = "idle";
-                  emitActorEvent({ type: "SPEECH_INTERRUPTED" });
-                }
-                return !m;
-              });
+              const nextMuted = !muted;
+              agentRef.current?.setOutputMuted(nextMuted);
+              if (nextMuted) agentRef.current?.interrupt();
+              if (nextMuted) {
+                window.speechSynthesis?.cancel();
+                setSpeechLevel(0);
+                stopVisemeSequence();
+                setSpeaking(false);
+                labActor.isSpeaking = false;
+                if (labActor.mode === "talking") labActor.mode = "idle";
+                emitActorEvent({ type: "SPEECH_INTERRUPTED" });
+              }
+              setMuted(nextMuted);
             }}
-            aria-label={muted ? "Unmute SORL voice" : "Mute SORL voice"}
+            aria-label={muted ? "Unmute Bushfeexer voice" : "Mute Bushfeexer voice"}
             className="p-1.5 text-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -1461,7 +1693,7 @@ export function SorlConversationDock({
           <button
             type="button"
             onClick={stopAll}
-            aria-label="Stop SORL speech and movement"
+            aria-label="Stop Bushfeexer speech and movement"
             className="p-1.5 text-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
           >
             <Square className="h-3 w-3" />
@@ -1542,12 +1774,12 @@ export function SorlConversationDock({
         }
         aria-live="polite"
         role="log"
-        aria-label="Conversation with SORL"
+        aria-label="Conversation with Bushfeexer"
       >
         {messages.length === 0 && (
           <p className="text-white/55">
-            Ask about a lab zone or any World Model entity. SORL walks to the
-            relevant zone, then answers aloud.
+            Ask about a lab zone or any World Model entity. Bushfeexer walks
+            to the relevant zone, then answers aloud.
           </p>
         )}
         {messages.map((m, i) => (
@@ -1560,7 +1792,7 @@ export function SorlConversationDock({
             }
           >
             <span className="mb-1 block text-[8px] tracking-[0.25em] text-white/55">
-              {m.role === "user" ? "OPERATOR" : "SORL"}
+              {m.role === "user" ? "OPERATOR" : "BUSHFEEXER"}
               {m.sourceLabel ? ` · ${m.sourceLabel}` : ""}
             </span>
             {m.text}
@@ -1593,13 +1825,13 @@ export function SorlConversationDock({
       >
         <button
           type="button"
-          onClick={speech.toggle}
-          disabled={!speech.supported || disabled}
-          aria-label={speech.isListening ? "Stop microphone" : "Start microphone"}
-          aria-pressed={speech.isListening}
+          onClick={toggleVoice}
+          disabled={!(AGENT_VOICE_ENABLED || speech.supported) || disabled}
+          aria-label={voiceListening ? "Stop microphone" : "Start microphone"}
+          aria-pressed={voiceListening}
           className="border border-white/20 p-2 text-white/60 transition hover:border-white/50 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35"
         >
-          {speech.isListening ? (
+          {voiceListening ? (
             <MicOff className="h-3.5 w-3.5" />
           ) : (
             <Mic className="h-3.5 w-3.5" />
@@ -1608,8 +1840,8 @@ export function SorlConversationDock({
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={speech.isListening ? "Listening…" : "Ask SORL…"}
-          aria-label="Message SORL"
+          placeholder={voiceListening ? "Listening…" : "Ask Bushfeexer…"}
+          aria-label="Message Bushfeexer"
           disabled={disabled}
           className="w-full bg-transparent font-mono text-[11px] text-white outline-hidden placeholder:text-white/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
         />

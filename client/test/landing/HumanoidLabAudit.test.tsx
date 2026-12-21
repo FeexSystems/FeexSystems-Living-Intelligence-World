@@ -114,7 +114,7 @@ describe("Scene 01 — conversational-first surface (feex-sorl-conversational-fi
 
     // The ambient dock is the sole interactive surface and is named.
     expect(
-      screen.getByRole("region", { name: "SORL conversation" }),
+      screen.getByRole("region", { name: "Bushfeexer conversation" }),
     ).toBeInTheDocument();
   });
 
