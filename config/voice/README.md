@@ -1,4 +1,4 @@
-# FeexSystems Deepgram Voice Agent Settings
+# BushFeexer — FeexSystems Deepgram Voice Agent Settings
 
 This directory contains a reusable **Deepgram Voice Agent API Settings** payload for a future FeexSystems voice-runtime adapter.
 
@@ -39,11 +39,19 @@ The Deepgram MIP opt-out does **not** establish the data-retention terms of any 
 - The future adapter must transmit audio that actually matches these declared formats. If its capture/transport path produces 16 kHz or 24 kHz input, resample the PCM and change this setting together; do not merely change the declared sample rate.
 - The existing browser Nova-3 hook currently emits 16 kHz PCM. It is not compatible with this 48 kHz Voice Agent input declaration without a separate resampling/configuration change.
 
-## Agent-specific composition
+## BushFeexer identity and knowledge memory
 
-Treat this file as the shared baseline. At session creation, the server should compose the active agent's approved identity, role, tenant/project scope, permitted tools, and task-specific prompt with the baseline policy. Do not place credentials, customer secrets, or private tenant data in this committed file.
+The configured voice-agent identity is **BushFeexer**. Its embedded knowledge memory is intentionally scoped to documented facts:
 
-No `agent.think.functions` are declared here. Consequently, this settings payload does not grant tool execution, call transfer, booking, messaging, payment, or other external-action capability. Add only individually authorized and server-implemented functions, with confirmation gates for irreversible actions.
+- BushFeexer is an AI agent within **VYRA Labs**, FeexSystems World #9: Creator Intelligence / Social Intelligence / Media.
+- Its primary intelligence domain is **content and virality optimization**.
+- VYRA's broader platform includes creator/fan interaction, content repurposing, Fan DNA analytics, and monetization tooling. The prompt explicitly avoids claiming that every platform capability is implemented by BushFeexer.
+- HoloKai is associated with conversation/personality modeling; Feexara is associated with business intelligence/monetization. Those responsibilities are not assigned to BushFeexer.
+- The FeexSystems World Model and Evidence Fabric remain canonical. BushFeexer interprets and navigates verified evidence; it does not create canonical facts.
+
+This is an identity and domain memory baseline, **not** a live content database or a substitute for retrieval. Current audience metrics, trends, creator/account records, campaign performance, and platform state must come from approved session context, retrieved evidence, or successful authorized tools. The server must enforce tenant scope and compose only the session's approved permissions. Do not place credentials, customer secrets, or private tenant data in this committed file.
+
+No `agent.think.functions` are declared here. Consequently, this settings payload does not grant tool execution, content publishing, call transfer, booking, messaging, payment, or other external-action capability. Add only individually authorized and server-implemented functions, with confirmation gates for irreversible actions.
 
 The Think Live `restricted_terms` list applies to Think Live's generated utterances only; it does not constrain the reasoning LLM. The base prompt separately prevents the reasoning LLM from promising an unavailable handoff.
 
@@ -62,4 +70,4 @@ Before using this settings payload in a live environment:
 
 ## Voice selection
 
-`flux-ramon-en` is intentionally preserved from the supplied configuration. It is catalogued as a Spanish-accented male voice. Evaluate the actual target audience and allow per-agent voice overrides before standardizing it across all FeexSystems agents.
+The greeting and reasoning prompt identify the agent as BushFeexer. `flux-ramon-en` is intentionally preserved from the supplied configuration. It is catalogued as a Spanish-accented male voice. Evaluate the actual target audience and allow per-agent voice overrides before standardizing it across all FeexSystems agents.
