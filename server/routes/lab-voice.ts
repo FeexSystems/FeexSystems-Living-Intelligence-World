@@ -275,7 +275,16 @@ router.post(
       return;
     }
 
+    const declaredLength = Number(upstream.headers.get("content-length") || 0);
+    if (declaredLength > 12 * 1024 * 1024) {
+      res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
+      return;
+    }
     const audio = Buffer.from(await upstream.arrayBuffer());
+    if (audio.length > 12 * 1024 * 1024) {
+      res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
+      return;
+    }
     if (audio.length === 0 || audio.length % 2 !== 0) {
       res.status(502).json({ error: "Deepgram returned invalid linear16 audio" });
       return;
