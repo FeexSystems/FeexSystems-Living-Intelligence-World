@@ -3,8 +3,10 @@
  * (feex-sorl-conversational-first T3).
  *
  * The browser never holds provider keys:
- *   POST /api/lab/voice/tts           → ElevenLabs with-timestamps TTS
- *   GET  /api/lab/voice/deepgram-token → Deepgram ephemeral listen token
+ *   POST /api/lab/voice/tts                 → ElevenLabs with-timestamps TTS
+ *   GET  /api/lab/voice/deepgram-token       → Deepgram ephemeral listen token
+ *   POST /api/lab/voice/metaperson/token     → MetaPerson OAuth access token
+ *   POST /api/lab/voice/metaperson/tts       → Deepgram Flux raw PCM for LiveSpeak
  *
  * Both fail closed with honest 503s when the provider key is not
  * configured — the client falls back to its labeled Web Speech /
@@ -254,6 +256,11 @@ router.post(
     url.searchParams.set("mip_opt_out", "true");
     url.searchParams.set("tag", "feexsystems-bushfeexer-metaperson");
 
+    const upstreamAbort = new AbortController();
+    const abortOnClientDisconnect = () => {
+      if (!res.writableEnded) upstreamAbort.abort();
+    };
+    res.on("close", abortOnClientDisconnect);
     let upstream: Response;
     try {
       upstream = await fetch(url, {
@@ -264,11 +271,18 @@ router.post(
           Accept: "application/octet-stream",
         },
         body: JSON.stringify({ text }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        signal: AbortSignal.any([
+          upstreamAbort.signal,
+          AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        ]),
       });
     } catch {
-      res.status(502).json({ error: "Deepgram TTS upstream unreachable" });
+      if (!upstreamAbort.signal.aborted) {
+        res.status(502).json({ error: "Deepgram TTS upstream unreachable" });
+      }
       return;
+    } finally {
+      res.off("close", abortOnClientDisconnect);
     }
     if (!upstream.ok) {
       res.status(502).json({ error: `Deepgram TTS upstream error ${upstream.status}` });
