@@ -5,8 +5,10 @@ import { setSpeechLevel } from "@/lib/lab/speechLevel";
 import { startVisemeSequence, stopVisemeSequence } from "@/lib/lab/viseme";
 import { labActor, stopActor, emitActorEvent } from "@/lib/lab/actor-runtime";
 import { useConversationalSpeech } from "@/hooks/useConversationalSpeech";
-// Side-effect: registers the ElevenLabs VoiceRuntime (env-gated selection).
+// Side effects: register available provider-neutral voice runtimes.
 import "@/lib/lab/elevenlabs-runtime";
+import "@/lib/lab/metaperson-livespeak-runtime";
+import { LiveSpeakAvatar } from "./LiveSpeakAvatar";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { getLabZone } from "@/lib/lab/lab-zones";
 import {
@@ -369,7 +371,9 @@ export function SorlConversationDock({
           if (res.timeline) {
             startVoiceTimeline(res.timeline, { durationMs: res.durationMs });
           }
-          if (res.audio) {
+          if (res.playback) {
+            await res.playback;
+          } else if (res.audio) {
             await playAudioStream(res.audio);
           } else {
             // Timeline-only runtime: hold for the reported duration so the
@@ -985,6 +989,8 @@ export function SorlConversationDock({
 
   const stopAll = useCallback(() => {
     speech.stop();
+    voiceAbortRef.current?.abort();
+    voiceRuntimeRef.current?.cancel();
     if (safetyTimerRef.current !== null) {
       window.clearTimeout(safetyTimerRef.current);
       safetyTimerRef.current = null;
@@ -1164,6 +1170,7 @@ export function SorlConversationDock({
         data-ambient="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-5"
       >
+        <LiveSpeakAvatar />
         {/* Speech caption — latest SORL line while the actor talks. */}
         {speaking && lastSorlMessage && (
           <p className="pointer-events-none max-w-lg rounded-md bg-black/60 px-4 py-2 text-center font-mono text-[12px] leading-relaxed text-white/90 backdrop-blur-sm">
@@ -1358,6 +1365,7 @@ export function SorlConversationDock({
       data-testid="sorl-conversation-dock"
       className="relative z-10 border-t border-white/15 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]"
     >
+      <LiveSpeakAvatar />
       {/* Status + intent row — the single conversation surface (Req 27).
           The retired INTERACT verb cluster lives here now. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
