@@ -14,6 +14,7 @@ import type { VoiceRuntime } from "@/lib/lab/voice-contract";
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/use-auth';
+import { heuristicResponse } from '../lib/bushfeexer-knowledge';
 
 interface ChatMessage {
   id: string;
@@ -89,58 +90,6 @@ function MessageContent({ text }: { text: string }) {
       })}
     </div>
   );
-}
-
-/* ─── Heuristic fallback (no-server / graceful degrade) ─── */
-function heuristicResponse(query: string): { text: string; suggestions: string[] } {
-  const q = query.toLowerCase();
-
-  if (q.match(/hello|hi|hey|greetings|start/)) {
-    return {
-      text: "👋 Hi! I'm **Bushfeexer**, your FeexSystems Living Intelligence Director.\n\nI can help you explore the World Model, explain system architecture, write or review code, inspect live repository evidence, or navigate our 3D Galaxy. What are you working on today?",
-      suggestions: ["Tell me about FeexSystems", "Show me the projects in the World Model", "Write a code example", "Explain the 3D Galaxy"],
-    };
-  }
-
-  if (q.match(/who are you|what is bushfeexer|what can you do/)) {
-    return {
-      text: "🤖 I am **Bushfeexer**, the autonomous Living Intelligence Director of **FEEXSYSTEMS**.\n\nI combine deep-reasoning AI with our canonical World Model—a real-time, evidence-backed knowledge graph of our GitHub ecosystem, repositories, commits, and dependencies. I can write production code, answer technical questions, and ground claims in verifiable evidence.",
-      suggestions: ["What is the World Model?", "Show me projects", "How does Evidence Fabric work?", "Compare subscription plans"],
-    };
-  }
-
-  if (q.match(/code|function|typescript|react|python|algorithm|sql|rust|go|debug|write/)) {
-    return {
-      text: "💻 **Engineering & Code Reasoning**:\n\n```typescript\n// Example: Type-Safe Async Ingestion in FeexSystems\nexport async function ingestEntity<T extends { id: string }>(\n  entity: T,\n  evidenceSha: string\n): Promise<{ success: boolean; recordedAt: string }> {\n  console.log(`Ingesting entity ${entity.id} anchored to SHA: ${evidenceSha}`);\n  return { success: true, recordedAt: new Date().toISOString() };\n}\n```\n\nAsk me for any specific function, algorithm, or component in TypeScript, Python, React, Go, Rust, or SQL, and I'll generate the complete, tested implementation.",
-      suggestions: ["Write an LRU Cache in TypeScript", "Explain React Server Components", "Show database schema patterns", "How do we write unit tests with Vitest?"],
-    };
-  }
-
-  if (q.match(/feex|world model|ecosystem|galaxy|spatial/)) {
-    return {
-      text: "🌐 **FEEXSYSTEMS World Model & 3D Spatial Galaxy**:\n\n- **Canonical Graph**: Authoritative mapping of repositories (`FEEXSYSTEMS-Persona-Digital-Portfolio`, `yurrheeler-med-advisor`), dependencies, and artifacts.\n- **Evidence Fabric**: Cryptographic commit SHAs proving every claimed architectural capability.\n- **Spatial Galaxy (`/world`)**: Three.js WebGL scene visualizing domains and system relationships.\n- **Omni-Command (`/omni`)**: Multi-agent directive orchestration.",
-      suggestions: ["Open 3D Galaxy at /world", "View Projects at /projects", "Explore Evidence Fabric", "See pricing tiers"],
-    };
-  }
-
-  if (q.match(/tech|docker|kubernetes|cloud|aws|gcp|database|prisma|redis|vector/)) {
-    return {
-      text: "⚡ **Technology Stack & Architecture**:\n\n- **Core Runtime**: React 18, React Router 7, Vite, Express 5, Node 24\n- **Data Architecture**: PostgreSQL 15 + pgvector, Prisma ORM, Redis (ioredis) + Bull queue\n- **Intelligence**: Google Gemini Interactions API (gemini-3.7-flash) with deep thinking & multi-provider routing\n- **Security**: SOC 2 Type II, ISO 27001 ready, HMAC SHA-256 webhook signatures, JWT sessions",
-      suggestions: ["Explain pgvector semantic search", "How does Redis Bull queue work?", "Explain Gemini Interactions API", "Tell me about Paystack billing"],
-    };
-  }
-
-  if (q.match(/pric|cost|plan|subscri|\$/)) {
-    return {
-      text: "💳 **FeexSystems Subscription Tiers** (Backed by Paystack):\n\n- **Starter ($29/mo)**: Individual developers, 10 World Model projects, basic AI queries.\n- **Professional ($99/mo)**: Scaling engineering teams, unlimited project nodes, priority AI reasoning, evidence exports.\n- **Enterprise ($299/mo)**: Dedicated infrastructure, SOC 2 compliance, custom AI director agent, 24/7 SLA.",
-      suggestions: ["Upgrade to Professional", "Explore Starter features", "Enterprise deployment", "Contact sales"],
-    };
-  }
-
-  return {
-    text: "💡 **FEEXSYSTEMS Living Intelligence**:\n\nI can answer questions on code, architecture, FeexSystems, and technology. What would you like to explore?",
-    suggestions: ["Explore World Model", "Write a TypeScript function", "Explain cloud architecture", "View pricing plans"],
-  };
 }
 
 /* ─── API call to World Model navigator with Multi-Turn History ─── */
@@ -287,7 +236,7 @@ export function Bushfeexer() {
             "How does Evidence Fabric work?",
           ],
         };
-        
+
         if (db) {
           addDoc(collection(db, "chat_rooms", roomId, "messages"), {
             ...greeting,
@@ -464,7 +413,7 @@ export function Bushfeexer() {
       } else {
         setMessages((prev) => [...prev, { ...userMsg, id: `u-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
       }
-      
+
       setInput("");
       setIsTyping(true);
 
@@ -474,32 +423,32 @@ export function Bushfeexer() {
           .map(m => ({ role: m.sender === "user" ? ("user" as const) : ("assistant" as const), text: m.text }));
 
         const { text: responseText, suggestions, evidenceCount, provider, usedFallback } = await queryNavigator(text, history);
-        
+
         const botMsg = {
-            text: responseText,
-            sender: "bot",
-            timestamp: serverTimestamp(),
-            suggestions,
-            evidenceCount,
-            provider,
-            usedFallback,
+          text: responseText,
+          sender: "bot",
+          timestamp: serverTimestamp(),
+          suggestions,
+          evidenceCount,
+          provider,
+          usedFallback,
         };
 
         if (db) {
-            await addDoc(collection(db, "chat_rooms", roomId, "messages"), botMsg);
+          await addDoc(collection(db, "chat_rooms", roomId, "messages"), botMsg);
         } else {
-            setMessages((prev) => [...prev, { ...botMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
+          setMessages((prev) => [...prev, { ...botMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
         }
         speakResponseRef.current(responseText);
 
       } catch (err: any) {
         if (err?.status === 429 || err?.message === "RATE_LIMIT_EXCEEDED" || err?.message?.includes("429")) {
           const errMsg = {
-              text: "⚠️ **Rate Limit Reached (Max 5 queries per 15 min)**: You have reached the query limit. Please wait a few minutes before querying again, or explore the interactive 3D Galaxy directly.",
-              sender: "bot",
-              timestamp: serverTimestamp(),
-              suggestions: ["Explore 3D Galaxy", "View Projects", "Return to Home"],
-              isError: true,
+            text: "⚠️ **Rate Limit Reached (Max 5 queries per 15 min)**: You have reached the query limit. Please wait a few minutes before querying again, or explore the interactive 3D Galaxy directly.",
+            sender: "bot",
+            timestamp: serverTimestamp(),
+            suggestions: ["Explore 3D Galaxy", "View Projects", "Return to Home"],
+            isError: true,
           };
           if (db) addDoc(collection(db, "chat_rooms", roomId, "messages"), errMsg);
           else setMessages((prev) => [...prev, { ...errMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
@@ -507,11 +456,11 @@ export function Bushfeexer() {
           // Graceful fallback — heuristic responses
           const fallback = heuristicResponse(text);
           const fallbackMsg = {
-              text: fallback.text,
-              sender: "bot",
-              timestamp: serverTimestamp(),
-              suggestions: fallback.suggestions,
-              isError: true,
+            text: fallback.text,
+            sender: "bot",
+            timestamp: serverTimestamp(),
+            suggestions: fallback.suggestions,
+            isError: true,
           };
           if (db) addDoc(collection(db, "chat_rooms", roomId, "messages"), fallbackMsg);
           else setMessages((prev) => [...prev, { ...fallbackMsg, id: `b-${Date.now()}`, timestamp: new Date() } as ChatMessage]);
@@ -654,10 +603,9 @@ export function Bushfeexer() {
                 <div className="max-w-[84%] space-y-1.5">
                   <div
                     className={`p-3 rounded-2xl text-xs leading-relaxed
-                      ${
-                        msg.sender === "user"
-                          ? "bg-white text-black font-medium rounded-br-sm shadow-sm whitespace-pre-wrap"
-                          : msg.isError
+                      ${msg.sender === "user"
+                        ? "bg-white text-black font-medium rounded-br-sm shadow-sm whitespace-pre-wrap"
+                        : msg.isError
                           ? "bg-zinc-900 text-white/90 border border-white/30 rounded-bl-sm"
                           : "bg-zinc-900/90 text-white/90 border border-white/10 rounded-bl-sm"
                       }`}

@@ -84,7 +84,7 @@ describe("lab surface DOM accessibility (P2.7)", () => {
       ).toHaveLength(0);
     }
     expect(
-      screen.queryByLabelText(/mute sorl voice/i),
+      screen.queryByLabelText(/mute bushfeexer voice/i),
     ).not.toBeInTheDocument();
 
     // Status line is an sr-only aria-live region (kept honest, unpainted).
@@ -92,10 +92,10 @@ describe("lab surface DOM accessibility (P2.7)", () => {
 
     // Opening the console reveals the chat input + send with names.
     fireEvent.click(openConsole);
-    expect(screen.getByLabelText("Message SORL")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message Bushfeexer")).toBeInTheDocument();
     expect(screen.getByLabelText("Send message")).toBeInTheDocument();
     expect(
-      screen.getByRole("log", { name: /conversation with sorl/i }),
+      screen.getByRole("log", { name: /conversation with bushfeexer/i }),
     ).toBeInTheDocument();
   });
 

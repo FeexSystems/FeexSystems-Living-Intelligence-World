@@ -106,6 +106,12 @@ export const LAB_ZONES: readonly LabZone[] = [
   },
 ] as const;
 
+/** Canonical zone-id list — single source for agent function enums and
+ *  zone pickers. */
+export const LAB_ZONE_IDS: readonly LabZoneId[] = LAB_ZONES.map(
+  (z) => z.id,
+);
+
 /**
  * Humanoid staging position — SCENE coords (three.js, y-up, z=-blenderY).\n * Blender staging was (0, 6.8, 0) → scene (0, 0, -6.8): inside
  * humanoid-bay, facing south toward the atrium.

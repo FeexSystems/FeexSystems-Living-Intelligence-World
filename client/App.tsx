@@ -167,6 +167,17 @@ const BASE_SCHEMA = {
   }
 };
 
+/**
+ * The embodied avatar (Scene 01) is Bushfeexer on the landing page, so the
+ * floating chat widget would be a duplicate surface there. It stays available
+ * on the rest of the app.
+ */
+function BushfeexerWidget() {
+  const { pathname } = useLocation();
+  if (pathname === "/") return null;
+  return <Bushfeexer />;
+}
+
 const App = () => (
   <ErrorBoundary
     onError={(error, errorInfo) =>
@@ -201,102 +212,103 @@ const App = () => (
                 <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>}>
                   <div id="main-content" role="main">
                     <Routes>
-                    {/* Public World Model & Showcase Experience: 3D Galaxy, Omni Command, Projects & Landing */}
-                  <Route path="/" element={<Public><Index /></Public>} />
-                  <Route path="/world" element={<Public><SpatialWorld /></Public>} />
-                  <Route path="/world/compare" element={<Public><WorldCompare /></Public>} />
-                  <Route path="/world/:worldId" element={<Public><WorldDetail /></Public>} />
+                      {/* Public World Model & Showcase Experience: 3D Galaxy, Omni Command, Projects & Landing */}
+                      <Route path="/" element={<Public><Index /></Public>} />
+                      <Route path="/world" element={<Public><SpatialWorld /></Public>} />
+                      <Route path="/world/compare" element={<Public><WorldCompare /></Public>} />
+                      <Route path="/world/:worldId" element={<Public><WorldDetail /></Public>} />
 
-                  {/* Robotics / Holokai */}
-                  <Route path="/robotics" element={<Public><RobotCatalog /></Public>} />
-                  <Route path="/robotics/:robotId" element={<Public><RobotDetail /></Public>} />
-                  <Route path="/omni" element={<Public><OmniCommand /></Public>} />
-                  <Route path="/projects" element={<Public><Projects /></Public>} />
+                      {/* Robotics / Holokai */}
+                      <Route path="/robotics" element={<Public><RobotCatalog /></Public>} />
+                      <Route path="/robotics/:robotId" element={<Public><RobotDetail /></Public>} />
+                      <Route path="/omni" element={<Public><OmniCommand /></Public>} />
+                      <Route path="/projects" element={<Public><Projects /></Public>} />
 
-                  {/* Public Intelligence & Evidence Services */}
-                  <Route path="/navigator" element={<Public><Navigator /></Public>} />
-                  <Route path="/evidence" element={<Public><EvidenceExplorer /></Public>} />
-                  <Route path="/evidence/:projectId" element={<Public><EvidenceExplorer /></Public>} />
-                  {/* `/lab` is NOT a standalone page by design: the FEEX-SORL
+                      {/* Public Intelligence & Evidence Services */}
+                      <Route path="/navigator" element={<Public><Navigator /></Public>} />
+                      <Route path="/evidence" element={<Public><EvidenceExplorer /></Public>} />
+                      <Route path="/evidence/:projectId" element={<Public><EvidenceExplorer /></Public>} />
+                      {/* `/lab` is NOT a standalone page by design: the FEEX-SORL
                       laboratory is embedded in landing Scene 01 and shares its
                       single Canvas. The redirect is the documented contract —
                       deep-link visitors land on the scene that hosts the lab. */}
-                  <Route path="/lab" element={<Navigate to="/#humanoid-hero" replace />} />
-                  <Route path="/components" element={<Navigate to="/" replace />} />
-                  <Route path="/globestudio" element={<Public><GlobestudioDemo /></Public>} />
+                      <Route path="/lab" element={<Navigate to="/#humanoid-hero" replace />} />
+                      <Route path="/components" element={<Navigate to="/" replace />} />
+                      <Route path="/globestudio" element={<Public><GlobestudioDemo /></Public>} />
 
-                  {/* Guest-only Authentication routes */}
-                  <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
-                  <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
-                  <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
-                  <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
-                  <Route path="/verify-email" element={<Public><EmailVerification /></Public>} />
+                      {/* Guest-only Authentication routes */}
+                      <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+                      <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+                      <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+                      <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
+                      <Route path="/verify-email" element={<Public><EmailVerification /></Public>} />
 
-                  {/* Authenticated Dashboard Experience */}
-                  <Route path="/dashboard" element={<Protected><DashboardIndex /></Protected>} />
-                  <Route path="/dashboard/ai-services" element={<Protected><AIServicesPage /></Protected>} />
-                  <Route path="/dashboard/ai-agents" element={<Protected><AIAgentsPage /></Protected>} />
-                  <Route path="/dashboard/ai-observability" element={<Protected><AIObservabilityPage /></Protected>} />
-                  <Route path="/dashboard/ai" element={<Navigate to="/dashboard/ai-services" replace />} />
-                  <Route path="/dashboard/analytics" element={<Protected><AnalyticsPage /></Protected>} />
-                  <Route path="/dashboard/billing" element={<Protected><BillingPage /></Protected>} />
-                  <Route path="/dashboard/devops" element={<Protected><DevOpsPage /></Protected>} />
-                  <Route path="/dashboard/security" element={<Protected><SecurityPage /></Protected>} />
-                  <Route path="/dashboard/settings" element={<Protected><SettingsPage /></Protected>} />
-                  <Route path="/dashboard/teams" element={<Protected><TeamsPage /></Protected>} />
-                  <Route path="/dashboard/profile" element={<Protected><DashboardProfilePage /></Protected>} />
-                  <Route path="/dashboard/marketing" element={<Protected><MarketingCommandCenter /></Protected>} />
+                      {/* Authenticated Dashboard Experience */}
+                      <Route path="/dashboard" element={<Protected><DashboardIndex /></Protected>} />
+                      <Route path="/dashboard/ai-services" element={<Protected><AIServicesPage /></Protected>} />
+                      <Route path="/dashboard/ai-agents" element={<Protected><AIAgentsPage /></Protected>} />
+                      <Route path="/dashboard/ai-observability" element={<Protected><AIObservabilityPage /></Protected>} />
+                      <Route path="/dashboard/ai" element={<Navigate to="/dashboard/ai-services" replace />} />
+                      <Route path="/dashboard/analytics" element={<Protected><AnalyticsPage /></Protected>} />
+                      <Route path="/dashboard/billing" element={<Protected><BillingPage /></Protected>} />
+                      <Route path="/dashboard/devops" element={<Protected><DevOpsPage /></Protected>} />
+                      <Route path="/dashboard/security" element={<Protected><SecurityPage /></Protected>} />
+                      <Route path="/dashboard/settings" element={<Protected><SettingsPage /></Protected>} />
+                      <Route path="/dashboard/teams" element={<Protected><TeamsPage /></Protected>} />
+                      <Route path="/dashboard/profile" element={<Protected><DashboardProfilePage /></Protected>} />
+                      <Route path="/dashboard/marketing" element={<Protected><MarketingCommandCenter /></Protected>} />
 
-                  {/* Feex AI Operations (Mission 001) */}
-                  <Route path="/operations" element={<Protected><Operations /></Protected>} />
+                      {/* Feex AI Operations (Mission 001) */}
+                      <Route path="/operations" element={<Protected><Operations /></Protected>} />
 
-                  {/* RentAll SmartOps */}
-                  <Route path="/rental" element={<Protected><RentAll /></Protected>} />
+                      {/* RentAll SmartOps */}
+                      <Route path="/rental" element={<Protected><RentAll /></Protected>} />
 
-                  {/* FarmPlug AI */}
-                  <Route path="/farm" element={<Protected><FarmPlug /></Protected>} />
+                      {/* FarmPlug AI */}
+                      <Route path="/farm" element={<Protected><FarmPlug /></Protected>} />
 
-                  {/* Feex Knowledge & Document AI (Mission 005) */}
-                  <Route path="/knowledge" element={<Protected><Knowledge /></Protected>} />
+                      {/* Feex Knowledge & Document AI (Mission 005) */}
+                      <Route path="/knowledge" element={<Protected><Knowledge /></Protected>} />
 
-                  {/* Legacy redirects */}
-                  <Route path="/ai" element={<Navigate to="/dashboard/ai-services" replace />} />
-                  <Route path="/ai-services" element={<Navigate to="/dashboard/ai-services" replace />} />
-                  <Route path="/devops" element={<Navigate to="/dashboard/devops" replace />} />
-                  <Route path="/security" element={<Navigate to="/dashboard/security" replace />} />
-                  <Route path="/analytics" element={<Navigate to="/dashboard/analytics" replace />} />
-                  <Route path="/billing" element={<Navigate to="/dashboard/billing" replace />} />
-                  <Route path="/teams" element={<Navigate to="/dashboard/teams" replace />} />
-                  <Route path="/settings" element={<Navigate to="/dashboard/settings" replace />} />
-                  <Route path="/subscription" element={<Navigate to="/dashboard/billing" replace />} />
+                      {/* Legacy redirects */}
+                      <Route path="/ai" element={<Navigate to="/dashboard/ai-services" replace />} />
+                      <Route path="/ai-services" element={<Navigate to="/dashboard/ai-services" replace />} />
+                      <Route path="/devops" element={<Navigate to="/dashboard/devops" replace />} />
+                      <Route path="/security" element={<Navigate to="/dashboard/security" replace />} />
+                      <Route path="/analytics" element={<Navigate to="/dashboard/analytics" replace />} />
+                      <Route path="/billing" element={<Navigate to="/dashboard/billing" replace />} />
+                      <Route path="/teams" element={<Navigate to="/dashboard/teams" replace />} />
+                      <Route path="/settings" element={<Navigate to="/dashboard/settings" replace />} />
+                      <Route path="/subscription" element={<Navigate to="/dashboard/billing" replace />} />
 
-                  {/* User Profile Route */}
-                  <Route path="/profile" element={<Protected><UserProfile /></Protected>} />
+                      {/* User Profile Route */}
+                      <Route path="/profile" element={<Protected><UserProfile /></Protected>} />
 
-                  {/* Admin Routes — require the ADMIN role, not merely authentication.
+                      {/* Admin Routes — require the ADMIN role, not merely authentication.
                       These were previously wrapped in `Protected` (auth only), which
                       let any signed-in user reach the admin surface. `AdminRoute`
                       enforces the role hierarchy (USER < ADMIN < SUPER_ADMIN). */}
-                  <Route path="/admin" element={<AdminRoute><AdminIndex /></AdminRoute>} />
-                  <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
-                  <Route path="/admin/health" element={<AdminRoute><AdminHealth /></AdminRoute>} />
-                  <Route path="/admin/security" element={<AdminRoute><AdminSecurity /></AdminRoute>} />
-                  <Route path="/admin/audit-logs" element={<AdminRoute><AdminAuditLogs /></AdminRoute>} />
-                  <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptions /></AdminRoute>} />
-                  <Route path="/admin/world-model" element={<AdminRoute><AdminWorldModel /></AdminRoute>} />
+                      <Route path="/admin" element={<AdminRoute><AdminIndex /></AdminRoute>} />
+                      <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+                      <Route path="/admin/health" element={<AdminRoute><AdminHealth /></AdminRoute>} />
+                      <Route path="/admin/security" element={<AdminRoute><AdminSecurity /></AdminRoute>} />
+                      <Route path="/admin/audit-logs" element={<AdminRoute><AdminAuditLogs /></AdminRoute>} />
+                      <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptions /></AdminRoute>} />
+                      <Route path="/admin/world-model" element={<AdminRoute><AdminWorldModel /></AdminRoute>} />
 
-                  {/* Catch-all 404 Route */}
-                  <Route path="*" element={<NotFound />} />
-                  </Routes>
+                      {/* Catch-all 404 Route */}
+                      <Route path="*" element={<NotFound />} />
+                    </Routes>
                   </div>
                 </Suspense>
-                {/* Global chat widget — visible on all pages */}
-                <Bushfeexer />
+                {/* Global chat widget — visible on all pages except the
+                    landing, where the embodied Bushfeexer avatar lives. */}
+                <BushfeexerWidget />
                 <ThemeToggleButton />
               </FirebaseAuthProvider>
             </ErrorBoundary>
           </BrowserRouter>
-</ThemeProvider>
+          </ThemeProvider>
         </TooltipProvider>
       </QueryClientProvider>
     </div>
