@@ -71,6 +71,6 @@ describe("playLiveSpeakPcm", () => {
     expect(pcmCalls[0][0].buffer).toBeInstanceOf(ArrayBuffer);
     expect(pcmCalls[0][0].buffer.byteLength).toBe(1_600 * 4);
     expect(pcmCalls[0][1]).toBe(LIVESPEAK_ORIGIN);
-    expect(pcmCalls[2][0]).toEqual({ eventName: "audio_end" });
+    expect(postMessage.mock.calls[2][0]).toEqual({ eventName: "audio_end" });
   });
 });
