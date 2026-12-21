@@ -14,9 +14,8 @@ Microphone → existing STT hook → /api/world-model/navigator
 ```
 
 The World Model and Evidence Fabric remain authoritative. LiveSpeak receives
-only generated audio for visual speech presentation. The provider-neutral
-`VoiceRuntime` registry selects this adapter only when
-`VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak`.
+only generated audio for visual speech presentation. BushFeexer selects this
+adapter only when `VITE_BUSHFEEXER_VOICE_RUNTIME=metaperson-livespeak`.
 
 ## Required configuration
 
@@ -73,8 +72,8 @@ and stream binary audio frames through a cancellable server response.
   when `VITE_BUSHFEEXER_ASR=deepgram`; otherwise it retains browser Web Speech.
 - BushFeexer continues to send user text to `/api/world-model/navigator`;
   Navigator/World Model orchestration is unchanged.
-- Runtime failures reject synthesis and use the dock's existing labeled
-  browser `speechSynthesis` fallback.
+- Runtime failures reject synthesis and use BushFeexer's browser
+  `speechSynthesis` fallback.
 - Barge-in/stop aborts the active request and reloads the iframe. MetaPerson's
   documented LiveSpeak integration does not define a raw-stream interrupt
   command, so reload is the current hard-stop boundary.
