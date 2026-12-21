@@ -1,7 +1,7 @@
 # Tasks Document — FEEX-SORL Bushfeexer Muse-Powered Voice Agent
 
 **Status:** in-progress
-**Updated:** 2026-12-20
+**Updated:** 2026-12-21
 **Spec:** `.claude/specs/feex-muse-voice-agent/`
 **Depends on:** `.claude/specs/feex-sorl-voice-agent/` (working Deepgram
 agent pipeline — T1–T5 done, T6.1 browser mic test open)
@@ -78,23 +78,30 @@ agent pipeline — T1–T5 done, T6.1 browser mic test open)
 
 ## T4 — Live verification (environment-bound)
 
-- [ ] T4.1 Public endpoint for dev: tunnel (cloudflared/ngrok) or
-      staging deploy; set `VITE_SORL_AGENT_THINK_ENDPOINT` accordingly.
+- [x] T4.1 Public endpoint for dev: cloudflared quick tunnel live at
+      `https://very-baltimore-webmasters-counted.trycloudflare.com` →
+      localhost:8080; `AGENT_THINK_PROXY_PUBLIC_URL` set (ephemeral —
+      re-mint + restart dev server if it drops).
 - [ ] T4.2 Full voice turn: speech → Muse think → `query_world_model`
-      → grounded spoken reply; transcript in dock.
+      → grounded spoken reply; transcript in dock. (Proxy chain
+      verified via curl through tunnel → local llama.cpp upstream;
+      live mic turn still pending.)
 - [ ] T4.3 Function parity: `navigate_to_lab_zone` fires; response
-      round-trips; barge-in still flushes playback.
-- [ ] T4.4 Security check: `MODEL_API_KEY` absent from client bundle
-      and WS settings payload.
+      round-trips; barge-in still flushes playback. (`tool_calls`
+      verified at proxy level; live WS turn pending.)
+- [x] T4.4 Security check: `MODEL_API_KEY` absent from client bundle
+      and WS settings payload — client references are comment-only;
+      all upstream secrets are non-`VITE_` server env vars.
 - [ ] T4.5 Compare latency think-fast vs Muse (think-time from
       agent-thinking → agent-started-speaking); record in tasks.md.
 
 ## T5 — Docs & governance
 
-- [ ] T5.1 `docs/` note: think-provider data-flow difference
-      (think-fast MIP retention vs Meta Model API terms).
-- [ ] T5.2 CHANGELOG entry for the new env-gated capability.
-- [ ] T5.3 Spec tasks.md status sync in same commit as implementation.
+- [x] T5.1 `docs/VOICE_THINK_PROVIDERS.md` — think-provider data-flow
+      note (think-fast MIP retention vs Meta Model API / local upstream,
+      proxy grant flow, env surface).
+- [x] T5.2 CHANGELOG entry for the new env-gated capability.
+- [x] T5.3 Spec tasks.md status sync in same commit as implementation.
 
 ## T6 — P-1 Post-session intelligence (follow-up spec candidate)
 
