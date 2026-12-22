@@ -418,12 +418,17 @@ export function SorlConversationDock({
       if (safetyTimerRef.current !== null) {
         window.clearTimeout(safetyTimerRef.current);
       }
+      // The budget must cover synthesis latency AND playback — the
+      // speechSynthesis path only pays playback, but a VoiceRuntime pays
+      // batch TTS upstream first (observed 6–8s, worst-case ~60s for the
+      // 2,000-char cap). Without the synth allowance short replies were
+      // aborted mid-request (fetch status 0 at ~chars/12+5s).
       safetyTimerRef.current = window.setTimeout(() => {
         safetyTimerRef.current = null;
         controller.abort();
         runtime.cancel();
         finishSpeech();
-      }, Math.min(120_000, Math.ceil(clean.length / 12) * 1000 + 5000));
+      }, Math.min(240_000, 60_000 + Math.ceil(clean.length / 12) * 1000));
     },
     [finishSpeech],
   );

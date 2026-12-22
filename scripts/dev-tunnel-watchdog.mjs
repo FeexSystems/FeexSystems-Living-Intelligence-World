@@ -65,7 +65,10 @@ function start() {
   const onData = (buf) => {
     const text = buf.toString();
     process.stderr.write(text);
-    const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+    // Exclude api.trycloudflare.com — cloudflared prints it in its own
+    // control-plane request URLs (e.g. failed quick-tunnel POSTs) and it
+    // is not a tunnel endpoint.
+    const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/);
     if (m) publish(m[0]);
   };
   child.stdout.on("data", onData);

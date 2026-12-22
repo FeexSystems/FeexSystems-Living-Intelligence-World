@@ -41,6 +41,10 @@ const ELEVENLABS_TTS_URL = (voiceId: string) =>
   `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`;
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
+/** Batch TTS synthesis streams the full WAV body after headers arrive —
+ *  long replies can legitimately take >30s upstream. 120s covers the
+ *  2,000-char cap; anything beyond is a real upstream fault. */
+const TTS_UPSTREAM_TIMEOUT_MS = 120_000;
 
 /** Exact duration from a PCM WAV buffer by walking RIFF chunks — avoids
  *  guessing from encoded byte size (the client's mp3-based estimate
@@ -117,7 +121,7 @@ router.post(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ text }),
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         });
       } catch {
         res.status(502).json({ error: "Deepgram upstream unreachable" });
@@ -129,7 +133,13 @@ router.post(
           .json({ error: `Deepgram upstream error ${upstream.status}` });
         return;
       }
-      const wav = await upstream.arrayBuffer();
+      let wav: ArrayBuffer;
+      try {
+        wav = await upstream.arrayBuffer();
+      } catch {
+        res.status(502).json({ error: "Deepgram audio stream interrupted" });
+        return;
+      }
       if (wav.byteLength === 0) {
         res.status(502).json({ error: "Deepgram returned no audio" });
         return;
@@ -319,14 +329,18 @@ const MUSE_NONSTREAM_TIMEOUT_MS = 25_000;
  *  file is gitignored and never committed. */
 function agentThinkPublicUrl(): string | null {
   let raw = process.env.AGENT_THINK_PROXY_PUBLIC_URL;
-  try {
-    const override = readFileSync(
-      resolve(process.cwd(), ".agent-think-public-url"),
-      "utf8",
-    ).trim();
-    if (override) raw = override;
-  } catch {
-    /* no override file — env value stands */
+  // The watchdog override file is a dev convenience — never let it leak
+  // into test runs (vitest sets NODE_ENV=test).
+  if (process.env.NODE_ENV !== "test") {
+    try {
+      const override = readFileSync(
+        resolve(process.cwd(), ".agent-think-public-url"),
+        "utf8",
+      ).trim();
+      if (override) raw = override;
+    } catch {
+      /* no override file — env value stands */
+    }
   }
   const base = raw?.replace(/\/+$/, "");
   return base && base.startsWith("https://") ? base : null;
@@ -699,7 +713,7 @@ router.post(
         body: JSON.stringify({ text }),
         signal: AbortSignal.any([
           upstreamAbort.signal,
-          AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         ]),
       });
     } catch {
@@ -720,7 +734,13 @@ router.post(
       res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
       return;
     }
-    const audio = Buffer.from(await upstream.arrayBuffer());
+    let audio: Buffer;
+    try {
+      audio = Buffer.from(await upstream.arrayBuffer());
+    } catch {
+      res.status(502).json({ error: "Deepgram audio stream interrupted" });
+      return;
+    }
     if (audio.length > 12 * 1024 * 1024) {
       res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
       return;
