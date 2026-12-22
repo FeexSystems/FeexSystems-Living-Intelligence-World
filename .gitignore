@@ -185,3 +185,4 @@ assets/feex-sorl/character/v2/*.glb
 # committable; staging/ is fully regenerable.
 assets/feex-sorl/env/incoming/*.blend
 assets/feex-sorl/env/staging/
+.agent-think-public-url

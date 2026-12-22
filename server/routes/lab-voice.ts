@@ -18,6 +18,8 @@
  */
 
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/utils/async-handler";
@@ -310,6 +312,26 @@ const MUSE_ALLOWED_TOOLS = new Set([
 const MUSE_GRANT_TTL_MS = 30 * 60 * 1000;
 const MUSE_NONSTREAM_TIMEOUT_MS = 25_000;
 
+/** Public base URL Deepgram calls back. AGENT_THINK_PROXY_PUBLIC_URL is the
+ *  configured value; a `.agent-think-public-url` file (written by
+ *  scripts/dev-tunnel-watchdog.mjs for ephemeral dev tunnels) overrides it
+ *  at request time so tunnel churn doesn't require a server restart. The
+ *  file is gitignored and never committed. */
+function agentThinkPublicUrl(): string | null {
+  let raw = process.env.AGENT_THINK_PROXY_PUBLIC_URL;
+  try {
+    const override = readFileSync(
+      resolve(process.cwd(), ".agent-think-public-url"),
+      "utf8",
+    ).trim();
+    if (override) raw = override;
+  } catch {
+    /* no override file — env value stands */
+  }
+  const base = raw?.replace(/\/+$/, "");
+  return base && base.startsWith("https://") ? base : null;
+}
+
 /** Per-grant think-turn rate limit — voice turns are seconds apart, so
  *  30/min is generous; keyed on the grant, not IP (Deepgram egress IPs
  *  are shared). */
@@ -388,11 +410,8 @@ router.get(
       });
       return;
     }
-    const publicBase = process.env.AGENT_THINK_PROXY_PUBLIC_URL?.replace(
-      /\/+$/,
-      "",
-    );
-    if (!publicBase || !publicBase.startsWith("https://")) {
+    const publicBase = agentThinkPublicUrl();
+    if (!publicBase) {
       res.status(503).json({
         error:
           "AGENT_THINK_PROXY_PUBLIC_URL must be a public https URL Deepgram can reach",
