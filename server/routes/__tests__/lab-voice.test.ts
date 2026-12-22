@@ -110,6 +110,28 @@ describe("POST /api/lab/voice/tts", () => {
     expect(url).toContain("mip_opt_out=true");
   });
 
+  it("respells FeexSystems as 'Fix Systems' for TTS upstream", async () => {
+    process.env.DEEPGRAM_API_KEY = "test-key";
+    process.env.DEEPGRAM_TTS_MODEL = "flux-ramon-en";
+    const wav = Buffer.alloc(64);
+    wav.write("RIFF", 0);
+    wav.write("WAVE", 8);
+    wav.write("fmt ", 12);
+    wav.write("data", 36);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(wav, { status: 200, headers: { "Content-Type": "audio/wav" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(app)
+      .post("/api/lab/voice/tts")
+      .send({ text: "Welcome to FEEXSYSTEMS and Feex Systems Labs" });
+    expect(res.status).toBe(200);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const sent = JSON.parse(init.body as string) as { text: string };
+    expect(sent.text).toBe("Welcome to Fix Systems and Fix Systems Labs");
+  });
+
   it("502s on Deepgram upstream failure", async () => {
     process.env.DEEPGRAM_API_KEY = "test-key";
     vi.stubGlobal(

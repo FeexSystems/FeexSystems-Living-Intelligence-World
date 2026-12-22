@@ -43,7 +43,7 @@ export const PROACTIVE_PROMPTS: Record<ProactiveZone, readonly string[]> = {
   ],
   atrium: [
     "Welcome to the FEEXSYSTEMS Living World. Ask me about any lab zone — I'll walk you there and tell you what it does.",
-    "I'm SORL, your synthetic engineering intelligence. Seven labs, one atrium — name a zone and I'll take you.",
+    "I'm BushFeexer, your FeexSystems Living Intelligence. Seven labs, one atrium — name a zone and I'll take you.",
   ],
 } as const;
 

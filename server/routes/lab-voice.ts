@@ -46,6 +46,14 @@ const UPSTREAM_TIMEOUT_MS = 30_000;
  *  2,000-char cap; anything beyond is a real upstream fault. */
 const TTS_UPSTREAM_TIMEOUT_MS = 120_000;
 
+/** Owner-specified pronunciation: "FeexSystems" is spoken "fix systems".
+ *  TTS upstreams have no pronunciation dictionary, so respell the brand
+ *  token before synthesis. Display text is untouched — this only affects
+ *  what the voice model reads aloud. */
+function normalizeTtsText(text: string): string {
+  return text.replace(/\bfeex[\s-]?systems\b/gi, "Fix Systems");
+}
+
 /** Exact duration from a PCM WAV buffer by walking RIFF chunks — avoids
  *  guessing from encoded byte size (the client's mp3-based estimate
  *  would under-report WAV durations). */
@@ -120,7 +128,7 @@ router.post(
             Authorization: `Token ${apiKey}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text: normalizeTtsText(text) }),
           signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         });
       } catch {
@@ -171,7 +179,7 @@ router.post(
           "xi-api-key": apiKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ text, model_id: modelId }),
+        body: JSON.stringify({ text: normalizeTtsText(text), model_id: modelId }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
     } catch {
@@ -710,7 +718,7 @@ router.post(
           "Content-Type": "application/json",
           Accept: "application/octet-stream",
         },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text: normalizeTtsText(text) }),
         signal: AbortSignal.any([
           upstreamAbort.signal,
           AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
