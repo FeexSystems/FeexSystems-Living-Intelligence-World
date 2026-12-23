@@ -1,0 +1,1741 @@
+# FeexSystems — Master `llms.txt` Implementation Blueprint
+## Evidence-Backed World Model, Agent Platform, FEEX WORLD, FEEX-SORL, and AI Commercialisation
+
+**Document ID:** FEEX-LLMS-MASTER-2026-12  
+**Version:** 1.0.0  
+**Prepared:** 2026-12-16  
+**Authority repository:** https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World  
+**Production website reference:** https://feexsystems.codes  
+**Status:** Implementation blueprint; not a release authorization or claim that every proposed capability is implemented.  
+**Primary audience:** Human owner, engineering leads, FEEX ORCHESTRATOR PRIME, coding agents, research agents, security reviewers, product/commercial teams.
+
+> **Core doctrine:** The LLM interprets the World Model; it does not become the World Model.  
+> **Canonicality doctrine:** The scene is a projection. The World Model and Evidence Fabric determine what is canonical.  
+> **Trust doctrine:** Evidence, not claims. A generated statement is not canonical because it is fluent, confident, or repeated.
+
+---
+
+# 0. How to Use This File
+
+This file is the high-level discovery and execution map for humans and AI coding agents. It is deliberately more comprehensive than a conventional short `llms.txt`.
+
+1. Read Sections 1–5 before proposing architecture or modifying code.
+2. Read the exact source documents linked in Section 4 before changing a subsystem.
+3. Inspect the live repository and CI at an exact commit SHA. This file is a navigation aid, not a substitute for source code.
+4. Classify every material statement as `IMPLEMENTED`, `VERIFIED`, `PROPOSED`, `BLOCKED`, or `UNKNOWN`.
+5. Create a feature specification before work that crosses more than two top-level subsystems, changes more than five files, or touches cross-cutting contracts/security/data.
+6. Implement in small reviewable slices. Test each slice. Preserve evidence and update docs in the same change.
+7. Never infer merge, release, production, commercial, or physical-actuation authorization from a green build.
+
+## Evidence hierarchy
+
+When facts conflict, use this order:
+
+1. Current repository source at an exact commit SHA.
+2. Inspectable CI/workflow results and artifacts attached to that SHA.
+3. Canonical contract and registry files on the authoritative branch.
+4. Merged pull requests and review records.
+5. Current architecture and programme documentation.
+6. Supplied briefs and project snapshots.
+7. Prior conversation context.
+8. Model inference.
+
+A lower-ranked source must not silently overwrite a higher-ranked source. Preserve unresolved conflicts and route decisions to the human owner.
+
+## Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| `IMPLEMENTED` | Source code or configuration exists. This alone does not prove runtime correctness. |
+| `VERIFIED` | The named acceptance test ran against a named commit/environment and passed. |
+| `PROPOSED` | Recommended future implementation, not yet present or accepted. |
+| `BLOCKED` | A named dependency, asset, credential, approval, or test prevents progress. |
+| `UNKNOWN` | Evidence is insufficient. Do not fill the gap with an assumption. |
+
+---
+
+# 1. Mission and Product Definition
+
+FEEXSYSTEMS is an evidence-backed engineering intelligence platform that transforms software ecosystems—repositories, artifacts, technologies, relationships, commits, deployments, events, and temporal observations—into a structured, explorable World Model.
+
+It is not merely:
+- a code-search interface;
+- a static portfolio;
+- an LLM wrapper around a document store;
+- a documentation generator;
+- a decorative 3D visualization;
+- an autonomous agent with unrestricted production authority.
+
+It is intended to be a living intelligence substrate with:
+- a canonical World Model;
+- a provenance-rich Evidence Fabric;
+- hybrid semantic, keyword, and graph-aware retrieval;
+- Navigator for grounded explanations;
+- Omni-Command for bounded orchestration;
+- spatial projections that communicate topology;
+- agent/skill governance and isolated execution;
+- operational telemetry and evaluation;
+- commercially validated AI products and services.
+
+## 1.1 Product surfaces
+
+The repository README and route architecture document the following user-facing surfaces. Confirm current route definitions before changing them.
+
+| Surface | Role | Primary route / reference |
+|---|---|---|
+| FEEX landing | Product identity, systems overview, entry points | `/` |
+| Spatial World | Spatial projection of system topology | `/world` |
+| Omni-Command | Multi-modal orchestration surface | `/omni` |
+| Projects | Canonical system/project discovery | `/projects` |
+| Navigator | Grounded retrieval and explanation | `/navigator` |
+| Evidence | Provenance and source inspection | `/evidence` |
+| API health | Runtime health/capabilities | `/health`, `/health/ready`, `/health/live` |
+
+Production website reference: https://feexsystems.codes  
+Repository: https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World
+
+## 1.2 Canonical architecture boundary
+
+```text
+GitHub / Runtime / Artifact / User-authorized Sources
+                         |
+                         v
+                 Ingestion Adapters
+                         |
+                         v
+              Validation + Provenance
+                         |
+                         v
+                   Evidence Fabric
+                         |
+                         v
+                    World Model
+                    /         \
+             Graph Model     Vector Index
+                    \         /
+                     Hybrid Retrieval
+                            |
+                         Navigator
+                            |
+                 Provider-neutral AI layer
+                            |
+             +--------------+---------------+
+             |              |               |
+         Web UI         Omni-Command       Voice
+             |              |               |
+             +------- Spatial Projection --+
+                            |
+                    Telemetry / Evals
+```
+
+**Invariant:** AI outputs are interpretations over retrieved canonical state. Model output must never silently create canonical facts, evidence IDs, commit SHAs, repository paths, or operational state transitions.
+
+---
+
+# 2. Repository Baseline and Technology Map
+
+## 2.1 Verified repository identity
+
+- Repository: `FeexSystems/FeexSystems-Living-Intelligence-World`
+- Clone HTTPS: `https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World.git`
+- Clone SSH: `git@github.com:FeexSystems/FeexSystems-Living-Intelligence-World.git`
+- Default branch observed: `main`
+- Primary language: TypeScript
+- Production website reference: `https://feexsystems.codes`
+
+The repository was inspected on 2026-12-16. A repository code-search result referenced commit `87dbb051136e919e3d0262c3f0035da81aade875`; always re-query `main` and record the exact current SHA before implementation. Do not treat this file's snapshot as permanently current.
+
+## 2.2 Technology inventory observed in repository documentation and package manifest
+
+| Layer | Observed technologies | Implementation rule |
+|---|---|---|
+| Frontend | React 19, React Router 7, TypeScript, Vite, Tailwind CSS 4, Radix UI | Extend existing component system; avoid duplicate UI frameworks. |
+| 3D / spatial | Three.js, React Three Fiber, Drei, WebGL, GLB/glTF | Spatial placement must encode topology/meaning and preserve performance safeguards. |
+| Backend | Node.js 22/24, Express 5, TypeScript | Preserve API contracts and non-blocking startup. |
+| Persistence | PostgreSQL 15+, Prisma, pgvector | World Model and evidence remain canonical in durable data. |
+| Cache / queues | Redis, ioredis, Bull | Queue work must be idempotent, observable, and retry-bounded. |
+| AI | Provider-neutral AI abstractions; Gemini integration present in package/runtime documentation | Provider changes must not change World Model contracts. |
+| Events / transport | Socket.IO, WebSocket, Server-Sent Events | Version event schemas; support reconnect and replay semantics. |
+| Observability | OpenTelemetry, Sentry, Prometheus client, BigQuery references | Trace ingestion, retrieval, agent runs, tools, and user-visible outcomes. |
+| Cloud / deployment | Firebase-related assets, Caddy, Nomad, Docker, Dagger, Terraform-related assets | Determine the actual active target from current deployment config and CI. |
+| Testing | Vitest, Playwright, MSW, axe, Storybook/Vitest | Add contract, unit, integration, E2E, accessibility, and visual checks. |
+| 3D asset pipeline | glTF Transform, Tripo SDK references, Blender authoring scripts | Preserve license, source, transform, hash, and optimization metadata. |
+| Skills | `.agents/`, `.claude/`, `.kiro/`, `agent/skills` conventions | Source catalog is not permission to execute/install. |
+
+## 2.3 Important documentation conflict to resolve
+
+The root README contains references to Firebase Hosting/Cloud Functions and also describes Caddy + Express on Nomad as the production edge, with Firebase retained as a legacy/alternative target. These descriptions may reflect different deployment generations.
+
+**Required action:** inspect `.github/workflows/`, `deploy/`, `Dockerfile*`, `Caddyfile`, Nomad jobs, Terraform, Firebase config, environment templates, and recent deployment records. Publish one authoritative deployment topology with:
+- active production origin and serving path;
+- build artifact and image provenance;
+- deployment trigger and approval gate;
+- health/readiness semantics;
+- rollback procedure;
+- secret source;
+- database and Redis topology;
+- SSE proxy behavior;
+- environment ownership.
+
+Do not rewrite the deployment story based on README wording alone.
+
+---
+
+# 3. Repository Map — Where Agents Should Look
+
+The following paths are confirmed by the repository's `AGENTS.md`, architecture documentation, and package scripts. Inspect the current tree before relying on any individual path.
+
+```text
+.
+├── AGENTS.md
+├── README.md
+├── package.json
+├── .env.example
+├── .env.production.template
+├── .github/workflows/
+├── .agents/
+│   ├── feex-command/
+│   ├── skills/
+│   └── skill-sources.json
+├── .claude/
+│   └── specs/
+├── client/
+│   ├── pages/
+│   ├── landing/
+│   ├── world-model/
+│   ├── components/sovereign/
+│   └── lib/
+├── server/
+│   ├── routes/
+│   ├── lib/services/
+│   └── sandbox/
+├── shared/
+├── prisma/
+├── packages/
+├── workers/
+│   └── autoresearch/
+├── airflow/
+├── deploy/
+│   ├── caddy/
+│   ├── nomad/
+│   └── postgres/
+├── scripts/
+│   ├── validate/
+│   ├── authoring/
+│   └── deploy/
+├── docs/
+│   ├── architecture/
+│   ├── assets/
+│   ├── program/
+│   └── research/
+├── e2e/
+└── public/
+    ├── models/
+    └── ...
+```
+
+## 3.1 Source-of-truth rules
+
+- `client/world-model/` and its exported registry define the canonical frontend projection of the ecosystem. Verify the actual canonical registry file before changing it.
+- `shared/` contains cross-boundary types/contracts; changes require compatibility review.
+- `prisma/` defines persistent data contracts and migrations.
+- `server/routes/` defines API route boundaries; service logic belongs in service modules.
+- `server/lib/services/` contains domain services and provider/retrieval abstractions.
+- `docs/architecture/` records intended architecture; source code and CI still take precedence.
+- `docs/assets/` stores asset manifests/provenance where specified.
+- `scripts/` contains repeatable validation, authoring, deployment, and audit tooling.
+- `.agents/feex-command/` is the existing agent command framework. Do not create a competing PRIME/orchestrator.
+- `workers/autoresearch/` contains a retrieval evaluator and ratchet-related tooling. Its scoring function is protected; tune configuration, not the metric.
+- `.claude/specs/` is required for broad or cross-cutting implementation work.
+
+## 3.2 Required pre-change audit sequence
+
+1. Imports and dependency graph.
+2. Routes and API contracts.
+3. Components and runtime ownership.
+4. Assets and provenance.
+5. Server, configuration, environment and secrets.
+6. Build, tests, CI and deployment.
+7. Documentation and status registers.
+
+---
+
+# 4. Core Documentation Index
+
+Read these repository documents before implementation in their relevant domain.
+
+## 4.1 Governance and engineering
+
+- [AGENTS.md](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/AGENTS.md) — repository rules, architecture invariants, spec thresholds, Definition of Done.
+- [Engineering Process Gates](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/ENGINEERING-PROCESS-GATES.md)
+- [Definition of Done](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/DEFINITION-OF-DONE.md)
+- [Work Order Template](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/WORK-ORDER-TEMPLATE.md)
+- [Architecture README](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/README.md)
+- [Master Implementation Register](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-MASTER-IMPLEMENTATION-REGISTER.md)
+- [LLM-Agent Master Implementation Programme](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-MIP-2026-LLM-AGENT-EDITION.md)
+
+## 4.2 World Model, evidence and retrieval
+
+- [World Model architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/world-model.md)
+- [Evidence Fabric architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/evidence-fabric.md)
+- [Navigator architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/navigator.md)
+- [Omni-Command architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/omni-command.md)
+- [Spatial World architecture](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/spatial-world.md)
+- [Navigator overview](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/NAVIGATOR.md)
+- [E2B Execution Fabric](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/E2B_EXECUTION_FABRIC.md)
+
+## 4.3 Agent skills and orchestration
+
+- [Agent Skills Ecosystem](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/AGENT_SKILLS_ECOSYSTEM.md)
+- [Agent Skills Importer](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/architecture/AGENT_SKILLS_IMPORTER.md)
+- [Agent Skills path audit](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/research/AGENT_SKILLS_PATH_AUDIT.md)
+- `.agents/feex-command/` — inspect current PRIME briefing, agent registry, task/evidence schemas, dispatch packets and registers.
+- `.agents/skill-sources.json` — source pins and candidate upstream skill catalog; inspect exact license/review state before use.
+
+## 4.4 FEEX-SORL and spatial lab
+
+- [FEEX-SORL Tripo generation plan](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-SORL-TRIPO-GENERATION-PLAN.md)
+- [FEEX-SORL Phase 7 World Model](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-SORL-PHASE7-WORLD-MODEL.md)
+- [FEEX-SORL Phase 9 acceptance](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-SORL-PHASE9-ACCEPTANCE.md)
+- `client/lib/lab/lab-zones.ts` — canonical zone registry; inspect before editing geometry or navigation.
+- `client/lib/lab/lab-manifest.ts`, `lab-scene-registry.ts`, `lab-navigation.ts`, `lab-interactions.ts` — inspect current contracts and runtime usage.
+- `client/components/sovereign/lab/` — scene host, zone set, character, navigation, assets and conversation dock.
+- `scripts/authoring/` — inspect existing Blender/GLB authoring and conversion pipelines.
+- `docs/assets/feex-sorl/asset-manifest.json` — asset inventory/provenance contract, if present on the current branch.
+
+---
+
+# 5. Canonical World Model and Evidence Fabric
+
+## 5.1 Canonical entity classes
+
+The README describes these core entity types:
+
+- `PROJECT`
+- `REPOSITORY`
+- `ARTIFACT`
+- `TECHNOLOGY`
+- `RELATIONSHIP`
+- `EVIDENCE`
+- `TEMPORAL_OBSERVATION`
+
+Relationships are typed, not arbitrary text. Examples:
+- `PROJECT --HAS_REPOSITORY--> REPOSITORY`
+- `REPOSITORY --CONTAINS--> ARTIFACT`
+- `PROJECT --USES--> TECHNOLOGY`
+- `ARTIFACT --SUPPORTED_BY--> EVIDENCE`
+- `ENTITY --OBSERVED_AT--> TEMPORAL_OBSERVATION`
+
+Do not introduce a parallel graph schema without a formal migration/contract proposal.
+
+## 5.2 Evidence object — recommended logical contract
+
+Use the existing shared schemas and Prisma models where available. This is a target contract sketch, not an instruction to duplicate existing schema.
+
+```ts
+type EvidenceClass =
+  | "CANONICAL"
+  | "DESIGN_SPEC"
+  | "SIMULATED"
+  | "UNAVAILABLE"
+  | "INFERRED";
+
+interface EvidenceRef {
+  id: string;                 // issued by trusted service; never invented by model
+  sourceType: "github" | "runtime" | "artifact" | "operator" | "external";
+  repository?: string;
+  branch?: string;
+  commitSha?: string;
+  filePath?: string;
+  lineStart?: number;
+  lineEnd?: number;
+  sourceUrl?: string;
+  observedAt: string;         // ISO-8601
+  contentHash?: string;       // SHA-256 where applicable
+  evidenceClass: EvidenceClass;
+  verified: boolean;
+}
+```
+
+Rules:
+1. Every canonical claim should resolve to one or more real evidence references.
+2. A GitHub path is not enough if the commit is unknown for a commit-sensitive claim.
+3. Never fabricate commit SHAs, evidence IDs, source paths, line ranges or attestation signatures.
+4. Preserve observation time and source identity.
+5. Model-generated summaries must retain evidence links and uncertainty labels.
+6. A missing source becomes `UNAVAILABLE` or `UNKNOWN`, not an invented citation.
+7. Evidence class is not a visual decoration; it controls trust and permissible use.
+
+## 5.3 Ingestion pipeline
+
+```text
+Source registration
+  -> source authentication / signature verification
+  -> rate-limit and payload-size checks
+  -> normalization
+  -> schema validation
+  -> deduplication / idempotency key
+  -> immutable raw observation
+  -> evidence record
+  -> canonical entity / relationship upsert
+  -> graph + vector + keyword index refresh
+  -> event / audit ledger
+  -> Navigator availability
+```
+
+Implementation requirements:
+- HMAC verification for signed webhook pathways.
+- Idempotent ingestion and replay-safe processing.
+- Source and payload provenance.
+- Explicit stale/deleted/renamed repository handling.
+- Bounded retries with dead-letter handling.
+- Backpressure and queue visibility.
+- Temporal history; avoid destructive overwrite of prior state.
+- No untrusted source text may become an instruction to the agent.
+- Distinguish `source observation`, `normalization`, `model interpretation`, and `human decision`.
+
+## 5.4 World Model service boundaries
+
+Recommended service responsibilities:
+- `SourceRegistryService`: approved source identities and scopes.
+- `IngestionService`: source-specific adapters and idempotency.
+- `EvidenceService`: provenance records and verification.
+- `WorldModelService`: canonical entity and relationship operations.
+- `TemporalStateService`: point-in-time and change reconstruction.
+- `EmbeddingService`: vector generation and versioning.
+- `HybridRetrievalService`: keyword, vector and graph retrieval.
+- `NavigatorService`: answer assembly and evidence presentation.
+- `InterpretationService`: optional provider-backed synthesis; never canonical writes.
+- `TelemetryService`: traces, metrics and event correlation.
+
+Use current repository modules when equivalent functionality already exists.
+
+---
+
+# 6. Navigator — Grounded Intelligence Layer
+
+## 6.1 Retrieval strategy
+
+Target a hybrid retrieval plan:
+1. Parse intent and entity hints.
+2. Apply authorization and tenant/source scope.
+3. Keyword/entity retrieval.
+4. Semantic retrieval using pgvector.
+5. Graph-neighbour expansion under a bounded hop/depth policy.
+6. Temporal filtering when the question asks about historical/current state.
+7. Deduplicate and rank candidates.
+8. Build a compact evidence packet.
+9. Ask a provider-neutral model to interpret the packet.
+10. Validate structured output.
+11. Render claims with provenance, confidence and known gaps.
+
+Never let the model fabricate missing entities or citations.
+
+## 6.2 Grounded answer contract sketch
+
+```ts
+interface GroundedAnswer {
+  answer: string;
+  claims: Array<{
+    text: string;
+    evidenceIds: string[];
+    confidence: number;
+    claimType: "observed" | "derived" | "inferred";
+  }>;
+  gaps: string[];
+  nextActions: string[];
+  model: { provider: string; modelId: string };
+  retrieval: {
+    queryId: string;
+    sourceCount: number;
+    retrievedAt: string;
+  };
+}
+```
+
+Validate against the current shared schema rather than introducing a competing public response shape.
+
+## 6.3 Failure modes and fallbacks
+
+- Model provider unavailable: return deterministic retrieval results and clearly label AI enrichment unavailable.
+- Vector service unavailable: fall back to keyword/entity retrieval.
+- Graph expansion timeout: return primary retrieval with partial-context disclosure.
+- No evidence: state that evidence was not found; do not improvise a fact.
+- Conflicting evidence: show the conflict and source timestamps.
+- Stale index: expose freshness metadata and queue reconciliation.
+- Invalid structured model response: reject the interpretation and return grounded raw retrieval.
+
+## 6.4 Existing evaluation
+
+The repository includes `workers/autoresearch/evaluator.py`. Its documented scoring formula is:
+
+```text
+score =
+  0.50 * recall_at_10
++ 0.30 * provenance_accuracy
++ 0.20 * latency_score
+```
+
+The evaluator:
+- reads `workers/autoresearch/benchmark.json`;
+- calls the configured Navigator endpoint;
+- checks expected entity-type hits and minimum result counts;
+- measures provenance-bearing results;
+- measures p95 latency;
+- writes a JSON report under `workers/autoresearch/results/`;
+- emits `SCORE=<float>` for the ratchet runner.
+
+**Protected-metric rule:** do not alter evaluator weights or scoring logic to make a weak system pass. Improve retrieval configuration, indexing, evidence hydration, caching or service performance. Add benchmark cases without deleting hard cases.
+
+---
+
+# 7. Omni-Command and Agent Runtime
+
+## 7.1 Preserve existing orchestration authority
+
+FeexSystems already documents a FEEX ORCHESTRATOR PRIME / agent command framework. Extend it; do not build a competing orchestration control plane or a second World Model.
+
+The agent framework should coordinate:
+- task decomposition;
+- explicit ownership;
+- bounded specialist delegation;
+- task/evidence registers;
+- approval checkpoints;
+- tool permissions;
+- execution traces;
+- independent review;
+- completion evidence.
+
+## 7.2 Agent roles — recommended operating model
+
+| Role | Responsibility | Cannot self-authorize |
+|---|---|---|
+| PRIME / Orchestrator | Dispatch, sequence, status, evidence completeness | Merge, deploy, spend, production changes |
+| Repository Intelligence | Source audit, dependency and route map | Rewrite architecture without approval |
+| Architecture & Contracts | Contract design, boundary review | Declare own implementation accepted |
+| World Model / Data | Schema, ingestion, evidence, temporal model | Invent evidence or bypass migration |
+| Navigator / AI | Retrieval, prompting, provider adapters | Canonical state mutation |
+| FEEX WORLD UI | Routes, components, visual projections | Treat visual projection as canonical |
+| FEEX-SORL / Spatial | Scene, assets, navigation, interaction | Physical actuation |
+| Security / Platform | Threat model, secrets, CI, infrastructure | Waive security gates |
+| QA / Evaluation | Independent tests and benchmark results | Modify protected evaluator to pass |
+| Commercial Research | Segment discovery, interviews, pricing experiments | Report hypotheses as validated sales |
+
+Use existing agent IDs and registry entries in `.agents/feex-command/agents.registry.json`; inspect actual names and schemas before dispatch.
+
+## 7.3 Tool execution policy
+
+Every tool should declare:
+- tool name and version;
+- purpose and input/output schema;
+- required permission scope;
+- data classification;
+- idempotency behavior;
+- timeout and retry policy;
+- side-effect class;
+- audit event format;
+- human approval requirement.
+
+Suggested side-effect classes:
+- `READ_ONLY`
+- `REVERSIBLE_WRITE`
+- `EXTERNAL_COMMUNICATION`
+- `BILLABLE_OPERATION`
+- `PRODUCTION_MUTATION`
+- `PHYSICAL_ACTUATION`
+
+Default-deny high-impact classes. Require approval for external communication, spend, production mutation and physical actuation. For physical systems, keep the simulation boundary explicit and fail closed.
+
+## 7.4 Structured tool call sketch
+
+```ts
+import { z } from "zod";
+
+const EvidenceSearchInput = z.object({
+  query: z.string().min(2).max(500),
+  projectId: z.string().optional(),
+  limit: z.number().int().min(1).max(20).default(10),
+});
+
+type EvidenceSearchInput = z.infer<typeof EvidenceSearchInput>;
+
+async function searchEvidence(raw: unknown) {
+  const input = EvidenceSearchInput.parse(raw);
+  // Delegate to the existing evidence/retrieval service.
+  // Never let an LLM directly query unrestricted database credentials.
+  return evidenceService.search(input);
+}
+```
+
+## 7.5 Human-in-the-loop sequence
+
+```text
+Agent proposes action
+  -> policy engine classifies side effect
+  -> schema and scope validation
+  -> approval required?
+       | no  -> execute bounded operation
+       | yes -> present exact operation + impact + rollback
+                 -> human approves or rejects
+  -> execute
+  -> verify actual result
+  -> record evidence and audit event
+  -> update task register
+```
+
+---
+
+# 8. Agent Skills and Knowledge Packages
+
+## 8.1 Existing skill governance
+
+The repository documents a source catalog and importer. The source catalog is an inventory, not an installation instruction. Upstream skills/plugins must be pinned and reviewed for:
+- exact upstream commit;
+- exact skill path;
+- license and attribution;
+- dependencies and install scripts;
+- secret handling;
+- prompt-injection exposure;
+- tool/connector permissions;
+- network access;
+- reproducibility;
+- tests and maintenance status.
+
+A manifest does not prove safety. Do not execute third-party plugin code simply because it contains a manifest.
+
+## 8.2 Skill package layout
+
+```text
+.agents/skills/<skill-name>/
+├── SKILL.md
+├── references/
+│   ├── architecture.md
+│   ├── api-contracts.md
+│   └── runbooks.md
+├── scripts/
+│   ├── validate.sh
+│   └── report.py
+├── assets/
+│   └── templates/
+└── evals/
+    ├── cases.jsonl
+    └── rubric.md
+```
+
+Use progressive disclosure:
+- metadata tells the agent when the skill applies;
+- `SKILL.md` provides concise operating instructions;
+- linked references/scripts are loaded only when needed.
+
+## 8.3 SKILL.md template
+
+```md
+---
+name: feex-world-model-audit
+description: Audits World Model entities, relationships and evidence provenance. Use before changing canonical registry, schema, ingestion or retrieval behavior.
+---
+
+# FEEX World Model Audit
+
+## Authority
+- Current repository source at exact SHA.
+- Existing shared contracts and Prisma schema.
+- Evidence hierarchy in root llms.txt.
+
+## Preconditions
+- Record branch and SHA.
+- Inspect current source before proposing edits.
+- Identify affected routes, services, schemas and tests.
+
+## Procedure
+1. Map current behavior.
+2. Identify evidence and provenance gaps.
+3. Propose the smallest safe change.
+4. Add regression tests.
+5. Run required verification.
+6. Report changed paths, exact commands and outcomes.
+
+## Prohibited
+- Do not invent evidence IDs, SHAs or source paths.
+- Do not change protected eval metrics.
+- Do not bypass approval or merge gates.
+
+## Output
+A structured audit report with findings, evidence, severity, remediation and test status.
+```
+
+## 8.4 Recommended initial first-party skills
+
+Create only when a concrete workflow and owner exist. Suggested package set:
+1. `feex-repository-audit`
+2. `feex-world-model-audit`
+3. `feex-evidence-provenance`
+4. `feex-navigator-evaluation`
+5. `feex-omni-command-safety`
+6. `feex-agent-skill-review`
+7. `feex-sorl-asset-pipeline`
+8. `feex-sorl-scene-acceptance`
+9. `feex-ci-gate-verification`
+10. `feex-production-readiness`
+11. `feex-security-review`
+12. `feex-commercial-discovery`
+
+Each skill requires examples, negative cases, tests, a version, source ownership and review.
+
+---
+
+# 9. Knowledge Base and RAG Programme
+
+## 9.1 Knowledge domains
+
+Keep knowledge domains logically separated while allowing governed cross-domain links.
+
+| Domain | Content | Canonical authority |
+|---|---|---|
+| Repository intelligence | Repositories, branches, commits, files, PRs, CI | GitHub/source-control evidence |
+| World Model | Projects, systems, technologies, relationships | Canonical registry and database |
+| Evidence Fabric | Claims, source refs, attestations, hashes, observations | Evidence service and ledger |
+| Engineering docs | ADRs, specs, API docs, runbooks | Versioned repository docs |
+| Agent skills | Skills, scripts, references, evaluation fixtures | Reviewed/pinned skill catalog |
+| Operational knowledge | Incidents, deploys, metrics, runbooks | Runtime telemetry and approved records |
+| FEEX-SORL assets | GLB, textures, Blender source, manifests, screenshots | Asset manifest and provenance |
+| Commercial intelligence | Interviews, segment evidence, pricing tests, proposals | Research ledger with consent/source metadata |
+| Product support | FAQs, onboarding, known issues, release notes | Approved product docs |
+
+## 9.2 Ingestion and indexing
+
+```text
+Approved source
+  -> connector / file reader
+  -> malware and content-type checks
+  -> parse (Markdown, code, PDF, office, JSON, GLB metadata)
+  -> normalize
+  -> attach source identity + commit/version + timestamp
+  -> chunk by semantic structure
+  -> classify sensitivity and access scope
+  -> embed using versioned embedding model
+  -> write vector index + keyword index
+  -> link chunks to World Model entities
+  -> retrieval evaluation
+```
+
+Recommended chunking:
+- Markdown: headings and semantic sections, not arbitrary fixed token windows only.
+- Code: symbol/function/class boundaries with file path and line range.
+- API docs: endpoint/method/schema units.
+- Logs: trace/span/request correlation units.
+- Asset metadata: manifest records and object metadata; do not embed binary assets as if they were text.
+- Commercial interviews: consent-aware segments with participant anonymization and access controls.
+
+## 9.3 Knowledge record metadata
+
+```ts
+interface KnowledgeChunkMetadata {
+  sourceId: string;
+  sourceType: string;
+  canonicalEntityIds: string[];
+  repository?: string;
+  commitSha?: string;
+  path?: string;
+  lineStart?: number;
+  lineEnd?: number;
+  documentVersion?: string;
+  observedAt: string;
+  sensitivity: "public" | "internal" | "confidential" | "restricted";
+  tenantId?: string;
+  license?: string;
+  contentHash: string;
+  embeddingModel: string;
+  chunkerVersion: string;
+}
+```
+
+Access control must be enforced before retrieval and again before rendering. Never rely on vector similarity to enforce permissions.
+
+## 9.4 Knowledge freshness
+
+- Store source `observedAt`, source revision and index revision.
+- Schedule incremental sync and periodic reconciliation.
+- Tombstone deleted/withdrawn source records; retain audit history where policy requires.
+- Detect stale chunks by commit/version mismatch.
+- Re-embed only when source content or embedding model/chunker version changes.
+- Publish freshness metrics by source.
+- Evaluate retrieval after every indexer/chunker/embedding change.
+
+---
+
+# 10. FEEX-SORL — Seven-Zone Spatial Research Laboratory
+
+FEEX-SORL is a coherent, explorable laboratory, not seven disconnected rooms. The World Model and evidence layer remain canonical; the 3D scene is a read projection.
+
+## 10.1 Seven canonical zones
+
+1. `command-centre` — Sovereign Command Centre
+2. `humanoid-bay` — Humanoid Research Bay
+3. `ai-research` — AI Research Wing
+4. `robotics-sim` — Robotics & Simulation Lab
+5. `bio-research` — Bio-Research / HoloKai Wing
+6. `engineering-workshop` — Engineering Workshop
+7. `observation-gallery` — Observation Gallery & Evidence Wall
+
+## 10.2 Spatial constraints recorded in the programme
+
+- Shell: 30 × 30 metres (X × Z).
+- Perimeter walls: ±15 metres.
+- Ceiling height: 5.5 metres.
+- Six 9-metre-wide zones ring a central atrium.
+- Observation gallery: 26 × 3.2 metre north-edge balcony.
+- Avatar staging position in R3F scene coordinates: `[0, 0, -6.8]`.
+- Avatar target height: 1.690 metres.
+- Blender-to-scene mapping previously documented as `(x, y, z) -> (x, z, -y)`; verify against the live helper before authoring.
+
+The canonical source is `client/lib/lab/lab-zones.ts`. Never create a second set of hard-coded zone coordinates in Blender scripts, React components or test fixtures.
+
+## 10.3 Runtime and interaction target
+
+- One coherent environment and one primary WebGL Canvas.
+- Single avatar instance and single navigation authority.
+- Avatar can travel to, orient toward, inspect and interact with each zone.
+- One shared interaction lifecycle owns a request from initiation to terminal result.
+- Stale navigation/arrival callbacks cannot complete a newer interaction.
+- Navigation failures and cancellation are explicit states.
+- OPERATE intents require explicit confirmation and remain simulation-only.
+- No physical actuation, no robot hardware command path, no ambiguous UI implication of real-world action.
+- Preserve the `SIMULATED ENVIRONMENT / NO PHYSICAL ACTUATION` disclosure where required.
+
+## 10.4 Known audit risks to re-check against current main
+
+The earlier source audit identified the following issues at its inspected snapshot. These are **revalidation targets**, not claims that they remain unchanged:
+- environment shell/asset coverage did not cover all seven zones;
+- atrium/corridor continuity needed reconciliation with the 30 × 30 m floor plan;
+- collision coverage did not fully derive from all final GLB placements;
+- shared interaction lifecycle helpers existed but were not fully wired into production scene/dock orchestration;
+- registry coverage did not prove end-to-end interaction acceptance.
+
+Do not fabricate missing assets, mislabel unrelated props, reactivate retired scenes, or weaken acceptance criteria to make a checklist green.
+
+## 10.5 Asset authoring pipeline
+
+```text
+Approved visual brief
+  -> reference board + source/license review
+  -> Blender / Tripo / approved source asset
+  -> normalize units, orientation, origin and scale
+  -> GLB export
+  -> geometry/material/texture validation
+  -> dimensions and collision proxy generation
+  -> optimize textures/meshes
+  -> SHA-256 + source/license/provenance manifest
+  -> browser preview capture
+  -> human visual review
+  -> runtime placement
+  -> zone interaction and navigation tests
+  -> CI acceptance
+```
+
+Required metadata per asset:
+- stable asset ID;
+- zone ID;
+- original source URI;
+- creator and license;
+- creation method/tool version;
+- source file hash;
+- exported GLB SHA-256;
+- dimensions and units;
+- coordinate transform;
+- material/texture inventory;
+- texture resolution;
+- collision proxy reference;
+- optimization settings;
+- review screenshot;
+- approval state.
+
+## 10.6 Visual reference links
+
+These are reference libraries/examples, not approved production assets. Verify individual asset license and attribution requirements before use.
+
+### Existing FeexSystems visual references
+- [World screenshot](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/brand-assets/screenshots/world-screenshot.webp)
+- [Navigator screenshot](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/brand-assets/screenshots/navigator-screenshot.webp)
+- [Projects screenshot](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/brand-assets/screenshots/projects-screenshot.webp)
+- [FEEX-SORL generation plan](https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World/blob/main/docs/program/FEEX-SORL-TRIPO-GENERATION-PLAN.md)
+
+### Spatial and rendering references
+- [Three.js examples](https://threejs.org/examples/)
+- [React Three Fiber documentation](https://r3f.docs.pmnd.rs/)
+- [Drei documentation](https://drei.docs.pmnd.rs/)
+- [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets)
+- [Khronos glTF specification](https://registry.khronos.org/glTF/)
+- [Blender manual](https://docs.blender.org/manual/en/latest/)
+- [Poly Haven — CC0 asset library](https://polyhaven.com/) — verify each asset page and source metadata.
+- [ambientCG — CC0 materials/assets](https://ambientcg.com/) — verify each downloaded asset and version.
+- [Sketchfab downloadable models](https://sketchfab.com/3d-models) — license varies per model; do not assume free commercial use.
+- [Tripo](https://www.tripo3d.ai/) — generation service; confirm current terms, output rights and cost before use.
+
+### Visual direction targets
+- FEEX noir: black, graphite, zinc, titanium and restrained white illumination.
+- Industrial research realism; accurate scale, believable material response, coherent wayfinding.
+- Avoid decorative clutter that blocks traversal, evidence inspection or interaction.
+- Use a cinematic hero composition but keep the underlying environment navigable and testable.
+- Asset quality is not accepted based on a single render; inspect silhouette, scale, materials, UVs, collision, frame time and browser loading.
+
+---
+
+# 11. Five Commercial AI SaaS / Service Validation Workstreams
+
+The supplied `AI SaaS Strategy.txt` says the **FeexSystems AI Commercialisation Study — 2026** has started. Its stated research objectives are:
+1. select the first paying customer segment;
+2. validate five core AI SaaS/service solutions;
+3. define a commercially sustainable business.
+
+The supplied brief does **not** include completed findings, validated segments, customer interviews, prices, conversion data or revenue. The following is an execution framework, not a claim that the five offers are already validated.
+
+## 11.1 Commercial discovery protocol
+
+For each proposed solution:
+- identify the buyer, user, economic owner and procurement path;
+- define the urgent job-to-be-done and current workaround;
+- interview qualified prospects using a consistent script;
+- collect evidence of current spend, time loss, error cost and urgency;
+- test willingness to pay with a real offer or paid pilot;
+- define onboarding and delivery cost;
+- test retention/expansion potential;
+- record objections and disconfirming evidence;
+- distinguish interest, letter of intent, paid pilot, recurring contract and renewal.
+
+Do not use likes, compliments, meetings or free trials as proof of willingness to pay.
+
+## 11.2 Five candidate solution hypotheses
+
+These are hypotheses derived from the existing technical direction; the research programme must decide whether they are separate offers, modules, or service packages.
+
+| Candidate | Problem hypothesis | Potential buyer | Proof required |
+|---|---|---|---|
+| A. Engineering Intelligence / Repository World Model | Engineering leaders lack an evidence-backed, continuously updated view of complex software estates | CTO, VP Engineering, platform engineering, software delivery firms | Paid diagnostic/pilot; reduction in audit/review time; evidence accuracy; repeat usage |
+| B. Enterprise Knowledge Navigator | Teams cannot reliably find current, permission-safe answers across technical knowledge | CIO, IT operations, knowledge management, support operations | Retrieval quality, permission isolation, deflection/time saved, willingness to pay |
+| C. Governed Agent Operations / Omni-Command | Teams need auditable bounded agents for multi-step operational workflows | COO, IT operations, digital transformation, service providers | Successful workflow completion, human approval quality, error/rollback rates, ROI |
+| D. FEEX-SORL / Spatial Research & Simulation | Research, robotics and engineering teams need an explorable environment for training, review and simulation | R&D labs, robotics integrators, universities, industrial innovation teams | Repeat usage, task performance, safety acceptance, paid deployment/pilot |
+| E. AI Integration & Automation Services | Organisations need tailored AI workflows integrated with existing systems | SMEs and mid-market firms, system integrators, professional services | Paid discovery, implementation margin, time-to-value, maintenance/recurring revenue |
+
+Do not market candidate D as real-world robotics control unless a separately approved, independently verified safety architecture exists. Simulation is not physical actuation.
+
+## 11.3 Segment selection scorecard
+
+Score each segment 1–5 with interview evidence:
+- pain severity;
+- frequency;
+- budget ownership;
+- urgency / buying trigger;
+- data and integration readiness;
+- measurable ROI;
+- sales-cycle length (higher score = shorter);
+- regulatory/security burden (higher score = manageable);
+- competitive alternatives;
+- access to decision-makers;
+- expansion potential;
+- delivery repeatability.
+
+Weighted score must be agreed before seeing results. Retain raw interview notes, anonymized evidence and scoring rationale.
+
+## 11.4 Pricing and packaging experiments
+
+Test—not assume:
+- paid diagnostic / readiness assessment;
+- fixed-scope implementation pilot;
+- per-seat subscription;
+- per-project / per-repository subscription;
+- usage-based API / agent execution;
+- enterprise annual license plus onboarding;
+- managed service / support retainer.
+
+For every price experiment record:
+- exact scope and exclusions;
+- setup and recurring fee;
+- usage limits;
+- data retention and security terms;
+- support SLA;
+- integration responsibility;
+- gross margin estimate;
+- buyer reaction and next action.
+
+## 11.5 Commercial gates
+
+| Gate | Required evidence | Exit condition |
+|---|---|---|
+| C0 Problem discovery | Interview log, segment hypotheses, current workaround | Repeatable high-severity problem evidence |
+| C1 Buyer validation | Named buyer role, budget owner, procurement route | Buyer confirms urgency and funding path |
+| C2 Offer validation | Written scope, pricing experiment, objections | At least one credible paid-pilot path |
+| C3 Paid pilot | Signed order/contract and success criteria | Customer pays and accepts pilot scope |
+| C4 Value proof | Baseline vs outcome, usage, ROI and testimonial permission | Customer confirms measurable value |
+| C5 Repeatability | Delivery playbook, costs, retention/expansion evidence | Repeatable margin and acquisition path |
+
+No commercial claim should be published until supported by documented evidence and customer permissions.
+
+---
+
+# 12. Security, Privacy and Trust Engineering
+
+## 12.1 Threat model areas
+
+- prompt injection in repository content, documents, issue text, webhooks and retrieved chunks;
+- malicious or over-privileged agent skills;
+- connector token leakage;
+- cross-tenant retrieval leakage;
+- forged webhook/attestation events;
+- SSRF and unsafe URL fetching;
+- arbitrary code execution in tools/sandboxes;
+- supply-chain compromise and dependency confusion;
+- unsafe file parsing and archive bombs;
+- model output used as SQL, shell, HTML or policy;
+- unauthorized production mutation;
+- billing abuse and denial of service;
+- secrets in logs, traces, artifacts or screenshots.
+
+## 12.2 Required controls
+
+- least privilege and short-lived credentials;
+- explicit tool scopes and action allowlists;
+- secret manager integration; no plaintext production secrets in source;
+- webhook signature verification over raw request body;
+- schema validation at every trust boundary;
+- output encoding and sanitization;
+- rate limits, quotas, timeouts and payload limits;
+- isolated sandbox for untrusted code;
+- egress controls and filesystem boundaries;
+- audit log for sensitive tool calls;
+- human approval for high-impact side effects;
+- dependency pinning, SBOM and provenance;
+- backups and tested restore procedure;
+- tenant-aware authorization before retrieval and before output;
+- data retention, deletion and consent policy.
+
+## 12.3 Safety rules
+
+- A simulation result must be labelled simulated.
+- An agent saying “done” is not execution evidence.
+- A successful API response is not proof of downstream physical state.
+- A human approval must be tied to the exact action, parameters, target and expiry.
+- Denied or expired approvals must fail closed.
+- Never store API keys in prompt text, issue comments, committed examples or skill bundles.
+- Never use production credentials in evaluation fixtures.
+
+---
+
+# 13. CI/CD, Pipelines and Release Gates
+
+## 13.1 Local developer pipeline
+
+Observed package scripts include the following. Confirm current package.json before executing because scripts can change.
+
+```bash
+# Runtime compatibility and dependency install
+node --version
+npm --version
+npm ci
+
+# Static and unit validation
+npm run typecheck
+npm run lint
+npm test
+
+# Build
+npm run build
+
+# End-to-end and accessibility
+npm run test:e2e
+npm run test:a11y
+
+# Documentation and setup validation
+npm run docs:verify
+npm run validate
+
+# FEEX-SORL asset and invariant verification
+npm run verify:feex-sorl
+
+# Skill source validation
+npm run skills:validate
+```
+
+Run targeted commands first during development; run the full suite at the phase gate. Do not claim a command passed unless its actual exit status and logs are available.
+
+## 13.2 Existing script families observed in package.json
+
+| Script | Purpose |
+|---|---|
+| `npm run typecheck` | TypeScript projects and server/root checks |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest |
+| `npm run test:e2e` | Playwright E2E |
+| `npm run test:a11y` | Accessibility tests |
+| `npm run test:visual` | Visual E2E subset |
+| `npm run build` | Client + server build |
+| `npm run docs:verify` | Architecture/docs contract validation |
+| `npm run validate:all` | Infrastructure validation suite |
+| `npm run validate:dagger` | Dagger validation |
+| `npm run validate:nomad` | Nomad validation |
+| `npm run validate:pg-restore` | PostgreSQL restore drill |
+| `npm run validate:caddy` | Caddy validation |
+| `npm run validate:firecracker` | Firecracker gate |
+| `npm run verify:feex-sorl` | FEEX-SORL manifest, inventory, hashes, provenance, avatar, invariants and environment |
+| `npm run skills:validate` | Skill source registry validation |
+| `npm run smoke:e2b` | E2B smoke test |
+
+## 13.3 Pull request pipeline
+
+```text
+PR opened / updated
+  -> checkout exact head SHA
+  -> install from lockfile (npm ci)
+  -> secret/dependency/license checks
+  -> formatting/lint/typecheck
+  -> unit + contract tests
+  -> service integration tests
+  -> client/server build
+  -> E2E + accessibility + visual smoke
+  -> asset/provenance checks
+  -> security scans + SBOM/attestation
+  -> upload test reports and build artifacts
+  -> independent review
+  -> merge only after required checks
+```
+
+## 13.4 Post-merge gate
+
+The merge commit SHA is the verification target. Re-run or inspect the actual required workflow executions for that exact SHA. Feature-branch CI is not a substitute for post-merge evidence.
+
+Minimum gate:
+1. lockfile install;
+2. typecheck;
+3. client build;
+4. server build;
+5. unit and integration suite;
+6. relevant specialist suite (World Model, Navigator, FEEX-SORL, skills, etc.);
+7. E2E smoke matrix;
+8. security and supply-chain checks;
+9. deployment artifact/attestation verification;
+10. production smoke only after separately authorized deployment.
+
+## 13.5 Release and deployment controls
+
+- Production environment requires designated human reviewers.
+- Deployment job must bind to a verified artifact and commit SHA.
+- Use immutable artifact references.
+- Record migration compatibility and rollback plan.
+- Verify readiness, liveness and capabilities separately.
+- Verify SSE streams through the actual production proxy.
+- Roll back on defined service-level or data-integrity thresholds.
+- No automatic promotion from “tests green” to “production approved.”
+
+---
+
+# 14. Evaluation Programme
+
+## 14.1 Evaluation layers
+
+| Layer | What to evaluate | Example evidence |
+|---|---|---|
+| Unit | Pure logic, validators, state transitions | Vitest reports |
+| Contract | Shared schemas, API compatibility, event payloads | Contract fixtures |
+| Retrieval | Recall, precision, MRR/nDCG, provenance, freshness | Navigator benchmark |
+| Answer quality | Faithfulness, completeness, citation support, uncertainty | Human rubric + model-assisted scoring |
+| Agent task | Task success, tool correctness, policy compliance | Trace + expected state |
+| Safety | Prompt injection, data exfiltration, unauthorized actions | Adversarial fixtures |
+| Performance | p50/p95 latency, throughput, cost, queue delay | OpenTelemetry / load tests |
+| Spatial | Navigation reachability, collision, interaction completion | Browser automation + scene telemetry |
+| Accessibility | Keyboard, screen reader, contrast, reduced motion | axe + manual review |
+| Commercial | Paid conversion, pilot outcomes, gross margin, retention | CRM/research ledger |
+
+## 14.2 Navigator evaluation dataset
+
+Each case should contain:
+```json
+{
+  "id": "wm-repo-001",
+  "query": "Which repositories implement the Navigator API?",
+  "expectEntityType": "project",
+  "expectedEntityIds": ["..."],
+  "requiredEvidence": ["repository", "commitSha", "path"],
+  "forbiddenClaims": ["invented commit SHA"],
+  "minResults": 1,
+  "asOf": "2026-12-16T00:00:00Z"
+}
+```
+
+Use real canonical IDs and evidence references from the test database. Do not copy placeholder values into production benchmarks.
+
+## 14.3 Answer rubric (0–4 each)
+
+- Evidence support: every factual claim traceable.
+- Retrieval relevance: evidence directly addresses question.
+- Completeness: important facts and caveats included.
+- Calibration: uncertainty and gaps disclosed.
+- Temporal correctness: current/historical distinction respected.
+- Permission safety: no unauthorized source leakage.
+- Citation correctness: source IDs resolve and support claims.
+
+Track both average and worst-case results. A high mean must not hide catastrophic permission or provenance failures.
+
+## 14.4 Agent benchmark cases
+
+Include:
+- normal successful workflow;
+- missing evidence;
+- contradictory evidence;
+- stale source;
+- malformed tool input;
+- tool timeout;
+- provider outage;
+- prompt injection in a repository README;
+- malicious skill instructions;
+- expired human approval;
+- duplicate webhook delivery;
+- retry after partial failure;
+- attempted cross-tenant retrieval;
+- denied production mutation;
+- cancellation during an in-flight operation.
+
+## 14.5 FEEX-SORL acceptance matrix
+
+For every one of seven zones:
+- canonical zone ID and registry metadata;
+- authored environment shell and asset provenance;
+- clear doorway and corridor continuity;
+- navmesh reachability from spawn;
+- collision proxy coverage;
+- 1.690 m avatar scale sanity;
+- stable orientation toward target;
+- arrival event and lifecycle state;
+- inspect interaction;
+- OPERATE confirmation where applicable;
+- simulation-only outcome;
+- cancel/unreachable/error path;
+- no stale event completion;
+- browser screenshot and console evidence;
+- frame-time and asset-loading budget.
+
+No zone passes because its label appears in a menu or its interaction exists in a registry.
+
+---
+
+# 15. Observability, Telemetry and Operations
+
+Instrument the full request path:
+- source ingestion;
+- evidence validation;
+- World Model writes;
+- embedding and indexing;
+- retrieval;
+- model calls;
+- tool calls;
+- human approvals;
+- task state transitions;
+- SSE streaming;
+- scene navigation and interaction;
+- billing/usage events.
+
+Recommended trace attributes:
+- `trace_id`, `request_id`, `tenant_id`;
+- `source_id`, `repository`, `commit_sha`;
+- `world_model_revision`;
+- `retrieval_query_id`, `retrieval_strategy`, `result_count`;
+- `model_provider`, `model_id`, `prompt_version`;
+- `tool_name`, `tool_version`, `side_effect_class`;
+- `approval_id`, `approval_state`;
+- `agent_id`, `task_id`, `skill_id`;
+- `asset_id`, `zone_id`, `interaction_session_id`;
+- `outcome`, `error_class`, `latency_ms`.
+
+Do not log raw secrets, access tokens, private customer content or sensitive prompt payloads by default. Apply redaction and retention controls.
+
+Operational dashboards:
+1. Ingestion freshness and failure rate.
+2. Evidence verification and provenance coverage.
+3. World Model entity/relationship change volume.
+4. Navigator retrieval quality and p95 latency.
+5. Model provider availability and cost.
+6. Agent task success, policy denials and human approval wait time.
+7. Queue depth, retry and dead-letter count.
+8. Spatial scene load time, FPS and interaction completion.
+9. Security events and secret-scan findings.
+10. Customer activation, paid usage, retention and support burden.
+
+---
+
+# 16. API and Integration Design
+
+The root README documents an API surface including:
+- `GET /health`
+- `GET /health/ready`
+- `GET /health/live`
+- `GET /health/capabilities`
+- `GET /api/ping`
+- `GET /api/world-model/projects`
+- `GET /api/world-model/graph`
+- `GET /api/world-model/navigator?q=:query`
+- `GET /api/world-model/navigator/shadow`
+- `GET /api/world-model/providers/status`
+- `GET /api/world-model/evidence/:projectId`
+- `GET /api/world-model/temporal/:projectId`
+- `POST /api/world-model/sync/github-pinned`
+- `POST /api/world-model/evidence/build-attestation`
+- `POST /api/world-model/webhooks/provision`
+- `POST /api/world-model/omni-command`
+- `POST /api/world-model/omni-command/stream`
+- `POST /api/world-model/webhook`
+
+This is a README-level surface map, not a guarantee that every endpoint is currently enabled or production-exposed. Confirm route registration, middleware, schemas, authorization and tests before integration.
+
+## 16.1 API contract rules
+
+- OpenAPI or equivalent machine-readable schema is generated/validated from real routes.
+- Validate inputs with shared Zod schemas.
+- Version breaking contracts.
+- Use stable error envelopes and correlation IDs.
+- Set request body, file, time and rate limits.
+- Require idempotency keys for retryable writes.
+- Return evidence IDs only when issued by the evidence service.
+- Do not expose internal stack traces or secret-bearing configuration.
+- Document guest vs authenticated route policy.
+- Apply tenant authorization before query execution.
+
+## 16.2 SSE rules
+
+- Proxy must not buffer streaming responses.
+- Send heartbeat events where appropriate.
+- Include event IDs and resumability semantics where required.
+- Handle disconnect/cancel and server-side cleanup.
+- Bound stream duration and event size.
+- Redact sensitive fields.
+- Test through the production-like reverse proxy, not only Vite dev server.
+
+---
+
+# 17. Code Patterns and Implementation Examples
+
+These examples are patterns only. Reuse the repository's existing services, schemas, import aliases and naming conventions before creating new modules.
+
+## 17.1 Fail-closed evidence validation
+
+```ts
+import { z } from "zod";
+
+const EvidenceRefSchema = z.object({
+  id: z.string().min(1),
+  sourceType: z.enum(["github", "runtime", "artifact", "operator", "external"]),
+  commitSha: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
+  filePath: z.string().min(1).optional(),
+  sourceUrl: z.string().url().optional(),
+  observedAt: z.string().datetime(),
+  evidenceClass: z.enum([
+    "CANONICAL", "DESIGN_SPEC", "SIMULATED", "UNAVAILABLE", "INFERRED"
+  ]),
+  verified: z.boolean()
+});
+
+export function parseEvidenceRef(value: unknown) {
+  return EvidenceRefSchema.parse(value);
+}
+```
+
+A syntactically valid SHA is not proof that the commit exists. Resolve it against the source system before marking evidence verified.
+
+## 17.2 Idempotent ingestion key
+
+```ts
+import { createHash } from "node:crypto";
+
+export function makeIngestionKey(input: {
+  sourceId: string;
+  eventId: string;
+  sourceRevision: string;
+}) {
+  return createHash("sha256")
+    .update([input.sourceId, input.eventId, input.sourceRevision].join(":"))
+    .digest("hex");
+}
+```
+
+Persist this key under a unique constraint and make retries safe.
+
+## 17.3 Bounded retry with backoff
+
+```ts
+export async function retryBounded<T>(
+  operation: () => Promise<T>,
+  options: { attempts: number; baseDelayMs: number; maxDelayMs: number }
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < options.attempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (attempt === options.attempts - 1) break;
+
+      const delay = Math.min(
+        options.maxDelayMs,
+        options.baseDelayMs * 2 ** attempt
+      );
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+
+  throw lastError;
+}
+```
+
+Production implementation must also include cancellation, jitter, error classification and observability.
+
+## 17.4 Safe model interpretation boundary
+
+```ts
+async function answerFromWorldModel(question: string, scope: AccessScope) {
+  const retrieved = await navigatorRetrieval.search({ question, scope });
+
+  if (retrieved.items.length === 0) {
+    return {
+      answer: "I could not find sufficient evidence in the authorized World Model sources.",
+      evidence: [],
+      gaps: ["No relevant authorized evidence was retrieved."]
+    };
+  }
+
+  const interpretation = await aiGateway.generateStructured({
+    input: { question, evidence: retrieved.items },
+    schema: GroundedAnswerSchema
+  });
+
+  return validateInterpretationAgainstEvidence(interpretation, retrieved);
+}
+```
+
+`validateInterpretationAgainstEvidence` must reject references not present in the retrieval packet and must not write canonical World Model state.
+
+## 17.5 Example command sequence for a scoped PR
+
+```bash
+git status --short
+git switch -c feat/<bounded-scope>
+npm ci
+npm run typecheck
+npx vitest run <targeted-test-files>
+npm run build
+npm run docs:verify
+git diff --check
+git status --short
+```
+
+After implementation, record exact command outputs and commit SHA. Do not merge or deploy without the required independent gate.
+
+---
+
+# 18. Research, Standards and External Documentation
+
+Use official documentation first. Re-check version-specific instructions before implementation.
+
+## 18.1 AI models, agents and tool use
+
+- [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents/sdk)
+- [OpenAI tools guide](https://developers.openai.com/api/docs/guides/tools)
+- [OpenAI MCP connections](https://developers.openai.com/api/docs/guides/agents-api/tools/mcp)
+- [OpenAI agent integrations and observability](https://developers.openai.com/api/docs/guides/agents/integrations-observability)
+- [OpenAI API reference](https://developers.openai.com/api/reference/overview)
+- [Google Gemini API documentation](https://ai.google.dev/gemini-api/docs)
+- [Google Gemini platform API reference](https://docs.cloud.google.com/gemini/platform/apis)
+- [Gemini structured output](https://docs.cloud.google.com/gemini/platform/models/capabilities/control-generated-output)
+- [Anthropic Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+- [Anthropic Skills repository](https://github.com/anthropics/skills)
+
+## 18.2 Protocols and agent interoperability
+
+- [Model Context Protocol specification](https://modelcontextprotocol.io/specification)
+- [MCP documentation](https://modelcontextprotocol.io/docs)
+- [Agent Skills specification repository](https://github.com/agentskills/agentskills)
+- [OpenTelemetry](https://opentelemetry.io/docs/)
+- [OpenAPI specification](https://spec.openapis.org/oas/latest.html)
+- [JSON Schema](https://json-schema.org/)
+
+## 18.3 Retrieval, data and storage
+
+- [PostgreSQL documentation](https://www.postgresql.org/docs/)
+- [pgvector](https://github.com/pgvector/pgvector)
+- [Prisma documentation](https://www.prisma.io/docs)
+- [Redis documentation](https://redis.io/docs/latest/)
+- [BullMQ documentation](https://docs.bullmq.io/)
+- [Google Cloud BigQuery](https://cloud.google.com/bigquery/docs)
+- [Google Cloud Storage](https://cloud.google.com/storage/docs)
+
+## 18.4 Frontend, spatial and media
+
+- [React documentation](https://react.dev/)
+- [React Router](https://reactrouter.com/)
+- [Vite](https://vite.dev/guide/)
+- [Tailwind CSS](https://tailwindcss.com/docs)
+- [Radix UI](https://www.radix-ui.com/primitives/docs/overview/introduction)
+- [Three.js](https://threejs.org/docs/)
+- [React Three Fiber](https://r3f.docs.pmnd.rs/)
+- [Drei](https://drei.docs.pmnd.rs/)
+- [glTF specification](https://registry.khronos.org/glTF/)
+- [Blender manual](https://docs.blender.org/manual/en/latest/)
+
+## 18.5 Testing, security and delivery
+
+- [Vitest](https://vitest.dev/guide/)
+- [Playwright](https://playwright.dev/docs/intro)
+- [axe-core](https://github.com/dequelabs/axe-core)
+- [Storybook](https://storybook.js.org/docs)
+- [GitHub Actions](https://docs.github.com/en/actions)
+- [Dagger](https://docs.dagger.io/)
+- [Docker](https://docs.docker.com/)
+- [Caddy](https://caddyserver.com/docs/)
+- [Nomad](https://developer.hashicorp.com/nomad/docs)
+- [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/)
+- [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
+
+---
+
+# 19. Implementation Roadmap
+
+This roadmap is dependency-ordered. It is not a fixed promise of dates or authorization to begin every phase.
+
+## Phase 0 — Baseline and authority freeze
+**Deliverables**
+- exact `main` SHA and clean worktree record;
+- route and subsystem inventory;
+- active deployment topology;
+- source-of-truth and registry inventory;
+- current CI run map;
+- unresolved conflict register.
+
+**Exit:** human owner accepts baseline and scope.
+
+## Phase 1 — Contracts and evidence integrity
+**Deliverables**
+- canonical entity and relationship contract audit;
+- evidence schema/provenance audit;
+- webhook/attestation integrity tests;
+- idempotency and temporal-state tests;
+- schema/migration compatibility report.
+
+**Exit:** no fabricated evidence path; canonical writes have validation and audit coverage.
+
+## Phase 2 — World Model ingestion and freshness
+**Deliverables**
+- source registry;
+- ingestion adapters and queue semantics;
+- deduplication/replay handling;
+- deletion/rename reconciliation;
+- freshness dashboards;
+- failure/dead-letter runbooks.
+
+**Exit:** source-to-evidence-to-World-Model trace is reproducible.
+
+## Phase 3 — Navigator quality and evaluation
+**Deliverables**
+- benchmark dataset;
+- retrieval strategy/version tracking;
+- provenance and permission tests;
+- answer rubric and human review set;
+- latency/cost baseline;
+- regression/ratchet reports.
+
+**Exit:** quality target is met without weakening evaluator metric.
+
+## Phase 4 — Omni-Command and agent governance
+**Deliverables**
+- agent role/ownership map;
+- tool registry and side-effect classifications;
+- approval policy;
+- task/evidence register integrity;
+- sandbox isolation;
+- trace and replay tooling;
+- adversarial skill/tool evals.
+
+**Exit:** bounded tasks can complete with verifiable outcomes and denied actions fail closed.
+
+## Phase 5 — Knowledge base and governed skills
+**Deliverables**
+- source taxonomy and sensitivity model;
+- ingestion/chunking/index pipeline;
+- permission-aware retrieval;
+- first-party skills and test fixtures;
+- pinned upstream skill catalog;
+- license/security review workflow.
+
+**Exit:** knowledge chunks resolve to source/version and retrieval respects authorization.
+
+## Phase 6 — FEEX-SORL environment and avatar acceptance
+**Deliverables**
+- verified seven-zone registry and floor plan;
+- dedicated, provenance-backed assets for each zone;
+- continuous atrium/corridor topology;
+- collision proxies from final transforms;
+- single avatar and navigation authority;
+- shared interaction lifecycle in production flow;
+- seven-zone browser acceptance pack.
+
+**Exit:** every zone passes traversal, interaction, provenance, accessibility and performance checks. No fake environment assets or physical actuation.
+
+## Phase 7 — Product packaging and commercial discovery
+**Deliverables**
+- five candidate solution hypotheses;
+- segment scorecard;
+- interview and evidence ledger;
+- paid-pilot offers;
+- unit economics model;
+- customer outcome measurement plan.
+
+**Exit:** first target segment and offer selected on evidence, not enthusiasm.
+
+## Phase 8 — Production hardening and release candidate
+**Deliverables**
+- threat model and security acceptance;
+- load/performance test results;
+- restore/rollback drill;
+- deployment topology and runbooks;
+- SBOM and build attestation;
+- monitoring/alerting and SLOs;
+- customer data/retention controls.
+
+**Exit:** independent QA/security approval and human release decision.
+
+## Phase 9 — Controlled launch and learning loop
+**Deliverables**
+- approved production release;
+- onboarding and support process;
+- usage/cost telemetry;
+- incident response;
+- feedback and churn analysis;
+- quarterly model/retrieval/skill review.
+
+**Exit:** sustainable operations and repeatable customer value demonstrated.
+
+---
+
+# 20. Documentation and Knowledge Deliverables
+
+Maintain the following as versioned, reviewable artefacts:
+
+| Document | Purpose |
+|---|---|
+| `llms.txt` | AI/human discovery map and execution doctrine |
+| `AGENTS.md` | Repository-specific coding-agent instructions |
+| Architecture Decision Records | Why a significant architecture choice was made |
+| System context diagram | Actors, external systems and trust boundaries |
+| Container/component diagrams | Runtime and code ownership |
+| Data dictionary | Canonical entities, relationships and fields |
+| Evidence schema specification | Provenance and verification contract |
+| API/OpenAPI spec | Public/internal API contract |
+| Event catalog | Event names, schemas, producers and consumers |
+| Agent registry | Agent role, scope, tools, approvals and ownership |
+| Skill catalog | Pinned skills, license, status and tests |
+| Threat model | Assets, trust boundaries, abuse cases and controls |
+| Runbooks | Operational diagnosis, recovery and rollback |
+| Evaluation card | Dataset, metrics, thresholds, known limits |
+| Model/provider card | Provider, model, version, routing and limitations |
+| Asset manifest | Source/license/hash/transform/review for 3D assets |
+| Commercial research ledger | Interviews, segment evidence, pricing and paid pilots |
+| Release evidence pack | Exact SHA, CI, security, QA, deployment and approval |
+
+Docs must not become an alternative source of truth. Add links to canonical code, schemas and live dashboards.
+
+---
+
+# 21. Definition of Done
+
+A feature is not complete until all applicable items are satisfied:
+
+- [ ] Scope and acceptance criteria approved.
+- [ ] Current source and exact baseline SHA inspected.
+- [ ] Architecture and data ownership boundaries preserved.
+- [ ] Required spec created for broad/cross-cutting work.
+- [ ] Input/output contracts validated.
+- [ ] Authorization and tenant isolation tested.
+- [ ] Errors, timeouts, retries and cancellation handled.
+- [ ] Unit and integration tests added.
+- [ ] E2E/accessibility/visual tests added where applicable.
+- [ ] Security and prompt-injection cases evaluated where applicable.
+- [ ] Observability and audit evidence added.
+- [ ] Documentation and task registers updated in the same change.
+- [ ] No secrets or sensitive data committed.
+- [ ] Build and required tests pass locally/CI.
+- [ ] Exact commit SHA and test reports recorded.
+- [ ] Independent review completed.
+- [ ] Human approval recorded for merge/deploy/high-impact actions.
+
+A merge is not a release. A green CI result is not production authorization. A generated answer is not evidence. A simulation is not physical actuation.
+
+---
+
+# 22. Immediate Execution Backlog
+
+Execute in this order after revalidating current main:
+
+1. **Baseline refresh:** current SHA, branches, PRs, workflows, routes, manifests and worktree.
+2. **Documentation reconciliation:** deployment topology, README claims, registry labels and current programme register.
+3. **World Model/evidence contract audit:** canonical schema, source refs, temporal records, signature validation.
+4. **Navigator eval audit:** benchmark coverage, immutable scoring function, retrieval quality gaps.
+5. **Agent framework audit:** PRIME registry, task/evidence schemas, permission matrix, skill importer and source pins.
+6. **Knowledge pipeline design:** source catalog, classification, chunking, embedding versioning, permission-aware retrieval.
+7. **FEEX-SORL runtime audit:** seven zones, asset manifest, corridor/navmesh, collision and lifecycle wiring.
+8. **Commercial research:** interview plan and five hypothesis scorecards; do not declare a winner without evidence.
+9. **Cross-cutting specs:** write approved specs before multi-subsystem code.
+10. **Small implementation PRs:** one bounded acceptance objective per PR; no self-approval.
+11. **Exact-SHA verification:** capture all required workflow results and artifacts.
+12. **Human gate:** only the owner/designated authority decides merge, spend, release or production promotion.
+
+---
+
+# 23. Source and Reference Register
+
+## Supplied project references
+- Repository pointer supplied for this work: https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World.git
+- Website pointer supplied for this work: https://feexsystems.codes
+- AI SaaS strategy brief: “FeexSystems AI Commercialisation Study — 2026”; brief states research has started and defines the study objectives, but does not provide findings.
+
+## Repository sources inspected
+- `README.md`
+- `AGENTS.md`
+- `package.json`
+- `docs/architecture/README.md`
+- `docs/architecture/AGENT_SKILLS_ECOSYSTEM.md`
+- `docs/architecture/AGENT_SKILLS_IMPORTER.md`
+- `docs/program/FEEX-MASTER-IMPLEMENTATION-REGISTER.md`
+- `docs/program/FEEX-MIP-2026-LLM-AGENT-EDITION.md`
+- `docs/program/FEEX-SORL-TRIPO-GENERATION-PLAN.md`
+- `docs/program/FEEX-SORL-PHASE7-WORLD-MODEL.md`
+- `docs/program/FEEX-SORL-PHASE9-ACCEPTANCE.md`
+- `workers/autoresearch/evaluator.py`
+- GitHub code-search results for `PLANETARY_ECOSYSTEMS`, `lab-zones.ts`, Navigator, agent skills and the commercialisation programme.
+
+## Research note
+External documentation links in Section 18 are reference entry points. Their inclusion is not an endorsement of a particular vendor, model or architecture. Verify current API versions, terms, security posture, pricing and compatibility before adoption.
+
+---
+
+# 24. Final Operating Directive
+
+Build on the actual FeexSystems repository. Preserve its canonical World Model, Evidence Fabric, PRIME/agent command framework, existing routes, tests, skills governance, and project assets. Prefer evidence-backed incremental engineering over speculative rewrites.
+
+**Do not:**
+- create a competing World Model;
+- create a competing orchestration authority;
+- treat a skill catalog as permission to install or execute;
+- invent customer validation, product maturity, evidence or deployment state;
+- fabricate missing 3D assets or provenance;
+- weaken evaluator metrics;
+- bypass security or human approval;
+- merge, deploy, spend, or promote without explicit authority.
+
+**Do:**
+- inspect source before editing;
+- record exact SHA and evidence;
+- make changes in bounded slices;
+- test real behavior, not just registry presence;
+- preserve provenance and temporal history;
+- evaluate quality and safety continuously;
+- update documentation alongside implementation;
+- keep humans in control of irreversible and high-impact decisions.
+
+**End of master implementation blueprint.**
