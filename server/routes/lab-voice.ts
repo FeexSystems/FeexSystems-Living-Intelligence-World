@@ -312,14 +312,37 @@ function museUpstream(): {
   model: string;
   apiKey: string | null;
 } | null {
-  const url = process.env.AGENT_THINK_UPSTREAM_URL || DEFAULT_MUSE_UPSTREAM_URL;
-  const model = process.env.AGENT_THINK_MODEL || DEFAULT_MUSE_MODEL;
-  if (!url || !model) return null;
-  const apiKey = process.env.MODEL_API_KEY?.trim() || null;
-  // Meta upstream requires the key; a custom upstream may be keyless
-  // (local inference). Only enforce the key for the default upstream.
-  if (!apiKey && url === DEFAULT_MUSE_UPSTREAM_URL) return null;
-  return { url, model, apiKey };
+  const rawUrl = (
+    process.env.AGENT_THINK_UPSTREAM_URL || DEFAULT_MUSE_UPSTREAM_URL
+  ).trim();
+  const model = (process.env.AGENT_THINK_MODEL || DEFAULT_MUSE_MODEL).trim();
+  if (!rawUrl || !model) return null;
+
+  // The upstream is env-configured (server admin), never client-controlled —
+  // but a malformed value must not become an open proxy, and plaintext http
+  // is only acceptable for loopback (local inference).
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  const isLoopback = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(
+    parsed.hostname,
+  );
+  if (parsed.protocol === "http:" && !isLoopback) return null;
+
+  const isMeta = parsed.origin === "https://api.meta.ai";
+  // Credential isolation: MODEL_API_KEY is the Meta credential and is sent
+  // ONLY to the Meta origin — never to a custom upstream, which could be
+  // attacker-influenced via env misconfiguration. Custom upstreams
+  // authenticate with AGENT_THINK_UPSTREAM_API_KEY or run keyless.
+  const apiKey = isMeta
+    ? process.env.MODEL_API_KEY?.trim() || null
+    : process.env.AGENT_THINK_UPSTREAM_API_KEY?.trim() || null;
+  if (isMeta && !apiKey) return null;
+  return { url: parsed.href, model, apiKey };
 }
 /** Tools the think model is allowed to invoke — mirrors the client-side
  *  function set. Anything else is rejected before it reaches Meta. */
@@ -558,6 +581,9 @@ router.post(
           Accept: forward.stream === true ? "text/event-stream" : "application/json",
         },
         body: JSON.stringify(forward),
+        // Never follow redirects — a 3xx could re-target the request
+        // (and its Authorization header) at an unexpected host.
+        redirect: "manual",
         // Streaming responses can legitimately run long; only bound the
         // non-stream path. Client disconnect aborts via req close below.
         signal:

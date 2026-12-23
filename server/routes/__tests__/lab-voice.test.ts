@@ -19,6 +19,7 @@ beforeEach(() => {
   delete process.env.AGENT_THINK_UPSTREAM_URL;
   delete process.env.AGENT_THINK_MODEL;
   delete process.env.AGENT_THINK_GRANT_SECRET;
+  delete process.env.AGENT_THINK_UPSTREAM_API_KEY;
   delete process.env.AGENT_THINK_PROXY_PUBLIC_URL;
   vi.restoreAllMocks();
 });
@@ -397,5 +398,71 @@ describe("POST /api/lab/voice/muse-think", () => {
     expect(url).toBe("http://localhost:12434/v1/chat/completions");
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(JSON.parse(init.body as string).model).toBe("muse-glimmer-30b");
+  });
+
+  it("never sends MODEL_API_KEY to a custom upstream", async () => {
+    // Regression: MODEL_API_KEY is the Meta credential. With a custom
+    // AGENT_THINK_UPSTREAM_URL configured it must NOT leak downstream.
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.MODEL_API_KEY = "test-meta-key"; // Meta cred present in env
+    process.env.AGENT_THINK_UPSTREAM_URL =
+      "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app).get("/api/lab/voice/muse-think-grant");
+    const grant = new URL(grantRes.body.url).searchParams.get("grant") as string;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({ messages: [{ role: "user", content: "hi" }] });
+    expect(res.status).toBe(200);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(init.redirect).toBe("manual");
+  });
+
+  it("sends AGENT_THINK_UPSTREAM_API_KEY to an authenticated custom upstream", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL =
+      "https://llm.internal.example.com/v1/chat/completions";
+    process.env.AGENT_THINK_UPSTREAM_API_KEY = "custom-upstream-key";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app).get("/api/lab/voice/muse-think-grant");
+    const grant = new URL(grantRes.body.url).searchParams.get("grant") as string;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({ messages: [{ role: "user", content: "hi" }] });
+    expect(res.status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://llm.internal.example.com/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "Bearer custom-upstream-key",
+    );
+  });
+
+  it("503s on malformed or unsafe upstream configuration", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+    for (const bad of [
+      "not-a-url",
+      "ftp://example.com/x",
+      "http://evil.example.com/v1/chat/completions", // plaintext non-loopback
+    ]) {
+      process.env.AGENT_THINK_UPSTREAM_URL = bad;
+      const res = await request(app).get("/api/lab/voice/muse-think-grant");
+      expect(res.status).toBe(503);
+    }
   });
 });
