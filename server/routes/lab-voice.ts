@@ -18,7 +18,7 @@
  */
 
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
@@ -334,20 +334,21 @@ const MUSE_NONSTREAM_TIMEOUT_MS = 25_000;
  *  configured value; a `.agent-think-public-url` file (written by
  *  scripts/dev-tunnel-watchdog.mjs for ephemeral dev tunnels) overrides it
  *  at request time so tunnel churn doesn't require a server restart. The
- *  file is gitignored and never committed. */
+ *  file is gitignored and never committed.
+ *
+ *  File contract: when the watchdog manages the tunnel the file is ALWAYS
+ *  present — a non-empty value is the live tunnel URL, an EMPTY value means
+ *  "tunnel down" and wins over the env var so the grant endpoint 503s
+ *  honestly instead of minting a dead endpoint. File absent → env stands
+ *  (production / manual-tunnel deployments). */
 function agentThinkPublicUrl(): string | null {
   let raw = process.env.AGENT_THINK_PROXY_PUBLIC_URL;
   // The watchdog override file is a dev convenience — never let it leak
   // into test runs (vitest sets NODE_ENV=test).
   if (process.env.NODE_ENV !== "test") {
-    try {
-      const override = readFileSync(
-        resolve(process.cwd(), ".agent-think-public-url"),
-        "utf8",
-      ).trim();
-      if (override) raw = override;
-    } catch {
-      /* no override file — env value stands */
+    const filePath = resolve(process.cwd(), ".agent-think-public-url");
+    if (existsSync(filePath)) {
+      raw = readFileSync(filePath, "utf8").trim();
     }
   }
   const base = raw?.replace(/\/+$/, "");
