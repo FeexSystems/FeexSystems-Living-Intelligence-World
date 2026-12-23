@@ -148,13 +148,16 @@ export function detectZoneIntent(text: string): LabZoneId | null {
 }
 
 /**
- * Navigator uplink resilience (Req 11): each attempt gets a 10 s timeout;
- * failures retry at most twice (500 ms → 1000 ms) and ONLY on network
- * errors, timeouts, or 5xx — never on 4xx or normalized contract errors.
- * `userSignal` is the dock-level abort (stopAll / unmount); it cancels the
- * in-flight attempt and suppresses further retries.
+ * Navigator uplink resilience (Req 11): each attempt gets a 30 s timeout —
+ * the endpoint legitimately runs ~12 s when cloud LLM providers are
+ * degraded and it falls back through the provider chain to the local
+ * runtime; 10 s produced false "uplink failed" exhaustion on healthy
+ * servers. Failures retry at most twice (500 ms → 1000 ms) and ONLY on
+ * network errors, timeouts, or 5xx — never on 4xx or normalized contract
+ * errors. `userSignal` is the dock-level abort (stopAll / unmount); it
+ * cancels the in-flight attempt and suppresses further retries.
  */
-const NAVIGATOR_TIMEOUT_MS = 10_000;
+const NAVIGATOR_TIMEOUT_MS = 30_000;
 const NAVIGATOR_RETRY_DELAYS_MS = [500, 1_000] as const;
 
 /**
