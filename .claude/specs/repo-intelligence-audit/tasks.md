@@ -55,14 +55,14 @@
 
 ## Stage 4 — Required catalogue documents
 
-- [ ] **4.1** Build the service inventory from verified service code and interfaces; create or update `docs/FEEXSYSTEMS-SERVICE-CATALOGUE.md`.
-- [ ] **4.2** Map features to product surfaces and evidence; create or update `docs/FEEXSYSTEMS-FEATURE-MATRIX.md`.
-- [ ] **4.3** Verify route mounts, handlers, schemas, and contracts; create or update `docs/FEEXSYSTEMS-API-CATALOGUE.md`.
-- [ ] **4.4** Map verified components and flows, marking unknown edges; create or update `docs/FEEXSYSTEMS-ARCHITECTURE-MAP.md`.
-- [ ] **4.5** Set commercial readiness from verified capabilities and dependencies; create or update `docs/FEEXSYSTEMS-COMMERCIAL-READINESS.md`.
-- [ ] **4.6** Reconcile F01–F12 and F00b status, evidence, changes, and blockers; create or update `docs/FEEXSYSTEMS-REMEDIATION-PLAN.md`.
-- [ ] **4.7** Trace model/provider adapters, registry, configuration, and callers; create or update `docs/FEEXSYSTEMS-LLM-SERVICE-MAP.md`.
-- [ ] **4.8** Cross-check every catalogue claim against its cited current source or observed result. Label unverified claims or omit them. Confirm all seven paths exist.
+- [x] **4.1** Build the service inventory from verified service code and interfaces; create or update `docs/FEEXSYSTEMS-SERVICE-CATALOGUE.md`.
+- [x] **4.2** Map features to product surfaces and evidence; create or update `docs/FEEXSYSTEMS-FEATURE-MATRIX.md`.
+- [x] **4.3** Verify route mounts, handlers, schemas, and contracts; create or update `docs/FEEXSYSTEMS-API-CATALOGUE.md`.
+- [x] **4.4** Map verified components and flows, marking unknown edges; create or update `docs/FEEXSYSTEMS-ARCHITECTURE-MAP.md`.
+- [x] **4.5** Set commercial readiness from verified capabilities and dependencies; create or update `docs/FEEXSYSTEMS-COMMERCIAL-READINESS.md`.
+- [x] **4.6** Reconcile F01–F12 and F00b status, evidence, changes, and blockers; create or update `docs/FEEXSYSTEMS-REMEDIATION-PLAN.md`.
+- [x] **4.7** Trace model/provider adapters, registry, configuration, and callers; create or update `docs/FEEXSYSTEMS-LLM-SERVICE-MAP.md`.
+- [x] **4.8** Cross-check every catalogue claim against its cited current source or observed result. Label unverified claims or omit them. Confirm all seven paths exist.
 
 **Stage 4 gate:** All seven catalogue files exist, use current evidence, and do not use the original audit as sole support for any claim.
 
