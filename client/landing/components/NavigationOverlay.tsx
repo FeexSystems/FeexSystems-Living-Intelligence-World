@@ -61,7 +61,7 @@ export function NavigationOverlay({ activeIndex = 0 }: { activeIndex?: number })
           </a>
         </nav>
         <span className="hidden font-mono text-[10px] tracking-widest text-white/80 sm:block">{String(activeIndex + 1).padStart(2, '0')} / {String(ACTIVE_SCENE_ASSETS.length).padStart(2, '0')} {ACTIVE_SCENE_ASSETS[activeIndex]?.label.toUpperCase()}</span>
-        <button type="button" onClick={toggleMotion} aria-pressed={motionPaused} className="pointer-events-auto rounded-full border border-white/20 bg-black/40 px-3 py-2 font-mono text-[9px] uppercase tracking-widest text-white/85 hover:text-white backdrop-blur-sm">
+        <button type="button" onClick={toggleMotion} className="pointer-events-auto rounded-full border border-white/20 bg-black/40 px-3 py-2 font-mono text-[9px] uppercase tracking-widest text-white/85 hover:text-white backdrop-blur-sm">
           {motionPaused ? 'Resume motion' : 'Pause motion'}
         </button>
       </div>

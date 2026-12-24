@@ -152,7 +152,11 @@ export function Effect({
 }: EffectProps) {
   const caps = useEffectCapabilities();
   const scene = useSceneVisibility();
-  const [motionPaused, setMotionPaused] = useState(false);
+  const [motionPaused, setMotionPaused] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.motionPaused === "true"
+  );
   useEffect(() => {
     const update = (event: Event) => setMotionPaused((event as CustomEvent<{ paused: boolean }>).detail.paused);
     window.addEventListener("feex:motion-toggle", update);
@@ -162,8 +166,10 @@ export function Effect({
 
   const Lazy = useMemo(() => getLazyEffect(name, exportName), [name, exportName]);
 
+  // Pause motion suspends every decorative effect, not just WebGL ones —
+  // callers supply static fallbacks (text or children) for the paused state.
   const blocked =
-    !sceneActive || !Lazy || isBlocked(name, caps, gate) || (motionPaused && WEBGL_EFFECTS.has(name));
+    !sceneActive || !Lazy || isBlocked(name, caps, gate) || motionPaused;
 
   if (blocked) return <>{fallback}</>;
 

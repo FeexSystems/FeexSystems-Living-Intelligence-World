@@ -32,9 +32,7 @@ export * from "./AmbientLivingBackground";
 export * from "./InteractionLinesBackground";
 export * from "./WarpStarfield";
 
-// Carousels and scene-level visuals consumed by the seven landing scenes
-export * from "./SushCinematicCarousel";
-export * from "./PillCarousel";
+// Carousels and scene-level visuals consumed by the landing scenes
 export * from "./SequentialCarousel";
 export * from "./TransitionVisualizer";
 
