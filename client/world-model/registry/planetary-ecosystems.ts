@@ -192,7 +192,7 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
     tagline: "The Sovereign Engineering Intelligence World Model & HoloKai",
     status: "CANONICAL REALITY // AUTHORITATIVE",
     metrics: {
-      l1: "TOPOLOGY NODES: 8 ORBITING WORLDS",
+      l1: "TOPOLOGY NODES: 9 ORBITING WORLDS",
       l2: "GEMINI 3.7 FLASH: DIRECT UPLINK",
       r1: "DATABASE: POSTGRESQL 15 + PRISMA",
       r2: "PROVENANCE: CRYPTOGRAPHIC COMMIT SHAS"
@@ -235,5 +235,31 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
     image: "/media/landing/images/vyralabs-poster.webp",
     description: "Advanced creator commerce platform featuring FanDNA™ behavioral profiling, multi-provider AI architecture, and decentralized social graph mapping.",
     capabilities: ["Creator Economy", "Social Identity", "FanDNA", "AI Agents", "Commerce"]
+  },
+  {
+    evidence: DESIGN_SPEC_PROVENANCE,
+    id: "naijaafterdark",
+    name: "NAIJA AFTER DARK",
+    category: "GAMING & INTERACTIVE ENTERTAINMENT",
+    tagline: "Immersive Game Worlds, Live Operations & Player Community Mesh",
+    status: "WORLD ONLINE // MATCHMAKING NOMINAL",
+    metrics: {
+      l1: "WORLD INSTANCES: AUTO-SCALING",
+      l2: "PLAYER SESSIONS: LOW-LATENCY MESH",
+      r1: "LIVE-OPS PIPELINE: CONTINUOUS DELIVERY",
+      r2: "COMMUNITY TELEMETRY: CONSENT-FIRST"
+    },
+    highlight: {
+      title: "Immersive Gaming Worlds",
+      value: "LIVE",
+      status: "ONLINE",
+      subtitle: "Live-Ops Driven World Updates"
+    },
+    sysLog: "> NAIJA AFTER DARK WORLD UPLINK ESTABLISHED\n> PLAYER SESSION MESH AND LIVE-OPS TELEMETRY OPERATIONAL",
+    repo: "FeexSystems/naija-after-dark",
+    repoUrl: "https://github.com/FeexSystems/naija-after-dark",
+    image: "/media/surfaces/galaxy-s04-core.jpg",
+    description: "Gaming world ecosystem — immersive interactive worlds, live operations, and player community experiences.",
+    capabilities: ["Gaming", "Interactive Worlds", "Live Operations", "Player Telemetry", "WebGL"]
   }
 ];
