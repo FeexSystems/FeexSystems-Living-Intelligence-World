@@ -30,9 +30,9 @@
 | `/api/world-model` | `world-model.ts` | Projects, graph, evidence, temporal, navigator, webhook, providers, maintenance |
 | `/api/robotics` | `robotics.ts` | *(not line-inventoried)* |
 | `/api/lab/voice` | `lab-voice.ts` | Lab voice sessions |
-| `/api/marketing/telemetry` | `marketing-telemetry.ts` | POST `/events`, GET entity events, GET `/stats` — **public GETs flagged in F07-b for human review** |
+| `/api/marketing/telemetry` | `marketing-telemetry.ts` | POST `/events` (public ingestion), GET entity events + GET `/stats` — **auth-gated (F07-b fix)** |
 | `/api/marketing/intelligence` | `marketing-intelligence.ts` | Marketing intelligence routes |
-| `/api/marketing` | `marketing.ts` → `marketing.routes.ts` | Claim graph, evidence traversal, twin snapshot, syndication — **authenticated write paths flagged in F07-a for human review** |
+| `/api/marketing` | `marketing.ts` → `marketing.routes.ts` | Claim graph, evidence traversal, twin snapshot, syndication — canonical writes **ADMIN-gated (F07-a fix)**, reads authenticated |
 | `/api/ai-agents` | `ai-agents.ts` | Agent CRUD/query, observability, T2 metrics/dashboards, KFC stream |
 | `/api/operations` | `operations.ts` | Enquiries lifecycle (approve/reject) |
 | `/api/rental` | `rental.ts` | RentAll properties/units/tenancies/maintenance |
