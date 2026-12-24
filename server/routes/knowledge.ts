@@ -55,12 +55,18 @@ function sendError(res: Response, error: unknown, fallbackCode: string): Respons
 }
 
 router.get('/health', (_req: Request, res: Response) => {
-  // PDF text extraction is available via the built-in procedural pipeline.
-  // Scanned/image PDFs without embedded text still require OCR.
-  const extractionConfigured = true;
+  // PDF native-text extraction is available via the built-in procedural
+  // pipeline. OCR for scanned/image PDFs is NOT configured — those documents
+  // are stored with status EXTRACTION_UNAVAILABLE rather than claimed as
+  // successfully ingested.
   res.json({
     success: true,
-    data: { service: 'knowledge', authMode: 'firebase', extraction: extractionConfigured ? 'configured' : 'native-text-only' },
+    data: {
+      service: 'knowledge',
+      authMode: 'firebase',
+      textExtraction: 'native',
+      pdfOcr: 'unavailable',
+    },
     timestamp: new Date().toISOString(),
   });
 });

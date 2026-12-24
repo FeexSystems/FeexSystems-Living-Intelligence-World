@@ -68,12 +68,12 @@ describe("SorlConversationDock navigator resilience", () => {
 
     render(<SorlConversationDock />);
     openAndAsk("status report");
-    await act(async () => {});
+    await act(async () => { });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // 10 s request timeout fires → retry after 500 ms backoff.
+    // 30 s request timeout fires → retry after 500 ms backoff.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_600);
+      await vi.advanceTimersByTimeAsync(30_600);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -118,7 +118,7 @@ describe("SorlConversationDock navigator resilience", () => {
     expect(input).not.toBeDisabled();
     // A second submit is accepted (loading cleared).
     openAndAsk("retry please");
-    await act(async () => {});
+    await act(async () => { });
     expect(fetchMock.mock.calls.length).toBeGreaterThan(3);
   });
 
@@ -171,7 +171,7 @@ describe("SorlConversationDock navigator resilience", () => {
 
     const { unmount } = render(<SorlConversationDock />);
     openAndAsk("hold please");
-    await act(async () => {});
+    await act(async () => { });
     expect(captured).toBeDefined();
     expect(captured!.aborted).toBe(false);
 
@@ -190,7 +190,7 @@ describe("SorlConversationDock navigator resilience", () => {
 
     render(<SorlConversationDock />);
     openAndAsk("hold please");
-    await act(async () => {});
+    await act(async () => { });
     expect(captured!.aborted).toBe(false);
 
     fireEvent.click(screen.getByLabelText("Stop Bushfeexer speech and movement"));

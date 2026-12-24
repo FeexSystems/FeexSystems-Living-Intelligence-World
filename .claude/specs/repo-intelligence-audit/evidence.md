@@ -240,3 +240,92 @@ Flagged for named human review (NOT changed — REQ-AUD-037 requires documented 
 - **F07-b:** telemetry GET endpoints expose per-entity event records (including caller-supplied `metadata`) and aggregate stats to anonymous callers. Ingestion metadata is unbounded `z.record(unknown)`. If reads should be authenticated or metadata restricted, that is an access-policy change requiring review.
 
 Verification: existing `marketing-mount-order.test.ts` and `marketing-navigator.test.ts` already assert anonymous-denied on CRUD/navigator and anonymous-allowed on telemetry ingestion — allowed/denied paths covered. No code change made; disposition is evidence + review request, not silent alteration.
+
+## Stage 3 — Product surfaces and readiness claims
+
+### 3.1 F08 — Billing/teams/security metrics/marketing claims traced to real sources: **CONFIRMED → remediated**
+
+Evidence (source, observed 2026-12-24):
+
+- `client/pages/dashboard/billing.tsx` — entirely mock data: fake plans ($0/$49/$199 vs canonical catalog Free/$29/$99/$299), fake invoices (`INV-2026-001`…), fake payment methods (`•••• 4242`), fabricated billing address ("123 Innovation Drive, San Francisco"), dead Export/Upgrade/Cancel buttons, invented "SAVE 20%" annual discount. Real Paystack flow existed but plan ids did not match the DB catalog.
+- `server/routes/paystack.ts` `/initialize` — charge amount came from hardcoded plan-id strings; any unknown planId silently charged the $29 default. Displayed price and charged amount could diverge (e.g. catalog `plan_professional` $99 would have been charged $29).
+- `client/pages/dashboard/teams.tsx` — teams/members/activity were real (`teamApi`), but `pendingInvitations` was a hardcoded array, "Pending Invites" stat counted it, and Create Team / Invite / Settings / New Project / Resend / Remove buttons had no handlers. No pending-invitations list endpoint exists (`server/routes/teams.ts` exposes create/invite/accept/remove only).
+- Security metrics and marketing claims were remediated under F02/F04 (see Stage 1).
+
+Remediation (this branch):
+
+- `paystack.ts` `/initialize` now resolves catalog plan ids against `prisma.plan` first: amount = plan price (×12 for annual on monthly plans, plan price for yearly plans), currency from the plan, `billingCycle` normalized to `annual` for yearly plans, `catalogResolved` metadata flag. Legacy ids (`community`, `engineer_pro_*`, `enterprise_sovereign`) keep historical amounts; unknown ids now return `400 PLAN_NOT_FOUND` instead of a silent default charge.
+- `paystack.service.activateSubscriptionFromPayment` accepts a billing interval and computes `currentPeriodEnd` from plan `interval`/`intervalCount` (yearly → 12× months); verify route and `charge.success` webhook pass `billingCycle` through.
+- `billing.tsx` rewritten: plans, current subscription, and usage meters all come from `/api/subscriptions/{plans,current,usage}` via `apiClient`; cancel wired to `DELETE /api/subscriptions/:id/cancel`; invoices and payment-method tabs show explicit Paystack-hosted/unavailable states; fabricated address/invoices/cards/export/discount removed.
+- `teams.tsx`: removed hardcoded invitations and dead controls; Create Team and per-team Invite wired to real endpoints (`teamApi.createTeam`/`inviteMember` added); Invitations tab shows an honest "tracking not available" state.
+
+Regression tests:
+
+- `server/test/routes/paystack.test.ts` — +3 safeguard tests: catalog planId charges catalog price with `catalogResolved` metadata; annual billing charges 12× monthly catalog price; unknown planId → 400 `PLAN_NOT_FOUND` with no Paystack call. **8/8 pass**.
+- `client/test/pages/billing-honesty.test.tsx` (new, 4 tests): catalog prices render ($99, never $49/$199/$39); no mock invoices/cards/address/export/"SAVE 20%"; honest unavailable states; free-tier + cancel wiring. **4/4 pass**.
+- `client/test/pages/teams-honesty.test.tsx` (new, 2 tests): mock invitation emails never render; Invitations tab shows unavailable state. **2/2 pass**.
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+### 3.2 F09 — PDF ingestion without verified OCR: **verified already-honest → small honesty fix**
+
+Evidence (source, observed 2026-12-24):
+
+- `server/lib/services/pdf-extraction.ts` — dependency-free FlateDecode text extraction with an explicit safety contract: returns `null` when no text can be extracted; never claims success it did not perform.
+- `server/lib/services/knowledge.service.ts` `ingestDocument` — a PDF yielding no text is stored `status: EXTRACTION_UNAVAILABLE`, `extractionMethod: UNAVAILABLE`, with error "No text could be extracted from this PDF… until an OCR provider is configured"; no chunks are fabricated. Tenant scoping (`teamId`) and GCS `isPublic:false` storage preserved (REQ-AUD-051 satisfied).
+- `client/pages/Knowledge.tsx` — already labels the state honestly ("no OCR configured", "cannot be used for Q&A yet").
+- Gap found: `GET /api/knowledge/health` hardcoded `extraction: 'configured'`, which could be read as OCR being available.
+
+Remediation (this branch):
+
+- `server/routes/knowledge.ts` `/health` now reports `textExtraction: 'native'` and `pdfOcr: 'unavailable'` explicitly. No OCR provider was added — none is configured, and per REQ-AUD-050/051 an external OCR service remains environment-bound until configured and verified.
+
+Regression tests:
+
+- `knowledge-ingest-honesty.test.ts` (new, 2 tests): scanned PDF (extract→null) persists `EXTRACTION_UNAVAILABLE`/`UNAVAILABLE` + OCR error, creates zero chunks, preserves `teamId`; text-bearing PDF persists `READY`/`NATIVE_TEXT` with chunks. **2/2 pass**.
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+### 3.3 F10 — RentAll rent-collection workflow: **investigated — PARTIAL/not exposed; labeled accordingly**
+
+Trace (source, observed 2026-12-24):
+
+- `server/lib/services/rent-payment.service.ts` exists (`recordRentPayment`, `calculateOutstandingBalance`) but has **zero callers** — no route in `server/routes/rental.ts` (155 lines: properties/units/tenancies/maintenance only), no webhook, no UI path. `client/pages/RentAll.tsx` exposes only property + maintenance-request management; it makes no payment claims.
+- Payment event → tenancy balance: events would land in `PlatformUsageEvent` (`operation: 'rent_payment'`); `Tenancy` has no balance column; `calculateOutstandingBalance` derives totals but is also uncalled.
+- Reconciliation records: none exist. Landlord-facing payment view: none exists.
+- No user-facing or documentation claim of integrated rent collection was found (grep across `docs/`, `.claude/`, `client/`).
+
+Disposition (REQ-AUD-052/053): capability is **partial/blocked** — the ledger writer exists but the workflow is not wired end-to-end. No new backend capability was created (REQ-AUD-040). The service header now carries an explicit STATUS block marking it PARTIAL/NOT EXPOSED so future readers cannot mistake it for an integrated flow. Evidence-only change; no payment-processing behavior altered, so no payment safeguards were touched.
+
+### 3.4 F11 — FarmPlug advice provenance: **investigated — not sensor-backed; labeled**
+
+Trace (source, observed 2026-12-24):
+
+- `server/lib/services/farm-plug.service.ts` `createAdvisoryRequest` — advisory text comes from `aiGateway.generateObject` over the requester's `question` + free-text `observations` + plot name/crop only. No sensor, satellite-imagery, or weather data source is connected anywhere in the path (REQ-AUD-054 → condition for labeling met).
+- Safety guidance already present: system prompt forbids pesticide/dosage/regulatory instructions and mandates agronomist consultation; UI states "AI provides recommendations only — human review required" (preserved per REQ-AUD-055).
+
+Remediation (this branch):
+
+- `shared/rental.ts`: `AdvisoryRequestDTO` gained `dataGrounding: AdvisoryDataGrounding` (`USER_PROVIDED_TEXT | SENSOR_FEED | SATELLITE_IMAGERY | WEATHER_FEED | MIXED`), documented as provenance.
+- `farm-plug.service.ts` `toAdvisoryDTO` emits `dataGrounding: 'USER_PROVIDED_TEXT'` — durable provenance in every API response.
+- `client/pages/FarmPlug.tsx`: header discloses "no live sensor, satellite imagery, or weather feed is connected"; each advisory card renders its grounding label ("user-provided text only (not sensor/imagery/weather-backed)").
+
+Regression tests:
+
+- `server/lib/services/__tests__/farm-plug.test.ts` (new, 1 test): end-to-end create→advisory returns `dataGrounding: 'USER_PROVIDED_TEXT'` with provider/model recorded. **1/1 pass**.
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+
+### 3.5 F12 — Workflow status reporting: **investigated — current CI evidence pulled; one failure root-caused and fixed; rest environment-bound**
+
+Evidence (GitHub API, commit `6490404` = PR #177 head, observed 2026-12-24):
+
+- 25 check runs on `6490404`: **failures** — `unit-tests`, `lighthouse`, `validate-and-attest`, `production-smoke`; all others success (`type-check`, `e2e-tests`, `integration-tests`, `docs-verification`, `world-smoke`, `gate-verification`, CodeQL x3, GitGuardian, coverage-report, etc.).
+- `unit-tests` failure root cause **verified** via check-run annotation (the actual failed assertion, not assumed): `client/components/sovereign/lab/SorlConversationDock.test.tsx:79` — "expected vi.fn() to be called 2 times, but got 1 times". The PR's navigator-uplink work raised `NAVIGATOR_TIMEOUT_MS` 10 s -> 30 s (`SorlConversationDock.tsx:160`) but the test still advanced only 10.6 s of fake time, so the per-attempt timeout never fired and no retry occurred. Reproduced locally: same failure on this checkout.
+- `lighthouse`, `validate-and-attest`, `production-smoke`: annotations contain only "Process completed with exit code 1" — job logs are not retrievable with the available token (403). **Environment-bound** per REQ-AUD-057; no cause assigned.
+
+Remediation (this branch):
+
+- `SorlConversationDock.test.tsx` updated to advance 30 600 ms (matching the documented 30 s timeout) — the stale-test defect, not the timeout, was the bug. **7/7 tests pass locally** (verified 2026-12-24).
+- No workflow result is carried forward as current: this record cites check runs fetched live for `6490404` on 2026-12-24. Status of the new commits on this branch is environment-bound until CI runs on them.

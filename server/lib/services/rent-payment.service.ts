@@ -3,6 +3,13 @@
  *
  * Tracks rent payments, late fees, and payment history for RentAll tenancies.
  * Extends the existing RentAll property operations with financial tracking.
+ *
+ * STATUS (repo-intelligence-audit F10): PARTIAL / NOT EXPOSED.
+ * `recordRentPayment` and `calculateOutstandingBalance` currently have no
+ * callers — no route, webhook, or UI invokes them. Payment events would be
+ * written to `PlatformUsageEvent` only; there is no tenancy balance column,
+ * no reconciliation record, and no landlord-facing payment view. Rent
+ * collection must not be described as integrated until those links exist.
  */
 
 import { prisma } from '../database';

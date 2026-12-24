@@ -1,5 +1,6 @@
 ﻿import express, { Request, Response } from "express";
 import { paystackService } from "../lib/services/paystack.service";
+import { prisma } from "../lib/database";
 import { param } from '../lib/utils/route-params';
 import "../lib/middleware/auth.middleware";
 
@@ -78,14 +79,55 @@ router.post("/initialize", async (req: Request, res: Response) => {
       });
     }
 
-    // Determine amount in USD cents
-    let amountInCents = 2900; // default $29
-    if (planId === "engineer_pro_annual" || billingCycle === "annual") {
-      amountInCents = 24000; // $240 / year
-    } else if (planId === "enterprise_sovereign") {
-      amountInCents = 29000; // $290 / month
+    // F08: resolve the charge amount from the canonical Plan catalog when
+    // planId is a catalog id — the displayed price and the charged amount
+    // must come from the same source. Legacy plan ids keep their historical
+    // amounts for compatibility; anything else is rejected rather than
+    // silently charged the default price.
+    const catalogPlan = await prisma.plan.findUnique({ where: { id: planId } });
+
+    const LEGACY_AMOUNTS: Record<string, number> = {
+      engineer_pro_monthly: 2900,
+      engineer_pro_annual: 24000,
+      enterprise_sovereign: 29000,
+    };
+
+    let amountInCents: number;
+    let chargeCurrency = currency;
+    let resolvedPlanId = planId;
+    let catalogResolved = false;
+    let effectiveBillingCycle = billingCycle;
+
+    if (catalogPlan) {
+      catalogResolved = true;
+      resolvedPlanId = catalogPlan.id;
+      chargeCurrency = catalogPlan.currency.toUpperCase();
+      const isAnnual = billingCycle === "annual" || catalogPlan.interval === "year";
+      if (catalogPlan.interval === "year") {
+        effectiveBillingCycle = "annual";
+      }
+      amountInCents = isAnnual
+        ? catalogPlan.interval === "year"
+          ? catalogPlan.price * (catalogPlan.intervalCount || 1)
+          : catalogPlan.price * 12 * (catalogPlan.intervalCount || 1)
+        : catalogPlan.price * (catalogPlan.intervalCount || 1);
     } else if (planId === "community") {
       amountInCents = 0;
+    } else if (billingCycle === "annual" || planId === "engineer_pro_annual") {
+      amountInCents =
+        planId === "enterprise_sovereign"
+          ? LEGACY_AMOUNTS.enterprise_sovereign!
+          : LEGACY_AMOUNTS.engineer_pro_annual!;
+    } else if (LEGACY_AMOUNTS[planId] !== undefined) {
+      amountInCents = LEGACY_AMOUNTS[planId]!;
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "PLAN_NOT_FOUND",
+          message: `Unknown plan '${planId}' — subscription plans are listed at GET /api/subscriptions/plans`,
+        },
+      });
     }
 
     if (amountInCents === 0) {
@@ -107,13 +149,14 @@ router.post("/initialize", async (req: Request, res: Response) => {
     const result = await paystackService.initializeTransaction({
       email: targetEmail,
       amount: amountInCents,
-      currency,
+      currency: chargeCurrency,
       callbackUrl: callbackUrl || defaultCallback,
       metadata: {
         userId: user?.id,
         userEmail: targetEmail,
-        planId,
-        billingCycle,
+        planId: resolvedPlanId,
+        billingCycle: effectiveBillingCycle,
+        catalogResolved,
       },
     });
 
@@ -160,9 +203,15 @@ router.get("/verify/:reference", async (req: Request, res: Response) => {
       const user = (req as any).user;
       const userId = user?.id || (result.metadata?.userId as string);
       const planId = (result.metadata?.planId as string) || "engineer_pro_monthly";
+      const billingCycle = (result.metadata?.billingCycle as string) || "monthly";
 
       if (userId) {
-        await paystackService.activateSubscriptionFromPayment(userId, planId, reference);
+        await paystackService.activateSubscriptionFromPayment(
+          userId,
+          planId,
+          reference,
+          billingCycle === "annual" ? "year" : "month",
+        );
       }
     }
 
