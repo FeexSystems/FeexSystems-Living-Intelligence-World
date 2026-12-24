@@ -41,9 +41,11 @@ const ELEVENLABS_TTS_URL = (voiceId: string) =>
   `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`;
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
-/** Batch TTS synthesis streams the full WAV body after headers arrive —
- *  long replies can legitimately take >30s upstream. 120s covers the
- *  2,000-char cap; anything beyond is a real upstream fault. */
+/** Batch TTS synthesis streams the full audio body after headers arrive —
+ *  long replies can legitimately take >30s upstream on EITHER provider.
+ *  120s covers the 2,000-char cap; anything beyond is a real upstream
+ *  fault. The dock's client safety timer is sized against this deadline
+ *  (see SorlConversationDock speakViaRuntime) — keep them in sync. */
 const TTS_UPSTREAM_TIMEOUT_MS = 120_000;
 
 /** Owner-specified pronunciation: "FeexSystems" is spoken "fix systems".
@@ -180,7 +182,9 @@ router.post(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ text: normalizeTtsText(text), model_id: modelId }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        // Same batch-TTS deadline as Deepgram — ElevenLabs also streams the
+        // full audio body and can exceed 30s on long replies.
+        signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
       });
     } catch {
       res.status(502).json({ error: "ElevenLabs upstream unreachable" });
