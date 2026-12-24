@@ -239,6 +239,11 @@ Flagged for named human review (NOT changed — REQ-AUD-037 requires documented 
 - **F07-a:** authenticated users can create/modify canonical marketing records (POST /claims, /products, /content, /campaigns, /audiences, /features, /topics, /channels/bootstrap, graph claim/evidence mutations). If the intended model is admin/role-gated writes, this is an authorization gap; remediation requires a documented rule and named reviewer sign-off.
 - **F07-b:** telemetry GET endpoints expose per-entity event records (including caller-supplied `metadata`) and aggregate stats to anonymous callers. Ingestion metadata is unbounded `z.record(unknown)`. If reads should be authenticated or metadata restricted, that is an access-policy change requiring review.
 
+**Post-archive authorized change (2026-12-24):** named human review granted ("AUTHORIZATION"). Implemented:
+- F07-a: `authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN)` on all canonical-record mutations — `marketing.ts` POST /products|/features|/topics|/content|/claims|/campaigns|/audiences|/channels/bootstrap; `marketing.routes.ts` POST /graph/evidence/propagate, /graph/claims/:id/about, /graph/syndication/schedule; `marketing-intelligence.ts` POST /recycle. Reads unchanged (authenticated-only). `claims/integrity-check` left authenticated-only (read-only assert, no mutation).
+- F07-b: `authMiddleware` on GET /api/marketing/telemetry/events/entity/:entityType/:entityId and GET /stats. POST /events remains public (anonymous ingestion is a product requirement; rate-limited + schema-validated).
+- Regression: `server/routes/__tests__/marketing-authorization.test.ts` — 9 tests covering USER denied (403), ADMIN allowed, anonymous denied (401), public ingestion preserved.
+
 Verification: existing `marketing-mount-order.test.ts` and `marketing-navigator.test.ts` already assert anonymous-denied on CRUD/navigator and anonymous-allowed on telemetry ingestion — allowed/denied paths covered. No code change made; disposition is evidence + review request, not silent alteration.
 
 ## Stage 3 — Product surfaces and readiness claims

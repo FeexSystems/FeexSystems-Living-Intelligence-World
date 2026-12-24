@@ -71,5 +71,5 @@
 ## Audit-relevant endpoint notes
 
 - `GET /api/subscriptions/plans` — added/confirmed during F08 to serve the live plan catalog to the billing page.
-- `GET /api/marketing/telemetry/events/...` and `GET /api/marketing/telemetry/stats` — public telemetry reads flagged F07-b.
-- Marketing claim-graph write endpoints (`POST /claims/:id/about`, `POST /evidence/propagate`, `POST /syndication/schedule`, `POST /claims/integrity-check`) — authenticated-user write paths flagged F07-a.
+- `GET /api/marketing/telemetry/events/...` and `GET /api/marketing/telemetry/stats` — **auth-gated (F07-b fix)**; POST /events remains public ingestion.
+- Marketing canonical writes (`POST /products|features|topics|content|claims|campaigns|audiences|channels/bootstrap`, graph `POST /evidence/propagate`, `POST /claims/:id/about`, `POST /syndication/schedule`, intelligence `POST /recycle`) — **ADMIN/SUPER_ADMIN gated (F07-a fix)**; `POST /claims/integrity-check` remains authenticated-only (read-only assert).

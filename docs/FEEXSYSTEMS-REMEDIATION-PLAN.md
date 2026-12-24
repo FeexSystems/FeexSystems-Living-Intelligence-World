@@ -13,7 +13,7 @@
 | F03 | Agent persistence | **fixed** — persistence errors propagate instead of silent success | `e2c19a5` | component test assertions |
 | F05 | Knowledge retrieval | **fixed** — relevance ranking of candidate window (`rankChunksByRelevance`) + tenant scoping | `ad974d9` | ranker unit tests + service test |
 | F06 | AI registry | **fixed** — duplicate service ids rejected | `53ca810` | `ai-registry.test.ts` |
-| F07 | Marketing access model | **docs + review flags** — no code change; F07-a (authenticated writes to canonical marketing records) and F07-b (public telemetry GETs) escalated for named human review | `cb0af9a` | documented in `evidence.md` |
+| F07 | Marketing access model | **fixed (authorized)** — canonical writes gated to ADMIN/SUPER_ADMIN; telemetry GETs auth-gated; ingestion stays public | `cb0af9a` + post-archive commit | `marketing-authorization.test.ts` (9 tests); documented in archived `evidence.md` |
 | F08 | Billing/subscriptions | **fixed** — live plan catalog, server-side pricing, `PLAN_NOT_FOUND`, interval-aware period | `dc0988c` | `billing-honesty.test.tsx`, paystack safeguard tests |
 | F09 | Knowledge OCR honesty | **fixed** — `EXTRACTION_UNAVAILABLE` for unscannable PDFs | `dc0988c` | `knowledge-ingest-honesty.test.ts` |
 | F10 | RentAll payments | **relabeled PARTIAL/not exposed** — service exists, no callers/routes | `dc0988c` | labeled in `rental.ts`/`shared/rental.ts` + UI |
@@ -24,7 +24,7 @@
 
 - **Verified locally:** `npm run typecheck` clean; all new/updated Vitest suites green; F01–F06, F08–F11 fixes each carry a regression test.
 - **Environment-bound:** `npm test` (bare vitest) fails at baseline with a config conflict identical on `main` — pre-existing, not introduced by this work; use `npm run test:unit`. Live Paystack/GitHub/AI-provider/GPUStack/E2B behavior requires deployed credentials.
-- **Escalated (not changed):** F07-a, F07-b require named human review — recorded in `evidence.md`.
+- **F07 resolved:** named human review granted; F07-a/F07-b implemented with regression tests (see archived `evidence.md` post-archive note).
 
 ## Remaining work
 

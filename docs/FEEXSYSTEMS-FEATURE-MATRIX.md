@@ -30,7 +30,7 @@
 | RentAll (rental) | `/rental` | `RentAll.tsx` → `/api/rental` | **F10 relabeled** — rent-payment surface is PARTIAL/not exposed (no callers/routes); UI now labeled accordingly; **Verified** |
 | FarmPlug | `/farm` | `FarmPlug.tsx` → `/api/farm` | **F11 relabeled** — advisory text is USER_PROVIDED_TEXT grounded only, not sensor-backed; UI labeled accordingly; **Verified** (`farm-plug.test.ts`) |
 | Operations / admin | `/operations`, `/admin/*` | `Operations.tsx`, admin pages → `/api/operations`, `/api/admin` | Implemented |
-| Marketing dashboard | `/dashboard/marketing` | → `/api/marketing/*` | Implemented; F07 review flags documented (authenticated write access to canonical marketing records + public telemetry GETs — requires named human review, not changed) |
+| Marketing dashboard | `/dashboard/marketing` | → `/api/marketing/*` | Implemented; **F07 fixed (authorized)** — canonical writes admin-gated, telemetry reads auth-gated, ingestion public; `marketing-authorization.test.ts` |
 | Profile / settings | `/profile`, `/settings`, `/dashboard/profile`, `/dashboard/settings` | → `/api/users`, `/api/auth` | Implemented |
 | Lab voice | `/lab` | → `/api/lab/voice` | Implemented (Gemini Live sessions) |
 
@@ -45,6 +45,6 @@
 ## Known gaps carried forward
 
 - `npm test` (bare vitest) fails at baseline with a config conflict — same failure on `main`; use `npm run test:unit`. Environment-bound / pre-existing.
-- F07-a/F07-b (marketing write authorization, public telemetry reads) — flagged for named human review in `evidence.md`; intentionally not changed.
+- F07-a/F07-b resolved post-audit with named human authorization — writes admin-gated, telemetry reads authenticated.
 - RentAll payment tracking: service exists but is not exposed — labeled PARTIAL rather than removed.
 - FarmPlug: no sensor integration — labeled not-sensor-backed rather than removed.
