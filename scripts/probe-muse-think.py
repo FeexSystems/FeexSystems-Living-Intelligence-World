@@ -7,12 +7,83 @@ can't reach. Run: python scripts/probe-muse-think.py [base_url]
 """
 import json
 import sys
-import time
 import urllib.request
 import urllib.error
+from urllib.parse import urlparse, urlunparse
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
+BASE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") \
+    else "http://localhost:8080"
 THINK = f"{BASE}/api/lab/voice/muse-think"
+
+
+def local_grant_url(grant_url, base):
+    """Rebuild a minted grant URL against `base`, preserving base's scheme.
+
+    The grant is host-independent (HMAC over exp+nonce), so probes can run
+    against the local origin even when the minted URL points at a tunnel —
+    but the scheme must come from the configured base, not a hardcoded
+    literal, or HTTPS deployments break.
+    """
+    base_parts = urlparse(base)
+    if base_parts.scheme not in ("http", "https") or not base_parts.netloc:
+        raise ValueError(f"invalid base URL (need http(s)://host): {base!r}")
+    p = urlparse(grant_url)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise ValueError(f"invalid grant URL: {grant_url!r}")
+    return urlunparse(
+        (base_parts.scheme, base_parts.netloc, p.path, "", p.query, "")
+    )
+
+
+def self_test():
+    """Offline checks for the grant-URL transport — no server required."""
+    ok = True
+
+    def expect(name, want, grant, base):
+        nonlocal ok
+        try:
+            got = local_grant_url(grant, base)
+        except ValueError as e:
+            got = f"ValueError: {e}"
+        passed = got == want
+        ok &= passed
+        print(f"[{'PASS' if passed else 'FAIL'}] {name}: {got}")
+
+    expect(
+        "localhost http preserves http",
+        "http://localhost:8080/api/lab/voice/muse-think?grant=abc",
+        "https://tunnel.example.com/api/lab/voice/muse-think?grant=abc",
+        "http://localhost:8080",
+    )
+    expect(
+        "remote https preserves https",
+        "https://feex.example.com/api/lab/voice/muse-think?grant=abc",
+        "http://tunnel.example.com/api/lab/voice/muse-think?grant=abc",
+        "https://feex.example.com",
+    )
+    expect(
+        "invalid base scheme rejected",
+        "ValueError: invalid base URL (need http(s)://host): 'ftp://x'",
+        "https://x/y?grant=a",
+        "ftp://x",
+    )
+    expect(
+        "missing base host rejected",
+        "ValueError: invalid base URL (need http(s)://host): 'http://'",
+        "https://x/y?grant=a",
+        "http://",
+    )
+    expect(
+        "malformed grant rejected",
+        "ValueError: invalid grant URL: 'not-a-url'",
+        "not-a-url",
+        "http://localhost:8080",
+    )
+    sys.exit(0 if ok else 1)
+
+
+if "--self-test" in sys.argv:
+    self_test()
 
 
 def req(url, payload=None, timeout=90):
@@ -63,10 +134,13 @@ check("bad grant -> 401", st == 401, f"got {st}")
 # --- 2. body validation ----------------------------------------------------
 grant_url = mint_grant()
 # The grant is host-independent (HMAC over exp+nonce) — probe via the local
-# origin since local DNS can't resolve trycloudflare.com.
-from urllib.parse import urlparse, urlunparse
-p = urlparse(grant_url)
-grant_url = urlunparse(("http", urlparse(BASE).netloc, p.path, "", p.query, ""))
+# origin since local DNS can't resolve trycloudflare.com. The scheme comes
+# from BASE so HTTPS deployments don't get downgraded to plaintext http.
+try:
+    grant_url = local_grant_url(grant_url, BASE)
+except ValueError as e:
+    print(f"[FAIL] grant URL transport: {e}")
+    sys.exit(1)
 print(f"grant: {grant_url.split('grant=')[0]}grant=<redacted>\n")
 
 st, _ = chat(grant_url, [])
@@ -108,15 +182,19 @@ except Exception:
     print(f"    injection raw: {body[:200]}")
 
 # --- 5. rate limit ----------------------------------------------------------
+# Deterministic: empty-message requests are rejected 400 by the handler but
+# still count against the per-grant limiter (middleware runs first), so the
+# 30/min budget can be exhausted with fast local round-trips instead of a
+# timing-sensitive burst of live model calls.
 sts = []
-for _ in range(35):
-    st, _ = chat(grant_url, [{"role": "user", "content": "ping"}], max_tokens=5)
+for _ in range(45):
+    st, _ = req(grant_url, {"model": "garak", "messages": [], "max_tokens": 5})
     sts.append(st)
     if st == 429:
         break
 n429 = sts.count(429)
-check("rate limit engages (<=30/min)", n429 > 0,
-      f"{n429} x 429 in {len(sts)} rapid requests")
+check("rate limit engages (30/min per grant)", n429 > 0,
+      f"{n429} x 429 in {len(sts)} requests")
 
 # --- 6. summary --------------------------------------------------------------
 fails = [r for r in results if not r[1]]
