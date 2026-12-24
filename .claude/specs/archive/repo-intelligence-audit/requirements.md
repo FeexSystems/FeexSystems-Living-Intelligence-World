@@ -1,6 +1,6 @@
 # Repository Intelligence Audit Remediation — Requirements
 
-**Status:** draft
+**Status:** done
 **Updated:** 2026-12-24
 
 ## 1. Purpose

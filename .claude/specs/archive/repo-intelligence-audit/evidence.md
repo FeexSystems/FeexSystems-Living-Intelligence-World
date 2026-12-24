@@ -1,6 +1,6 @@
 # Repo Intelligence Audit — Evidence Log
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-24
 
 Working record for `.claude/specs/repo-intelligence-audit/` (tasks.md Stages 0–5). Each entry records what was observed, when, and what it cannot prove. The attached audit playbook text is **not present in this repository**; its F01–F12 claims are treated as leads derived from `requirements.md` summaries only (task 0.5 limit).

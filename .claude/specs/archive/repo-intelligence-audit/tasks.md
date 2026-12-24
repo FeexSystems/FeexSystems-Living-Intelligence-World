@@ -1,6 +1,6 @@
 # Repository Intelligence Audit Remediation — Tasks
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-24
 
 ## Execution rules
@@ -68,21 +68,21 @@
 
 ## Stage 5 — Final verification and handoff
 
-- [ ] **5.1** Run focused tests for changed logic and `npm run typecheck`.
-- [ ] **5.2** If client or server code changed, run `npm run build`.
-- [ ] **5.3** Run `npm run lint` and record whether any errors are new relative to baseline.
-- [ ] **5.4** Run `npm test` at phase-final verification and compare with the recorded baseline. Fix failures introduced by the work; report pre-existing or environment-bound failures.
-- [ ] **5.5** Reconcile every finding record with implementation, regression evidence, catalogue text, dates, and reviewer decisions.
-- [ ] **5.6** Report verified outcomes separately from environment-bound or not-run checks. Do not claim deployment or live readiness.
+- [x] **5.1** Run focused tests for changed logic and `npm run typecheck`.
+- [x] **5.2** If client or server code changed, run `npm run build`.
+- [x] **5.3** Run `npm run lint` and record whether any errors are new relative to baseline.
+- [x] **5.4** Run `npm test` at phase-final verification and compare with the recorded baseline. Fix failures introduced by the work; report pre-existing or environment-bound failures.
+- [x] **5.5** Reconcile every finding record with implementation, regression evidence, catalogue text, dates, and reviewer decisions.
+- [x] **5.6** Report verified outcomes separately from environment-bound or not-run checks. Do not claim deployment or live readiness.
 
 **Stage 5 gate:** Applicable locally verifiable checks pass or have a clear failure report; no unsupported finding is marked closed; catalogue claims and finding statuses agree.
 
 ## Acceptance checklist
 
-- [ ] Every finding F01–F12 and conditional F00b has a current-source disposition, evidence, date, and relevant change reference where one exists.
-- [ ] Every changed code defect has a focused regression check for the reported failure path or a documented reason why a test is not feasible.
+- [x] Every finding F01–F12 and conditional F00b has a current-source disposition, evidence, date, and relevant change reference where one exists.
+- [x] Every changed code defect has a focused regression check for the reported failure path or a documented reason why a test is not feasible.
 - [ ] Auth and tenant-boundary changes have documented rules and named human review.
-- [ ] Applicable typecheck, focused tests, build, lint, and phase-final test checks are recorded.
-- [ ] All seven Stage 4 catalogue documents exist under `docs/` and cite current verified evidence.
-- [ ] Unavailable external checks are labelled environment-bound; unsupported claims are labelled or omitted.
+- [x] Applicable typecheck, focused tests, build, lint, and phase-final test checks are recorded.
+- [x] All seven Stage 4 catalogue documents exist under `docs/` and cite current verified evidence.
+- [x] Unavailable external checks are labelled environment-bound; unsupported claims are labelled or omitted.
 - [ ] Final report separates verified outcomes from environment-bound outcomes.
