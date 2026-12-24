@@ -78,10 +78,18 @@ agent pipeline — T1–T5 done, T6.1 browser mic test open)
 
 ## T4 — Live verification (environment-bound)
 
-- [x] T4.1 Public endpoint for dev: cloudflared quick tunnel live at
-      `https://very-baltimore-webmasters-counted.trycloudflare.com` →
-      localhost:8080; `AGENT_THINK_PROXY_PUBLIC_URL` set (ephemeral —
-      re-mint + restart dev server if it drops).
+- [x] T4.1 Public endpoint for dev: `scripts/dev-tunnel-watchdog.mjs`
+      owns the cloudflared quick tunnel lifecycle
+      (`STOPPED → STARTING → READY → RESTARTING → STOPPED`, one child +
+      one restart timer, bounded backoff). On child exit the published
+      URL is invalidated immediately (`.agent-think-public-url` emptied,
+      file kept present as the "tunnel down" marker); a replacement URL
+      is published only after HTTP readiness verification — no dev-server
+      restart or manual re-mint is ever required. The server resolves
+      the public URL at request time (`agentThinkPublicUrl()` in
+      `server/routes/lab-voice.ts`), so tunnel churn is invisible to
+      running clients. Watchdog lifecycle covered by
+      `scripts/dev-tunnel-watchdog.test.mjs`. Commit `3628ffb`.
 - [ ] T4.2 Full voice turn: speech → Muse think → `query_world_model`
       → grounded spoken reply; transcript in dock. (Proxy chain
       verified via curl through tunnel → local llama.cpp upstream;
