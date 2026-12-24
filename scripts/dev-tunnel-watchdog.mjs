@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * dev-tunnel-watchdog.mjs — keeps a cloudflared quick tunnel alive in front
  * of the dev server and publishes its URL for the muse-think grant endpoint.
