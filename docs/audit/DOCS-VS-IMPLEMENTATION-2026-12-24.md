@@ -54,9 +54,9 @@ All examples use `npm test`, which currently fails before running tests (Vitest 
 
 Any doc describing marketing telemetry GETs as public or canonical writes as "any authenticated user" predates the F07 fix (commit `3f2d335`): writes are now ADMIN/SUPER_ADMIN-gated, telemetry GETs auth-gated, POST `/events` remains public. The authoritative record is `docs/FEEXSYSTEMS-API-CATALOGUE.md` + archived spec evidence.
 
-### 7. `docs/specs/` does not exist
+### 7. `docs/specs/` contains loose spec artifacts
 
-`docs/specs` is referenced in some navigation but specs live under `.claude/specs/` (active) and `.claude/specs/archive/` — no `docs/specs/` directory exists. (Verify before relying on links.)
+`docs/specs/` exists but holds an unstructured mix (`requirements.md`, `design.md`, `tasks.md`, marketing capability maps, schema status docs) parallel to the canonical `.claude/specs/` workflow — potential confusion about which spec system is authoritative. Not a missing-docs issue; a governance/duplication note.
 
 ## Not audited exhaustively
 
@@ -72,3 +72,4 @@ Any doc describing marketing telemetry GETs as public or canonical writes as "an
 3. Update `INDEX.md`: fix `openapi.3.0.json` reference, add the seven FEEXSYSTEMS catalogue docs.
 4. Update `TESTING.md` to document `npm run test:unit` until the Vitest project config conflict is resolved.
 5. Add a docs-maintenance note linking marketing access docs to the F07-authoritative catalogue.
+6. Clarify `docs/specs/` vs `.claude/specs/` authority (merge, archive, or index-pointer).
