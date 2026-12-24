@@ -89,4 +89,26 @@ describe("MarketingIntelligenceSection Component", () => {
       screen.getByText(/Content Gap Engine evaluated 6 products against active content assets/i)
     ).toBeInTheDocument();
   });
+
+  it("labels all claim data as unverified samples — never as canonical/verified (F04)", () => {
+    renderComponent();
+
+    expect(screen.getByText(/ILLUSTRATIVE SAMPLE DATA/)).toBeInTheDocument();
+    expect(screen.queryByText(/VERIFIED_CANONICAL/)).not.toBeInTheDocument();
+    // Every claim card carries the unverified sample status.
+    expect(screen.getAllByText("SAMPLE_UNVERIFIED").length).toBeGreaterThan(0);
+  });
+
+  it("does not simulate a successful integrity verification", () => {
+    renderComponent();
+
+    fireEvent.click(screen.getByText("Assert Integrity Check"));
+
+    expect(
+      screen.queryByText(/Cryptographic assertion successful/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/there is nothing to verify here/i)
+    ).toBeInTheDocument();
+  });
 });

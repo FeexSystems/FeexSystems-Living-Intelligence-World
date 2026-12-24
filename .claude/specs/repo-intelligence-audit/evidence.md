@@ -139,3 +139,22 @@ Regression tests:
 - `server/lib/services/__tests__/analytics-agent.test.ts` — added "propagates persistence failure" test. **Pass** (16/16 in file).
 
 Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+### 1.4 F04 — Marketing claims presented as verified without canonical evidence: **CONFIRMED → remediated**
+
+Evidence (source, observed 2026-12-24):
+
+- `client/components/marketing/MarketingIntelligenceSection.tsx` — a showcase section whose entire dataset was hardcoded and presented as canonical: four "claims" with `status: "VERIFIED_CANONICAL"`, fabricated confidence scores (99.4/100.0/98.7/99.1), fabricated commit SHAs, verification timestamps, and verification methods; a fake "Assert Integrity Check" button that `setTimeout`→showed "Cryptographic assertion successful: SHA-256 hash verified"; fabricated QIE score (94.8), click-through (82.1%), twin-node activity %, engine scores (GAP 0.88 / DECAY 0.72), a "REALTIME" pipeline badge, a "Zero Hallucination" badge, an "Audited & Continuous Sync Enabled" governance claim, and canned "Marketing Navigator" transcripts with invented evidence SHAs. None of it came from a real source (REQ-AUD-016/017). Note: the component is currently not mounted by any route (dead code), but it is shipped source with a passing test asserting the fabricated values.
+- Backend claim integrity is already real: `CreateClaimSchema` (`shared/marketing-contracts`) rejects claims with no evidence; `ClaimGraphIntegrity.assertNoOrphanClaims` / `POST /api/marketing/graph/claims/integrity-check` enforce evidence-backing server-side. No public claims endpoint exists, and none was invented.
+
+Remediation (this branch):
+
+- All four claims re-labelled `SAMPLE_UNVERIFIED`; section banner states all figures are illustrative sample data, not live records or Evidence-Fabric-verified claims.
+- Fake integrity check removed: button now shows an honest note that sample records have nothing to verify and that live assertions run via the authenticated Marketing Command Center.
+- Provenance inspector labelled "SAMPLE RECORD"; "Canonical Asserted Claim" → "Illustrative Sample"; twin HUD gets a "Sample telemetry" caption; topology "Live WebGL" → "Sample Topology"; governance state → "Sample governance state — not an audited record"; pipeline badge REALTIME → ILLUSTRATIVE; navigator badge → "Sample transcripts — not live Navigator output"; decay-refresh alert no longer claims a pipeline was triggered.
+
+Regression tests:
+
+- `client/test/components/MarketingIntelligenceSection.test.tsx` — added 2 tests: sample/unverified labelling present and `VERIFIED_CANONICAL` absent; integrity button never shows a simulated success. **7/7 pass** (observed 2026-12-24).
+
+Checks: `npx tsc --noEmit -p tsconfig.json` clean (observed 2026-12-24).
