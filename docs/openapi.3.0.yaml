@@ -11,6 +11,13 @@ info:
     - Evidence, Not Claims: Facts must have traceable GitHub implementation evidence.
     - Provider-Neutral Intelligence: Model reasoning adapters interchange without breaking contracts.
     - Spatial Meaning: 3D interface communicates engineering topology.
+
+    **Coverage note (2026-12-24):** this spec documents the core World Model,
+    auth, billing, admin, marketing-telemetry, and users surface. Additional
+    implemented routers — teams, security, devops, ai/ai-agents, knowledge,
+    farm, rental, operations, mcp, e2b, lab/voice, robotics, subscriptions,
+    paystack, usage, marketing CRUD/graph/intelligence, omni/*, errors,
+    bq-remote — are catalogued in docs/FEEXSYSTEMS-API-CATALOGUE.md.
   version: 2.0.0
   contact:
     name: FeexSystems API Support
@@ -1017,73 +1024,6 @@ paths:
           $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
-  /api/auth/sessions:
-    get:
-      tags:
-        - Authentication
-      summary: Get user sessions
-      description: List active sessions for current user
-      operationId: getUserSessions
-      security:
-        - firebaseJwt: []
-      parameters:
-        - $ref: '#/components/parameters/pageParam'
-        - $ref: '#/components/parameters/limitParam'
-      responses:
-        '200':
-          description: Sessions list
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          sessions:
-                            type: array
-                            items:
-                              $ref: '#/components/schemas/Session'
-                          pagination:
-                            type: object
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
-
-  /api/auth/stats:
-    get:
-      tags:
-        - Authentication
-      summary: Get authentication statistics
-      description: Returns session count and last login timestamp
-      operationId: getAuthStats
-      security:
-        - firebaseJwt: []
-      responses:
-        '200':
-          description: Auth statistics
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          stats:
-                            type: object
-                            properties:
-                              sessions:
-                                type: integer
-                              lastLogin:
-                                type: string
-                                format: date-time
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
 
   /api/auth/health:
     get:

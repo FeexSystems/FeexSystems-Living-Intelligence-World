@@ -73,3 +73,16 @@ Any doc describing marketing telemetry GETs as public or canonical writes as "an
 4. Update `TESTING.md` to document `npm run test:unit` until the Vitest project config conflict is resolved.
 5. Add a docs-maintenance note linking marketing access docs to the F07-authoritative catalogue.
 6. Clarify `docs/specs/` vs `.claude/specs/` authority (merge, archive, or index-pointer).
+
+## Remediation (same day, commit pending)
+
+All actionable findings fixed:
+
+1. `openapi.3.0.yaml` — `/api/auth/sessions` and `/api/auth/stats` removed; `info.description` now carries an explicit coverage note pointing to `FEEXSYSTEMS-API-CATALOGUE.md` for the undocumented routers.
+2. `API.md` — webhook path corrected to `POST /api/world-model/webhook`.
+3. `INDEX.md` — `openapi.3.0.json` references corrected to `docs/api/openapi.json`; platform-catalogue section added listing all seven FEEXSYSTEMS docs + this report.
+4. `TESTING.md` — quick-start now uses `npm run test:unit` with a note on the baseline `npm test` config failure.
+5. Marketing access drift — `API_QUICK_REFERENCE.md` auth column corrected (telemetry GETs now ✓), `OPENAPI_README.md` marketing section rewritten for public-ingestion/auth-reads/admin-writes.
+6. `docs/specs/README.md` added clarifying that `.claude/specs/` is canonical.
+
+Remaining (deliberate): full OpenAPI coverage of the ~150 undocumented routes — tracked as follow-up work, not silently expanded in this pass.

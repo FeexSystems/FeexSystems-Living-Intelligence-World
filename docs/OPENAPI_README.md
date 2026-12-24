@@ -155,9 +155,11 @@ Using Postman:
 - `GET /api/admin/security` - Security report
 - `GET /api/admin/audit-logs` - Audit logs
 
-#### Marketing (Public)
-- `POST /api/marketing/telemetry/events` - Ingest event
-- `GET /api/marketing/telemetry/events/entity/{type}/{id}` - Entity events
+#### Marketing
+- `POST /api/marketing/telemetry/events` - Ingest event (public, rate-limited)
+- `GET /api/marketing/telemetry/events/entity/{type}/{id}` - Entity events (auth required)
+- `GET /api/marketing/telemetry/stats` - Event stats (auth required)
+- Canonical marketing writes require ADMIN role (F07 fix, 2026-12-24)
 
 See `API_QUICK_REFERENCE.md` for complete endpoint table.
 
@@ -186,7 +188,7 @@ See `API_QUICK_REFERENCE.md` for complete endpoint table.
 - All public endpoints (projects, graph, navigator, etc.)
 - Health checks
 - Webhook receiver (uses HMAC instead)
-- Marketing telemetry (public ingestion)
+- Marketing telemetry ingestion (POST `/events` only — GET reads require auth)
 
 ## ⏱️ Rate Limiting
 
