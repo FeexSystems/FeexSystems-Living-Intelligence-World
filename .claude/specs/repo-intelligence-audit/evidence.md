@@ -218,3 +218,25 @@ Regression tests:
 - `ai-registry.test.ts` (new, 4 tests): duplicate service rejected + original kept; duplicate provider rejected; `updateService` still works; built-in catalog has no duplicate ids and both Gemini chat defs coexist. **4/4 pass**.
 
 Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+### 2.3 F07 — Marketing data access boundaries: **investigated — documented model; one item flagged for named human review**
+
+Access model traced (source, observed 2026-12-24):
+
+- Mount order (`server/index.ts:246-253`): `/api/marketing/telemetry` and `/api/marketing/intelligence` mount BEFORE `/api/marketing` so they are not captured by the CRUD router's blanket `authMiddleware`. Verified by `server/routes/__tests__/marketing-mount-order.test.ts` (anonymous telemetry POST allowed; anonymous CRUD GET rejected).
+- Canonical records (`server/routes/marketing.ts`, `marketing.routes.ts` at `/graph`): `authMiddleware` on every route. The marketing dataset is global canonical (single-tenant platform model) — routes deliberately never read `req.tenantKey`/`req.prisma` (comment at marketing.ts:28-31). No tenant partitioning exists to violate.
+- Telemetry (`server/routes/marketing-telemetry.ts`): intentionally public — anonymous page-view ingestion is a product requirement (client `lib/telemetry.ts` posts without credentials). Abuse controls present: `hardQueryRateLimiter` + strict `MarketingEventSchema` zod validation on POST. GET entity-events and GET stats are also public (no client consumers found — only POST is used).
+- Intelligence (`server/routes/marketing-intelligence.ts`): `authMiddleware`; engines read canonical state only.
+
+Documented intended rules (per REQ-AUD-037):
+
+1. Marketing canonical records are global, not tenant-partitioned; reads require authentication.
+2. Telemetry ingestion is public-by-design with rate limiting and schema validation; telemetry reads are currently public.
+3. Writes to canonical records (claims/products/content/campaigns) are currently open to ANY authenticated user — no role gate exists.
+
+Flagged for named human review (NOT changed — REQ-AUD-037 requires documented rules + named reviewer approval before auth/tenant-isolation changes):
+
+- **F07-a:** authenticated users can create/modify canonical marketing records (POST /claims, /products, /content, /campaigns, /audiences, /features, /topics, /channels/bootstrap, graph claim/evidence mutations). If the intended model is admin/role-gated writes, this is an authorization gap; remediation requires a documented rule and named reviewer sign-off.
+- **F07-b:** telemetry GET endpoints expose per-entity event records (including caller-supplied `metadata`) and aggregate stats to anonymous callers. Ingestion metadata is unbounded `z.record(unknown)`. If reads should be authenticated or metadata restricted, that is an access-policy change requiring review.
+
+Verification: existing `marketing-mount-order.test.ts` and `marketing-navigator.test.ts` already assert anonymous-denied on CRUD/navigator and anonymous-allowed on telemetry ingestion — allowed/denied paths covered. No code change made; disposition is evidence + review request, not silent alteration.
