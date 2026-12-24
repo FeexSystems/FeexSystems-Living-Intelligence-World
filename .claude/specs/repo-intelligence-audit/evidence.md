@@ -119,3 +119,23 @@ Regression tests:
 - `client/test/pages/security-dashboard-honesty.test.tsx` — 2 tests: empty dashboard data renders `NO DATA` and none of the former hardcoded strings (`96 / 100`, `100% PASS`, `HIPAA & SOC-2`, fabricated findings); endpoint failure renders the explicit unavailable state. **2/2 pass**.
 
 Checks: `npm run typecheck` clean after change (observed 2026-12-24).
+
+### 1.3 F03 — Agent creation reports success on persistence failure: **CONFIRMED → remediated**
+
+Evidence (source, observed 2026-12-24):
+
+- `server/routes/ai-agents.ts` `POST /agents` — inner `try/catch` around `prisma.analytics_agents.create`: on any DB error it fabricated an agent object (`crypto.randomUUID()`, `ownerId: null`) and returned **HTTP 201** — a persistence failure was indistinguishable from a saved agent (REQ-AUD-014 violation).
+- `server/lib/services/analytics-agent.service.ts` `createAgent` — swallowed `prisma` errors (`catch { /* DB unavailable, in-memory agent still returned */ }`) and returned the unsaved agent.
+- `server/lib/services/custom-agent.service.ts` `createAgent` — wrapped the service call in a catch that returned the agent regardless, compounding the fabricated-success path.
+
+Remediation (this branch):
+
+- Route: removed the fabrication catch; persistence errors now propagate to the outer handler → `500 { success: false }`, never 201/fabricated object. Zod validation, `authMiddleware`, and `ownerId: null` contract unchanged (REQ-AUD-015).
+- `analyticsAgentService.createAgent` and `customAgentService.createAgent` now propagate persistence errors instead of returning unsaved agents.
+
+Regression tests:
+
+- `server/routes/__tests__/ai-agents-create.test.ts` (new, 3 tests): success → 201 with persisted record; DB rejection → 500, `success:false`, no `data`; invalid body → no persistence attempt. **3/3 pass**.
+- `server/lib/services/__tests__/analytics-agent.test.ts` — added "propagates persistence failure" test. **Pass** (16/16 in file).
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).
