@@ -39,7 +39,7 @@ export function ScanHistory() {
 
   const filteredScans = scans.filter(scan => {
     const matchesSearch = scan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         scan.target.value.toLowerCase().includes(searchQuery.toLowerCase());
+      scan.target.value.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = selectedType === 'all' || scan.scanType === selectedType;
     const matchesStatus = selectedStatus === 'all' || scan.status === selectedStatus;
     return matchesSearch && matchesType && matchesStatus;
@@ -116,37 +116,43 @@ export function ScanHistory() {
     return `${remainingSeconds}s`;
   };
 
-  const getRunningProgress = (scan: SecurityScan) => {
-    if (scan.status !== ScanStatus.RUNNING) return scan.progress || 0;
-    
-    // Mock progress calculation based on time elapsed
-    if (scan.startedAt) {
-      const elapsed = Date.now() - scan.startedAt.getTime();
-      const estimatedTotal = 30 * 60 * 1000; // 30 minutes
-      return Math.min((elapsed / estimatedTotal) * 100, 95);
-    }
-    return scan.progress || 0;
+  // Only a server-reported progress value is shown — never an estimate
+  // presented as real progress (F02).
+  const getReportedProgress = (scan: SecurityScan): number | null => {
+    const p = (scan as any).progress;
+    return typeof p === 'number' ? p : null;
   };
 
   const handleRetryScan = (_scanId: string) => {
     toast({
-      title: "Scan Retried",
-      description: "Security scan has been queued for retry.",
+      title: "Retry unavailable",
+      description: "There is no scan-retry endpoint — start a new scan from the Overview tab instead.",
     });
   };
 
   const handleCancelScan = (_scanId: string) => {
     toast({
-      title: "Scan Canceled",
-      description: "Security scan has been canceled successfully.",
+      title: "Cancel unavailable",
+      description: "Running scans cannot be canceled through the API — the scan will complete or time out on its own.",
     });
   };
 
-  const handleDownloadReport = (_scanId: string) => {
-    toast({
-      title: "Report Downloaded",
-      description: "Security scan report has been downloaded.",
-    });
+  const handleDownloadReport = async (scanId: string) => {
+    try {
+      const response = await fetch(`/api/security/scan/${scanId}/results`);
+      if (!response.ok) throw new Error('results fetch failed');
+      const payload = await response.json();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `security-scan-${scanId}-report.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({ title: "Report Downloaded", description: "Scan results downloaded as JSON." });
+    } catch {
+      toast({ title: "Download failed", description: "Could not fetch scan results.", variant: "destructive" });
+    }
   };
 
   if (isLoading) {
@@ -170,7 +176,7 @@ export function ScanHistory() {
             className="pl-10"
           />
         </div>
-        
+
         <Select value={selectedType} onValueChange={(value) => setSelectedType(value as any)}>
           <SelectTrigger className="w-48">
             <SelectValue placeholder="Filter by type" />
@@ -239,8 +245,8 @@ export function ScanHistory() {
             <Shield className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">No scans found</h3>
             <p className="text-muted-foreground text-center">
-              {searchQuery || selectedType !== 'all' || selectedStatus !== 'all' 
-                ? 'No scans match your current filters.' 
+              {searchQuery || selectedType !== 'all' || selectedStatus !== 'all'
+                ? 'No scans match your current filters.'
                 : 'Start your first security scan to see results here.'}
             </p>
           </CardContent>
@@ -263,14 +269,14 @@ export function ScanHistory() {
                         {scan.scanType}
                       </Badge>
                     </div>
-                    
+
                     <CardDescription className="flex items-center gap-2">
                       {getTargetIcon(scan.target.type)}
                       <span className="capitalize">{scan.target.type}:</span>
                       {scan.target.value}
                     </CardDescription>
                   </div>
-                  
+
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm">
@@ -295,7 +301,7 @@ export function ScanHistory() {
                         </DropdownMenuItem>
                       )}
                       {scan.status === ScanStatus.RUNNING && (
-                        <DropdownMenuItem 
+                        <DropdownMenuItem
                           onClick={() => handleCancelScan(scan.id)}
                           className="text-destructive"
                         >
@@ -307,15 +313,17 @@ export function ScanHistory() {
                   </DropdownMenu>
                 </div>
               </CardHeader>
-              
+
               <CardContent className="space-y-4">
                 {scan.status === ScanStatus.RUNNING && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Progress</span>
-                      <span>{Math.round(getRunningProgress(scan))}%</span>
+                      <span>{getReportedProgress(scan) !== null ? `${Math.round(getReportedProgress(scan)!)}%` : "In progress"}</span>
                     </div>
-                    <Progress value={getRunningProgress(scan)} className="h-2" />
+                    {getReportedProgress(scan) !== null && (
+                      <Progress value={getReportedProgress(scan)!} className="h-2" />
+                    )}
                   </div>
                 )}
 
@@ -332,9 +340,9 @@ export function ScanHistory() {
                     <div className="font-medium flex items-center gap-1">
                       <Clock className="h-3 w-3" />
                       {scan.results?.scanDuration ? formatDuration(scan.results.scanDuration) :
-                       scan.status === ScanStatus.RUNNING && scan.startedAt ? 
-                       formatDuration(Math.floor((Date.now() - scan.startedAt.getTime()) / 1000)) : 
-                       'N/A'}
+                        scan.status === ScanStatus.RUNNING && scan.startedAt ?
+                          formatDuration(Math.floor((Date.now() - scan.startedAt.getTime()) / 1000)) :
+                          'N/A'}
                     </div>
                   </div>
                   <div>
@@ -382,17 +390,17 @@ export function ScanHistory() {
                 )}
 
                 <div className="flex gap-2 pt-2">
-                  <Button 
-                    size="sm" 
+                  <Button
+                    size="sm"
                     variant="outline"
                     onClick={() => setSelectedScanId(scan.id)}
                   >
                     <ExternalLink className="h-3 w-3 mr-1" />
                     View Details
                   </Button>
-                  
+
                   {scan.status === ScanStatus.COMPLETED && (
-                    <Button 
+                    <Button
                       size="sm"
                       onClick={() => handleDownloadReport(scan.id)}
                     >
@@ -400,9 +408,9 @@ export function ScanHistory() {
                       Download Report
                     </Button>
                   )}
-                  
+
                   {scan.status === ScanStatus.FAILED && (
-                    <Button 
+                    <Button
                       size="sm"
                       onClick={() => handleRetryScan(scan.id)}
                     >
@@ -410,9 +418,9 @@ export function ScanHistory() {
                       Retry
                     </Button>
                   )}
-                  
+
                   {scan.status === ScanStatus.RUNNING && (
-                    <Button 
+                    <Button
                       size="sm"
                       variant="destructive"
                       onClick={() => handleCancelScan(scan.id)}
@@ -440,7 +448,7 @@ export function ScanHistory() {
               {selectedScan?.name} - {selectedScan?.scanType} scan
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedScan && (
             <div className="space-y-6">
               {/* Scan Information */}
@@ -554,17 +562,16 @@ export function ScanHistory() {
                             <span className="text-gray-500 shrink-0">
                               {log.timestamp.toLocaleTimeString()}
                             </span>
-                            <span className={`shrink-0 ${
-                              log.level === 'error' ? 'text-red-400' :
+                            <span className={`shrink-0 ${log.level === 'error' ? 'text-red-400' :
                               log.level === 'warn' ? 'text-yellow-400' :
-                              log.level === 'info' ? 'text-blue-400' : 'text-green-400'
-                            }`}>
+                                log.level === 'info' ? 'text-blue-400' : 'text-green-400'
+                              }`}>
                               [{log.level.toUpperCase()}]
                             </span>
                             <span>{log.message}</span>
                           </div>
                         ))}
-                        
+
                         {selectedScan.status === ScanStatus.RUNNING && (
                           <div className="flex gap-2 animate-pulse">
                             <span className="text-gray-500 shrink-0">

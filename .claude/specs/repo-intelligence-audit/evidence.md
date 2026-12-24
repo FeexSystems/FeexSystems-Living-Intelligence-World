@@ -91,3 +91,31 @@ Regression tests:
 - `client/test/integration/evidence-explorer-integrity.test.tsx` — 2 tests: failed content fetch renders "Integrity Unverified" and never "Verified Match" or fabricated content; verified payload renders verified state. **2/2 pass**.
 
 Checks: `npm run typecheck` clean after change. `npm run build`/`npm test` full-suite status recorded under Stage 5.
+
+### 1.2 F02 — Security dashboard fabricated metrics: **CONFIRMED → remediated**
+
+Evidence (source, observed 2026-12-24):
+
+- `client/pages/dashboard/security.tsx` — Overview tab rendered hardcoded values: `?? 42` open vulnerabilities, `96 / 100 (A+)` security score, `NOMINAL` status, `100% PASS` compliance, "HIPAA & SOC-2 Compliant" badges, a fabricated findings list ("SQL Injection in login endpoint", "Zero critical unpatched CVEs"), and static compliance framework scores — none backed by API data.
+- `client/lib/worldModelClient.ts` `fetchWorldMetrics` — on fetch failure returned fabricated `{nodeCount: 8, edgeCount: 14, domainCount: 5, evidenceAnchorCount: 42}` presented as real metrics.
+- `client/pages/dashboard/index.tsx` — fabricated derivations (`canonicalProjects.length * 2` edges, `activeDeployments: 0`, `securityScore: 0`) and false status claims ("All Systems Operational", "100% SHA", "SYNCED", hardcoded `8`).
+- `client/pages/dashboard/devops.tsx` — hardcoded `?? 8` repository count and fabricated fallbacks across Overview/Repositories/Pipelines tabs.
+- `client/components/security/SecurityAnalytics.tsx` — fabricated deltas ("-15s from last week", "+12%", "Improved from B-", `resolvedThisWeek * 4` monthly estimate) and invented grades.
+- `client/components/security/VulnerabilityDashboard.tsx` — hardcoded `Risk Score 7.2` / 72% bar.
+- `client/components/security/ScanHistory.tsx` — fabricated progress derived from elapsed time.
+- `client/components/security/ComplianceReporting.tsx` — previously rendered fabricated framework scores despite no persisted compliance-assessment endpoint existing.
+- Toast-only no-op handlers (`handleUpdateStatus`, retry/cancel/download) remained in ScanHistory/RemediationTracking/VulnerabilityDashboard — now either wired to real endpoints (remediation tickets → `PUT /api/security/remediation/tickets/:id`, verified at `server/routes/security.ts:1558`) or removed where no endpoint exists; ComplianceReporting renders an explicit unavailable state rather than fake scores.
+
+Remediation (this branch):
+
+- `fetchWorldMetrics` returns `WorldModelGraphMetrics | null`; fabricated fallback removed.
+- `security.tsx` Overview derives all cards from `['security-dashboard','30d']` scans/vulns and `['world-model-metrics']`; renders `NO DATA`/"Security scan data is unavailable" when sources are absent; footer compliance claims replaced with an unavailable-state panel.
+- `index.tsx`/`devops.tsx` render `—`/`NO FEED`/`NO DATA` for metrics without a real source; fabricated derivations and status claims removed.
+- SecurityAnalytics/VulnerabilityDashboard/ScanHistory render only API-backed values or explicit empty states; RemediationTracking status updates persist via the real endpoint with `queryClient` invalidation; ComplianceReporting is an honest unavailable-state card (37 lines).
+
+Regression tests:
+
+- `client/lib/__tests__/worldModelClient.test.ts` — extended: failed metrics fetch → `null`, no fabricated counts. **Pass** (observed 2026-12-24).
+- `client/test/pages/security-dashboard-honesty.test.tsx` — 2 tests: empty dashboard data renders `NO DATA` and none of the former hardcoded strings (`96 / 100`, `100% PASS`, `HIPAA & SOC-2`, fabricated findings); endpoint failure renders the explicit unavailable state. **2/2 pass**.
+
+Checks: `npm run typecheck` clean after change (observed 2026-12-24).
