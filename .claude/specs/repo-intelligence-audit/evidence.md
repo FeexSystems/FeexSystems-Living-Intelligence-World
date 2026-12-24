@@ -179,3 +179,42 @@ Investigation (source, observed 2026-12-24):
 - MCP registry tests cover catalog-only rejection (`implemented:false`, plugin/connector tools).
 
 Per REQ-AUD-023, finding marked `no_change_needed` — no authorization change made, no named human review required.
+
+## Stage 2 — Retrieval, AI registry, and tenant boundaries
+
+### 2.1 F05 — Knowledge retrieval ranked by creation order, not relevance: **CONFIRMED → remediated**
+
+Evidence (source, observed 2026-12-24):
+
+- `server/lib/services/knowledge.service.ts` `ask()` — fetched `take: 8, orderBy: { createdAt: 'asc' }` chunks and passed them to the model/extractive fallback. Candidate selection was an arbitrary oldest-first window: a relevant older chunk beyond the first 8 could never be retrieved, and newer unrelated chunks could crowd out relevant ones (REQ-AUD-030/032). Tenant scoping was already correct (`document.teamId` from the tenant key; `documentIds` filter preserved).
+- Fallback honesty was already correct: `extractiveAnswer` refuses with `supported:false` on zero-score matches and the service labels the deterministic path (`provider: 'deterministic'` + limitation note). Retrieval here is lexical by design — no semantic-ranking claim is made.
+
+Remediation (this branch):
+
+- `knowledge-retrieval.ts`: extracted shared `queryTerms`; added exported `rankChunksByRelevance` — score by query-term coverage, tie-break by ingestion recency then deterministic document/ordinal. `RetrievedChunk` gained optional `createdAt`. `extractiveAnswer` now uses the same ranker.
+- `knowledge.service.ts` `ask()`: fetches a bounded candidate window (`take: 2000`) then ranks by relevance and keeps top 8 for model context. Tenant `where` clause unchanged.
+
+Regression tests:
+
+- `knowledge-retrieval.test.ts` — 3 new tests: relevant older chunk outranks newer unrelated; equal-score tie → newer wins; deterministic under input reorder. **Pass**.
+- `knowledge.service.test.ts` (new) — 3 tests: cited chunk is the relevant older one despite creation-ordered candidates; query scoped to `teamId` + `documentIds` with `take > 8`; zero-match → explicit unsupported state. **3/3 pass**.
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).
+
+### 2.2 F06 — AI registry silent duplicate registration: **CONFIRMED → remediated** (health portion verified already-honest)
+
+Evidence (source, observed 2026-12-24):
+
+- `server/lib/services/ai-registry.service.ts` — `registerService`/`registerProvider` used bare `Map.set`, silently replacing any existing id (REQ-AUD-033 violation). Live instance: `initializeDefaultServices` registered `'chat-gemini-flash'` twice; the second definition silently overwrote the first.
+- Health semantics verified honest: `aiProviderService.testProvider` performs real connectivity probes (OpenAI `/models`, Gemini `/models?key=`, GPUStack `/v1/models`) and reports failures honestly (Anthropic returns "not yet implemented"); `/health/capabilities` distinguishes `configured` from `reachable` and never labels config as live health (REQ-AUD-034 satisfied — no change needed).
+
+Remediation (this branch):
+
+- `registerService`/`registerProvider` now reject duplicate ids (return `false`, warn) instead of overwriting; `initializeDefaultServices` routes through `registerService`.
+- The shadowed first Gemini entry renamed `chat-gemini-flash` → `chat-gemini-flash-general`. Compatibility verified: the second entry kept the `chat-gemini-flash` id, which was the effective runtime definition all along (it overwrote the first); no production callers reference either id distinctly (only tests use `chat-gpt-3.5`).
+
+Regression tests:
+
+- `ai-registry.test.ts` (new, 4 tests): duplicate service rejected + original kept; duplicate provider rejected; `updateService` still works; built-in catalog has no duplicate ids and both Gemini chat defs coexist. **4/4 pass**.
+
+Checks: `npm run typecheck` clean (observed 2026-12-24).

@@ -24,6 +24,7 @@ import {
   chunkText,
   extractiveAnswer,
   KNOWLEDGE_SYSTEM_PROMPT,
+  rankChunksByRelevance,
   RetrievedChunk,
   validateCitations,
 } from './knowledge-retrieval';
@@ -46,6 +47,11 @@ export class KnowledgeError extends Error {
 }
 
 const TEXT_MIME_TYPES = new Set(['text/plain', 'text/markdown']);
+
+// F05: candidate window fed to the relevance ranker, and the number of
+// top-ranked chunks actually placed in model context.
+const KNOWLEDGE_CANDIDATE_LIMIT = 2000;
+const KNOWLEDGE_CONTEXT_LIMIT = 8;
 
 type DocumentRow = {
   id: string;
@@ -191,16 +197,25 @@ export class KnowledgeService {
     question: string;
     documentIds?: string[];
   }): Promise<KnowledgeAnswerDTO> {
-    const chunks = (await prisma.knowledgeDocumentChunk.findMany({
+    // F05: fetch a bounded candidate window, then rank by query relevance —
+    // a relevant older chunk must be able to outrank a newer unrelated one.
+    // Tenant scoping is unchanged: chunks are only ever drawn from documents
+    // owned by input.teamId.
+    const candidates = (await prisma.knowledgeDocumentChunk.findMany({
       where: {
         document: {
           teamId: input.teamId,
           ...(input.documentIds?.length ? { id: { in: input.documentIds } } : {}),
         },
       },
-      take: 8,
+      take: KNOWLEDGE_CANDIDATE_LIMIT,
       orderBy: { createdAt: 'asc' },
     })) as unknown as RetrievedChunk[];
+
+    const chunks = rankChunksByRelevance(candidates, input.question).slice(
+      0,
+      KNOWLEDGE_CONTEXT_LIMIT
+    );
 
     if (chunks.length === 0) {
       return {
