@@ -158,3 +158,24 @@ Regression tests:
 - `client/test/components/MarketingIntelligenceSection.test.tsx` — added 2 tests: sample/unverified labelling present and `VERIFIED_CANONICAL` absent; integrity button never shows a simulated success. **7/7 pass** (observed 2026-12-24).
 
 Checks: `npx tsc --noEmit -p tsconfig.json` clean (observed 2026-12-24).
+
+### 1.5 F00b — OMNI/MCP execution-governance parity: **no_change_needed**
+
+Investigation (source, observed 2026-12-24):
+
+**MCP side (the reference control):**
+- `server/routes/mcp.ts` — `authMiddleware` on every route; `/tools/execute` behind `hardQueryRateLimiter`.
+- `server/lib/services/mcp-tool-registry.service.ts` `invokeTool` — default-deny: plugin/connector-provided tools are catalog-only and rejected ("Discovery is not permission"); tools with `implemented === false` rejected before dispatch; zod arg validation, per-actor rate limit, hard timeout, output ceiling. Only reviewed built-in handlers execute.
+
+**OMNI side:**
+- Agent path (`server/lib/services/omni-task.service.ts`): planner output is re-validated server-side — `PRIVILEGED_TASK_TOOLS` (`workspace.apply_patch`, `workspace.write_file`, `workspace.run_profile`, etc.) force `requiresApproval = true` regardless of what the model emitted (line ~173), so prompt text cannot self-authorize (REQ-AUD-022). Any privileged step or project-policy `requireTaskApproval` → `AWAITING_APPROVAL`; execution happens only through owner-scoped `approveTask`/`retryTask`, which claim a lease, record an `approval.granted` event with the approver id, and audit. Non-owners get NOT_FOUND. `assertCanStart` re-checks profile/policy at execution time.
+- Direct run path (`server/routes/omni-workspaces.ts` `POST /:id/run` → `omniWorkspaceService.runValidation`): owner-scoped workspace lookup, pinned base SHA required, profile restricted to `WORKSPACE_RUN_PROFILES` enum, `omniProjectPolicyService.assertProfileAllowed` (server-side policy boundary, never client-side), per-user daily budget, and a `workspace.validation_submitted` audit event. This is a deliberate user action equivalent to MCP `invokeTool` — both require auth and are policy-gated; neither lets a model authorize itself.
+- Project policy (`omni-project-policy.service.ts`): `allowedRunProfiles` allowlist + `requireTaskApproval` + `agentRoster` allowlist, enforced server-side at `runValidation`/`createTask`.
+
+**Gap assessment:** No real authorization gap confirmed. OMNI execution profiles are allowlisted enums (unknown profiles rejected), agent-initiated privileged steps require recorded human approval before any workspace action, and project policy can deny profiles or force approval. The MCP "default-deny executable" intent — nothing executes without review — is matched by OMNI's approval gate + policy allowlists. The direct `/run` endpoint is user-initiated (same trust level as MCP tool execution by an authenticated user), not an agent bypass.
+
+**Tests (existing coverage, observed passing in suite):**
+- `omni-task.service.test.ts`: privileged plan → `AWAITING_APPROVAL` and no execution before `approveTask` (edit→review lifecycle test asserts file unchanged until approval); read-only plan still requires explicit approve; rejected tasks cannot be approved; owner scoping; policy-forced approval; concurrency/lease arbitration.
+- MCP registry tests cover catalog-only rejection (`implemented:false`, plugin/connector tools).
+
+Per REQ-AUD-023, finding marked `no_change_needed` — no authorization change made, no named human review required.
