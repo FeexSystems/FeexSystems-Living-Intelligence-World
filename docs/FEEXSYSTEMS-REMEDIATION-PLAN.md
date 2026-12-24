@@ -1,7 +1,7 @@
 # FEEXSYSTEMS Remediation Plan — Audit Findings F01–F12 (+F00b)
 
 **Status:** verified against source on 2026-12-24 (branch `repo-intel-audit`)
-**Source spec:** `.claude/specs/repo-intelligence-audit/` (requirements/design/tasks/evidence). This document reconciles every finding to its disposition, fix commit, and regression evidence. Spec archival pending final Stage 5 sign-off.
+**Source spec:** `.claude/specs/archive/repo-intelligence-audit/` (requirements/design/tasks/evidence). This document reconciles every finding to its disposition, fix commit, and regression evidence. Spec archived at `.claude/specs/archive/repo-intelligence-audit/` on completion of Stage 5.
 
 ## Disposition summary
 
@@ -29,4 +29,4 @@
 ## Remaining work
 
 - Stage 5 final verification & handoff (focused tests, typecheck, build, lint, `npm test` phase-final vs baseline, finding-record reconciliation).
-- Spec archival: `git mv .claude/specs/repo-intelligence-audit/ .claude/specs/archive/` once Stage 5 closes.
+- Spec archival: `git mv .claude/specs/archive/repo-intelligence-audit/ .claude/specs/archive/` once Stage 5 closes.
