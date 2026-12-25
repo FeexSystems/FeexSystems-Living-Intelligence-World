@@ -193,3 +193,6 @@ assets/feex-sorl/env/staging/
 
 # Pass 10 production smoke HTML report
 playwright-report-pass10/
+
+# Local repo-mining scratch clones
+.agent-mining/

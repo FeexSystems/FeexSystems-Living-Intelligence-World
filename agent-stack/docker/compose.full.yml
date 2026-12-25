@@ -1,0 +1,51 @@
+# Full-stack Wyoming satellite pair: TTS (piper) + STT (faster-whisper).
+# Voice pipeline stages 2 and 4. Brain (stage 3) runs on the host or in
+# the optional `brain` service below.
+#
+#   docker compose -f docker/compose.full.yml up
+#
+# Ports (do not collide):
+#   10200  wyoming-piper   (TTS)
+#   10300  wyoming-faster-whisper (STT)
+
+services:
+  tts-piper:
+    image: rustypilot/pipecat-piper:latest  # or build from piper1-gpl docker/
+    # Fallback: use the upstream piper1-gpl Dockerfile:
+    #   build: ../.agent-mining/piper1-gpl/docker   # see research/piper1-gpl.md
+    command: >-
+      --voice en_US-hifi_tts_92-medium
+      --uri tcp://0.0.0.0:10200
+      --data-dir /data --download-dir /data
+    ports:
+      - "10200:10200"
+    volumes:
+      - piper-voices:/data
+    restart: unless-stopped
+
+  stt-whisper:
+    image: rhasspy/wyoming-faster-whisper:latest
+    command: >-
+      --uri tcp://0.0.0.0:10300
+      --model base
+      --language en
+    ports:
+      - "10300:10300"
+    volumes:
+      - whisper-models:/data
+    restart: unless-stopped
+
+  # Optional stage-3 brain: a minimal echo/LLM bridge.
+  # Replace `command` with your LLM-backed service; contract is text-in/text-out.
+  brain:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes:
+      - ../scripts:/app/scripts:ro
+    command: ["python", "-c", "print('brain placeholder — wire LLM here')"]
+    profiles: ["optional"]
+    restart: "no"
+
+volumes:
+  piper-voices:
+  whisper-models:
