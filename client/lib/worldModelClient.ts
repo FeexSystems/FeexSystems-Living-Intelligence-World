@@ -295,31 +295,27 @@ export async function fetchWorldTelemetryEvents(): Promise<WorldModelTelemetryEv
   return [];
 }
 
-export async function fetchWorldMetrics(): Promise<WorldModelGraphMetrics> {
+export async function fetchWorldMetrics(): Promise<WorldModelGraphMetrics | null> {
   try {
     const res = await apiClient.get<WorldModelGraphResponse>("/world-model/graph");
     const graphData = res?.data;
     const nodes = graphData?.nodes || [];
     const links = graphData?.links || [];
-    
+
     const domains = new Set(nodes.map((n) => n.domain).filter(Boolean));
     const evidenceCount = nodes.reduce((sum, n) => sum + (n.artifactCount || 0), 0);
 
     return {
       nodeCount: nodes.length,
       edgeCount: links.length,
-      domainCount: domains.size || 5,
+      domainCount: domains.size,
       evidenceAnchorCount: evidenceCount,
       lastSyncTimestamp: new Date().toISOString(),
     };
   } catch (err) {
-    console.warn("Failed to fetch World Model graph metrics, using fallback:", err);
-    return {
-      nodeCount: 8,
-      edgeCount: 14,
-      domainCount: 5,
-      evidenceAnchorCount: 42,
-      lastSyncTimestamp: new Date().toISOString(),
-    };
+    // No fabricated defaults — callers must render an explicit unavailable
+    // state when the World Model graph cannot be reached (F02).
+    console.warn("Failed to fetch World Model graph metrics:", err);
+    return null;
   }
 }

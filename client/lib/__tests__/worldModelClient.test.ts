@@ -63,20 +63,18 @@ describe('worldModelClient', () => {
     });
 
     const metrics = await fetchWorldMetrics();
-    expect(metrics.nodeCount).toBe(2);
-    expect(metrics.edgeCount).toBe(1);
-    expect(metrics.domainCount).toBe(2);
-    expect(metrics.evidenceAnchorCount).toBe(15);
+    expect(metrics).not.toBeNull();
+    expect(metrics!.nodeCount).toBe(2);
+    expect(metrics!.edgeCount).toBe(1);
+    expect(metrics!.domainCount).toBe(2);
+    expect(metrics!.evidenceAnchorCount).toBe(15);
   });
 
-  it('fetchWorldMetrics falls back to resilient defaults when request fails', async () => {
+  it('fetchWorldMetrics returns null — never fabricated defaults — when the request fails', async () => {
     vi.mocked(apiClient.get).mockRejectedValueOnce(new Error('Network error'));
 
     const metrics = await fetchWorldMetrics();
-    expect(metrics).toBeDefined();
-    expect(metrics.nodeCount).toBe(8);
-    expect(metrics.edgeCount).toBe(14);
-    expect(metrics.evidenceAnchorCount).toBe(42);
+    expect(metrics).toBeNull();
   });
 
   it('fetchWorldEvidence returns normalized evidence from the REST detail API', async () => {

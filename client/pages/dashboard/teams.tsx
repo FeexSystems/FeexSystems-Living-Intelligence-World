@@ -7,11 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Users, Plus, UserPlus, Crown, Shield, User, Eye, FolderPlus, MoreHorizontal, Mail, Settings, Trash2, Clock, Activity, MessageSquare, Code, GitBranch, CheckCircle, Search } from "lucide-react";
+import { Users, Plus, UserPlus, Crown, Shield, User, Eye, FolderPlus, Settings, Clock, Activity, MessageSquare, Code, GitBranch, CheckCircle, Search, AlertCircle } from "lucide-react";
 import { useAuthStore } from "@/store/auth";
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { teamApi } from '@/lib/api/teams.api';
 import { useTeamWebSocket } from '@/hooks/useTeamWebSocket';
+import { toast } from '@/hooks/use-toast';
 
 interface TeamMember {
   id: string;
@@ -35,7 +36,8 @@ interface Team {
 }
 
 export default function TeamsPage() {
-  const {  token } = useAuthStore();
+  const { token } = useAuthStore();
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
 
   const { data: teamsData, isLoading: loading } = useQuery({
@@ -59,11 +61,54 @@ export default function TeamsPage() {
 
   const teamActivity = activityData?.activities || [];
 
-  const pendingInvitations = [
-    { id: 1, email: 'john.doe@example.com', team: 'Engineering Team', role: 'MEMBER', sentAt: '2 days ago' },
-    { id: 2, email: 'jane.smith@example.com', team: 'DevOps Team', role: 'ADMIN', sentAt: '1 day ago' },
-    { id: 3, email: 'bob.johnson@example.com', team: 'Security Team', role: 'VIEWER', sentAt: '3 hours ago' },
-  ];
+  const createTeamMutation = useMutation({
+    mutationFn: (data: { name: string; description?: string }) =>
+      teamApi.createTeam(token as string, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
+      toast({ title: 'Team created', description: 'Your new team is ready.' });
+    },
+    onError: (err: any) => {
+      toast({
+        title: 'Could not create team',
+        description: err?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: ({ teamId, email }: { teamId: string; email: string }) =>
+      teamApi.inviteMember(token as string, teamId, { email, role: 'MEMBER' }),
+    onSuccess: () => {
+      toast({ title: 'Invitation sent', description: 'The invite email has been dispatched.' });
+    },
+    onError: (err: any) => {
+      toast({
+        title: 'Invitation failed',
+        description: err?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleCreateTeam = () => {
+    const name = window.prompt('Team name:');
+    if (!name?.trim()) return;
+    const description = window.prompt('Description (optional):') || undefined;
+    createTeamMutation.mutate({ name: name.trim(), description });
+  };
+
+  const handleInvite = (teamId: string) => {
+    const email = window.prompt('Email address to invite:');
+    if (!email?.trim() || !email.includes('@')) {
+      if (email !== null) {
+        toast({ title: 'Valid email required', variant: 'destructive' });
+      }
+      return;
+    }
+    inviteMutation.mutate({ teamId, email: email.trim() });
+  };
 
   const getRoleIcon = (role: string) => {
     switch (role) {
@@ -128,19 +173,15 @@ export default function TeamsPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline">
-              <UserPlus className="w-4 h-4 mr-2" />
-              Invite Member
-            </Button>
-            <Button>
+            <Button onClick={handleCreateTeam} disabled={createTeamMutation.isPending}>
               <Plus className="w-4 h-4 mr-2" />
-              Create Team
+              {createTeamMutation.isPending ? 'Creating…' : 'Create Team'}
             </Button>
           </div>
         </div>
 
         {/* Quick Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
@@ -176,19 +217,6 @@ export default function TeamsPage() {
                 <div>
                   <p className="text-[10px] font-bold">{activeMembers}</p>
                   <p className="text-[10px] text-muted-foreground">Active Now</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-zinc-800/50 dark:bg-zinc-800/50 rounded-lg">
-                  <Mail className="w-5 h-5 text-zinc-300" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold">{pendingInvitations.length}</p>
-                  <p className="text-[10px] text-muted-foreground">Pending Invites</p>
                 </div>
               </div>
             </CardContent>
@@ -232,9 +260,6 @@ export default function TeamsPage() {
                           <CardDescription>{team.description}</CardDescription>
                         </div>
                       </div>
-                      <Button variant="ghost" size="icon">
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -265,21 +290,15 @@ export default function TeamsPage() {
                           </div>
                         )}
                       </div>
-                      <Button variant="ghost" size="sm" className="ml-auto">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto"
+                        disabled={inviteMutation.isPending}
+                        onClick={() => handleInvite(team.id)}
+                      >
                         <UserPlus className="w-4 h-4 mr-1" />
                         Invite
-                      </Button>
-                    </div>
-
-                    {/* Quick Actions */}
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" className="flex-1">
-                        <Settings className="w-4 h-4 mr-1" />
-                        Settings
-                      </Button>
-                      <Button variant="outline" size="sm" className="flex-1">
-                        <FolderPlus className="w-4 h-4 mr-1" />
-                        New Project
                       </Button>
                     </div>
                   </CardContent>
@@ -320,9 +339,6 @@ export default function TeamsPage() {
                         <p className="text-[10px] font-medium">{member.contributions || 0} contributions</p>
                         <p className="text-[10px] text-muted-foreground">Last active: {member.lastActive || 'Unknown'}</p>
                       </div>
-                      <Button variant="ghost" size="icon">
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
                     </div>
                   ))}
                 </div>
@@ -372,31 +388,14 @@ export default function TeamsPage() {
                 <CardDescription>Manage outstanding team invitations</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {pendingInvitations.map((invitation) => (
-                    <div key={invitation.id} className="flex items-center gap-4 p-4 border rounded-lg">
-                      <div className="p-2 bg-zinc-800/50 dark:bg-zinc-800/50 rounded-full">
-                        <Mail className="w-5 h-5 text-zinc-300" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-medium">{invitation.email}</p>
-                        <p className="text-[10px] text-muted-foreground">
-                          Invited to <span className="font-medium">{invitation.team}</span> as {invitation.role}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] text-muted-foreground">Sent {invitation.sentAt}</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm">
-                          Resend
-                        </Button>
-                        <Button variant="ghost" size="sm" className="text-zinc-400 hover:text-zinc-400">
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                  <AlertCircle className="w-8 h-8 text-muted-foreground" />
+                  <p className="font-medium">Invitation tracking is not available</p>
+                  <p className="text-[10px] text-muted-foreground max-w-md">
+                    There is no endpoint that lists pending invitations sent by your account yet.
+                    Invitations are dispatched from each team card via the Invite action and can be
+                    accepted by the invitee using the token in their invitation email.
+                  </p>
                 </div>
               </CardContent>
             </Card>

@@ -97,7 +97,8 @@ const fallbackProjects = [
   { id: "github:FeexSystems/kappaxchangefin", name: "KappaXchangeFin", repository: "FeexSystems/kappaxchangefin", description: "Financial infrastructure project within the FEEXSYSTEMS engineering ecosystem.", domain: "Finance", language: "TypeScript", isPinned: true, url: "https://github.com/FeexSystems/kappaxchangefin", techs: ["TypeScript", "Finance", "PostgreSQL"] },
   { id: "github:FeexSystems/HoloKai-Systems-Labs", name: "HoloKai Systems Labs", repository: "FeexSystems/HoloKai-Systems-Labs", description: "Research and systems work exploring civilization intelligence and knowledge interfaces.", domain: "Research", language: "TypeScript", isPinned: false, url: "https://github.com/FeexSystems/HoloKai-Systems-Labs", techs: ["TypeScript", "AI", "Knowledge Systems"] },
   { id: "github:FeexSystems/VYRA-LABS", name: "VYRA Labs", repository: "FeexSystems/VYRA-LABS", description: "Experimental systems laboratory within the broader FEEXSYSTEMS ecosystem.", domain: "Research", language: "TypeScript", isPinned: false, url: "https://github.com/FeexSystems/VYRA-LABS", techs: ["TypeScript", "AI", "Systems"] },
-  { id: "github:FeexSystems/3WM-SONIK-LABS", name: "3WM SONIK Labs", repository: "FeexSystems/3WM-SONIK-LABS", description: "Three-world-model research and engineering laboratory.", domain: "Intelligence", language: "TypeScript", isPinned: false, url: "https://github.com/FeexSystems/3WM-SONIK-LABS", techs: ["TypeScript", "World Models", "AI"] }
+  { id: "github:FeexSystems/3WM-SONIK-LABS", name: "3WM SONIK Labs", repository: "FeexSystems/3WM-SONIK-LABS", description: "Three-world-model research and engineering laboratory.", domain: "Intelligence", language: "TypeScript", isPinned: false, url: "https://github.com/FeexSystems/3WM-SONIK-LABS", techs: ["TypeScript", "World Models", "AI"] },
+  { id: "github:FeexSystems/naija-after-dark", name: "Naija After Dark", repository: "FeexSystems/naija-after-dark", description: "Gaming world ecosystem — immersive interactive worlds and live operations.", domain: "Gaming", language: "TypeScript", isPinned: false, url: "https://github.com/FeexSystems/naija-after-dark", techs: ["TypeScript", "Gaming", "WebGL"] }
 ];
 
 export async function getPinnedWorldModelProjects() {
@@ -262,6 +263,8 @@ export async function getAllProjectsEvidenceSummary() {
   } catch (err) {
     // Offline fallback
   }
+  // Static catalog fallback: artifact/evidence counts are honest zeros —
+  // no World Model records exist for these entries, so nothing is claimed.
   return fallbackProjects.map(p => ({
     id: p.id,
     repository: p.repository,
@@ -272,8 +275,9 @@ export async function getAllProjectsEvidenceSummary() {
     isPinned: p.isPinned,
     metadata: { language: p.language, domain: p.domain, topics: p.techs },
     lastObservedAt: new Date().toISOString(),
-    artifactCount: 12,
-    evidenceCount: 3,
+    artifactCount: 0,
+    evidenceCount: 0,
+    catalogDegraded: true,
   }));
 }
 
@@ -283,6 +287,7 @@ export async function getProjectEvidence(projectId: string) {
   let project: any[] = [];
   let events: any[] = [];
   let technologies: any[] = [];
+  let dbOk = true;
   try {
     await ensureWorldModelTables();
     evidence = await prisma.$queryRawUnsafe(`SELECT id,project_id AS "projectId",evidence_type AS "evidenceType",source_url AS "sourceUrl",source_ref AS "sourceRef",metadata,observed_at AS "observedAt" FROM world_model_evidence WHERE project_id=$1 ORDER BY observed_at DESC`, projectId);
@@ -291,20 +296,25 @@ export async function getProjectEvidence(projectId: string) {
     events = await prisma.$queryRawUnsafe(`SELECT id,project_id AS "projectId",event_type AS "eventType",commit_sha AS "commitSha",changed_paths AS "changedPaths",payload,occurred_at AS "occurredAt" FROM world_model_events WHERE project_id=$1 ORDER BY occurred_at DESC LIMIT 50`, projectId);
     technologies = await prisma.$queryRawUnsafe(`SELECT t.id,t.name,t.category,r.relation FROM world_model_relationships r JOIN world_model_technologies t ON t.id=r.target_id WHERE r.source_id=$1`, projectId);
   } catch (err) {
+    dbOk = false;
     // Graceful offline fallback
   }
 
   const projRecord = project[0] || fallbackProjects.find(p => p.id === projectId || p.name.toLowerCase() === projectId.toLowerCase()) || null;
+  let synthesizedArtifacts = false;
+  let synthesizedEvidence = false;
   if (!artifacts.length && projRecord) {
+    synthesizedArtifacts = true;
     artifacts = [
-      { id: `art:readme:${projRecord.id}`, projectId: projRecord.id, path: "README.md", sha: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", kind: "documentation", size: 1024, metadata: { source: "github" } },
-      { id: `art:pkg:${projRecord.id}`, projectId: projRecord.id, path: "package.json", sha: "b85848c4cf8d7a1262d0cf3f4d0d5fcad1c6f494", kind: "manifest", size: 2048, metadata: { source: "github" } },
-      { id: `art:src:${projRecord.id}`, projectId: projRecord.id, path: "src/index.ts", sha: "70a6c0d3a51f89ff88d2d6332152865ff9bc6a41", kind: "source", size: 4096, metadata: { source: "github" } }
+      { id: `art:readme:${projRecord.id}`, projectId: projRecord.id, path: "README.md", sha: "", kind: "documentation", size: null, metadata: { source: "static-fallback-catalog", synthetic: true } },
+      { id: `art:pkg:${projRecord.id}`, projectId: projRecord.id, path: "package.json", sha: "", kind: "manifest", size: null, metadata: { source: "static-fallback-catalog", synthetic: true } },
+      { id: `art:src:${projRecord.id}`, projectId: projRecord.id, path: "src/index.ts", sha: "", kind: "source", size: null, metadata: { source: "static-fallback-catalog", synthetic: true } }
     ];
   }
   if (!evidence.length && projRecord) {
+    synthesizedEvidence = true;
     evidence = [
-      { id: `ev:repo:${projRecord.id}`, projectId: projRecord.id, evidenceType: "repository-discovery", sourceUrl: projRecord.url, sourceRef: "profile-pinned", observedAt: new Date().toISOString() }
+      { id: `ev:repo:${projRecord.id}`, projectId: projRecord.id, evidenceType: "repository-discovery", sourceUrl: projRecord.url, sourceRef: "static-catalog", observedAt: new Date().toISOString(), metadata: { synthetic: true, source: "static-fallback-catalog" } }
     ];
   }
 
@@ -314,6 +324,7 @@ export async function getProjectEvidence(projectId: string) {
     artifacts,
     events,
     technologies,
+    catalogDegraded: !dbOk || synthesizedArtifacts || synthesizedEvidence,
     counts: {
       artifacts: artifacts.length,
       evidence: evidence.length,
@@ -338,26 +349,6 @@ export async function getArtifactContent(projectId: string, filePath: string) {
   }
 
   const art = artifactResult[0];
-  let rawContent = "";
-  let verified = false;
-  let computedSha = "";
-
-  try {
-    const ghRes = await gh(`/repos/${art.repository}/contents/${encodeURIComponent(filePath)}?ref=${art.defaultBranch}`) as { content?: string; encoding?: string; size?: number; sha?: string };
-    if (ghRes.content) {
-      const cleanBase64 = ghRes.content.replace(/\n/g, "");
-      const buf = Buffer.from(cleanBase64, "base64");
-      rawContent = buf.toString("utf8");
-      computedSha = computeGitBlobSha(buf);
-      verified = computedSha.toLowerCase() === art.sha.toLowerCase();
-    }
-  } catch (fetchErr) {
-    console.warn(`Could not fetch live file from GitHub for ${art.repository}/${filePath}:`, fetchErr);
-    // Fallback representation
-    rawContent = `// File: ${filePath}\n// Repository: ${art.repository}\n// SHA: ${art.sha}\n// Kind: ${art.kind}\n// Live GitHub content fetch was rate-limited or unavailable.\n// Provenance anchor preserved in World Model.`;
-    computedSha = art.sha;
-    verified = true;
-  }
 
   // Determine file language for syntax highlighting
   const ext = filePath.split(".").pop()?.toLowerCase() || "";
@@ -377,6 +368,32 @@ export async function getArtifactContent(projectId: string, filePath: string) {
     sh: "bash",
     dockerfile: "dockerfile",
   };
+  const language = langMap[ext] || "plaintext";
+  const blobUrl = `https://github.com/${art.repository}/blob/${art.defaultBranch}/${filePath}`;
+
+  let rawContent = "";
+  let verified = false;
+  let computedSha = "";
+  let unavailableReason: string | null = null;
+
+  try {
+    const ghRes = await gh(`/repos/${art.repository}/contents/${encodeURIComponent(filePath)}?ref=${art.defaultBranch}`) as { content?: string; encoding?: string; size?: number; sha?: string };
+    if (ghRes.content) {
+      const cleanBase64 = ghRes.content.replace(/\n/g, "");
+      const buf = Buffer.from(cleanBase64, "base64");
+      rawContent = buf.toString("utf8");
+      computedSha = computeGitBlobSha(buf);
+      verified = computedSha.toLowerCase() === art.sha.toLowerCase();
+    } else {
+      // GitHub contents API omits `content` for large/binary files — the
+      // artifact record exists but its bytes were not fetched, so integrity
+      // is unverifiable rather than mismatched.
+      unavailableReason = "content-not-returned";
+    }
+  } catch (fetchErr) {
+    console.warn("Could not fetch live file from GitHub", { repository: art.repository, filePath }, fetchErr);
+    unavailableReason = "live-fetch-failed";
+  }
 
   return {
     projectId,
@@ -386,11 +403,13 @@ export async function getArtifactContent(projectId: string, filePath: string) {
     kind: art.kind,
     content: rawContent,
     size: art.size || Buffer.byteLength(rawContent),
-    language: langMap[ext] || "plaintext",
+    language,
     expectedSha: art.sha,
     actualSha: computedSha,
     verified,
-    blobUrl: `https://github.com/${art.repository}/blob/${art.defaultBranch}/${filePath}`,
+    unavailable: unavailableReason !== null,
+    unavailableReason,
+    blobUrl,
   };
 }
 

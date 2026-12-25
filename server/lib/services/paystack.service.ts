@@ -258,13 +258,10 @@ export class PaystackService {
   async activateSubscriptionFromPayment(
     userId: string,
     planId: string,
-    _reference: string
+    _reference: string,
+    billingInterval?: "month" | "year"
   ) {
     try {
-      const now = new Date();
-      const periodEnd = new Date(now);
-      periodEnd.setMonth(periodEnd.getMonth() + 1);
-
       // Find or verify plan exists
       let plan = await prisma.plan.findUnique({
         where: { id: planId },
@@ -281,6 +278,15 @@ export class PaystackService {
           },
         });
       }
+
+      const now = new Date();
+      const periodEnd = new Date(now);
+      const intervalCount = plan?.intervalCount || 1;
+      const months =
+        billingInterval === "year" || plan?.interval === "year"
+          ? 12 * intervalCount
+          : intervalCount;
+      periodEnd.setMonth(periodEnd.getMonth() + months);
 
       // Upsert active subscription record
       const existing = await prisma.subscription.findFirst({
@@ -350,9 +356,15 @@ export class PaystackService {
         const userId = metadata.userId;
         const planId = metadata.planId || "plan_pro";
         const reference = data.reference;
+        const billingCycle = metadata.billingCycle;
 
         if (userId) {
-          await this.activateSubscriptionFromPayment(userId, planId, reference);
+          await this.activateSubscriptionFromPayment(
+            userId,
+            planId,
+            reference,
+            billingCycle === "annual" ? "year" : "month"
+          );
         }
 
         return { handled: true, action: "charge_processed" };

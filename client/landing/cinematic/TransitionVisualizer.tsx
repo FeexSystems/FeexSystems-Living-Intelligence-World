@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useMotionPaused } from "../components/useMotionPaused";
 
 interface GraphState {
   id: string;
@@ -28,16 +30,19 @@ export function TransitionVisualizer({
   className,
 }: TransitionVisualizerProps) {
   const [activeStep, setActiveStep] = useState<number>(0);
-  const [isSimulating, setIsSimulating] = useState<boolean>(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const [isSimulating, setIsSimulating] = useState<boolean>(true);
+  const reducedMotion = useReducedMotion();
+  const motionPaused = useMotionPaused();
+  const simulating = isSimulating && !reducedMotion && !motionPaused;
 
   useEffect(() => {
-    if (!isSimulating) return;
+    if (!simulating) return;
     const timer = setInterval(() => {
       setActiveStep((prev) => (prev + 1) % states.length);
     }, 1800);
 
     return () => clearInterval(timer);
-  }, [isSimulating, states.length]);
+  }, [simulating, states.length]);
 
   return (
     <div
@@ -58,8 +63,8 @@ export function TransitionVisualizer({
           onClick={() => setIsSimulating(!isSimulating)}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-colors"
         >
-          <RefreshCw className={cn("w-3 h-3", isSimulating && "animate-spin")} />
-          <span>{isSimulating ? "Simulating" : "Paused"}</span>
+          <RefreshCw className={cn("w-3 h-3", simulating && "animate-spin")} />
+          <span>{simulating ? "Simulating" : "Paused"}</span>
         </button>
       </div>
 
@@ -84,8 +89,8 @@ export function TransitionVisualizer({
                   isActive
                     ? "bg-white/10 border-white shadow-[0_0_20px_rgba(255,255,255,0.1)] ring-1 ring-white/50"
                     : isPassed
-                    ? "bg-white/5 border-white/30 text-zinc-200"
-                    : "bg-black/50 border-white/10 text-zinc-300"
+                      ? "bg-white/5 border-white/30 text-zinc-200"
+                      : "bg-black/50 border-white/10 text-zinc-300"
                 )}
               >
                 <div className="flex items-center justify-between w-full">
@@ -109,7 +114,7 @@ export function TransitionVisualizer({
                 </div>
               </button>
 
-               {/* Connecting Conduit Arrow */}
+              {/* Connecting Conduit Arrow */}
               {i < states.length - 1 && (
                 <div className="hidden md:flex items-center justify-center shrink-0 px-1">
                   <div className="relative w-8 h-[2px] bg-white/10 overflow-hidden">

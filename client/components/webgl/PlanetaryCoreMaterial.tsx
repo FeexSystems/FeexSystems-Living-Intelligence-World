@@ -237,6 +237,13 @@ export const CANONICAL_WORLD_CHROMAS: Record<string, SystemWorldChroma> = {
     voidColor: "#000000",
     tag: "SPATIAL_COMMERCE",
   },
+  naijaafterdark: {
+    primary: "#FFFFFF", // Neon White
+    secondary: "#3F3F46", // Carbon Zinc
+    accent: "#A1A1AA",
+    voidColor: "#09090B",
+    tag: "GAMING_ENTERTAINMENT",
+  },
   default: {
     primary: "#FFFFFF", // High-Contrast Monochrome White
     secondary: "#71717A", // Slate/Zinc Midtone
@@ -254,6 +261,7 @@ export function resolveWorldChroma(name: string, domain?: string): SystemWorldCh
   if (lower.includes("sonik") || lower.includes("audio") || lower.includes("3wm")) return CANONICAL_WORLD_CHROMAS.sonik;
   if (lower.includes("vyra")) return CANONICAL_WORLD_CHROMAS.vyra;
   if (lower.includes("rental") || lower.includes("paradise")) return CANONICAL_WORLD_CHROMAS.rental;
+  if (lower.includes("naija") || lower.includes("gaming") || lower.includes("after dark")) return CANONICAL_WORLD_CHROMAS.naijaafterdark;
   return CANONICAL_WORLD_CHROMAS.default;
 }
 

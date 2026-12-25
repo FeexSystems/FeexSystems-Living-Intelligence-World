@@ -100,12 +100,12 @@ export function NoirPrimitivesScene() {
         <FxCard
           index="SYS/01"
           label="Feature — World Model"
-          caption="Nine canonical worlds. Graph topology. Registry-backed truth."
+          caption="Ten canonical worlds. Graph topology. Registry-backed truth."
         >
           <Effect
             name="drop-text"
-            fallback="NINE WORLDS"
-            text="NINE WORLDS"
+            fallback="TEN WORLDS"
+            text="TEN WORLDS"
             fontSize={3.4}
             fontColor="#fafafa"
             backgroundColor="transparent"

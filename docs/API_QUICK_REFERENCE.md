@@ -184,8 +184,8 @@ Auth write endpoints (`/register`, `/login`, `/google`, `/reset-password`, `/cha
 | Method | Endpoint | Auth | Purpose |
 |--------|----------|------|---------|
 | POST | `/api/marketing/telemetry/events` | ✗ | Ingest event |
-| GET | `/api/marketing/telemetry/events/entity/{type}/{id}` | ✗ | Get entity events |
-| GET | `/api/marketing/telemetry/stats` | ✗ | Event stats |
+| GET | `/api/marketing/telemetry/events/entity/{type}/{id}` | ✓ | Get entity events |
+| GET | `/api/marketing/telemetry/stats` | ✓ | Event stats |
 
 ## Query Parameters & Pagination
 

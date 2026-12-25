@@ -148,7 +148,7 @@ export function GlobestudioGlobe({
   );
 }
 
-/** Default world coordinates mapping for the 9 canonical worlds */
+/** Default world coordinates mapping for the 10 canonical worlds */
 export const DEFAULT_WORLD_COORDS: Record<string, { lat: number; lng: number; value: number }> = {
   '3wm': { lat: 51.5, lng: -0.12, value: 6 },
   yurrheeler: { lat: 40.71, lng: -74.0, value: 9 },
@@ -159,6 +159,7 @@ export const DEFAULT_WORLD_COORDS: Record<string, { lat: number; lng: number; va
   rentall: { lat: -33.87, lng: 151.21, value: 6 },
   feexsystems: { lat: 35.68, lng: 139.69, value: 10 },
   vyralabs: { lat: -23.55, lng: -46.63, value: 7 },
+  naijaafterdark: { lat: 6.52, lng: 3.38, value: 8 },
 };
 
 /** Preset configurations for each look - controls dotColor and density */

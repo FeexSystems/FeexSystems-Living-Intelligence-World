@@ -3,125 +3,67 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { TrendingUp, TrendingDown, Shield, CheckCircle, Clock, Target, Activity, BarChart3, PieChart, Award } from 'lucide-react';
-import { SecurityAnalytics as SecurityAnalyticsType, VulnerabilitySeverity, ComplianceFramework } from '@/shared/api';
+import { Shield, AlertTriangle, Activity, BarChart3, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 
+interface DashboardVulnerability {
+  vulnerability: {
+    id: string;
+    title: string;
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
+    affectedComponents?: string[];
+  };
+  scanId: string;
+  scanDate: string;
+}
+
+interface SecurityDashboardData {
+  summary: {
+    totalVulnerabilities: number;
+    criticalCount: number;
+    highCount: number;
+    mediumCount: number;
+    lowCount: number;
+    infoCount: number;
+    newThisWeek: number;
+    trendPercentage: number;
+  };
+  severityDistribution: { severity: string; count: number; percentage: number }[];
+  recentVulnerabilities: DashboardVulnerability[];
+  topAffectedComponents: { component: string; vulnerabilityCount: number; criticalCount: number }[];
+}
+
+const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'] as const;
+
+/**
+ * Security Analytics — renders only fields returned by
+ * GET /api/security/dashboard (aggregates over completed SecurityScan
+ * records). Metrics with no backing data (security score, compliance
+ * frameworks, remediation timing, scan-duration trends) are omitted rather
+ * than fabricated (F02).
+ */
 export function SecurityAnalytics() {
   const [timeRange, setTimeRange] = useState('30d');
 
-  const { data: analyticsData, isLoading, isError } = useQuery({
+  const { data: analytics, isLoading, isError } = useQuery({
     queryKey: ['security-analytics', timeRange],
     queryFn: async () => {
       const response = await fetch(`/api/security/dashboard?timeframe=${timeRange}`);
       if (!response.ok) throw new Error('Failed to fetch analytics');
       const res = await response.json();
-      return res.data;
+      return res.data as SecurityDashboardData | undefined;
     }
   });
-
-  const analytics: SecurityAnalyticsType | undefined = analyticsData;
-
-
-  const formatDuration = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    if (minutes > 0) {
-      return `${minutes}m ${remainingSeconds}s`;
-    }
-    return `${remainingSeconds}s`;
-  };
-
-  const getTrendIcon = (trend: 'up' | 'down' | 'stable') => {
-    switch (trend) {
-      case 'up':
-        return <TrendingUp className="h-4 w-4 text-green-500" />;
-      case 'down':
-        return <TrendingDown className="h-4 w-4 text-red-500" />;
-      case 'stable':
-        return <Activity className="h-4 w-4 text-gray-500" />;
-      default:
-        return <Activity className="h-4 w-4" />;
-    }
-  };
-
-  const getSeverityColor = (severity: VulnerabilitySeverity) => {
-    switch (severity) {
-      case VulnerabilitySeverity.CRITICAL:
-        return 'destructive';
-      case VulnerabilitySeverity.HIGH:
-        return 'secondary';
-      case VulnerabilitySeverity.MEDIUM:
-        return 'outline';
-      case VulnerabilitySeverity.LOW:
-        return 'secondary';
-      default:
-        return 'secondary';
-    }
-  };
-
-  const getComplianceGrade = (score: number) => {
-    if (score >= 90) return 'A';
-    if (score >= 80) return 'B';
-    if (score >= 70) return 'C';
-    if (score >= 60) return 'D';
-    return 'F';
-  };
-
-  const getComplianceColor = (score: number) => {
-    if (score >= 90) return 'text-green-600';
-    if (score >= 75) return 'text-blue-600';
-    if (score >= 60) return 'text-yellow-600';
-    return 'text-red-600';
-  };
-
-  const getFrameworkName = (framework: ComplianceFramework) => {
-    switch (framework) {
-      case ComplianceFramework.OWASP_TOP_10:
-        return 'OWASP Top 10';
-      case ComplianceFramework.PCI_DSS:
-        return 'PCI DSS';
-      case ComplianceFramework.SOC_2:
-        return 'SOC 2';
-      case ComplianceFramework.ISO_27001:
-        return 'ISO 27001';
-      case ComplianceFramework.NIST:
-        return 'NIST';
-      case ComplianceFramework.GDPR:
-        return 'GDPR';
-      default:
-        return framework;
-    }
-  };
-
-  const calculateSecurityScore = () => {
-    const vulnerabilityWeight: Record<string, number> = {
-      [VulnerabilitySeverity.CRITICAL]: 10,
-      [VulnerabilitySeverity.HIGH]: 5,
-      [VulnerabilitySeverity.MEDIUM]: 2,
-      [VulnerabilitySeverity.LOW]: 1,
-      [VulnerabilitySeverity.INFO]: 0
-    };
-
-    const totalVulnerabilities = analytics?.topVulnerabilities?.reduce((sum: number, vuln: any) => {
-      return sum + (vuln.count * vulnerabilityWeight[vuln.severity]);
-    }, 0) || 0;
-
-    // Simple scoring algorithm (in real app this would be more sophisticated)
-    const baseScore = 100;
-    const penalty = Math.min(totalVulnerabilities * 0.5, 50);
-    return Math.max(baseScore - penalty, 0);
-  };
-
-  const securityScore = calculateSecurityScore();
 
   if (isLoading) {
     return <div className="p-8 text-center">Loading analytics...</div>;
   }
 
   if (isError || !analytics) {
-    return <div className="p-8 text-center text-red-500">Failed to load analytics.</div>;
+    return <div className="p-8 text-center text-amber-200/80">Security analytics unavailable — scan data could not be loaded.</div>;
   }
+
+  const { summary, severityDistribution, topAffectedComponents } = analytics;
+  const trend = summary.trendPercentage;
 
   return (
     <div className="space-y-6">
@@ -129,10 +71,10 @@ export function SecurityAnalytics() {
         <div>
           <h2 className="text-2xl font-bold">Security Analytics</h2>
           <p className="text-muted-foreground">
-            Comprehensive security metrics and trend analysis
+            Vulnerability metrics aggregated from completed security scans
           </p>
         </div>
-        
+
         <Select value={timeRange} onValueChange={setTimeRange}>
           <SelectTrigger className="w-32">
             <SelectValue />
@@ -145,286 +87,134 @@ export function SecurityAnalytics() {
         </Select>
       </div>
 
-      {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Security Score</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Vulnerabilities</CardTitle>
             <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${getComplianceColor(securityScore)}`}>
-              {getComplianceGrade(securityScore)}
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <Progress value={securityScore} className="flex-1 h-2" />
-              <span className="text-xs text-muted-foreground">{Math.round(securityScore)}/100</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Scans</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{analytics.totalScans}</div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <TrendingUp className="h-3 w-3 text-green-500" />
-              <span>+{analytics.scansThisWeek} this week</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg. Scan Time</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatDuration(analytics.averageScanTime)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              -15s from last week
+            <div className="text-2xl font-bold">{summary.totalVulnerabilities}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.newThisWeek} new this week
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Resolution Time</CardTitle>
-            <Target className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Critical + High</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {analytics.remediationMetrics.averageTimeToResolve}d
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Average time to resolve
+            <div className="text-2xl font-bold">{summary.criticalCount + summary.highCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.criticalCount} critical · {summary.highCount} high
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Medium + Low + Info</CardTitle>
+            <Activity className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{summary.mediumCount + summary.lowCount + summary.infoCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.mediumCount} medium · {summary.lowCount} low · {summary.infoCount} info
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Period-over-Period</CardTitle>
+            {trend > 0 ? <TrendingUp className="h-4 w-4 text-red-500" /> :
+              trend < 0 ? <TrendingDown className="h-4 w-4 text-green-500" /> :
+                <Minus className="h-4 w-4 text-muted-foreground" />}
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{trend > 0 ? '+' : ''}{trend}%</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              vs previous {timeRange} window
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Charts and Trends */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="h-5 w-5" />
-              Vulnerability Trends
+              Severity Distribution
             </CardTitle>
             <CardDescription>
-              Daily vulnerability discovery and resolution over the last 7 days
+              Share of findings by severity in completed scans
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {analytics.vulnerabilityTrends.map((trend, _index) => (
-                <div key={trend.date} className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">
-                      {new Date(trend.date).toLocaleDateString('en-US', { 
-                        month: 'short', 
-                        day: 'numeric' 
-                      })}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="destructive" className="text-xs">
-                        {trend.critical} Critical
-                      </Badge>
-                      <Badge variant="secondary" className="text-xs">
-                        {trend.high} High
-                      </Badge>
-                      <Badge variant="default" className="text-xs">
-                        {trend.resolved} Resolved
-                      </Badge>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1 h-2">
-                    <div 
-                      className="bg-red-500 rounded-xs" 
-                      style={{ height: `${Math.max((trend.critical / 10) * 100, 10)}%` }}
-                    />
-                    <div 
-                      className="bg-orange-500 rounded-xs" 
-                      style={{ height: `${Math.max((trend.high / 10) * 100, 10)}%` }}
-                    />
-                    <div 
-                      className="bg-yellow-500 rounded-xs" 
-                      style={{ height: `${Math.max((trend.medium / 15) * 100, 10)}%` }}
-                    />
-                    <div 
-                      className="bg-blue-500 rounded-xs" 
-                      style={{ height: `${Math.max((trend.low / 10) * 100, 10)}%` }}
-                    />
-                    <div 
-                      className="bg-green-500 rounded-xs" 
-                      style={{ height: `${Math.max((trend.resolved / 10) * 100, 10)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <PieChart className="h-5 w-5" />
-              Top Vulnerabilities
-            </CardTitle>
-            <CardDescription>
-              Most common security issues found in scans
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {analytics.topVulnerabilities.map((vuln, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3 flex-1">
-                    <div className="text-sm font-medium">{vuln.title}</div>
-                    <Badge variant={getSeverityColor(vuln.severity)} className="text-xs">
-                      {vuln.severity}
+          <CardContent className="space-y-4">
+            {SEVERITY_ORDER.map((sev) => {
+              const row = severityDistribution?.find((d) => d.severity === sev);
+              return (
+                <div key={sev} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium capitalize">{sev}</span>
+                    <Badge variant={sev === 'critical' ? 'destructive' : sev === 'high' ? 'secondary' : 'outline'}>
+                      {row?.count ?? 0}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{vuln.count}</span>
-                    {getTrendIcon(vuln.trend)}
+                  <div className="w-full bg-secondary rounded-full h-2">
+                    <div
+                      className={`h-2 rounded-full ${sev === 'critical' ? 'bg-red-500/80' : sev === 'high' ? 'bg-amber-500/70' : 'bg-zinc-500/60'}`}
+                      style={{ width: `${row?.percentage ?? 0}%` }}
+                    />
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </CardContent>
         </Card>
-      </div>
 
-      {/* Compliance and Remediation */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Award className="h-5 w-5" />
-              Compliance Scores
+              <Shield className="h-5 w-5" />
+              Top Affected Components
             </CardTitle>
             <CardDescription>
-              Current compliance framework scores and trends
+              Components with the most recorded findings
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {analytics.complianceScores.map((compliance, index) => (
-                <div key={index} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{getFrameworkName(compliance.framework)}</span>
-                    <div className="flex items-center gap-2">
-                      <Badge 
-                        variant={compliance.score >= 80 ? 'default' : compliance.score >= 60 ? 'secondary' : 'destructive'}
-                        className="text-xs"
-                      >
-                        {getComplianceGrade(compliance.score)}
-                      </Badge>
-                      <span className="text-sm text-muted-foreground">{compliance.score}%</span>
-                      {getTrendIcon(compliance.trend)}
+            {(topAffectedComponents ?? []).length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted-foreground">
+                No component data — run a security scan to populate this view.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {topAffectedComponents.slice(0, 8).map((c) => (
+                  <div key={c.component} className="flex items-center justify-between">
+                    <span className="text-sm font-medium truncate">{c.component}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {c.criticalCount > 0 && (
+                        <Badge variant="destructive" className="text-xs">{c.criticalCount} critical</Badge>
+                      )}
+                      <span className="text-sm text-muted-foreground">{c.vulnerabilityCount}</span>
                     </div>
                   </div>
-                  <Progress value={compliance.score} className="h-2" />
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5" />
-              Remediation Metrics
-            </CardTitle>
-            <CardDescription>
-              Vulnerability remediation performance and progress
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 gap-4">
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <div className="font-medium">Average Resolution Time</div>
-                  <div className="text-sm text-muted-foreground">Time to fix vulnerabilities</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold">{analytics.remediationMetrics.averageTimeToResolve}d</div>
-                  <div className="text-xs text-muted-foreground">-0.8d from last month</div>
-                </div>
+                ))}
               </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <div className="font-medium">Resolved This Week</div>
-                  <div className="text-sm text-muted-foreground">Vulnerabilities fixed</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold text-green-600">{analytics.remediationMetrics.resolvedThisWeek}</div>
-                  <div className="text-xs text-muted-foreground">+12% from last week</div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <div className="font-medium">Overdue Tasks</div>
-                  <div className="text-sm text-muted-foreground">Tasks past due date</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold text-red-600">{analytics.remediationMetrics.overdueTasks}</div>
-                  <div className="text-xs text-muted-foreground">Require attention</div>
-                </div>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Monthly Summary */}
       <Card>
-        <CardHeader>
-          <CardTitle>Monthly Security Summary</CardTitle>
-          <CardDescription>
-            Key security metrics and achievements for this month
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="text-center">
-              <div className="text-3xl font-bold text-blue-600">{analytics.scansThisMonth}</div>
-              <div className="text-sm text-muted-foreground">Security Scans</div>
-              <div className="text-xs text-muted-foreground mt-1">+23% from last month</div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-3xl font-bold text-green-600">{analytics.remediationMetrics.resolvedThisWeek * 4}</div>
-              <div className="text-sm text-muted-foreground">Vulnerabilities Fixed</div>
-              <div className="text-xs text-muted-foreground mt-1">+15% from last month</div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-3xl font-bold text-yellow-600">
-                {Math.round(Object.values(analytics.complianceScores || {}).reduce((sum, s) => sum + Number(s), 0) / (Object.values(analytics.complianceScores || {}).length || 1))}%
-              </div>
-              <div className="text-sm text-muted-foreground">Avg. Compliance</div>
-              <div className="text-xs text-muted-foreground mt-1">+5% from last month</div>
-            </div>
-            
-            <div className="text-center">
-              <div className={`text-3xl font-bold ${getComplianceColor(securityScore)}`}>
-                {getComplianceGrade(securityScore)}
-              </div>
-              <div className="text-sm text-muted-foreground">Security Grade</div>
-              <div className="text-xs text-muted-foreground mt-1">Improved from B-</div>
-            </div>
-          </div>
+        <CardContent className="pt-6 text-xs text-muted-foreground">
+          Source: GET /api/security/dashboard · aggregates over completed SecurityScan records ·
+          security scores, compliance frameworks, and remediation timings are not computed and are not shown.
         </CardContent>
       </Card>
     </div>

@@ -72,15 +72,15 @@ export function WorldsScene() {
     <>
       <CinematicScene
         id="worlds"
-        title="THE CANONICAL NINE"
+        title="THE CANONICAL TEN"
         subtitle="The registry defines what exists; intelligence interprets it."
         videoSrc="/media/landing/scenes/worlds.webm"
         posterSrc="/media/landing/scenes/worlds-poster.webp"
         titleNode={
           <Effect
             name="drop-text"
-            fallback="THE CANONICAL NINE"
-            text="THE CANONICAL NINE"
+            fallback="THE CANONICAL TEN"
+            text="THE CANONICAL TEN"
             fontColor="#fafafa"
             backgroundColor="transparent"
             className="!min-h-0 !h-auto w-full items-start justify-start overflow-visible px-0 py-0"

@@ -107,7 +107,7 @@ export const SCENE_ASSETS: readonly SceneAsset[] = [
   },
   {
     // Creator-provenance scene: Emar the Scientist, the verified architect
-    // behind the nine canonical worlds. Sits between the operating scenes and
+    // behind the ten canonical worlds. Sits between the operating scenes and
     // the interface layer so authorship closes the narrative before surfaces.
     // Poster-only scene: the section renders stills, never a decoder. The
     // registry still requires a compliant video/poster pair for the preload

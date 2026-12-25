@@ -20,7 +20,7 @@ import { getWorldMedia } from '@/features/holokai/data/canonicalRegistry';
 
 
 
-const stackCards = PLANETARY_ECOSYSTEMS.slice(0, 9).map((world, i) => ({
+const stackCards = PLANETARY_ECOSYSTEMS.slice(0, PLANETARY_ECOSYSTEMS.length).map((world, i) => ({
   title: world.name,
   quote: world.tagline,
   detail: `${world.category} // ${world.capabilities.slice(0, 3).join(' · ')}`,
@@ -33,7 +33,7 @@ const stackCards = PLANETARY_ECOSYSTEMS.slice(0, 9).map((world, i) => ({
 // Every flip card is bound to its own canonical world video, so no two frames
 // share an asset. Previously these cycled through a 7-entry poster array,
 // which repeated images and never used the world footage at all.
-const flipItems = PLANETARY_ECOSYSTEMS.slice(0, 9).map((world, i) => {
+const flipItems = PLANETARY_ECOSYSTEMS.slice(0, PLANETARY_ECOSYSTEMS.length).map((world, i) => {
   const media = getWorldMedia(world.id);
   return {
     id: i,

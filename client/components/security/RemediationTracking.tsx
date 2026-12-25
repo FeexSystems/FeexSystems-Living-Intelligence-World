@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,7 @@ import 'date-fns';
 
 export function RemediationTracking() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: ticketsData, isLoading, isError } = useQuery({
     queryKey: ['remediation-tickets'],
@@ -40,8 +41,8 @@ export function RemediationTracking() {
 
   const filteredTasks = tasks.filter(task => {
     const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         task.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         task.assignedTo.toLowerCase().includes(searchQuery.toLowerCase());
+      task.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.assignedTo.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = selectedStatus === 'all' || task.status === selectedStatus;
     const matchesSeverity = selectedSeverity === 'all' || task.severity === selectedSeverity;
     return matchesSearch && matchesStatus && matchesSeverity;
@@ -116,11 +117,26 @@ export function RemediationTracking() {
     return diffDays;
   };
 
-  const handleUpdateStatus = (_taskId: string, newStatus: string) => {
-    toast({
-      title: "Status Updated",
-      description: `Task status has been updated to ${newStatus.replace('_', ' ')}.`,
-    });
+  const handleUpdateStatus = async (taskId: string, newStatus: string) => {
+    try {
+      const response = await fetch(`/api/security/remediation/tickets/${taskId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!response.ok) throw new Error('update failed');
+      await queryClient.invalidateQueries({ queryKey: ['remediation-tickets'] });
+      toast({
+        title: "Status Updated",
+        description: `Task status has been updated to ${newStatus.replace('_', ' ')}.`,
+      });
+    } catch {
+      toast({
+        title: "Update failed",
+        description: "Could not update the remediation ticket status.",
+        variant: "destructive",
+      });
+    }
   };
 
 
@@ -228,7 +244,7 @@ export function RemediationTracking() {
             className="pl-10"
           />
         </div>
-        
+
         <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value as any)}>
           <SelectTrigger className="w-48">
             <SelectValue placeholder="Filter by status" />
@@ -303,8 +319,8 @@ export function RemediationTracking() {
             <Target className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">No remediation tasks found</h3>
             <p className="text-muted-foreground text-center">
-              {searchQuery || selectedStatus !== 'all' || selectedSeverity !== 'all' 
-                ? 'No tasks match your current filters.' 
+              {searchQuery || selectedStatus !== 'all' || selectedSeverity !== 'all'
+                ? 'No tasks match your current filters.'
                 : 'All vulnerabilities have been addressed!'}
             </p>
           </CardContent>
@@ -318,7 +334,7 @@ export function RemediationTracking() {
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">
                       {getStatusIcon(task.status)}
-                      <CardTitle 
+                      <CardTitle
                         className="text-lg cursor-pointer hover:text-primary"
                         onClick={() => setSelectedTask(task)}
                       >
@@ -332,7 +348,7 @@ export function RemediationTracking() {
                       </Badge>
                       {getSeverityIcon(task.severity)}
                     </div>
-                    
+
                     <CardDescription className="mb-3">
                       {task.description}
                     </CardDescription>
@@ -345,7 +361,7 @@ export function RemediationTracking() {
                       ))}
                     </div>
                   </div>
-                  
+
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm">
@@ -373,7 +389,7 @@ export function RemediationTracking() {
                   </DropdownMenu>
                 </div>
               </CardHeader>
-              
+
               <CardContent className="space-y-4">
                 {task.status === 'in_progress' && (
                   <div className="space-y-2">
@@ -395,9 +411,8 @@ export function RemediationTracking() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Due date:</span>
-                    <div className={`font-medium flex items-center gap-1 ${
-                      isOverdue(task.dueDate) && task.status !== 'completed' ? 'text-red-600' : ''
-                    }`}>
+                    <div className={`font-medium flex items-center gap-1 ${isOverdue(task.dueDate) && task.status !== 'completed' ? 'text-red-600' : ''
+                      }`}>
                       <CalendarIcon className="h-3 w-3" />
                       {new Date(task.dueDate).toLocaleDateString()}
                     </div>
@@ -447,7 +462,7 @@ export function RemediationTracking() {
               {selectedTask?.title}
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedTask && (
             <div className="space-y-6">
               {/* Task Information */}
@@ -494,9 +509,8 @@ export function RemediationTracking() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">Due date:</span>
-                      <span className={`font-medium ${
-                        isOverdue(selectedTask.dueDate) && selectedTask.status !== 'completed' ? 'text-red-600' : ''
-                      }`}>
+                      <span className={`font-medium ${isOverdue(selectedTask.dueDate) && selectedTask.status !== 'completed' ? 'text-red-600' : ''
+                        }`}>
                         {new Date(selectedTask.dueDate).toLocaleDateString()}
                       </span>
                     </div>
@@ -540,7 +554,7 @@ export function RemediationTracking() {
                         <p className="text-sm">{comment.content}</p>
                       </div>
                     ))}
-                    
+
                     {selectedTask.comments.length === 0 && (
                       <p className="text-muted-foreground text-center py-4">
                         No comments yet.

@@ -55,8 +55,11 @@ export class AIServiceRegistry {
 
     // Default services
     const defaultServices: AIService[] = [
+      // NOTE (F06): this entry previously shared the id 'chat-gemini-flash'
+      // with the grounded-chat entry below and was silently overwritten by
+      // it. It now has a distinct id so both definitions survive.
       {
-        id: 'chat-gemini-flash',
+        id: 'chat-gemini-flash-general',
         name: 'Google Gemini Flash',
         description: 'Fast, multimodal, high-intelligence reasoning model from Google',
         category: 'chat',
@@ -408,7 +411,9 @@ export class AIServiceRegistry {
     ];
 
     defaultServices.forEach(service => {
-      this.services.set(service.id, service);
+      // Route through registerService so a duplicate id is reported
+      // instead of silently overwriting the earlier definition (F06).
+      this.registerService(service);
     });
   }
 
@@ -441,10 +446,20 @@ export class AIServiceRegistry {
   }
 
   /**
-   * Register a new AI service
+   * Register a new AI service.
+   * F06: duplicate ids are rejected, never silently replaced — a second
+   * registration with the same id returns false and keeps the existing
+   * definition.
    */
-  registerService(service: AIService): void {
+  registerService(service: AIService): boolean {
+    if (this.services.has(service.id)) {
+      console.warn(
+        `[ai-registry] duplicate service id '${service.id}' rejected — existing definition kept`
+      );
+      return false;
+    }
     this.services.set(service.id, service);
+    return true;
   }
 
   /**
@@ -469,10 +484,18 @@ export class AIServiceRegistry {
   }
 
   /**
-   * Register a new provider
+   * Register a new provider.
+   * F06: duplicate ids are rejected, never silently replaced.
    */
-  registerProvider(providerId: string, config: AIProviderConfig): void {
+  registerProvider(providerId: string, config: AIProviderConfig): boolean {
+    if (this.providers.has(providerId)) {
+      console.warn(
+        `[ai-registry] duplicate provider id '${providerId}' rejected — existing definition kept`
+      );
+      return false;
+    }
     this.providers.set(providerId, config);
+    return true;
   }
 
   /**

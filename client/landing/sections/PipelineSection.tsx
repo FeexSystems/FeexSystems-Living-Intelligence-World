@@ -182,10 +182,10 @@ export function PipelineSection() {
           <Panel
             index="FEAT/01"
             label="Feature — World Model"
-            caption="Nine canonical worlds. Graph topology. Registry-backed truth."
+            caption="Ten canonical worlds. Graph topology. Registry-backed truth."
           >
             <p className="text-center font-mono text-2xl font-semibold tracking-[.2em] text-white/90">
-              NINE WORLDS
+              TEN WORLDS
             </p>
           </Panel>
           <Panel

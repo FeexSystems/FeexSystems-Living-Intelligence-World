@@ -25,37 +25,37 @@ const TIER_1_TEMPLATES: Array<{
   keywords: string[];
   description: string;
 }> = [
-  {
-    id: "active-repos",
-    name: "Most Active Repositories",
-    keywords: ["active", "busiest", "most commits", "recent activity", "trending repo"],
-    description: "Shows the most recently active GitHub repositories",
-  },
-  {
-    id: "technology-trends",
-    name: "Technology Trends",
-    keywords: ["technology", "tech stack", "framework", "which tech", "trending tech"],
-    description: "Shows technologies connected to FeexSystems projects",
-  },
-  {
-    id: "evidence-claim",
-    name: "Evidence for Claim",
-    keywords: ["evidence", "proof", "support", "verification", "commit sha", "provenance"],
-    description: "Retrieves evidence backing a specific claim or entity",
-  },
-  {
-    id: "project-compare",
-    name: "Project Comparison",
-    keywords: ["compare", "versus", "vs", "difference", "contrast", "side by side"],
-    description: "Compares two or more projects by key metrics",
-  },
-  {
-    id: "temporal-state",
-    name: "Temporal State",
-    keywords: ["history", "past state", "before", "previously", "evolve", "change over"],
-    description: "Shows how a project looked at a previous point in time",
-  },
-];
+    {
+      id: "active-repos",
+      name: "Most Active Repositories",
+      keywords: ["active", "busiest", "most commits", "recent activity", "trending repo"],
+      description: "Shows the most recently active GitHub repositories",
+    },
+    {
+      id: "technology-trends",
+      name: "Technology Trends",
+      keywords: ["technology", "tech stack", "framework", "which tech", "trending tech"],
+      description: "Shows technologies connected to FeexSystems projects",
+    },
+    {
+      id: "evidence-claim",
+      name: "Evidence for Claim",
+      keywords: ["evidence", "proof", "support", "verification", "commit sha", "provenance"],
+      description: "Retrieves evidence backing a specific claim or entity",
+    },
+    {
+      id: "project-compare",
+      name: "Project Comparison",
+      keywords: ["compare", "versus", "vs", "difference", "contrast", "side by side"],
+      description: "Compares two or more projects by key metrics",
+    },
+    {
+      id: "temporal-state",
+      name: "Temporal State",
+      keywords: ["history", "past state", "before", "previously", "evolve", "change over"],
+      description: "Shows how a project looked at a previous point in time",
+    },
+  ];
 
 class AnalyticsAgentService {
   async createAgent(input: {
@@ -78,11 +78,9 @@ class AnalyticsAgentService {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    try {
-      await prisma.analytics_agents.create({ data: agent });
-    } catch {
-      /* DB unavailable, in-memory agent still returned */
-    }
+    // F03: persistence failure must propagate — callers must not receive an
+    // agent object that implies it was saved when it was not.
+    await prisma.analytics_agents.create({ data: agent });
     return agent;
   }
 

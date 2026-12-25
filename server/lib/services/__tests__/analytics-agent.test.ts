@@ -32,6 +32,7 @@ vi.mock("../gemini.service", () => ({
 
 import { analyticsAgentService } from "../analytics-agent.service";
 import { agentObservabilityService } from "../agent-observability.service";
+import { prisma } from "../../../lib/database";
 
 describe("AnalyticsAgentService", () => {
   beforeEach(() => {
@@ -104,6 +105,15 @@ describe("AnalyticsAgentService", () => {
       expect(agent.mcpTools).toEqual(["query_world_model", "get_evidence"]);
       expect(agent.ownerId).toBeNull();
       expect(agent.id).toBeDefined();
+    });
+
+    it("propagates persistence failure instead of returning an unsaved agent (F03)", async () => {
+      (prisma.analytics_agents.create as any).mockRejectedValueOnce(
+        new Error("db down")
+      );
+      await expect(
+        analyticsAgentService.createAgent({ name: "Failing Agent", tier: "CUSTOM" })
+      ).rejects.toThrow("db down");
     });
   });
 });

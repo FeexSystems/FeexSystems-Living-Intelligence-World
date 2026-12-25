@@ -175,6 +175,13 @@ export interface FarmObservationDTO {
   createdAt: string;
 }
 
+export type AdvisoryDataGrounding =
+  | 'USER_PROVIDED_TEXT'
+  | 'SENSOR_FEED'
+  | 'SATELLITE_IMAGERY'
+  | 'WEATHER_FEED'
+  | 'MIXED';
+
 export interface AdvisoryRequestDTO {
   id: string;
   plotId: string;
@@ -185,6 +192,12 @@ export interface AdvisoryRequestDTO {
   aiProvider: string | null;
   aiModel: string | null;
   confidence: number | null;
+  /**
+   * Provenance of the evidence the advisory was grounded in. Currently always
+   * USER_PROVIDED_TEXT — no sensor, imagery, or weather feed is connected
+   * (repo-intelligence-audit F11). UI must surface this honestly.
+   */
+  dataGrounding: AdvisoryDataGrounding;
   status: AdvisoryRequestStatus;
   createdAt: string;
   updatedAt: string;

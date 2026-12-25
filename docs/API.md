@@ -15,7 +15,7 @@ Returns persisted FEEXSYSTEMS project entities for the public Project Explorer.
 
 Discovers the FeexSystems pinned-project set and reconciles discovered projects into the persistent World Model.
 
-### `POST /api/world-model/webhook/github`
+### `POST /api/world-model/webhook`
 
 Receives GitHub webhook events for incremental synchronization. Requests must include a valid GitHub HMAC signature configured by the server.
 
