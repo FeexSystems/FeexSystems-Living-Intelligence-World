@@ -18,6 +18,8 @@
  */
 
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/utils/async-handler";
@@ -39,6 +41,20 @@ const ELEVENLABS_TTS_URL = (voiceId: string) =>
   `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`;
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
+/** Batch TTS synthesis streams the full audio body after headers arrive —
+ *  long replies can legitimately take >30s upstream on EITHER provider.
+ *  120s covers the 2,000-char cap; anything beyond is a real upstream
+ *  fault. The dock's client safety timer is sized against this deadline
+ *  (see SorlConversationDock speakViaRuntime) — keep them in sync. */
+const TTS_UPSTREAM_TIMEOUT_MS = 120_000;
+
+/** Owner-specified pronunciation: "FeexSystems" is spoken "fix systems".
+ *  TTS upstreams have no pronunciation dictionary, so respell the brand
+ *  token before synthesis. Display text is untouched — this only affects
+ *  what the voice model reads aloud. */
+function normalizeTtsText(text: string): string {
+  return text.replace(/\bfeex[\s-]?systems\b/gi, "Fix Systems");
+}
 
 /** Exact duration from a PCM WAV buffer by walking RIFF chunks — avoids
  *  guessing from encoded byte size (the client's mp3-based estimate
@@ -114,8 +130,8 @@ router.post(
             Authorization: `Token ${apiKey}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ text }),
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          body: JSON.stringify({ text: normalizeTtsText(text) }),
+          signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         });
       } catch {
         res.status(502).json({ error: "Deepgram upstream unreachable" });
@@ -127,7 +143,13 @@ router.post(
           .json({ error: `Deepgram upstream error ${upstream.status}` });
         return;
       }
-      const wav = await upstream.arrayBuffer();
+      let wav: ArrayBuffer;
+      try {
+        wav = await upstream.arrayBuffer();
+      } catch {
+        res.status(502).json({ error: "Deepgram audio stream interrupted" });
+        return;
+      }
       if (wav.byteLength === 0) {
         res.status(502).json({ error: "Deepgram returned no audio" });
         return;
@@ -159,8 +181,10 @@ router.post(
           "xi-api-key": apiKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ text, model_id: modelId }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        body: JSON.stringify({ text: normalizeTtsText(text), model_id: modelId }),
+        // Same batch-TTS deadline as Deepgram — ElevenLabs also streams the
+        // full audio body and can exceed 30s on long replies.
+        signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
       });
     } catch {
       res.status(502).json({ error: "ElevenLabs upstream unreachable" });
@@ -292,14 +316,37 @@ function museUpstream(): {
   model: string;
   apiKey: string | null;
 } | null {
-  const url = process.env.AGENT_THINK_UPSTREAM_URL || DEFAULT_MUSE_UPSTREAM_URL;
-  const model = process.env.AGENT_THINK_MODEL || DEFAULT_MUSE_MODEL;
-  if (!url || !model) return null;
-  const apiKey = process.env.MODEL_API_KEY?.trim() || null;
-  // Meta upstream requires the key; a custom upstream may be keyless
-  // (local inference). Only enforce the key for the default upstream.
-  if (!apiKey && url === DEFAULT_MUSE_UPSTREAM_URL) return null;
-  return { url, model, apiKey };
+  const rawUrl = (
+    process.env.AGENT_THINK_UPSTREAM_URL || DEFAULT_MUSE_UPSTREAM_URL
+  ).trim();
+  const model = (process.env.AGENT_THINK_MODEL || DEFAULT_MUSE_MODEL).trim();
+  if (!rawUrl || !model) return null;
+
+  // The upstream is env-configured (server admin), never client-controlled —
+  // but a malformed value must not become an open proxy, and plaintext http
+  // is only acceptable for loopback (local inference).
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  const isLoopback = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(
+    parsed.hostname,
+  );
+  if (parsed.protocol === "http:" && !isLoopback) return null;
+
+  const isMeta = parsed.origin === "https://api.meta.ai";
+  // Credential isolation: MODEL_API_KEY is the Meta credential and is sent
+  // ONLY to the Meta origin — never to a custom upstream, which could be
+  // attacker-influenced via env misconfiguration. Custom upstreams
+  // authenticate with AGENT_THINK_UPSTREAM_API_KEY or run keyless.
+  const apiKey = isMeta
+    ? process.env.MODEL_API_KEY?.trim() || null
+    : process.env.AGENT_THINK_UPSTREAM_API_KEY?.trim() || null;
+  if (isMeta && !apiKey) return null;
+  return { url: parsed.href, model, apiKey };
 }
 /** Tools the think model is allowed to invoke — mirrors the client-side
  *  function set. Anything else is rejected before it reaches Meta. */
@@ -309,6 +356,31 @@ const MUSE_ALLOWED_TOOLS = new Set([
 ]);
 const MUSE_GRANT_TTL_MS = 30 * 60 * 1000;
 const MUSE_NONSTREAM_TIMEOUT_MS = 25_000;
+
+/** Public base URL Deepgram calls back. AGENT_THINK_PROXY_PUBLIC_URL is the
+ *  configured value; a `.agent-think-public-url` file (written by
+ *  scripts/dev-tunnel-watchdog.mjs for ephemeral dev tunnels) overrides it
+ *  at request time so tunnel churn doesn't require a server restart. The
+ *  file is gitignored and never committed.
+ *
+ *  File contract: when the watchdog manages the tunnel the file is ALWAYS
+ *  present — a non-empty value is the live tunnel URL, an EMPTY value means
+ *  "tunnel down" and wins over the env var so the grant endpoint 503s
+ *  honestly instead of minting a dead endpoint. File absent → env stands
+ *  (production / manual-tunnel deployments). */
+function agentThinkPublicUrl(): string | null {
+  let raw = process.env.AGENT_THINK_PROXY_PUBLIC_URL;
+  // The watchdog override file is a dev convenience — never let it leak
+  // into test runs (vitest sets NODE_ENV=test).
+  if (process.env.NODE_ENV !== "test") {
+    const filePath = resolve(process.cwd(), ".agent-think-public-url");
+    if (existsSync(filePath)) {
+      raw = readFileSync(filePath, "utf8").trim();
+    }
+  }
+  const base = raw?.replace(/\/+$/, "");
+  return base && base.startsWith("https://") ? base : null;
+}
 
 /** Per-grant think-turn rate limit — voice turns are seconds apart, so
  *  30/min is generous; keyed on the grant, not IP (Deepgram egress IPs
@@ -388,11 +460,8 @@ router.get(
       });
       return;
     }
-    const publicBase = process.env.AGENT_THINK_PROXY_PUBLIC_URL?.replace(
-      /\/+$/,
-      "",
-    );
-    if (!publicBase || !publicBase.startsWith("https://")) {
+    const publicBase = agentThinkPublicUrl();
+    if (!publicBase) {
       res.status(503).json({
         error:
           "AGENT_THINK_PROXY_PUBLIC_URL must be a public https URL Deepgram can reach",
@@ -516,6 +585,9 @@ router.post(
           Accept: forward.stream === true ? "text/event-stream" : "application/json",
         },
         body: JSON.stringify(forward),
+        // Never follow redirects — a 3xx could re-target the request
+        // (and its Authorization header) at an unexpected host.
+        redirect: "manual",
         // Streaming responses can legitimately run long; only bound the
         // non-stream path. Client disconnect aborts via req close below.
         signal:
@@ -677,10 +749,10 @@ router.post(
           "Content-Type": "application/json",
           Accept: "application/octet-stream",
         },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text: normalizeTtsText(text) }),
         signal: AbortSignal.any([
           upstreamAbort.signal,
-          AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         ]),
       });
     } catch {
@@ -701,7 +773,13 @@ router.post(
       res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
       return;
     }
-    const audio = Buffer.from(await upstream.arrayBuffer());
+    let audio: Buffer;
+    try {
+      audio = Buffer.from(await upstream.arrayBuffer());
+    } catch {
+      res.status(502).json({ error: "Deepgram audio stream interrupted" });
+      return;
+    }
     if (audio.length > 12 * 1024 * 1024) {
       res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
       return;

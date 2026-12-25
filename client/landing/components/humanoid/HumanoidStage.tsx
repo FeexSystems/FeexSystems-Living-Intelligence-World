@@ -2,6 +2,7 @@ import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
+import { probeWebGL } from "../../effects/capabilities";
 import {
   HUMANOID_CAMERA,
   HUMANOID_PALETTE,
@@ -255,6 +256,12 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
   const { visible, reducedMotion, onModelLoaded, onModelError, onOneShotFinished } = props;
   const [failed, setFailed] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(false);
+  // WebGL capability gate: R3F's Canvas creates its context during mount —
+  // on no-GPU environments (headless CI, locked-down browsers) that logs
+  // THREE.WebGLRenderer console errors before any error boundary can
+  // react. Probe first and only mount the Canvas when a context is
+  // actually obtainable; otherwise degrade to the labeled fallback.
+  const [webglOk, setWebglOk] = useState<boolean | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   // Req 12: adaptive DPR — 1.5 cap below 768 px, 2 above; never >2.
   const dpr = useHumanoidDpr();
@@ -268,6 +275,17 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
     setModelReady(true);
     onModelLoaded?.();
   };
+
+  useEffect(() => {
+    if (probeWebGL()) {
+      setWebglOk(true);
+    } else {
+      setWebglOk(false);
+      setFailed("WEBGL_UNAVAILABLE");
+      onModelError?.("WEBGL_UNAVAILABLE");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The render loop runs only while the scene is on-screen and motion is
   // allowed. Every other case pins frameloop to 'never' and relies on
@@ -309,40 +327,42 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
         </div>
       )}
       <HumanoidErrorBoundary onError={handleError}>
-        <Canvas
-          frameloop={frameloop}
-          dpr={dpr}
-          gl={{
-            antialias: true,
-            alpha: true,
-            powerPreference: "high-performance",
-          }}
-          camera={{
-            fov: HUMANOID_CAMERA.fov,
-            near: 0.1,
-            far: 60,
-            position: HUMANOID_CAMERA.position,
-          }}
-          onCreated={({ gl }) => {
-            gl.setClearColor(new THREE.Color(HUMANOID_PALETTE.void), 0);
-          }}
-        >
-          <color attach="background" args={[HUMANOID_PALETTE.void]} />
-          <Suspense fallback={null}>
-            <StageContent
-              state={props.state}
-              clip={props.clip}
-              pointer={pointer}
-              visible={props.visible}
-              reducedMotion={props.reducedMotion}
-              modelReady={modelReady}
-              onModelLoaded={handleLoaded}
-              onModelError={handleError}
-              onOneShotFinished={onOneShotFinished}
-              lab={props.lab}
-            />
-          </Suspense>
-        </Canvas>
+        {webglOk === true && (
+          <Canvas
+            frameloop={frameloop}
+            dpr={dpr}
+            gl={{
+              antialias: true,
+              alpha: true,
+              powerPreference: "high-performance",
+            }}
+            camera={{
+              fov: HUMANOID_CAMERA.fov,
+              near: 0.1,
+              far: 60,
+              position: HUMANOID_CAMERA.position,
+            }}
+            onCreated={({ gl }) => {
+              gl.setClearColor(new THREE.Color(HUMANOID_PALETTE.void), 0);
+            }}
+          >
+            <color attach="background" args={[HUMANOID_PALETTE.void]} />
+            <Suspense fallback={null}>
+              <StageContent
+                state={props.state}
+                clip={props.clip}
+                pointer={pointer}
+                visible={props.visible}
+                reducedMotion={props.reducedMotion}
+                modelReady={modelReady}
+                onModelLoaded={handleLoaded}
+                onModelError={handleError}
+                onOneShotFinished={onOneShotFinished}
+                lab={props.lab}
+              />
+            </Suspense>
+          </Canvas>
+        )}
       </HumanoidErrorBoundary>
     </div>
   );

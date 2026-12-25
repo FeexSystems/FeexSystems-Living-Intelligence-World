@@ -119,9 +119,13 @@ test.describe("PASS 10 — production browser smoke matrix", () => {
     await expect.poll(async () => inspectButtons.count()).toBe(allCount);
   });
 
+  // The floating #bushfeexer-toggle widget is intentionally NOT mounted on
+  // "/" — the embodied Scene 01 avatar is Bushfeexer there (App.tsx
+  // BushfeexerWidget). The widget contract is exercised on /projects,
+  // where it does render.
   test("Bushfeexer launcher opens and closes", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/projects", { waitUntil: "domcontentloaded" });
     await assertHealthy(page);
 
     const launcher = page.locator("#bushfeexer-toggle");
@@ -148,7 +152,9 @@ test.describe("PASS 10 — production browser smoke matrix", () => {
       expect(overflow, "horizontal overflow detected").toBeFalsy();
 
       await expect(page.getByRole("link", { name: /ENTER FEEX WORLD/i }).first()).toBeVisible();
-      await expect(page.locator("#bushfeexer-toggle")).toBeVisible();
+      // Scene 01 is the embodied Bushfeexer surface — the floating
+      // #bushfeexer-toggle widget is deliberately absent on "/".
+      await expect(page.locator('[data-testid="humanoid-hero"]')).toBeVisible();
 
       await page.screenshot({
         path: testInfo.outputPath(`responsive-${viewport.name}.png`),

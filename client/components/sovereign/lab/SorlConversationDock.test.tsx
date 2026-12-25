@@ -66,14 +66,24 @@ describe("SorlConversationDock navigator resilience", () => {
       )
       .mockResolvedValueOnce(okResponse());
 
-    render(<SorlConversationDock />);
+    // Inject a 10 ms per-attempt timeout so the fake-timer advance below
+    // exercises the real timeout→backoff→retry path deterministically
+    // (production default is 30 s — see NAVIGATOR_TIMEOUT_MS).
+    render(<SorlConversationDock navigatorTimeoutMs={10} />);
     openAndAsk("status report");
-    await act(async () => {});
+    await act(async () => { });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // 10 s request timeout fires → retry after 500 ms backoff.
+    // Timeout fires at 10 ms; the retry is held by the 500 ms backoff.
+    // At 200 ms the second attempt must NOT have started yet.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_600);
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Past the backoff window the retry fires and resolves.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -118,7 +128,7 @@ describe("SorlConversationDock navigator resilience", () => {
     expect(input).not.toBeDisabled();
     // A second submit is accepted (loading cleared).
     openAndAsk("retry please");
-    await act(async () => {});
+    await act(async () => { });
     expect(fetchMock.mock.calls.length).toBeGreaterThan(3);
   });
 
@@ -171,7 +181,7 @@ describe("SorlConversationDock navigator resilience", () => {
 
     const { unmount } = render(<SorlConversationDock />);
     openAndAsk("hold please");
-    await act(async () => {});
+    await act(async () => { });
     expect(captured).toBeDefined();
     expect(captured!.aborted).toBe(false);
 
@@ -190,7 +200,7 @@ describe("SorlConversationDock navigator resilience", () => {
 
     render(<SorlConversationDock />);
     openAndAsk("hold please");
-    await act(async () => {});
+    await act(async () => { });
     expect(captured!.aborted).toBe(false);
 
     fireEvent.click(screen.getByLabelText("Stop Bushfeexer speech and movement"));

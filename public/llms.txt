@@ -35,3 +35,4 @@ The canonical registry defines nine ecosystems: 3WM DSP SONIK (audio), YURRHEELE
 - Public World Model APIs include `GET /api/world-model/projects`, `GET /api/world-model/graph`, `GET /api/world-model/evidence/{projectId}`, and `GET /api/world-model/navigator?q={query}`. Some endpoints are rate-limited; see the API specification/docs.
 - [Evidence Ledger](https://feexsystems.codes/evidence): implementation provenance and commit references.
 - [AI Navigator](https://feexsystems.codes/navigator): grounded retrieval over the canonical graph.
+- [Master Implementation Blueprint](https://feexsystems.codes/llms-implementation-blueprint.txt): evidence hierarchy, subsystem contracts, evaluation, security and roadmap for humans and coding agents. It is a navigation and execution map, not a release authorization or proof that every proposed capability is implemented.

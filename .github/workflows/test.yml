@@ -7,11 +7,11 @@ on:
     branches: [main, develop]
 
 env:
-  NODE_VERSION: '22'
-  DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb'
-  REDIS_URL: 'redis://localhost:6379'
-  JWT_SECRET: 'test-jwt-secret-at-least-16-chars'
-  JWT_REFRESH_SECRET: 'test-jwt-refresh-secret-at-least-16'
+  NODE_VERSION: "22"
+  DATABASE_URL: "postgresql://test:test@localhost:5432/testdb"
+  REDIS_URL: "redis://localhost:6379"
+  JWT_SECRET: "test-jwt-secret-at-least-16-chars"
+  JWT_REFRESH_SECRET: "test-jwt-refresh-secret-at-least-16"
 
 jobs:
   unit-tests:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: "npm"
 
       - name: Validate pinned agent skills source registry
         run: npm run skills:validate
@@ -50,6 +50,12 @@ jobs:
 
       - name: Run unit tests
         run: npm run test:unit
+
+      - name: Run script/authoring tests
+        # scripts/*.test.mjs live in the `authoring` vitest project (node env)
+        # — watchdog lifecycle, garak baseline and llms.txt integrity gates.
+        # `test:unit` only selects the jsdom `unit` project, so run it here.
+        run: npx vitest run --project authoring
 
       - name: Lint (errors block; baseline warnings allowed — see docs/LINT_BASELINE.md)
         run: npm run lint -- --max-warnings 2000
@@ -96,7 +102,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
@@ -107,8 +113,8 @@ jobs:
         # does not install — it failed instantly at this step.
         run: npm run test:unit -- --testNamePattern="integration"
         env:
-          DATABASE_URL: 'postgresql://test:test@localhost:5432/testdb'
-          REDIS_URL: 'redis://localhost:6379'
+          DATABASE_URL: "postgresql://test:test@localhost:5432/testdb"
+          REDIS_URL: "redis://localhost:6379"
 
   e2e-tests:
     runs-on: ubuntu-24.04
@@ -117,7 +123,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
@@ -135,7 +141,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
-
 
       # Scoped to the public smoke matrix: the remaining e2e specs are stale
       # (pre-redesign selectors) or require provisioned Postgres/Redis + auth
@@ -159,7 +164,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
@@ -179,7 +184,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
