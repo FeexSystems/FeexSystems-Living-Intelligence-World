@@ -31,7 +31,12 @@ describe("deepgram-agent settings", () => {
     expect(settings.think?.provider?.type).toBe("open_ai");
     expect(settings.think?.provider?.model).toBe("gpt-5.4-mini");
     expect(settings.think?.provider?.temperature).toBe(0.4);
-    expect(settings.mip_opt_out).toBe(true);
+    // mip_opt_out is Settings-level, not agent-level — Deepgram rejects
+    // the whole Settings message if it appears inside agent (verified
+    // live: "Error parsing client message. Check the agent.mip_opt_out
+    // field"). The SDK cannot emit it at Settings level, so it must be
+    // absent here.
+    expect(settings.mip_opt_out).toBeUndefined();
     expect(settings.language).toBe("en");
     expect(settings.think_live?.provider?.type).toBe("deepgram");
     expect(settings.think_live?.provider?.agent_backchannel_sensitivity).toBe(0.55);
@@ -78,6 +83,8 @@ describe("deepgram-agent settings", () => {
     expect(settings.think?.provider?.model).toBe("muse-wonder-1.0");
     expect(settings.think?.provider?.reasoning_mode).toBe("low");
     expect(settings.think?.endpoint?.url).toBe(endpoint);
+    // Custom think endpoints require a headers object (may be empty).
+    expect(settings.think?.endpoint?.headers).toEqual({});
     expect(settings.think?.context_length).toBe(12000);
     // Functions + prompt + live layer are provider-agnostic.
     const names = (settings.think?.functions as Array<{ name: string }>).map(

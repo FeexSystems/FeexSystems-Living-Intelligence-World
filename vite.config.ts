@@ -77,23 +77,25 @@ export function glslPlugin(): Plugin {
   };
 }
 
-// The root llms.txt is the agent-facing Master Implementation Blueprint; the
-// public site index stays at public/llms.txt. Publish the blueprint at /llms-implementation-blueprint.txt
-// (copied to dist/spa on build, served from source during dev) without replacing the public index.
+// Root llms.txt is the canonical FEEX-SORL implementation specification
+// (AGENTS.md preservation rule — do not repurpose). The cross-product
+// Master Implementation Blueprint lives in llms-implementation-blueprint.txt
+// and is published at /llms-implementation-blueprint.txt (copied to
+// dist/spa on build, served from source during dev); the public site
+// index stays at public/llms.txt.
 function llmsBlueprintPlugin(): Plugin {
+  const source = path.resolve(__dirname, "llms-implementation-blueprint.txt");
   return {
     name: "feex-llms-blueprint",
     configureServer(server) {
       server.middlewares.use("/llms-implementation-blueprint.txt", (req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
-        const source = path.resolve(__dirname, "llms.txt");
         if (!fs.existsSync(source)) return next();
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.end(fs.readFileSync(source));
       });
     },
     generateBundle() {
-      const source = path.resolve(__dirname, "llms.txt");
       if (!fs.existsSync(source)) return;
       this.emitFile({
         type: "asset",

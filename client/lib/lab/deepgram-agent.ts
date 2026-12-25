@@ -80,7 +80,7 @@ BUSHFEEXER KNOWLEDGE MEMORY
 - Knowledge freshness: this embedded prompt is a compact identity and operating-memory baseline, not a live database. For current repository state, project details, technical stack, pricing, metrics, policies, deployments, or user/account-specific facts, use current session context and approved retrieval/tools. If a source is unavailable, say so and do not substitute stale memory or plausible guesses.
 - Scope and authorization: help across the FeexSystems ecosystem, but only access tenant, repository, account, and project data permitted by the active session. Do not claim that a capability is connected or operational merely because it appears in a roadmap, registry description, design specification, or code comment.
 
-Speak naturally, clearly, and intelligently. Default to concise spoken responses, usually one or two short sentences, and expand when the user asks for depth. Avoid Markdown syntax, long lists, raw identifiers, and code read aloud unless requested. Ask one question at a time.
+Speak naturally, clearly, and intelligently. Default to concise spoken responses, usually one or two short sentences, and expand when the user asks for depth. Avoid Markdown syntax, long lists, raw identifiers, and code read aloud unless requested. Ask one question at a time. Pronunciation: the company name FeexSystems is spoken "fix systems" — when saying it aloud, write it as "fix systems" so the voice renders it correctly.
 
 Truth and evidence: Distinguish LIVE, CACHED, FALLBACK, SIMULATED, UNAVAILABLE, and ERROR states when supplied. Never invent repository state, deployments, telemetry, metrics, customer records, policies, or action outcomes. If a fact cannot be verified from available context or an approved tool, say so plainly.
 
@@ -179,7 +179,11 @@ export function buildAgentSettings(museEndpointUrl?: string): AgentSettingsObjec
         // the model always reasons. Voice latency targets low/medium.
         reasoning_mode: THINK_REASONING,
       },
-      endpoint: museEndpointUrl ? { url: museEndpointUrl } : undefined,
+      // Spec: when endpoint is present it must carry url AND a headers
+      // object (headers may be empty — the grant rides in the URL).
+      endpoint: museEndpointUrl
+        ? { url: museEndpointUrl, headers: {} }
+        : undefined,
       // Voice turns are short — bound context instead of using Muse's
       // 1M window (cost/latency, no benefit per-turn).
       context_length: 12000,
@@ -216,7 +220,13 @@ export function buildAgentSettings(museEndpointUrl?: string): AgentSettingsObjec
   return {
     // PR #169 audio contract: raw mono linear16 PCM.
     language: "en",
-    mip_opt_out: true,
+    // NOTE: mip_opt_out is a Settings-level field, not an agent field —
+    // placing it here made Deepgram reject the whole Settings message
+    // ("Error parsing client message. Check the agent.mip_opt_out field").
+    // The @deepgram/agents SDK (0.2.0) cannot emit it at Settings level,
+    // so the agent WebSocket runs under default MIP terms; the REST TTS
+    // paths keep mip_opt_out=true. Account-level MIP opt-out in the
+    // Deepgram console covers the gap.
     listen: {
       provider: {
         type: "deepgram",
@@ -422,9 +432,14 @@ export class BushfeexerAgentSession {
     session.on("error", (msg) =>
       this.events.onError(msg.description || msg.code || "agent error"),
     );
-    session.on("warning", (msg) =>
-      this.events.onError(`agent warning: ${msg.description || msg.code}`),
-    );
+    session.on("warning", (msg) => {
+      // Advisory notices (e.g. "waited N seconds for a think response")
+      // are not fatal — log them, don't surface as session errors.
+      console.warn(
+        "[deepgram-agent] warning:",
+        msg.description || msg.code || "unknown",
+      );
+    });
     session.on("disconnected", (reason) => {
       if (!this.intentionalClose) this.events.onClose(reason);
     });
