@@ -23,3 +23,15 @@ coverage
 temp/
 uploads/
 credentials/
+.agent-mining
+.agents
+.claude
+.clinerules
+.kiro
+playwright-report*
+test-results
+artifacts
+.temp/
+playwright-report-pass10/
+assets/feex-sorl/env/staging/
+assets/feex-sorl/env/incoming/*.blend

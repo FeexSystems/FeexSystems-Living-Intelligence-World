@@ -1,0 +1,71 @@
+# FeexSystems self-hosted edge — TLS + reverse proxy for the compose stack.
+#
+# Unlike deploy/caddy/Caddyfile (Nomad: Consul upstream + static SPA +
+# caddy-ratelimit plugin), this file targets the single-host compose stack:
+# the `full-runtime` image serves BOTH the SPA (dist/spa) and the API
+# (dist/server), so Caddy proxies everything to api:8080.
+#
+# Env vars (from deploy/selfhost/.env via the compose `environment` block):
+#   SITE_DOMAIN         public hostname            (default feexsystems.codes)
+#   ACME_EMAIL          Let's Encrypt account email (required for TLS)
+#   API_UPSTREAM        Express upstream           (default api:8080)
+#   EDGE_SHARED_SECRET  injected as X-Feex-Edge-Auth on /api/* (REQ-SEC-035);
+#                       Express rejects /api/* without it when configured.
+#
+# NOTE: the stock caddy:2 image has NO rate_limit plugin. The Nomad edge's
+# REQ-SEC-050/051/052 zones are intentionally absent here — if per-IP API
+# rate limiting is required on this host, build the plugin image per
+# deploy/caddy/Dockerfile and point `image:` at it, then re-add the zones.
+
+{
+	email {$ACME_EMAIL:admin@feexsystems.codes}
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$SITE_DOMAIN:feexsystems.codes} {
+	encode zstd gzip
+
+	# ── Security headers (edge equivalent of Helmet) ──────────────────────
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# ── Prometheus metrics: NEVER exposed at the public edge (R43) ─────────
+	respond /metrics 404
+
+	# ── API reverse proxy → Express 5 ─────────────────────────────────────
+	# flush_interval -1 disables response buffering so SSE streams
+	# (/api/world-model/omni-command/stream, /api/world-model/telemetry/stream)
+	# reach the client chunk-by-chunk with zero added latency.
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			flush_interval -1
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+			# REQ-SEC-035: proves the request traversed this edge; Express
+			# edge-auth middleware rejects /api/* without it.
+			header_up X-Feex-Edge-Auth {$EDGE_SHARED_SECRET:}
+		}
+	}
+
+	# Express serves liveness/readiness at the root — keep it reachable for
+	# external uptime checks (compose healthchecks use the container directly).
+	handle /health* {
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			flush_interval -1
+		}
+	}
+
+	# ── Everything else → Express SPA fallback (dist/spa) ─────────────────
+	handle {
+		reverse_proxy {$API_UPSTREAM:api:8080}
+	}
+}

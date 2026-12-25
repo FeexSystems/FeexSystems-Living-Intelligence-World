@@ -42,8 +42,9 @@ COPY prisma ./prisma/
 # Optional private-registry auth: pass --secret id=npm_token,env=NPM_TOKEN;
 # the token is exposed to THIS RUN only and is never written to a layer.
 RUN --mount=type=cache,target=/root/.npm \
-    --mount=type=secret,id=npm_token,env=NPM_TOKEN,required=false \
-    npm ci ${NPM_TOKEN:+--//registry.npmjs.org/:_authToken=$NPM_TOKEN}
+    --mount=type=secret,id=npm_token,required=false \
+    sh -c 'NPM_TOKEN="$(cat /run/secrets/npm_token 2>/dev/null || true)"; \
+    npm ci ${NPM_TOKEN:+--//registry.npmjs.org/:_authToken=$NPM_TOKEN}'
 
 # Generate Prisma Client against the schema copied above
 RUN npx prisma generate
@@ -54,6 +55,30 @@ RUN npx prisma generate
 FROM deps AS spa-build
 
 COPY . .
+
+# Firebase web config is public (browser-visible) but must be baked into the
+# bundle at build time — Vite inlines import.meta.env.VITE_* statically.
+# Pass via `--build-arg` / compose `build.args`; empty = guest-only SPA.
+ARG VITE_FIREBASE_API_KEY=""
+ARG VITE_FIREBASE_AUTH_DOMAIN=""
+ARG VITE_FIREBASE_DATABASE_URL=""
+ARG VITE_FIREBASE_PROJECT_ID=""
+ARG VITE_FIREBASE_STORAGE_BUCKET=""
+ARG VITE_FIREBASE_MESSAGING_SENDER_ID=""
+ARG VITE_FIREBASE_APP_ID=""
+ARG VITE_FIREBASE_MEASUREMENT_ID=""
+ARG VITE_FIRESTORE_DATABASE_ID=""
+ARG VITE_SOURCEMAP="false"
+ENV VITE_FIREBASE_API_KEY=$VITE_FIREBASE_API_KEY \
+    VITE_FIREBASE_AUTH_DOMAIN=$VITE_FIREBASE_AUTH_DOMAIN \
+    VITE_FIREBASE_DATABASE_URL=$VITE_FIREBASE_DATABASE_URL \
+    VITE_FIREBASE_PROJECT_ID=$VITE_FIREBASE_PROJECT_ID \
+    VITE_FIREBASE_STORAGE_BUCKET=$VITE_FIREBASE_STORAGE_BUCKET \
+    VITE_FIREBASE_MESSAGING_SENDER_ID=$VITE_FIREBASE_MESSAGING_SENDER_ID \
+    VITE_FIREBASE_APP_ID=$VITE_FIREBASE_APP_ID \
+    VITE_FIREBASE_MEASUREMENT_ID=$VITE_FIREBASE_MEASUREMENT_ID \
+    VITE_FIRESTORE_DATABASE_ID=$VITE_FIRESTORE_DATABASE_ID \
+    VITE_SOURCEMAP=$VITE_SOURCEMAP
 
 # Client bundle only — no server compile, no devDependency pruning.
 # Output: /app/dist/spa — export with `docker build --target spa-build`
@@ -114,12 +139,38 @@ USER node
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
 
 # Signal-aware entrypoint
 ENTRYPOINT ["dumb-init", "--"]
 
 # Express 5 API + bundled SPA fallback
+CMD ["node", "dist/server/node-build.mjs"]
+
+# ==========================================
+# Stage 4a-ii: Full runtime (SPA + API in one image)
+# ==========================================
+# api-runtime intentionally ships only dist/server — the Nomad/Caddy design
+# serves dist/spa statically at the edge. Single-host docker-compose has no
+# separate SPA container, so this target merges both bundles; Express then
+# serves the SPA fallback itself (server/index.ts → dist/spa).
+FROM runtime-base AS full-runtime
+
+COPY --from=spa-build --chown=node:node /app/dist/spa ./dist/spa
+COPY --from=server-build --chown=node:node /app/dist/server ./dist/server
+COPY --from=server-build --chown=node:node /app/node_modules ./node_modules
+COPY --from=server-build --chown=node:node /app/package.json ./package.json
+COPY --from=server-build --chown=node:node /app/prisma ./prisma
+COPY --from=server-build --chown=node:node /app/public ./public
+
+USER node
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/server/node-build.mjs"]
 
 # ==========================================
