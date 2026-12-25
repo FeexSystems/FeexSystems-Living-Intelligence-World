@@ -18,5 +18,26 @@ export const teamApi = {
     });
     if (!res.ok) throw new Error('Failed to fetch team activity');
     return res.json();
+  },
+  createTeam: async (token: string, data: { name: string; description?: string }) => {
+    const res = await fetch(`${API_URL}/api/teams`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to create team');
+    return res.json();
+  },
+  inviteMember: async (token: string, teamId: string, data: { email: string; role?: string }) => {
+    const res = await fetch(`${API_URL}/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.error?.message || 'Failed to send invitation');
+    }
+    return res.json();
   }
 };

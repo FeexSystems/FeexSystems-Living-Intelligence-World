@@ -43,23 +43,21 @@ class CustomAgentService {
       updatedAt: new Date().toISOString(),
     };
 
-    try {
-      await analyticsAgentService.createAgent({
-        name: input.name,
-        description: input.description,
-        tier: agent.tier,
-        config: {
-          systemPrompt: input.systemPrompt,
-          model: agent.model,
-          temperature: agent.temperature,
-          maxOutputTokens: agent.maxOutputTokens,
-        },
-        mcpTools: input.tools,
-        a2aCapabilities: ["custom-execution"],
-      });
-    } catch {
-      /* DB unavailable, agent still returned */
-    }
+    // F03: propagate persistence failures — do not return an agent that
+    // implies it was saved when the backing store rejected it.
+    await analyticsAgentService.createAgent({
+      name: input.name,
+      description: input.description,
+      tier: agent.tier,
+      config: {
+        systemPrompt: input.systemPrompt,
+        model: agent.model,
+        temperature: agent.temperature,
+        maxOutputTokens: agent.maxOutputTokens,
+      },
+      mcpTools: input.tools,
+      a2aCapabilities: ["custom-execution"],
+    });
 
     return agent;
   }
@@ -90,7 +88,7 @@ class CustomAgentService {
       }
 
       const config = agent.config as any;
-config?.systemPrompt || `You are a custom AI agent. Answer the user's question accurately.`;
+      config?.systemPrompt || `You are a custom AI agent. Answer the user's question accurately.`;
 
       let response: string;
       try {

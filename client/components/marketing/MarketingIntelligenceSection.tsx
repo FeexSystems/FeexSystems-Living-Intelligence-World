@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Network, ShieldCheck, TrendingDown, Activity, GitCommit, ArrowRight, Search, CheckCircle2, Layers, Compass, RefreshCw, ExternalLink, ChevronRight, Flame, Zap } from "lucide-react";
+import { Sparkles, Network, ShieldCheck, ShieldAlert, TrendingDown, Activity, GitCommit, ArrowRight, Search, CheckCircle2, Layers, Compass, RefreshCw, ExternalLink, ChevronRight, Flame, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import "@/components/ui/card";
@@ -15,7 +15,7 @@ interface ClaimItem {
   domain: string;
   category: "AI Core" | "Audio DSP" | "Security & Ingestion" | "Spatial Graphics";
   confidence: number;
-  status: "VERIFIED_CANONICAL" | "ACTIVE_MONITORED";
+  status: "SAMPLE_UNVERIFIED";
   evidenceRepo: string;
   evidenceSha: string;
   evidenceFile: string;
@@ -24,14 +24,18 @@ interface ClaimItem {
   verificationMethod: string;
 }
 
-const CANONICAL_CLAIMS: ClaimItem[] = [
+// F04: these are illustrative samples only. They are NOT canonical claims,
+// NOT verified against the Evidence Fabric, and carry no live provenance.
+// Every record is labelled SAMPLE_UNVERIFIED so the UI cannot present a
+// fabricated confidence, timestamp, hash, or verified status as real.
+const SAMPLE_CLAIMS: ClaimItem[] = [
   {
     id: "claim-1",
     claim: "Sub-10ms DSP neural audio synthesis latency via WebAudio AudioWorklet pipeline",
     domain: "Sonik Audio DSP",
     category: "Audio DSP",
     confidence: 99.4,
-    status: "VERIFIED_CANONICAL",
+    status: "SAMPLE_UNVERIFIED",
     evidenceRepo: "FeexSystems/Sonik-Audio-DSP",
     evidenceSha: "8f21a4c9",
     evidenceFile: "packages/dsp-core/worklet/neural-synthesizer.worklet.ts",
@@ -45,7 +49,7 @@ const CANONICAL_CLAIMS: ClaimItem[] = [
     domain: "World Model Core",
     category: "Security & Ingestion",
     confidence: 100.0,
-    status: "VERIFIED_CANONICAL",
+    status: "SAMPLE_UNVERIFIED",
     evidenceRepo: "FeexSystems/Living-Intelligence",
     evidenceSha: "a39d82ef",
     evidenceFile: "server/routes/world-model.ts#L340-L388",
@@ -59,7 +63,7 @@ const CANONICAL_CLAIMS: ClaimItem[] = [
     domain: "AI Orchestration",
     category: "AI Core",
     confidence: 98.7,
-    status: "VERIFIED_CANONICAL",
+    status: "SAMPLE_UNVERIFIED",
     evidenceRepo: "FeexSystems/Living-Intelligence",
     evidenceSha: "529cd801",
     evidenceFile: "server/lib/services/ai.service.ts",
@@ -73,7 +77,7 @@ const CANONICAL_CLAIMS: ClaimItem[] = [
     domain: "HoloKai World",
     category: "Spatial Graphics",
     confidence: 99.1,
-    status: "VERIFIED_CANONICAL",
+    status: "SAMPLE_UNVERIFIED",
     evidenceRepo: "FeexSystems/HoloKai",
     evidenceSha: "d14f90ba",
     evidenceFile: "client/components/galaxy/KnowledgeGalaxyScene.tsx",
@@ -156,7 +160,6 @@ export function MarketingIntelligenceSection() {
   const [selectedClaimId, setSelectedClaimId] = useState<string>("claim-1");
   const [selectedTwinNodeId, setSelectedTwinNodeId] = useState<string>("prod-1");
   const [twinFilter, setTwinFilter] = useState<"all" | "campaign" | "product" | "asset" | "audience">("all");
-  const [integrityVerified, setIntegrityVerified] = useState<boolean>(false);
   const [activeNavIndex, setActiveNavIndex] = useState<number>(0);
   const [] = useState<string>("");
   const [isSynthesizingBrief, setIsSynthesizingBrief] = useState<boolean>(false);
@@ -164,7 +167,7 @@ export function MarketingIntelligenceSection() {
 
   // Active claim
   const selectedClaim = useMemo(
-    () => CANONICAL_CLAIMS.find((c) => c.id === selectedClaimId) || CANONICAL_CLAIMS[0],
+    () => SAMPLE_CLAIMS.find((c) => c.id === selectedClaimId) || SAMPLE_CLAIMS[0],
     [selectedClaimId]
   );
 
@@ -181,11 +184,13 @@ export function MarketingIntelligenceSection() {
 
   const activeNavQuery = NAVIGATOR_QUERIES[activeNavIndex];
 
+  // F04: there is no public endpoint that verifies a claim's provenance, and
+  // this showcase must not simulate one. Selecting a claim only updates the
+  // inspector; integrity assertions live behind the authenticated Marketing
+  // Command Center (`POST /api/marketing/graph/claims/integrity-check`).
+  const [integrityNote, setIntegrityNote] = useState<boolean>(false);
   const handleIntegrityCheck = () => {
-    setIntegrityVerified(false);
-    setTimeout(() => {
-      setIntegrityVerified(true);
-    }, 600);
+    setIntegrityNote(true);
   };
 
   const handleSynthesizeBrief = () => {
@@ -223,6 +228,12 @@ export function MarketingIntelligenceSection() {
             engines, and real-time market synchronization.
           </p>
 
+          <p className="text-[11px] font-mono text-amber-300/90 border border-amber-300/20 bg-amber-300/5 rounded-md px-3 py-1.5 max-w-3xl">
+            ILLUSTRATIVE SAMPLE DATA — every figure, claim, score, and transcript below is a
+            demonstration of the Marketing World Model&apos;s data model, not a live record.
+            No claim shown here is verified against the Evidence Fabric.
+          </p>
+
           {/* Quick Pillar Badges */}
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2 text-xs font-mono">
             <span className="px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-zinc-300 flex items-center gap-1.5">
@@ -245,44 +256,40 @@ export function MarketingIntelligenceSection() {
           <div className="p-1 rounded-xl bg-black/80 border border-white/15 backdrop-blur-md inline-flex flex-wrap gap-1">
             <button
               onClick={() => setActiveTab("claim-graph")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${
-                activeTab === "claim-graph"
-                  ? "bg-white text-black font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-white hover:bg-white/5"
-              }`}
+              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${activeTab === "claim-graph"
+                ? "bg-white text-black font-semibold shadow-xs"
+                : "text-zinc-400 hover:text-white hover:bg-white/5"
+                }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               1. Evidence Claim Graph
             </button>
             <button
               onClick={() => setActiveTab("digital-twin")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${
-                activeTab === "digital-twin"
-                  ? "bg-white text-black font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-white hover:bg-white/5"
-              }`}
+              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${activeTab === "digital-twin"
+                ? "bg-white text-black font-semibold shadow-xs"
+                : "text-zinc-400 hover:text-white hover:bg-white/5"
+                }`}
             >
               <Network className="w-3.5 h-3.5" />
               2. Marketing Digital Twin
             </button>
             <button
               onClick={() => setActiveTab("engines")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${
-                activeTab === "engines"
-                  ? "bg-white text-black font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-white hover:bg-white/5"
-              }`}
+              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${activeTab === "engines"
+                ? "bg-white text-black font-semibold shadow-xs"
+                : "text-zinc-400 hover:text-white hover:bg-white/5"
+                }`}
             >
               <Activity className="w-3.5 h-3.5" />
               3. Gap & Decay Engines
             </button>
             <button
               onClick={() => setActiveTab("navigator")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${
-                activeTab === "navigator"
-                  ? "bg-white text-black font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-white hover:bg-white/5"
-              }`}
+              className={`px-4 py-2 rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${activeTab === "navigator"
+                ? "bg-white text-black font-semibold shadow-xs"
+                : "text-zinc-400 hover:text-white hover:bg-white/5"
+                }`}
             >
               <Compass className="w-3.5 h-3.5" />
               4. Grounded Navigator AI
@@ -299,14 +306,14 @@ export function MarketingIntelligenceSection() {
             <div className="lg:col-span-6 space-y-3">
               <div className="flex items-center justify-between pb-1">
                 <span className="text-xs font-mono uppercase tracking-wider text-zinc-400">
-                  Select Ecosystem Claim ({CANONICAL_CLAIMS.length})
+                  Select Ecosystem Claim ({SAMPLE_CLAIMS.length})
                 </span>
                 <span className="text-[10px] font-mono text-zinc-500">
-                  Click claim to inspect cryptographic provenance
+                  Click claim to inspect sample provenance (not a ledger record)
                 </span>
               </div>
 
-              {CANONICAL_CLAIMS.map((c) => {
+              {SAMPLE_CLAIMS.map((c) => {
                 const isSelected = c.id === selectedClaimId;
                 return (
                   <div
@@ -315,20 +322,19 @@ export function MarketingIntelligenceSection() {
                     tabIndex={0}
                     onClick={() => {
                       setSelectedClaimId(c.id);
-                      setIntegrityVerified(false);
+                      setIntegrityNote(false);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         setSelectedClaimId(c.id);
-                        setIntegrityVerified(false);
+                        setIntegrityNote(false);
                       }
                     }}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer text-left ${
-                      isSelected
-                        ? "bg-white/10 border-white/40 shadow-[0_0_20px_rgba(255,255,255,0.08)]"
-                        : "bg-black/50 border-white/10 hover:border-white/20 hover:bg-white/5"
-                    }`}
+                    className={`p-4 rounded-xl border transition-all cursor-pointer text-left ${isSelected
+                      ? "bg-white/10 border-white/40 shadow-[0_0_20px_rgba(255,255,255,0.08)]"
+                      : "bg-black/50 border-white/10 hover:border-white/20 hover:bg-white/5"
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2">
@@ -369,7 +375,7 @@ export function MarketingIntelligenceSection() {
                 <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
                   <div>
                     <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">
-                      EVIDENCE FABRIC LEDGER PROVENANCE
+                      EVIDENCE FABRIC LEDGER PROVENANCE — SAMPLE RECORD
                     </div>
                     <h3 className="text-lg font-bold text-white mt-1">{selectedClaim.domain}</h3>
                   </div>
@@ -384,7 +390,7 @@ export function MarketingIntelligenceSection() {
                 {/* Claim Text */}
                 <div className="p-4 rounded-xl bg-black/60 border border-white/10 space-y-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                    Canonical Asserted Claim
+                    Canonical Asserted Claim — Illustrative Sample
                   </span>
                   <p className="text-sm font-sans text-white leading-relaxed">"{selectedClaim.claim}"</p>
                 </div>
@@ -446,13 +452,14 @@ export function MarketingIntelligenceSection() {
                   </Link>
                 </div>
 
-                {/* Integrity Check Feedback Toast */}
-                {integrityVerified && (
-                  <div className="p-3 rounded-lg bg-white/10 border border-white/30 text-white font-mono text-xs flex items-center gap-2 animate-in fade-in">
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+                {/* Integrity Check — honest note, no simulated verification (F04) */}
+                {integrityNote && (
+                  <div className="p-3 rounded-lg bg-white/5 border border-white/15 text-zinc-300 font-mono text-xs flex items-center gap-2 animate-in fade-in">
+                    <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
                     <span>
-                      Cryptographic assertion successful: SHA-256 hash verified against active repository commit. Zero
-                      orphan claims detected.
+                      This is a sample record — there is nothing to verify here. Live claim
+                      integrity assertions run in the authenticated Marketing Command Center
+                      against the Evidence Fabric.
                     </span>
                   </div>
                 )}
@@ -466,39 +473,44 @@ export function MarketingIntelligenceSection() {
         {/* =================================================================== */}
         {activeTab === "digital-twin" && (
           <div className="space-y-6">
-            {/* Top Telemetry HUD */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono">
-              <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Overall QIE Score</span>
-                <div className="text-2xl font-bold text-white flex items-baseline gap-1">
-                  94.8 <span className="text-xs text-zinc-400">/ 100</span>
+            {/* Top Telemetry HUD — sample values */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono">
+                <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Overall QIE Score</span>
+                  <div className="text-2xl font-bold text-white flex items-baseline gap-1">
+                    94.8 <span className="text-xs text-zinc-400">/ 100</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400">Qualified Intelligence Engagement</p>
                 </div>
-                <p className="text-[10px] text-zinc-400">Qualified Intelligence Engagement</p>
-              </div>
 
-              <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Evidence Click-Through</span>
-                <div className="text-2xl font-bold text-white flex items-baseline gap-1">
-                  82.1% <span className="text-xs text-white">↑ 14%</span>
+                <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Evidence Click-Through</span>
+                  <div className="text-2xl font-bold text-white flex items-baseline gap-1">
+                    82.1% <span className="text-xs text-white">↑ 14%</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400">Commit SHA verifications</p>
                 </div>
-                <p className="text-[10px] text-zinc-400">Commit SHA verifications</p>
-              </div>
 
-              <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Active Graph Nodes</span>
-                <div className="text-2xl font-bold text-white flex items-baseline gap-1">
-                  {DIGITAL_TWIN_NODES.length} <span className="text-xs text-zinc-400">entities</span>
+                <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Active Graph Nodes</span>
+                  <div className="text-2xl font-bold text-white flex items-baseline gap-1">
+                    {DIGITAL_TWIN_NODES.length} <span className="text-xs text-zinc-400">entities</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400">Campaigns, products & assets</p>
                 </div>
-                <p className="text-[10px] text-zinc-400">Campaigns, products & assets</p>
-              </div>
 
-              <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Freshness Multiplier</span>
-                <div className="text-2xl font-bold text-white flex items-baseline gap-1">
-                  1.00x <span className="text-xs text-white">SYNCED</span>
+                <div className="p-4 rounded-xl border border-white/10 bg-black/60 space-y-1">
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Freshness Multiplier</span>
+                  <div className="text-2xl font-bold text-white flex items-baseline gap-1">
+                    1.00x <span className="text-xs text-white">SYNCED</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400">Synchronized with GitHub</p>
                 </div>
-                <p className="text-[10px] text-zinc-400">Synchronized with GitHub</p>
               </div>
+              <p className="text-[10px] font-mono text-amber-300/80">
+                Sample telemetry — illustrative values, not live QIE measurements.
+              </p>
             </div>
 
             {/* Interactive Graph & Node Inspector Layout */}
@@ -512,18 +524,17 @@ export function MarketingIntelligenceSection() {
                       <button
                         key={filter}
                         onClick={() => setTwinFilter(filter)}
-                        className={`px-2.5 py-0.5 rounded text-[10px] font-mono uppercase transition-colors ${
-                          twinFilter === filter
-                            ? "bg-white text-black font-bold"
-                            : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
-                        }`}
+                        className={`px-2.5 py-0.5 rounded text-[10px] font-mono uppercase transition-colors ${twinFilter === filter
+                          ? "bg-white text-black font-bold"
+                          : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
+                          }`}
                       >
                         {filter}
                       </button>
                     ))}
                   </div>
 
-                  <span className="text-[10px] font-mono text-zinc-500">Live WebGL Topology Bridge</span>
+                  <span className="text-[10px] font-mono text-zinc-500">Sample Topology — illustrative nodes</span>
                 </div>
 
                 {/* Node Grid representation */}
@@ -542,23 +553,21 @@ export function MarketingIntelligenceSection() {
                             setSelectedTwinNodeId(node.id);
                           }
                         }}
-                        className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-white/15 border-white text-white shadow-lg"
-                            : "bg-black/60 border-white/10 hover:border-white/20 text-zinc-300"
-                        }`}
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer ${isSelected
+                          ? "bg-white/15 border-white text-white shadow-lg"
+                          : "bg-black/60 border-white/10 hover:border-white/20 text-zinc-300"
+                          }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <span
-                            className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded ${
-                              node.type === "campaign"
-                                ? "bg-white/20 text-white"
-                                : node.type === "product"
+                            className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded ${node.type === "campaign"
+                              ? "bg-white/20 text-white"
+                              : node.type === "product"
                                 ? "bg-white/10 text-zinc-200"
                                 : node.type === "asset"
-                                ? "bg-white/15 text-zinc-300"
-                                : "bg-white/5 text-zinc-400"
-                            }`}
+                                  ? "bg-white/15 text-zinc-300"
+                                  : "bg-white/5 text-zinc-400"
+                              }`}
                           >
                             {node.type}
                           </span>
@@ -617,8 +626,8 @@ export function MarketingIntelligenceSection() {
                         {selectedTwinNode.type === "campaign"
                           ? "promotes / targets"
                           : selectedTwinNode.type === "product"
-                          ? "evidenced_by"
-                          : "supports"}
+                            ? "evidenced_by"
+                            : "supports"}
                       </code>
                     </p>
                   </div>
@@ -634,7 +643,7 @@ export function MarketingIntelligenceSection() {
                     <span className="text-[10px] text-zinc-400 uppercase">Governance State</span>
                     <p className="text-white flex items-center gap-1 font-semibold">
                       <ShieldCheck className="w-3.5 h-3.5 text-white" />
-                      Audited & Continuous Sync Enabled
+                      Sample governance state — not an audited record
                     </p>
                   </div>
                 </div>
@@ -763,7 +772,7 @@ export function MarketingIntelligenceSection() {
               <Button
                 variant="outline"
                 className="w-full border-white/20 hover:bg-white hover:text-black font-mono text-xs mt-4"
-                onClick={() => alert("Triggered automated decay refresh pipeline against commit 06a1046e.")}
+                onClick={() => alert("Illustrative sample — no refresh pipeline was triggered.")}
               >
                 <RefreshCw className="w-3.5 h-3.5 mr-2" /> Trigger Freshness Refresh
               </Button>
@@ -777,7 +786,7 @@ export function MarketingIntelligenceSection() {
                     PIPELINE 03
                   </Badge>
                   <span className="text-xs font-mono text-white flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-white" /> REALTIME
+                    <Flame className="w-3 h-3 text-white" /> ILLUSTRATIVE
                   </span>
                 </div>
 
@@ -842,7 +851,7 @@ export function MarketingIntelligenceSection() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-mono bg-white/10 border border-white/20 text-white flex items-center gap-1.5">
-                  <ShieldCheck className="w-3 h-3 text-white" /> Zero Hallucination • Grounded Retrieval
+                  <ShieldCheck className="w-3 h-3 text-white" /> Sample transcripts — not live Navigator output
                 </span>
               </div>
             </div>
@@ -855,11 +864,10 @@ export function MarketingIntelligenceSection() {
                   <button
                     key={idx}
                     onClick={() => setActiveNavIndex(idx)}
-                    className={`p-3 rounded-xl border text-left text-xs font-mono transition-all flex items-center justify-between gap-2 ${
-                      activeNavIndex === idx
-                        ? "bg-white text-black font-semibold border-white"
-                        : "bg-black/50 border-white/10 text-zinc-300 hover:border-white/30 hover:bg-white/5"
-                    }`}
+                    className={`p-3 rounded-xl border text-left text-xs font-mono transition-all flex items-center justify-between gap-2 ${activeNavIndex === idx
+                      ? "bg-white text-black font-semibold border-white"
+                      : "bg-black/50 border-white/10 text-zinc-300 hover:border-white/30 hover:bg-white/5"
+                      }`}
                   >
                     <span className="truncate">{q.query}</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />

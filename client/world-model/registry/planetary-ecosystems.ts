@@ -74,8 +74,8 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
       subtitle: "Multi-Spectral Sensor Accuracy: 99.4%"
     },
     sysLog: "> FARMPLUG AGRITECH TELEMETRY ONLINE\n> HARVEST TIMING ALGORITHM OPTIMIZED VIA LOCALIZED CLIMATE EVIDENCE",
-    repo: "FeexSystems/food-for-humanity-mission",
-    repoUrl: "https://github.com/FeexSystems/food-for-humanity-mission",
+    repo: "FeexSystems/FARMPLUG_AI",
+    repoUrl: "https://github.com/FeexSystems/FARMPLUG_AI",
     image: "/media/feex/ai-neural-core.webp",
     description: "Voice crop guidance, soil sensor fusion, and localized market intelligence for agritech operators.",
     capabilities: ["Agritech", "Voice Interfaces", "Sensor Fusion", "AI / ML", "Market Mesh"]
@@ -100,8 +100,8 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
       subtitle: "Heat Delta Efficiency: +94.2%"
     },
     sysLog: "> FIREHOUSE GRILL TELEMETRY UPLINK ESTABLISHED\n> INDUSTRIAL THERMAL REGULATORS LOCKED",
-    repo: "FeexSystems/BUSHFEXXER",
-    repoUrl: "https://github.com/FeexSystems/BUSHFEXXER",
+    repo: "FeexSystems/FIREHOUSE-20GO-20CRAVINS",
+    repoUrl: "https://github.com/FeexSystems/FIREHOUSE-20GO-20CRAVINS",
     image: "/media/feex/rental-paradise-architecture.webp",
     description: "Precision thermal control, IoT telemetry, and industrial kitchen mesh for connected culinary hardware.",
     capabilities: ["IoT", "Thermal Control", "Hardware Telemetry", "Industrial Systems", "Safety"]
@@ -126,8 +126,8 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
       subtitle: "Zero-Trust Encryption: AES-256-GCM"
     },
     sysLog: "> FEEXKEEAUTH CRYPTOGRAPHIC POSTURE VERIFIED\n> HARDWARE KEYS ISOLATED IN TAMPER-RESISTANT VAULT",
-    repo: "FeexSystems/FeexSystems-Living-Intelligence-World",
-    repoUrl: "https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World",
+    repo: "FeexSystems/FEXXVOLT-AUTH",
+    repoUrl: "https://github.com/FeexSystems/FEXXVOLT-AUTH",
     image: "/media/feex/kappaxchangefin-ledger.webp",
     description: "Hardware root of trust, secure enclave patterns, and zero-trust mesh for high-assurance cryptographic posture.",
     capabilities: ["Cryptography", "Zero-Trust", "Hardware Security", "Audit Ledger", "Enclave"]
@@ -152,8 +152,8 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
       subtitle: "Execution Slippage Tolerance: < 0.05%"
     },
     sysLog: "> KAPPAXCHANGEFIN TRADING MATRIX NOMINAL\n> LIQUIDITY ROUTERS OPERATING ON PROVABLE EXECUTION EVIDENCE",
-    repo: "Pending canonical repository connection",
-    repoUrl: "https://github.com/FeexSystems",
+    repo: "FeexSystems/kappaxchangefin",
+    repoUrl: "https://github.com/FeexSystems/kappaxchangefin",
     image: "/media/feex/kappaxchangefin-ledger.webp",
     description: "Automated liquidity mesh, order routing, and standards-oriented financial infrastructure (ISO 20022 posture).",
     capabilities: ["Fintech", "Liquidity", "Order Routing", "ISO 20022", "Settlement Audit"]
@@ -192,7 +192,7 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
     tagline: "The Sovereign Engineering Intelligence World Model & HoloKai",
     status: "CANONICAL REALITY // AUTHORITATIVE",
     metrics: {
-      l1: "TOPOLOGY NODES: 8 ORBITING WORLDS",
+      l1: "TOPOLOGY NODES: 9 ORBITING WORLDS",
       l2: "GEMINI 3.7 FLASH: DIRECT UPLINK",
       r1: "DATABASE: POSTGRESQL 15 + PRISMA",
       r2: "PROVENANCE: CRYPTOGRAPHIC COMMIT SHAS"
@@ -235,5 +235,31 @@ export const PLANETARY_ECOSYSTEMS: EcosystemSatellite[] = [
     image: "/media/landing/images/vyralabs-poster.webp",
     description: "Advanced creator commerce platform featuring FanDNA™ behavioral profiling, multi-provider AI architecture, and decentralized social graph mapping.",
     capabilities: ["Creator Economy", "Social Identity", "FanDNA", "AI Agents", "Commerce"]
+  },
+  {
+    evidence: DESIGN_SPEC_PROVENANCE,
+    id: "naijaafterdark",
+    name: "NAIJA AFTER DARK",
+    category: "GAMING & INTERACTIVE ENTERTAINMENT",
+    tagline: "Immersive Game Worlds, Live Operations & Player Community Mesh",
+    status: "WORLD ONLINE // MATCHMAKING NOMINAL",
+    metrics: {
+      l1: "WORLD INSTANCES: AUTO-SCALING",
+      l2: "PLAYER SESSIONS: LOW-LATENCY MESH",
+      r1: "LIVE-OPS PIPELINE: CONTINUOUS DELIVERY",
+      r2: "COMMUNITY TELEMETRY: CONSENT-FIRST"
+    },
+    highlight: {
+      title: "Immersive Gaming Worlds",
+      value: "LIVE",
+      status: "ONLINE",
+      subtitle: "Live-Ops Driven World Updates"
+    },
+    sysLog: "> NAIJA AFTER DARK WORLD UPLINK ESTABLISHED\n> PLAYER SESSION MESH AND LIVE-OPS TELEMETRY OPERATIONAL",
+    repo: "FeexSystems/naija-after-dark",
+    repoUrl: "https://github.com/FeexSystems/naija-after-dark",
+    image: "/media/surfaces/galaxy-s04-core.jpg",
+    description: "Gaming world ecosystem — immersive interactive worlds, live operations, and player community experiences.",
+    capabilities: ["Gaming", "Interactive Worlds", "Live Operations", "Player Telemetry", "WebGL"]
   }
 ];

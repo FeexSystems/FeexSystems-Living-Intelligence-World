@@ -9,7 +9,8 @@
  */
 import express, { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { authMiddleware } from "../lib/middleware/auth.middleware";
+import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
+import { UserRole } from "@prisma/client";
 import { detectContentGaps } from "../lib/marketing/gap-engine.service";
 import { detectContentDecay } from "../lib/marketing/decay-engine.service";
 import {
@@ -20,6 +21,9 @@ import {
 const router = express.Router();
 
 router.use(authMiddleware);
+
+// F07-a: canonical-record mutations (recycle creates a DRAFT content asset) require admin.
+const requireMarketingAdmin = authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN);
 
 function asyncHandler(
   fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
@@ -87,6 +91,7 @@ router.get(
  */
 router.post(
   "/recycle",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = RecycleStubSchema.safeParse(req.body);
     if (!parsed.success) {

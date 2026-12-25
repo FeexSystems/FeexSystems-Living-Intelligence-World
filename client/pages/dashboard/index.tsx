@@ -40,14 +40,16 @@ export default function DashboardPage() {
     queryFn: fetchWorldMetrics,
   });
 
-  // Authoritative metrics derived from live World Model
+  // Metrics come only from the live World Model graph or the canonical
+  // projects list. Anything without a real source renders as "—" — never a
+  // fabricated number (F02/F08).
   const metrics = {
     totalProjects: worldMetrics?.nodeCount ?? canonicalProjects.length,
-    graphEdges: worldMetrics?.edgeCount ?? canonicalProjects.length * 2,
-    evidenceAnchors: worldMetrics?.evidenceAnchorCount ?? canonicalProjects.length,
-    domainCount: worldMetrics?.domainCount ?? Math.max(1, Math.floor(canonicalProjects.length / 2)),
-    activeDeployments: 0, // Derived from real deployment API when available
-    securityScore: 0, // Derived from real security scan API when available
+    graphEdges: worldMetrics?.edgeCount ?? null,
+    evidenceAnchors: worldMetrics?.evidenceAnchorCount ?? null,
+    domainCount: worldMetrics?.domainCount ?? null,
+    activeDeployments: null,
+    securityScore: null,
   };
 
   // Live activity feed from real data — empty state is intentional (no mock data)
@@ -88,8 +90,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-[10px] px-3 py-1 border-white/20 text-white">
-              <div className="w-2 h-2 bg-white rounded-full mr-2 animate-pulse" />
-              All Systems Operational
+              World Model Metrics
             </Badge>
           </div>
         </div>
@@ -111,9 +112,8 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <Layers className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-[#00ff41] font-mono">100% SHA</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.evidenceAnchors}</p>
+              <p className="text-[10px] font-bold mt-2 text-white">{metrics.evidenceAnchors ?? "—"}</p>
               <p className="text-[10px] text-muted-foreground">Evidence Anchors</p>
             </CardContent>
           </Card>
@@ -122,9 +122,9 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <Network className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-zinc-300 font-mono">{metrics.domainCount} domains</span>
+                <span className="text-[10px] text-zinc-300 font-mono">{metrics.domainCount ?? "—"} domains</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.graphEdges}</p>
+              <p className="text-[10px] font-bold mt-2 text-white">{metrics.graphEdges ?? "—"}</p>
               <p className="text-[10px] text-muted-foreground">Graph Relationships</p>
             </CardContent>
           </Card>
@@ -133,9 +133,9 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <Globe className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-[#00ff41]">SYNCED</span>
+                <span className="text-[10px] text-zinc-500 font-mono">NO FEED</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">8</p>
+              <p className="text-[10px] font-bold mt-2 text-white">—</p>
               <p className="text-[10px] text-muted-foreground">Satellites Active</p>
             </CardContent>
           </Card>
@@ -144,9 +144,9 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <Play className="w-8 h-8 text-white" />
-                <div className="w-2 h-2 bg-[#00ff41] rounded-full animate-pulse" />
+                <span className="text-[10px] text-zinc-500 font-mono">NO FEED</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.activeDeployments}</p>
+              <p className="text-[10px] font-bold mt-2 text-white">{metrics.activeDeployments ?? "—"}</p>
               <p className="text-[10px] text-muted-foreground">Pipelines Running</p>
             </CardContent>
           </Card>
@@ -155,9 +155,9 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <Shield className="w-8 h-8 text-white" />
-                <CheckCircle className="w-4 h-4 text-[#00ff41]" />
+                <span className="text-[10px] text-zinc-500 font-mono">NO DATA</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.securityScore}%</p>
+              <p className="text-[10px] font-bold mt-2 text-white">{metrics.securityScore !== null ? `${metrics.securityScore}%` : "—"}</p>
               <p className="text-[10px] text-muted-foreground">Security Posture</p>
             </CardContent>
           </Card>

@@ -4,7 +4,8 @@
  * Capability: 03, 07, partial 08
  */
 import express, { Request, Response, NextFunction } from "express";
-import { authMiddleware } from "../lib/middleware/auth.middleware";
+import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
+import { UserRole } from "@prisma/client";
 import { prisma } from "../lib/database";
 import { MarketingService } from "../lib/marketing/marketing.service";
 import { createMarketingRoutes } from "./marketing.routes";
@@ -30,6 +31,10 @@ const marketing = new MarketingService(prisma);
 // `req.tenantKey`. Mounting the guard without `resolveTenantKey` ahead of it
 // rejected every request with TENANT_KEY_REQUIRED.
 router.use(authMiddleware);
+
+// Canonical marketing records are platform-global: writes require an admin role.
+// (F07-a — authorized access-policy change; reads stay authenticated-only.)
+const requireMarketingAdmin = authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN);
 
 // Mount Phase 2 Graph Routes
 router.use("/graph", createMarketingRoutes(prisma));
@@ -92,6 +97,7 @@ router.get(
 
 router.post(
   "/products",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateProductSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -105,6 +111,7 @@ router.post(
 
 router.post(
   "/features",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateFeatureSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -125,6 +132,7 @@ router.post(
 
 router.post(
   "/topics",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateTopicSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -161,6 +169,7 @@ router.get(
 
 router.post(
   "/content",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateContentAssetSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -184,6 +193,7 @@ router.get(
 
 router.post(
   "/claims",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateClaimSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -210,6 +220,7 @@ router.get(
 
 router.post(
   "/campaigns",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateCampaignSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -223,6 +234,7 @@ router.post(
 
 router.post(
   "/audiences",
+  requireMarketingAdmin,
   asyncHandler(async (req, res) => {
     const parsed = CreateAudienceSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -250,6 +262,7 @@ router.get(
 
 router.post(
   "/channels/bootstrap",
+  requireMarketingAdmin,
   asyncHandler(async (_req, res) => {
     await marketing.ensureDefaultChannels();
     const items = await prisma.marketingChannel.findMany({ orderBy: { type: "asc" } });

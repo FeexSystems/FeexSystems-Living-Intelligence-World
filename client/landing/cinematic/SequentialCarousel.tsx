@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ArrowRight, CheckCircle2, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 export interface SequenceStep {
   stepNumber: string;
@@ -59,26 +60,46 @@ export function SequentialCarousel({
 }: SequentialCarouselProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const playing = isPlaying && !reducedMotion && !hoverPaused;
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!playing) return;
     const timer = setInterval(() => {
       setCurrentStep((prev) => (prev + 1) % steps.length);
     }, autoPlayInterval);
     return () => clearInterval(timer);
-  }, [isPlaying, steps.length, autoPlayInterval]);
+  }, [playing, steps.length, autoPlayInterval]);
 
   const step = steps[currentStep];
 
   return (
-    <div className={cn("w-full max-w-5xl mx-auto my-8 select-none", className)}>
+    <div
+      className={cn("w-full max-w-5xl mx-auto my-8 select-none", className)}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Evidence pipeline sequence"
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocus={() => setHoverPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setHoverPaused(false);
+      }}
+    >
+      {/* Screen-reader slide announcement; updates when the active step changes. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        Slide {currentStep + 1} of {steps.length}: {step?.title}
+      </p>
       {/* Top Stepper Timeline Bar */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" role="group" aria-label="Pipeline phases">
           {steps.map((s, idx) => (
             <button
               key={s.stepNumber}
               onClick={() => setCurrentStep(idx)}
+              aria-current={idx === currentStep ? "step" : undefined}
+              aria-label={`Go to phase ${s.stepNumber}: ${s.subtitle}`}
               className={cn(
                 "flex items-center gap-2 px-3 py-1.5 rounded-none text-xs font-mono transition-all",
                 idx === currentStep
@@ -92,13 +113,17 @@ export function SequentialCarousel({
           ))}
         </div>
 
-        <button
-          onClick={() => setIsPlaying(!isPlaying)}
-          className="p-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 transition-colors"
-          aria-label={isPlaying ? "Pause autoplay" : "Resume autoplay"}
-        >
-          {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-        </button>
+        {/* Autoplay is already off under prefers-reduced-motion, so the
+            pause control is only meaningful when motion is allowed. */}
+        {!reducedMotion && (
+          <button
+            onClick={() => setIsPlaying(!isPlaying)}
+            className="p-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 transition-colors"
+            aria-label={isPlaying ? "Pause autoplay" : "Resume autoplay"}
+          >
+            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          </button>
+        )}
       </div>
 
       {/* Main Sequential Display Card */}
@@ -130,9 +155,10 @@ export function SequentialCarousel({
           <div className="pt-4 flex items-center gap-4">
             <button
               onClick={() => setCurrentStep((currentStep + 1) % steps.length)}
+              aria-label="Next phase"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-bold bg-white/10 text-white hover:bg-white/20 border border-white/20 transition-all"
             >
-              Next Phase <ArrowRight className="w-3.5 h-3.5" />
+              Next Phase <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

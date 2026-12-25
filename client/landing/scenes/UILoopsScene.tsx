@@ -15,6 +15,9 @@ function CardBeam({ children }: { children: ReactNode }) {
       theme="dark"
       size="sm"
       className="h-full rounded-none"
+      // Same contract as WorldsScene's CardBeam: a gated-off or paused
+      // border-beam must not swallow the card it decorates.
+      fallback={<>{children}</>}
     >
       {children}
     </Effect>
@@ -68,18 +71,18 @@ export function UILoopsScene() {
           </div>
         </CardBeam>
         <div className="flex flex-col sm:flex-row gap-6">
-            <MagneticGlowButton to="/world" variant="primary" size="lg">
-                <Compass className="w-5 h-5 opacity-70" />
-                Explore The Systems
-            </MagneticGlowButton>
-            <MagneticGlowButton to="/evidence" variant="secondary" size="lg">
-                <Database className="w-5 h-5 opacity-70" />
-                View Evidence Ledger
-            </MagneticGlowButton>
-            <MagneticGlowButton to="/navigator" variant="outline-solid" size="lg">
-                <TerminalSquare className="w-5 h-5 opacity-70" />
-                AI Navigator
-            </MagneticGlowButton>
+          <MagneticGlowButton to="/world" variant="primary" size="lg">
+            <Compass className="w-5 h-5 opacity-70" />
+            Explore The Systems
+          </MagneticGlowButton>
+          <MagneticGlowButton to="/evidence" variant="secondary" size="lg">
+            <Database className="w-5 h-5 opacity-70" />
+            View Evidence Ledger
+          </MagneticGlowButton>
+          <MagneticGlowButton to="/navigator" variant="outline-solid" size="lg">
+            <TerminalSquare className="w-5 h-5 opacity-70" />
+            AI Navigator
+          </MagneticGlowButton>
         </div>
       </div>
     </CinematicScene>

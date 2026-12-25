@@ -19,8 +19,13 @@ npm install
 Run the test suite:
 
 ```bash
-npm test
+npm run test:unit
 ```
+
+> **Note (2026-12-24):** bare `npm test` currently fails before running tests
+> due to a Vitest project config conflict (`live`/`unit` projects share
+> `sequence.groupOrder`). Use `npm run test:unit` (or `npm test -- --project unit`)
+> until the config is fixed; the failure is identical on `main`.
 
 ## Running Tests
 
@@ -29,7 +34,7 @@ npm test
 Run all tests once:
 
 ```bash
-npm test
+npm run test:unit
 ```
 
 Run tests in watch mode (auto-rerun on file changes):

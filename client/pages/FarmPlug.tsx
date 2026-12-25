@@ -183,6 +183,8 @@ export default function FarmPlug() {
           <h1 className="text-2xl font-semibold">FarmPlug AI</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
             Farm advisory and observation management. AI provides recommendations only — human review required.
+            Advisory responses are grounded in your manually entered observations and questions only —
+            no live sensor, satellite imagery, or weather feed is connected.
           </p>
           {loading && <p className="mt-2 text-xs text-muted-foreground">Loading farms…</p>}
         </header>
@@ -443,11 +445,15 @@ export default function FarmPlug() {
                       </details>
                     )}
                     <p className="text-xs text-muted-foreground mt-2">
-                      AI Provider: {r.aiProvider ?? 'none'} · Confidence: {r.confidence ?? 'N/A'}
+                      AI Provider: {r.aiProvider ?? 'none'} · Confidence: {r.confidence ?? 'N/A'} ·{' '}
+                      Grounding:{' '}
+                      {r.dataGrounding === 'USER_PROVIDED_TEXT'
+                        ? 'user-provided text only (not sensor/imagery/weather-backed)'
+                        : r.dataGrounding}
                     </p>
                   </div>
-                  </li>
-                ))}
+                </li>
+              ))}
             </ul>
           )}
         </section>

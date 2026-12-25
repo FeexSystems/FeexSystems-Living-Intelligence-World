@@ -4,6 +4,7 @@ import {
   chunkText,
   extractiveAnswer,
   KNOWLEDGE_SYSTEM_PROMPT,
+  rankChunksByRelevance,
   RetrievedChunk,
   validateCitations,
 } from '../knowledge-retrieval';
@@ -82,6 +83,45 @@ describe('extractiveAnswer', () => {
     const result = extractiveAnswer([], 'Anything?');
     expect(result.supported).toBe(false);
     expect(result.citations).toHaveLength(0);
+  });
+});
+
+describe('rankChunksByRelevance (F05)', () => {
+  const olderRelevant = chunk({
+    id: 'old-relevant',
+    documentId: 'doc-old',
+    ordinal: 0,
+    content: 'The lease break fee is calculated as two months rent.',
+    createdAt: '2024-01-01T00:00:00Z',
+  });
+  const newerIrrelevant = chunk({
+    id: 'new-irrelevant',
+    documentId: 'doc-new',
+    ordinal: 0,
+    content: 'The office floor plan includes a reception lounge and kitchen.',
+    createdAt: '2025-06-01T00:00:00Z',
+  });
+
+  it('ranks a relevant older chunk ahead of a newer unrelated chunk', () => {
+    const ranked = rankChunksByRelevance(
+      [olderRelevant, newerIrrelevant],
+      'What is the lease break fee?'
+    );
+    expect(ranked[0].id).toBe('old-relevant');
+  });
+
+  it('breaks equal-score ties toward the more recently ingested chunk', () => {
+    const a = chunk({ id: 'a', content: 'shared topic words here', createdAt: '2024-01-01T00:00:00Z' });
+    const b = chunk({ id: 'b', content: 'shared topic words here', createdAt: '2025-01-01T00:00:00Z' });
+    const ranked = rankChunksByRelevance([a, b], 'shared topic');
+    expect(ranked[0].id).toBe('b');
+  });
+
+  it('is deterministic regardless of input order', () => {
+    const q = 'lease break fee';
+    const forward = rankChunksByRelevance([olderRelevant, newerIrrelevant], q).map((c) => c.id);
+    const reversed = rankChunksByRelevance([newerIrrelevant, olderRelevant], q).map((c) => c.id);
+    expect(forward).toEqual(reversed);
   });
 });
 

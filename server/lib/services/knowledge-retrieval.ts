@@ -16,6 +16,8 @@ export interface RetrievedChunk {
   page: number | null;
   section: string | null;
   content: string;
+  /** Optional ingestion timestamp — used only as a ranking tie-break. */
+  createdAt?: Date | string;
 }
 
 export interface DraftChunk {
@@ -114,6 +116,40 @@ function scoreChunk(chunk: RetrievedChunk, terms: string[]): number {
   return terms.reduce((score, term) => (haystack.includes(term) ? score + 1 : score), 0);
 }
 
+/** Tokenize a question into comparable terms (shared by all rankers). */
+export function queryTerms(question: string): string[] {
+  return question
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((term) => term.length > 2 && !STOP_WORDS.has(term));
+}
+
+/**
+ * F05: rank candidate chunks by query relevance — never by creation time
+ * alone. Score is the number of query terms present in the chunk; ties
+ * break toward the more recently ingested chunk, then deterministically
+ * by document/ordinal so ordering is stable.
+ */
+export function rankChunksByRelevance(
+  chunks: RetrievedChunk[],
+  question: string
+): RetrievedChunk[] {
+  const terms = queryTerms(question);
+  const recency = (chunk: RetrievedChunk): number => {
+    if (!chunk.createdAt) return 0;
+    const t = new Date(chunk.createdAt).getTime();
+    return Number.isFinite(t) ? t : 0;
+  };
+  return [...chunks].sort(
+    (a, b) =>
+      scoreChunk(b, terms) - scoreChunk(a, terms) ||
+      recency(b) - recency(a) ||
+      a.documentId.localeCompare(b.documentId) ||
+      a.ordinal - b.ordinal
+  );
+}
+
 /**
  * Deterministic, extractive answer used when no model is configured or the
  * model response fails validation. It never fabricates content.
@@ -130,13 +166,9 @@ export function extractiveAnswer(
     };
   }
 
-  const terms = question
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((term) => term.length > 2 && !STOP_WORDS.has(term));
+  const terms = queryTerms(question);
 
-  const ranked = [...chunks].sort((a, b) => scoreChunk(b, terms) - scoreChunk(a, terms));
+  const ranked = rankChunksByRelevance(chunks, question);
   const best = ranked[0];
 
   // No chunks at all, or nothing scored above zero: refuse rather than invent.

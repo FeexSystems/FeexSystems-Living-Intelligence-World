@@ -65,6 +65,6 @@ export const CANONICAL_MISSIONS: readonly CanonicalMission[] = [
 export const CANONICAL_WORLDS = PLANETARY_ECOSYSTEMS;
 export const CANONICAL_WORLD_COUNT = CANONICAL_WORLDS.length;
 
-if (CANONICAL_MISSIONS.length !== 5 || CANONICAL_WORLD_COUNT !== 9) {
+if (CANONICAL_MISSIONS.length !== 5 || CANONICAL_WORLD_COUNT !== 10) {
   throw new Error(`Canonical landing registry invariant failed: ${CANONICAL_MISSIONS.length} missions, ${CANONICAL_WORLD_COUNT} worlds.`);
 }

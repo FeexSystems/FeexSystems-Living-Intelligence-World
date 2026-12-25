@@ -58,25 +58,8 @@ router.post("/agents", async (req, res) => {
       })
       .parse(req.body);
 
-    try {
     const agent = await prisma.analytics_agents.create({ data: body as any });
-      res.status(201).json({ success: true, data: agent });
-    } catch {
-      const tier = body.tier;
-      const agent = {
-        id: crypto.randomUUID(),
-        name: body.name,
-        description: body.description || "",
-        tier,
-        config: body.config || {},
-        mcpTools: body.mcpTools || [],
-        a2aCapabilities: body.a2aCapabilities || [],
-        ownerId: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      res.status(201).json({ success: true, data: agent });
-    }
+    res.status(201).json({ success: true, data: agent });
   } catch (error) {
     console.error("[ai-agents] Create agent failed:", error);
     res.status(500).json({ success: false, error: "Failed to create agent" });

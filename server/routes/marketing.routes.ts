@@ -3,12 +3,16 @@ import { ClaimGraphService } from "../lib/marketing/claim-graph.service";
 import { MarketingGraphService } from "../lib/marketing/marketing-graph.service";
 import { digitalTwinService } from "../lib/marketing/digital-twin.service";
 import { syndicationService } from "../lib/marketing/syndication.service";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, UserRole } from "@prisma/client";
+import { authorize } from "../lib/middleware/auth.middleware";
+import { param } from "../lib/utils/route-params";
 
 export function createMarketingRoutes(prisma: PrismaClient) {
   const router = Router();
   const claimGraphService = new ClaimGraphService(prisma);
   const marketingGraphService = new MarketingGraphService(prisma);
+  // F07-a: canonical-record mutations require an admin role (parent router enforces auth).
+  const requireMarketingAdmin = authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN);
 
   // 1. GET /api/marketing/claims/orphans - List claims with zero evidence
   router.get("/claims/orphans", async (_req, res, next) => {
@@ -74,7 +78,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   });
 
   // 6. POST /api/marketing/evidence/propagate - Refresh dependent claim freshness + audit
-  router.post("/evidence/propagate", async (req, res, next) => {
+  router.post("/evidence/propagate", requireMarketingAdmin, async (req, res, next) => {
     try {
       const { worldModelEvidenceId, marketingEvidenceId, actorId } = req.body;
       const result = await claimGraphService.propagateEvidenceChange({
@@ -89,10 +93,10 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   });
 
   // 7. POST /api/marketing/claims/:id/about - Link claim -> feature/technology
-  router.post("/claims/:id/about", async (req, res, next) => {
+  router.post("/claims/:id/about", requireMarketingAdmin, async (req, res, next) => {
     try {
       const { featureId, technologyId } = req.body;
-      const result = await claimGraphService.linkClaimAbout(req.params.id, { featureId, technologyId });
+      const result = await claimGraphService.linkClaimAbout(param(req, "id"), { featureId, technologyId });
       res.status(201).json({ result });
     } catch (error) {
       next(error);
@@ -154,7 +158,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   });
 
   // 13. POST /api/marketing/syndication/schedule - Queue an asset for distribution
-  router.post("/syndication/schedule", async (req, res, next) => {
+  router.post("/syndication/schedule", requireMarketingAdmin, async (req, res, next) => {
     try {
       const { assetId, platform, scheduledFor } = req.body;
       const result = await syndicationService.syndicateAsset({

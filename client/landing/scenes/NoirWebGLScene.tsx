@@ -11,7 +11,7 @@ import { getWorldMedia, GALAXY_POSTER_URL } from '@/features/holokai/data/canoni
 
 /**
  * Spatial Galaxy scene — the FeexSystems 3D spatial world projected through
- * Globestudio. The nine canonical worlds from PLANETARY_ECOSYSTEMS are plotted
+ * Globestudio. The ten canonical worlds from PLANETARY_ECOSYSTEMS are plotted
  * as data points with interconnecting arcs on a sonar-look dotted globe.
  * Appended after the seven canonical cinematic scenes; monochromatic noir.
  */
@@ -113,7 +113,7 @@ export function NoirWebGLScene() {
             height="100%"
             width="100%"
             theme="dark"
-            title="FeexSystems spatial galaxy — nine canonical worlds as data points"
+            title="FeexSystems spatial galaxy — ten canonical worlds as data points"
             loading="eager"
             className="relative z-[1] block h-[46vh] min-h-[320px] w-full lg:h-[54vh]"
           />

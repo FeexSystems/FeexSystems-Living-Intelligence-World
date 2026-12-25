@@ -89,6 +89,9 @@ const toAdvisoryDTO = (r: AdvisoryRow): AdvisoryRequestDTO => ({
   aiProvider: r.aiProvider,
   aiModel: r.aiModel,
   confidence: r.confidence,
+  // F11: advisories are generated solely from the requester's question and
+  // free-text observations — no sensor, imagery, or weather feed exists.
+  dataGrounding: 'USER_PROVIDED_TEXT' as const,
   status: r.status as AdvisoryRequestStatus,
   createdAt: toIso(r.createdAt),
   updatedAt: toIso(r.updatedAt),

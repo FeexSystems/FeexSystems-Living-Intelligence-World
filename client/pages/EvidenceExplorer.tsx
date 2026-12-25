@@ -25,6 +25,7 @@ interface ArtifactItem {
   kind: "manifest" | "documentation" | "source" | string;
   size?: number | null;
   updatedAt?: string;
+  metadata?: any;
 }
 
 interface EvidenceRecord {
@@ -58,6 +59,8 @@ interface ArtifactContentPayload {
   expectedSha: string;
   actualSha: string;
   verified: boolean;
+  unavailable?: boolean;
+  unavailableReason?: string | null;
   blobUrl: string;
 }
 
@@ -74,6 +77,7 @@ export default function EvidenceExplorer() {
     artifacts: ArtifactItem[];
     events: EventRecord[];
     technologies: any[];
+    catalogDegraded?: boolean;
   } | null>(null);
 
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
@@ -105,8 +109,6 @@ export default function EvidenceExplorer() {
             repository: `FeexSystems/${p.repository}`,
             description: p.description,
             url: `https://github.com/FeexSystems/${p.repository}`,
-            artifactCount: 15,
-            evidenceCount: 4,
           }));
           setProjects(fallbacks);
           setSelectedProjectId(routeProjectId || fallbacks[0].id);
@@ -163,24 +165,43 @@ export default function EvidenceExplorer() {
         if (json.success && json.data) {
           setArtifactContent(json.data);
         } else {
-          // Synthetic fallback if live fetch unavailable
+          // Content fetch failed — show an explicit unavailable state. Never
+          // synthesize artifact bytes, hashes, or a verified flag (F01).
           setArtifactContent({
             projectId: selectedProjectId,
-            projectName: projectDetails?.project?.name || "Project",
-            repository: projectDetails?.project?.repository || "FeexSystems",
+            projectName: projectDetails?.project?.name || "unknown",
+            repository: projectDetails?.project?.repository || "unknown",
             path: selectedArtifact.path,
             kind: selectedArtifact.kind,
-            content: `// Artifact: ${selectedArtifact.path}\n// Kind: ${selectedArtifact.kind}\n// Stored SHA: ${selectedArtifact.sha}\n// Provenance anchor validated in FeexSystems Evidence Fabric.`,
-            size: selectedArtifact.size || 1024,
-            language: selectedArtifact.path.endsWith(".json") ? "json" : "markdown",
-            expectedSha: selectedArtifact.sha,
-            actualSha: selectedArtifact.sha,
-            verified: true,
-            blobUrl: `https://github.com/${projectDetails?.project?.repository || "FeexSystems"}/blob/main/${selectedArtifact.path}`,
+            content: "",
+            size: selectedArtifact.size || 0,
+            language: selectedArtifact.path.endsWith(".json") ? "json" : "plaintext",
+            expectedSha: selectedArtifact.sha || "",
+            actualSha: "",
+            verified: false,
+            unavailable: true,
+            unavailableReason: "content-fetch-failed",
+            blobUrl: `https://github.com/${projectDetails?.project?.repository || "unknown"}/blob/HEAD/${selectedArtifact.path}`,
           });
         }
       } catch (err) {
         console.warn("Could not fetch artifact content", err);
+        setArtifactContent({
+          projectId: selectedProjectId,
+          projectName: projectDetails?.project?.name || "unknown",
+          repository: projectDetails?.project?.repository || "unknown",
+          path: selectedArtifact.path,
+          kind: selectedArtifact.kind,
+          content: "",
+          size: selectedArtifact.size || 0,
+          language: "plaintext",
+          expectedSha: selectedArtifact.sha || "",
+          actualSha: "",
+          verified: false,
+          unavailable: true,
+          unavailableReason: "content-fetch-error",
+          blobUrl: `https://github.com/${projectDetails?.project?.repository || "unknown"}/blob/HEAD/${selectedArtifact.path}`,
+        });
       } finally {
         setLoadingContent(false);
       }
@@ -317,14 +338,15 @@ export default function EvidenceExplorer() {
                             setSelectedArtifact(art);
                             setSearchParams({ path: art.path });
                           }}
-                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${
-                            selectedArtifact?.id === art.id
-                              ? "bg-white text-black font-semibold shadow-xs"
-                              : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
-                          }`}
+                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${selectedArtifact?.id === art.id
+                            ? "bg-white text-black font-semibold shadow-xs"
+                            : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
+                            }`}
                         >
                           <span className="font-mono truncate">{art.path}</span>
-                          <span className={`text-[10px] ${selectedArtifact?.id === art.id ? "text-black/60 font-mono" : "text-white/50"}`}>spec</span>
+                          <span className={`text-[10px] ${selectedArtifact?.id === art.id ? "text-black/60 font-mono" : "text-white/50"}`}>
+                            {art.metadata?.synthetic ? "fallback" : "spec"}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -346,16 +368,18 @@ export default function EvidenceExplorer() {
                             setSelectedArtifact(art);
                             setSearchParams({ path: art.path });
                           }}
-                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${
-                            selectedArtifact?.id === art.id
-                              ? "bg-white text-black font-semibold shadow-xs"
-                              : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
-                          }`}
+                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${selectedArtifact?.id === art.id
+                            ? "bg-white text-black font-semibold shadow-xs"
+                            : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
+                            }`}
                         >
                           <span className="font-mono truncate flex items-center gap-1.5">
                             <FileText className="h-3 w-3 shrink-0" />
                             <span className="truncate">{art.path}</span>
                           </span>
+                          {art.metadata?.synthetic && (
+                            <span className="text-[9px] uppercase tracking-wide text-amber-400/80 shrink-0">fallback</span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -377,16 +401,18 @@ export default function EvidenceExplorer() {
                             setSelectedArtifact(art);
                             setSearchParams({ path: art.path });
                           }}
-                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${
-                            selectedArtifact?.id === art.id
-                              ? "bg-white text-black font-semibold shadow-xs"
-                              : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
-                          }`}
+                          className={`w-full text-left rounded-[10px] px-3 py-2 text-xs flex items-center justify-between transition-all ${selectedArtifact?.id === art.id
+                            ? "bg-white text-black font-semibold shadow-xs"
+                            : "text-white/60 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10"
+                            }`}
                         >
                           <span className="font-mono truncate flex items-center gap-1.5">
                             <FileCode className="h-3 w-3 shrink-0" />
                             <span className="truncate">{art.path}</span>
                           </span>
+                          {art.metadata?.synthetic && (
+                            <span className="text-[9px] uppercase tracking-wide text-amber-400/80 shrink-0">fallback</span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -399,6 +425,11 @@ export default function EvidenceExplorer() {
 
         {/* Center Column: Code & Integrity Inspector */}
         <main className="p-6 flex flex-col gap-4 bg-[#000000]/60 backdrop-blur-md overflow-y-auto max-h-[calc(100vh-65px)]">
+          {projectDetails?.catalogDegraded && (
+            <div className="rounded-[10px] border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200/90 font-mono">
+              // Static catalog mode — World Model records are unavailable. Entries below are unverified catalog placeholders, not evidence records.
+            </div>
+          )}
           {/* Cryptographic SHA Integrity Header */}
           {artifactContent ? (
             <div className="rounded-[20px] border border-white/10 bg-[#121212] p-6 space-y-4 shadow-2xl">
@@ -440,7 +471,14 @@ export default function EvidenceExplorer() {
               {/* SHA Cryptographic Verification Pill */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs rounded-[10px] bg-black/60 p-3 border border-white/10">
                 <div className="flex items-center gap-2">
-                  {artifactContent.verified ? (
+                  {artifactContent.unavailable ? (
+                    <>
+                      <ShieldAlert className="h-4 w-4 text-white/50" />
+                      <span className="font-semibold text-white/60">
+                        Integrity Unverified — content unavailable
+                      </span>
+                    </>
+                  ) : artifactContent.verified ? (
                     <>
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                       <span className="font-semibold text-emerald-300">
@@ -455,7 +493,11 @@ export default function EvidenceExplorer() {
                   )}
                 </div>
                 <div className="font-mono text-[11px] text-white/50 truncate max-w-md">
-                  SHA: <span className="text-white">{artifactContent.expectedSha}</span>
+                  {artifactContent.unavailable ? (
+                    <>Recorded SHA: <span className="text-white/70">{artifactContent.expectedSha || "none"}</span></>
+                  ) : (
+                    <>SHA: <span className="text-white">{artifactContent.expectedSha}</span></>
+                  )}
                 </div>
               </div>
 
@@ -465,6 +507,26 @@ export default function EvidenceExplorer() {
                   <div className="p-12 text-center text-white/50">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-white/60" />
                     Calculating cryptographic hash and verifying content...
+                  </div>
+                ) : artifactContent.unavailable ? (
+                  <div className="p-12 text-center text-white/50">
+                    <ShieldAlert className="h-8 w-8 mx-auto mb-3 text-white/50" />
+                    <h3 className="font-semibold text-white font-mono">Artifact content unavailable</h3>
+                    <p className="text-xs mt-1 text-white/50 max-w-md mx-auto">
+                      The evidence service could not fetch this file's bytes
+                      {artifactContent.unavailableReason ? ` (${artifactContent.unavailableReason})` : ""},
+                      so no integrity claim is made. The recorded SHA above is the catalog value, not a
+                      verified hash of fetched content.
+                    </p>
+                    <a
+                      href={artifactContent.blobUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 mt-4 rounded-[10px] border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white hover:bg-white/10 font-mono transition-colors"
+                    >
+                      <span>View on GitHub</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
                   </div>
                 ) : (
                   <div className="p-4 flex text-white/90">
@@ -505,7 +567,7 @@ export default function EvidenceExplorer() {
                   <div key={ev.id} className="rounded-[10px] border border-white/10 bg-[#121212] p-3 text-xs space-y-1 hover:border-white/20 transition-colors">
                     <div className="flex items-center justify-between text-[10px] text-white/50">
                       <span className="rounded-[10px] border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] text-white/70 uppercase">
-                        {ev.evidenceType}
+                        {ev.metadata?.synthetic ? "catalog-entry" : ev.evidenceType}
                       </span>
                       <span>{new Date(ev.observedAt).toLocaleDateString()}</span>
                     </div>
@@ -601,7 +663,7 @@ export default function EvidenceExplorer() {
             <span className="text-white/50">// Evidence Fabric Ledger</span>
           </div>
           <div className="text-white/50">
-            © 2026 FEEXSYSTEMS. Cryptographic SHA-256 Verified & SOC 2 Type II Audited.
+            © 2026 FEEXSYSTEMS. Integrity status is reported per artifact; unavailable content is never shown as verified.
           </div>
         </div>
       </footer>
