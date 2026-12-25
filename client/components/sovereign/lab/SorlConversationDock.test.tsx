@@ -66,14 +66,24 @@ describe("SorlConversationDock navigator resilience", () => {
       )
       .mockResolvedValueOnce(okResponse());
 
-    render(<SorlConversationDock />);
+    // Inject a 10 ms per-attempt timeout so the fake-timer advance below
+    // exercises the real timeout→backoff→retry path deterministically
+    // (production default is 30 s — see NAVIGATOR_TIMEOUT_MS).
+    render(<SorlConversationDock navigatorTimeoutMs={10} />);
     openAndAsk("status report");
     await act(async () => { });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // 30 s request timeout fires → retry after 500 ms backoff.
+    // Timeout fires at 10 ms; the retry is held by the 500 ms backoff.
+    // At 200 ms the second attempt must NOT have started yet.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_600);
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Past the backoff window the retry fires and resolves.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);

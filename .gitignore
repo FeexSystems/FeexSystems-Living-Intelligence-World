@@ -162,6 +162,10 @@ workers/autoresearch/shadow/*
 /*.txt
 # llms.txt is a deliberate agent-facing spec, not a stray diagnostic
 !llms.txt
+# The Master Implementation Blueprint is served at
+# /llms-implementation-blueprint.txt by vite.config.ts — it must be tracked
+# or production builds emit a dead link from public/llms.txt.
+!llms-implementation-blueprint.txt
 
 # Vitest JSON reporter output (scratch)
 .vitest-report.json
@@ -186,3 +190,6 @@ assets/feex-sorl/character/v2/*.glb
 assets/feex-sorl/env/incoming/*.blend
 assets/feex-sorl/env/staging/
 .agent-think-public-url
+
+# Pass 10 production smoke HTML report
+playwright-report-pass10/

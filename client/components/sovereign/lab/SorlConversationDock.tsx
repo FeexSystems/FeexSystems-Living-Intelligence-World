@@ -112,6 +112,9 @@ interface SorlConversationDockProps {
   /** One-shot opening line spoken once the character model is ready
       (ambient mode only). The scene owns the matching gesture. */
   greeting?: string;
+  /** Per-attempt Navigator request timeout. Injectable so tests can use
+      fake timers deterministically; production keeps the 30 s default. */
+  navigatorTimeoutMs?: number;
 }
 
 /** Zone keyword → LabZoneId. First match wins; order = most specific first.
@@ -211,6 +214,7 @@ function sleep(ms: number): Promise<void> {
 async function fetchNavigator(
   body: string,
   userSignal: AbortSignal,
+  timeoutMs: number = NAVIGATOR_TIMEOUT_MS,
 ): Promise<Response> {
   for (let attempt = 0; attempt <= NAVIGATOR_RETRY_DELAYS_MS.length; attempt++) {
     if (attempt > 0) await sleep(NAVIGATOR_RETRY_DELAYS_MS[attempt - 1]);
@@ -224,7 +228,7 @@ async function fetchNavigator(
       attemptController.abort(
         new DOMException("Navigator request timed out", "TimeoutError"),
       );
-    }, NAVIGATOR_TIMEOUT_MS);
+    }, timeoutMs);
     try {
       const response = await fetch("/api/world-model/navigator", {
         method: "POST",
@@ -257,6 +261,7 @@ export function SorlConversationDock({
   interactItems = INTERACT_ITEMS,
   ambient = false,
   greeting,
+  navigatorTimeoutMs,
 }: SorlConversationDockProps) {
   const [messages, setMessages] = useState<DockMessage[]>([]);
   const [input, setInput] = useState("");
@@ -423,15 +428,17 @@ export function SorlConversationDock({
       }
       // The budget must cover synthesis latency AND playback — the
       // speechSynthesis path only pays playback, but a VoiceRuntime pays
-      // batch TTS upstream first (observed 6–8s, worst-case ~60s for the
-      // 2,000-char cap). Without the synth allowance short replies were
-      // aborted mid-request (fetch status 0 at ~chars/12+5s).
+      // batch TTS upstream first. The synthesis allowance must exceed the
+      // server's worst-case TTS deadline (lab-voice.ts
+      // TTS_UPSTREAM_TIMEOUT_MS = 120s; provider is server-selected so the
+      // client cannot know which one answered) plus margin — aborting
+      // earlier kills requests the server would still complete.
       safetyTimerRef.current = window.setTimeout(() => {
         safetyTimerRef.current = null;
         controller.abort();
         runtime.cancel();
         finishSpeech();
-      }, Math.min(240_000, 60_000 + Math.ceil(clean.length / 12) * 1000));
+      }, Math.min(300_000, 125_000 + Math.ceil(clean.length / 12) * 1000));
     },
     [finishSpeech],
   );
@@ -1018,6 +1025,7 @@ export function SorlConversationDock({
             })),
           }),
           controller.signal,
+          navigatorTimeoutMs,
         );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const normalized = normalizeNavigatorResponse(await response.json());

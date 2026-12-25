@@ -13,14 +13,6 @@ const MAX_FILES = Number(process.env.WORLD_MODEL_MAX_FILES || 300);
 async function gh(path: string) { const r = await fetch(`${API}${path}`, { headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } }); if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`); return r.json(); }
 const key = (p: string, v: string) => `${p}_${createHmac("sha256", "feex-wm").update(v).digest("hex").slice(0, 24)}`;
 
-function parseGitHubFullName(fullName: unknown): { owner: string; repo: string } {
-  if (typeof fullName !== "string") throw new Error("Webhook payload missing repository");
-  const trimmed = fullName.trim();
-  const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(trimmed);
-  if (!match) throw new Error("Invalid repository full_name in webhook payload");
-  return { owner: match[1], repo: match[2] };
-}
-
 function configuredPinnedRepositories(): PinnedRepository[] { const raw = process.env.GITHUB_PINNED_REPOSITORIES?.trim(); if (!raw) return []; return raw.split(",").map(v => v.trim()).filter(Boolean).map(repository => ({ name: repository.split("/").pop() || repository, fullName: repository.includes("/") ? repository : `${ORG}/${repository}`, url: `https://github.com/${repository.includes("/") ? repository : `${ORG}/${repository}`}`, description: null, source: "environment" as const })); }
 
 export async function discoverPinnedRepositories(): Promise<PinnedRepository[]> {
@@ -60,13 +52,13 @@ export async function syncRepository(repo: Repo, pinned?: PinnedRepository, chan
   for (const f of selected) { const artifactId = key("artifact", `${repo.full_name}:${f.path}`); const kind = f.path.toLowerCase() === "readme.md" ? "documentation" : /(package.json|requirements.txt|pyproject.toml|Cargo.toml|go.mod)$/.test(f.path) ? "manifest" : "source"; artifactRows.push([artifactId, projectId, f.path, f.sha, kind, f.size || null, JSON.stringify({ source: "github" })]); evidenceRows.push([key("evidence", `${repo.full_name}:${f.path}:${f.sha}`), projectId, `https://github.com/${repo.full_name}/blob/${repo.default_branch}/${f.path}`, f.sha, JSON.stringify({ artifactId })]); artifacts.push(f.path); if (f.path === "README.md" || f.path === "package.json") { try { const raw = await gh(`/repos/${repo.full_name}/contents/${encodeURIComponent(f.path)}?ref=${repo.default_branch}`) as { content?: string }; if (raw.content) aggregate += Buffer.from(raw.content.replace(/\n/g, ""), "base64").toString("utf8"); } catch { } } }
   if (artifactRows.length) {
     const cols = ["id", "project_id", "path", "sha", "kind", "size", "metadata"];
-    const placeholders = artifactRows.map((_, ri) => `(${cols.map((_, ci) => `$${ri * cols.length + ci + 1}`).join(",")})`).join(",");
+    const placeholders = artifactRows.map((_, ri) => `(${cols.map((c, ci) => `$${ri * cols.length + ci + 1}${c === "metadata" ? "::jsonb" : ""}`).join(",")})`).join(",");
     const params = artifactRows.flat();
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_artifacts(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(project_id,path) DO UPDATE SET sha=EXCLUDED.sha,kind=EXCLUDED.kind,size=EXCLUDED.size,metadata=EXCLUDED.metadata,updated_at=NOW()`, ...params);
   }
   if (evidenceRows.length) {
     const cols = ["id", "project_id", "source_url", "source_ref", "metadata"];
-    const placeholders = evidenceRows.map((_, ri) => `(${cols.map((_, ci) => `$${ri * cols.length + ci + 1}`).join(",")})`).join(",");
+    const placeholders = evidenceRows.map((_, ri) => `(${cols.map((c, ci) => `$${ri * cols.length + ci + 1}${c === "metadata" ? "::jsonb" : ""}`).join(",")})`).join(",");
     const params = evidenceRows.flat();
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_evidence(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(id) DO UPDATE SET observed_at=NOW(),metadata=EXCLUDED.metadata`, ...params);
   }
@@ -82,7 +74,7 @@ export async function syncRepository(repo: Repo, pinned?: PinnedRepository, chan
   }
   if (relRows.length) {
     const cols = ["id", "source_id", "target_id", "relation", "metadata"];
-    const placeholders = relRows.map((_, ri) => `(${cols.map((_, ci) => `$${ri * cols.length + ci + 1}`).join(",")})`).join(",");
+    const placeholders = relRows.map((_, ri) => `(${cols.map((c, ci) => `$${ri * cols.length + ci + 1}${c === "metadata" ? "::jsonb" : ""}`).join(",")})`).join(",");
     const params = relRows.map((row) => [row[0], row[1], row[2], "USES", JSON.stringify({ source: "repository-analysis" })]).flat();
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_relationships(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(id) DO NOTHING`, ...params);
   }
@@ -530,4 +522,4 @@ export async function retrieveWorld(query: string, limit = 12) {
 }
 
 export function verifyGitHubSignature(raw: string, signature: string | undefined) { const secret = process.env.GITHUB_WEBHOOK_SECRET; if (!secret || !signature) return false; const expected = `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`, a = Buffer.from(expected), b = Buffer.from(signature); return a.length === b.length && timingSafeEqual(a, b); }
-export async function processWebhook(payload: any) { const { owner, repo: repoName } = parseGitHubFullName(payload?.repository?.full_name); const repo = await gh(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}`) as Repo; const changed = [...new Set<string>((payload.commits || []).flatMap((c: any) => [...(c.added || []), ...(c.modified || []), ...(c.removed || [])]))]; const result = await syncRepository(repo, undefined, changed.filter(p => TEXT.test(p))); await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`, key("webhook", `${repo.full_name}:${payload.after || Date.now()}`), result.projectId, payload.after || null, JSON.stringify(changed), JSON.stringify({ action: payload.action, ref: payload.ref })); emitWebhookSignal(payload, result.projectId); return result; }
+export async function processWebhook(payload: any) { if (!payload?.repository?.full_name) throw new Error("Webhook payload missing repository"); const repo = await gh(`/repos/${payload.repository.full_name}`) as Repo; const changed = [...new Set<string>((payload.commits || []).flatMap((c: any) => [...(c.added || []), ...(c.modified || []), ...(c.removed || [])]))]; const result = await syncRepository(repo, undefined, changed.filter(p => TEXT.test(p))); await prisma.$executeRawUnsafe(`INSERT INTO world_model_events(id,project_id,event_type,commit_sha,changed_paths,payload) VALUES($1,$2,'github_webhook',$3,$4::jsonb,$5::jsonb)`, key("webhook", `${repo.full_name}:${payload.after || Date.now()}`), result.projectId, payload.after || null, JSON.stringify(changed), JSON.stringify({ action: payload.action, ref: payload.ref })); emitWebhookSignal(payload, result.projectId); return result; }
