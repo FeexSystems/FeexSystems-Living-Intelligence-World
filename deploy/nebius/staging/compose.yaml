@@ -1,0 +1,142 @@
+# FeexSystems — Nebius staging stack (single VM, Docker Compose).
+# No production hostname, DNS, public HTTP/HTTPS listener, or ACME issuance.
+# API is VM-loopback-only; PostgreSQL and Redis are private to the Compose network.
+# No Nebius resources are created by this manifest.
+# From repository root: copy .env.staging.example to .env.staging, edit it,
+# then run validate-staging.sh. Deployment commands are in README.md.
+
+name: feex-nebius-staging
+
+x-staging-build-args: &staging-build-args
+  VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+  VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+  VITE_FIREBASE_DATABASE_URL: ${VITE_FIREBASE_DATABASE_URL:-}
+  VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+  VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+  VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+  VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+  VITE_FIREBASE_MEASUREMENT_ID: ${VITE_FIREBASE_MEASUREMENT_ID:-}
+  VITE_FIRESTORE_DATABASE_ID: ${VITE_FIRESTORE_DATABASE_ID:-}
+
+x-app-env: &app-env
+  NODE_ENV: production
+  PORT: "8080"
+  FRONTEND_URL: ${STAGING_ORIGIN:-http://127.0.0.1:18080}
+  CORS_ORIGIN: ${STAGING_ORIGIN:-http://127.0.0.1:18080}
+  USE_MOCK_AUTH: "false"
+
+services:
+  db:
+    image: pgvector/pgvector:pg15
+    restart: unless-stopped
+    env_file: [.env.staging]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB:-feexsystems_staging}
+    volumes:
+      - staging_pgdata:/var/lib/postgresql/data
+      - ../../../docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-feexsystems_staging}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [staging-backplane]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    env_file: [.env.staging]
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --appendfsync everysec"]
+    volumes:
+      - staging_redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    networks: [staging-backplane]
+
+  migrate:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+      target: full-runtime
+      args: *staging-build-args
+    image: feex-nebius-staging-app:local
+    restart: "no"
+    env_file: [.env.staging]
+    environment:
+      <<: *app-env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [staging-backplane]
+
+  api:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+      target: full-runtime
+      args: *staging-build-args
+    image: feex-nebius-staging-app:local
+    restart: unless-stopped
+    init: true
+    env_file: [.env.staging]
+    environment:
+      <<: *app-env
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - staging_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    networks: [staging-backplane, staging-egress]
+
+  worker:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+      target: worker-runtime
+    image: feex-nebius-staging-worker:local
+    restart: unless-stopped
+    init: true
+    env_file: [.env.staging]
+    environment:
+      <<: *app-env
+      SERVICE_NAME: feex-nebius-staging-worker
+    volumes:
+      - staging_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [staging-backplane, staging-egress]
+
+volumes:
+  staging_pgdata:
+  staging_redisdata:
+  staging_uploads:
+
+networks:
+  staging-backplane:
+    driver: bridge
+    internal: true
+  staging-egress:
+    driver: bridge
