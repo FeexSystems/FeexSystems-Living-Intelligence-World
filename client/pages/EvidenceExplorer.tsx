@@ -510,7 +510,7 @@ export default function EvidenceExplorer() {
                   </div>
                 ) : artifactContent.unavailable ? (
                   <div className="p-12 text-center text-white/50">
-                    <ShieldAlert className="h-8 w-8 mx-auto mb-3 text-white/40" />
+                    <ShieldAlert className="h-8 w-8 mx-auto mb-3 text-white/50" />
                     <h3 className="font-semibold text-white font-mono">Artifact content unavailable</h3>
                     <p className="text-xs mt-1 text-white/50 max-w-md mx-auto">
                       The evidence service could not fetch this file's bytes
