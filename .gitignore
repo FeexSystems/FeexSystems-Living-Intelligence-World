@@ -190,3 +190,6 @@ assets/feex-sorl/character/v2/*.glb
 assets/feex-sorl/env/incoming/*.blend
 assets/feex-sorl/env/staging/
 .agent-think-public-url
+
+# Pass 10 production smoke HTML report
+playwright-report-pass10/
