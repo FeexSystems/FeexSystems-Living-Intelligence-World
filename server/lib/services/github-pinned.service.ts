@@ -391,7 +391,7 @@ export async function getArtifactContent(projectId: string, filePath: string) {
       unavailableReason = "content-not-returned";
     }
   } catch (fetchErr) {
-    console.warn(`Could not fetch live file from GitHub for ${art.repository}/${filePath}:`, fetchErr);
+    console.warn("Could not fetch live file from GitHub", { repository: art.repository, filePath }, fetchErr);
     unavailableReason = "live-fetch-failed";
   }
 
