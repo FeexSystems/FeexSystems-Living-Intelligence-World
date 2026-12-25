@@ -1,16 +1,16 @@
 # FeexSystems — Master `llms.txt` Implementation Blueprint
 ## Evidence-Backed World Model, Agent Platform, FEEX WORLD, FEEX-SORL, and AI Commercialisation
 
-**Document ID:** FEEX-LLMS-MASTER-2026-12  
-**Version:** 1.0.0  
-**Prepared:** 2026-12-16  
-**Authority repository:** https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World  
-**Production website reference:** https://feexsystems.codes  
-**Status:** Implementation blueprint; not a release authorization or claim that every proposed capability is implemented.  
+**Document ID:** FEEX-LLMS-MASTER-2026-12\
+**Version:** 1.0.0\
+**Prepared:** 2026-12-16\
+**Authority repository:** https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World\
+**Production website reference:** https://feexsystems.codes\
+**Status:** Implementation blueprint; not a release authorization or claim that every proposed capability is implemented.\
 **Primary audience:** Human owner, engineering leads, FEEX ORCHESTRATOR PRIME, coding agents, research agents, security reviewers, product/commercial teams.
 
-> **Core doctrine:** The LLM interprets the World Model; it does not become the World Model.  
-> **Canonicality doctrine:** The scene is a projection. The World Model and Evidence Fabric determine what is canonical.  
+> **Core doctrine:** The LLM interprets the World Model; it does not become the World Model.\
+> **Canonicality doctrine:** The scene is a projection. The World Model and Evidence Fabric determine what is canonical.\
 > **Trust doctrine:** Evidence, not claims. A generated statement is not canonical because it is fluent, confident, or repeated.
 
 ---
@@ -91,7 +91,7 @@ The repository README and route architecture document the following user-facing 
 | Evidence | Provenance and source inspection | `/evidence` |
 | API health | Runtime health/capabilities | `/health`, `/health/ready`, `/health/live` |
 
-Production website reference: https://feexsystems.codes  
+Production website reference: https://feexsystems.codes\
 Repository: https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World
 
 ## 1.2 Canonical architecture boundary
