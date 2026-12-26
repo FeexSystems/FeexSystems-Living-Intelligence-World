@@ -383,25 +383,36 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 6 — Phase B free-service adoption (separate authorization)
 
-- [ ] **19. Phase B gate B1 — Nebius free services** — status: pending
-  `[GATED-SPEND]` `[LIVE-NEBIUS]` — requires separate Phase B
-  authorization; may be deferred without blocking Phase 7 DoD for the
-  Phase A end-state
-  - [ ] **19.1** Publish staging images to Nebius Container Registry
-    (free): repos `feex-nebius-staging-app` / `feex-nebius-staging-worker`;
-    VM pulls pinned digests instead of on-VM-only builds (FR-B1).
-  - [ ] **19.2** Migrate staging secrets to Nebius SecretStash (free
-    preview); replace or supplement on-host `.env.staging` with a
-    fetch-at-start mechanism; secret values never in logs or Terraform
-    state (FR-S6, FR-B1).
-  - [ ] **19.3** Enable Nebius Audit Logs (infra change trail) and
-    Monitoring/Logging preview (VM health) (FR-B1, FR-SEC5).
-  - [ ] **19.4** Evaluate Serverless AI Jobs for `prisma migrate deploy`,
-    AutoResearch evaluator runs, World Model sync jobs — billed only
-    while running; NEVER Postgres/Redis (ephemeral disks) (FR-B2).
-  - [ ] **19.5** Document preview free-tier caveat: services subject to
-    change at GA; baseline Compose stack must remain functional if a
-    preview service becomes paid (FR-B3).
+- [x] **19. Phase B gate B1 — Nebius free services** — status: done
+  `[GATED-SPEND]` `[LIVE-NEBIUS]` — executed 2026-12-26 under the same
+  $30/mo ceiling (all services free-tier; no new spend)
+  - [x] **19.1** Publish staging images to Nebius Container Registry
+    (free): registry `feex-staging` (`registry-e01jp22x8cvxtf9k4c`,
+    `cr.eu-west1.nebius.cloud`); `app:staging` @sha256:6e443f… and
+    `worker:staging` @sha256:ee6357… pushed from the VM; new
+    `compose.registry.yaml` pins digests and `!reset`s `build:` so the
+    VM pulls instead of building (FR-B1).
+  - [x] **19.2** Migrate staging secrets to Nebius SecretStash (free
+    preview): secret `feex-staging-env` (`mbsec-e01c2dpqrzeab57a5p`),
+    primary version `mbsecver-e01qnhyb9qb7qnbhnx` holds full
+    `.env.staging` under key `staging.env`; `fetch-secrets.sh` fetches
+    via `payload get-by-key` → ssh → `.env.staging` (0600), verified
+    end-to-end; values never in logs/Terraform state (FR-S6, FR-B1).
+    Note: optional keys (Firebase/GitHub/AI/Paystack/E2B) are empty in
+    the live env — guest-mode staging; SecretStash rejects empty values,
+    so the file blob was stored whole to preserve placeholders.
+  - [x] **19.3** Audit Logs verified live: `nebius audit v2 audit-event
+    list` returns COMPUTE events for the staging instance (tenant
+    `tenant-e00cvj6dr45f21be8v`, eu-west1). `nebius logging` query/stream/
+    metrics available; VM guest-log agent not installed — `docker logs`
+    remains app log source (FR-B1, FR-SEC5).
+  - [x] **19.4** Serverless AI evaluated and documented in README Phase B
+    section: Jobs fit migrate/evaluator/sync workloads (billed only
+    while running); endpoints/devlabs rejected for stateful stack
+    (ephemeral disks, no $0 Postgres) (FR-B2).
+  - [x] **19.5** Preview free-tier caveat documented in README Phase B
+    section: baseline Compose stack must remain functional if preview
+    services become paid (FR-B3).
 
 - [ ] **20. Phase C gate C1 — scale-up (explicit new authorization)** —
   status: pending `[GATED-SPEND]` — out of scope for execution under this

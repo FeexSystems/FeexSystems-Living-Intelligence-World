@@ -151,6 +151,71 @@ terraform plan -destroy     # review: must contain ONLY feex-staging instance + 
 terraform destroy           # explicit authorization required
 ```
 
+## Phase B — Nebius free services (enabled 2026-12-26)
+
+All Phase B items are free-tier Nebius services in project
+`project-e01kpq9dpa0071rqayf0b9` (eu-west1). **Preview caveat:** these
+services are preview/GA-candidate — they may become paid or change shape.
+The baseline Compose stack in this directory must remain fully functional
+if any of them disappears; nothing in `compose.yaml` depends on them.
+
+### Container Registry
+
+- Registry `feex-staging` = `registry-e01jp22x8cvxtf9k4c`, FQDN
+  `cr.eu-west1.nebius.cloud`, repo path `e01jp22x8cvxtf9k4c`.
+- Published images (digests pinned in `compose.registry.yaml`):
+  - `cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/app:staging`
+    `@sha256:6e443ffdd05849ccabe6f984d874d5b85e721c62ca2a62e0dfa7bb7fccd3f672`
+  - `cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/worker:staging`
+    `@sha256:ee635721d0a7900e5875f742d63896921c52eab430b0bf4ba661eb5c44d4dd90`
+- Deploy from registry images instead of on-VM builds:
+
+  ```bash
+  docker compose --env-file .env.staging \
+    -f compose.yaml -f compose.registry.yaml pull
+  docker compose --env-file .env.staging \
+    -f compose.yaml -f compose.registry.yaml up -d
+  ```
+
+- Republish flow: build on the VM (or CI), `docker tag` + `docker push`
+  (auth: `nebius iam get-access-token | docker login cr.eu-west1.nebius.cloud
+  --username iam --password-stdin`), then update the digests in
+  `compose.registry.yaml`.
+
+### SecretStash
+
+- Secret `feex-staging-env` = `mbsec-e01c2dpqrzeab57a5p`; primary version
+  `mbsecver-e01qnhyb9qb7qnbhnx` holds the entire `.env.staging` file under
+  payload key `staging.env` (KMS-encrypted, default project key).
+- The on-host `.env.staging` is a **cache**. Refresh it with:
+
+  ```bash
+  NEBIUS=/path/to/nebius ./fetch-secrets.sh   # writes .env.staging on the VM via ssh
+  ```
+
+- Rotate by creating a new primary `secret-version`, then re-running
+  `fetch-secrets.sh` and `compose up -d`. Secret values never appear in
+  logs, Terraform state, or this repository.
+
+### Audit Logs & Logging
+
+- Audit Trails (v2) is live: infra changes are queryable via
+  `nebius audit v2 audit-event list --parent-id <tenant> --start ... --end ...
+  --region eu-west1`. Verified returning events for the staging instance.
+- `nebius logging query/stream/metrics` is available for resource logs;
+  VM guest logs require the Nebius logging agent — not yet installed
+  (compose `docker logs` remains the app log source).
+
+### Serverless AI evaluation
+
+- **Jobs** fit `prisma migrate deploy`, AutoResearch evaluator runs and
+  World Model syncs (billed only while running; ephemeral disk is fine —
+  they need no persistent state). Not yet wired; requires publishing a
+  job image and a trigger path.
+- **Endpoints/devlabs** deferred: endpoints wipe disk on stop and cannot
+  host Postgres/Redis; devlabs are interactive-only. Revisit for GPU/AI
+  inference workloads in Phase C.
+
 ## Validation gates
 
 | Gate | Pass condition | Evidence |

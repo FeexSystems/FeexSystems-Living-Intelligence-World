@@ -1,0 +1,20 @@
+# Registry override for Nebius Container Registry deployments.
+# Use with: docker compose -f compose.yaml -f compose.registry.yaml ...
+# Pins the app/worker images to the digests published in
+# cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/ and removes the on-VM build
+# sections so `compose up` pulls instead of building.
+# Regenerate digests after each publish:
+#   docker buildx imagetools inspect cr.eu-west1.nebius.cloud/<registry>/<image>:<tag>
+
+services:
+  migrate:
+    image: cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/app@sha256:6e443ffdd05849ccabe6f984d874d5b85e721c62ca2a62e0dfa7bb7fccd3f672
+    build: !reset null
+
+  api:
+    image: cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/app@sha256:6e443ffdd05849ccabe6f984d874d5b85e721c62ca2a62e0dfa7bb7fccd3f672
+    build: !reset null
+
+  worker:
+    image: cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/worker@sha256:ee635721d0a7900e5875f742d63896921c52eab430b0bf4ba661eb5c44d4dd90
+    build: !reset null
