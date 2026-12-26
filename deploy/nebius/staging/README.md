@@ -1,9 +1,9 @@
 # FeexSystems on Nebius — staging (hybrid VM-first)
 
-**Status:** manifests prepared; not deployed.  
-**Target:** Nebius Compute VM in `eu-north1`, Docker Compose, private application access.  
+**Status:** IaC prepared (`terraform/`); provisioning pending operator spend authorization — see `.claude/specs/nebius-staging-deployment/`.  
+**Target:** Nebius Compute VM `feex-staging` in `eu-west1` (project `project-e01kpq9dpa0071rqayf0b9`), `cpu-d3` `2vcpu-8gb`, 80 GiB `network_ssd`, Docker Compose, private application access. `eu-north1`/`eu-north2`/`us-central1` are excluded — zero non-GPU vCPU quota.  
 **Scope:** web/API, World Model application runtime, background workers, PostgreSQL/pgvector and Redis.  
-**Safety:** these files do not create Nebius resources or change DNS.
+**Safety:** these files do not create Nebius resources or change DNS. `eu-west1` default subnet `vpcsubnet-e01xw2nqgfw6fjgcq8` uses `10.48.0.0/13` — verified no overlap with Docker's `172.17.0.0/16` bridge range.
 
 ## Why VM + Docker Compose first
 
@@ -26,19 +26,22 @@ The first VM stack intentionally covers the core application/data plane. Airflow
 ## Files
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `compose.yaml` | API + worker + migration + PostgreSQL/pgvector + Redis |
-| `.env.staging.example` | Staging-only environment template |
-| `validate-staging.sh` | Static Compose/isolation gate; does not start services or provision cloud resources |
+| `.env.staging.example` | Canonical staging-only environment template (Option A bundled only) |
+| `.env.zero-cost.example` | Reference-only variant documenting rejected external-provider options; never selected for this stack |
+| `validate-staging.sh` | Static Compose/isolation gate; rejects non-Nebius data-service hosts; does not start services or provision cloud resources |
+| `terraform/` | IaC for the staging VM (`main.tf`, `variables.tf`, `outputs.tf`, `cloud-init.yaml.tftpl`) |
 
 ## Operator preparation
 
-1. Verify the `feexsystems` CLI profile, tenant and `default-project-eu-north1`. Tenant ID supplied in the operator transcript: `tenant-e00cvj6dr45f21be8v`. Confirm the exact project ID before any IaC work.
-2. Select a general-purpose CPU VM after measuring build/runtime needs; do not guess a VM shape or GPU SKU. Use persistent disk sized for Docker layers, database, Redis and uploads.
-3. Network policy: SSH ingress only from the operator's trusted public IP. Do not open 80/443, database, Redis, Nomad, Consul or metrics ports.
-4. Install Docker Engine and Compose plugin using current supported Ubuntu LTS instructions.
-5. Clone this branch. Copy `.env.staging.example` to `.env.staging`; generate independent database/Redis passwords and encryption key using `openssl rand -hex 32`; use the database password consistently in `POSTGRES_PASSWORD`, `DATABASE_URL` and `DIRECT_URL`, and the Redis password consistently in `REDIS_PASSWORD` and `REDIS_URL`. Provide a valid staging Sentry DSN. Never reuse production credentials.
-6. Run the static validation gate before building.
+1. Verify the `feexsystems` CLI profile, tenant `tenant-e00cvj6dr45f21be8v` and project `project-e01kpq9dpa0071rqayf0b9` (eu-west1) with `nebius iam v2 project list`. eu-north1 has zero non-GPU vCPU quota — do not use it.
+2. VM shape is fixed by the plan: `cpu-d3` `2vcpu-8gb`, 80 GiB `network_ssd`, image `ubuntu24.04-driverless`. Resize only with new spend authorization.
+3. Network policy: SSH ingress only from the operator's trusted public IP (UFW enforced by cloud-init). Do not open 80/443, database, Redis, Nomad, Consul or metrics ports.
+4. Install Docker Engine and Compose plugin — automated by cloud-init (`cloud-init.yaml.tftpl`); verify with `docker compose version` after first boot.
+5. Generate an ed25519 SSH keypair (`ssh-keygen -t ed25519 -f ~/.ssh/feex_staging`); the public key goes in `terraform.tfvars`, the private key stays local.
+6. Copy `.env.staging.example` to `.env.staging` **on the VM** under `/opt/feex/repo/deploy/nebius/staging/`; generate independent database/Redis passwords and encryption key using `openssl rand -hex 32`; use the database password consistently in `POSTGRES_PASSWORD`, `DATABASE_URL` and `DIRECT_URL`, and the Redis password consistently in `REDIS_PASSWORD` and `REDIS_URL`. Provide a valid staging Sentry DSN. Never reuse production credentials. `.env.staging` is gitignored — never commit.
+7. Run the static validation gate before building.
 
 ## Static validation (no deployment)
 
@@ -65,10 +68,93 @@ docker compose --env-file deploy/nebius/staging/.env.staging -f deploy/nebius/st
 
 Migration runs explicitly before application start. Back up staging DB before repeating migrations. Never point this stack at production database, Redis or uploads.
 
+## Terraform provisioning & lifecycle runbook
+
+All commands run from `deploy/nebius/staging/terraform/` with `NEBIUS_IAM_TOKEN` exported
+(`export NEBIUS_IAM_TOKEN="$(nebius iam get-access-token)"`, 12h user token — never commit it).
+
+### Provision (creates a stopped VM — disk bills, compute does not)
+
+```bash
+cp terraform.tfvars.example terraform.tfvars   # fill ssh_public_key; terraform.tfvars is gitignored
+terraform init
+terraform fmt -check -recursive
+terraform validate
+terraform plan -out=tfplan    # review: exactly ONE billable resource — nebius_compute_v1_instance.staging + boot disk
+terraform apply tfplan
+terraform output             # instance_id, instance_status (Stopped), public_ip (null while stopped), subnet_id
+```
+
+Abort `apply` if the plan shows any resource other than the staging instance + boot disk.
+
+### Start / stop (the ONLY billing-safe controls)
+
+```bash
+terraform output -raw instance_id
+nebius compute instance start  "$(terraform output -raw instance_id)"
+nebius compute instance stop   "$(terraform output -raw instance_id)"
+```
+
+- **Never** stop via guest-OS `shutdown`/`halt`/`poweroff` — Nebius Compute treats it as a failure, auto-reboots, and keeps billing.
+- `public_ip` is dynamic: it returns to the pool ~1h after stop and re-resolves on each start. Always re-read `terraform output -raw public_ip`; never cache it.
+- Stopped VM: zero compute charge; only the 80 GiB network-ssd disk bills (~$4–8/mo). Always-on (~$52/mo) requires explicit spend authorization.
+
+### First boot checks (after `start`)
+
+```bash
+ssh -i ~/.ssh/feex_staging ubuntu@"$(terraform output -raw public_ip)"
+cloud-init status --wait
+docker compose version && ufw status && ls -la /opt/feex
+# FR-D8 subnet check BEFORE any compose up:
+ip -4 addr show eth0                     # expect 10.48.0.0/13
+cat /etc/docker/daemon.json 2>/dev/null || true   # confirm no bridge overlap with 172.17.0.0/16
+```
+
+### Deploy on the VM
+
+```bash
+cd /opt/feex && git clone --branch <approved-branch> \
+  https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World.git repo
+cd repo/deploy/nebius/staging
+cp .env.staging.example .env.staging    # fill staging-only secrets; chmod 600
+bash validate-staging.sh                # MUST exit 0
+docker compose --env-file .env.staging -f compose.yaml build
+docker compose --env-file .env.staging -f compose.yaml up -d
+```
+
+### Backup / restore drill
+
+```bash
+mkdir -p /opt/feex/backups
+docker compose --env-file .env.staging -f compose.yaml exec -T db \
+  pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /opt/feex/backups/staging-$(date +%F).dump
+pg_restore --list /opt/feex/backups/staging-$(date +%F).dump | head   # integrity check
+```
+
+Dumps live on the same disk — an off-VM copy (Nebius Object Storage, billed) is a Phase B/C item.
+Restore into a scratch DB or fresh volume and verify row counts before relying on it.
+
+### Stop-when-idle procedure
+
+1. (Optional) `docker compose ... down` — volumes persist either way.
+2. `nebius compute instance stop <instance_id>` → confirm status `Stopped`.
+3. Dynamic IP returns to pool ~1h later; compute billing stops immediately.
+4. To resume: `nebius compute instance start`, wait for SSH, re-resolve `public_ip`, verify `docker compose ps` shows `db`/`redis`/`api`/`worker` recovered via `restart: unless-stopped`, re-run health checks. No re-provisioning; data persists.
+
+### Teardown (requires explicit authorization)
+
+```bash
+docker compose --env-file .env.staging -f compose.yaml down      # volumes persist
+docker compose --env-file .env.staging -f compose.yaml down -v   # DESTROYS staging data — explicit auth only
+cd deploy/nebius/staging/terraform
+terraform plan -destroy     # review: must contain ONLY feex-staging instance + boot disk
+terraform destroy           # explicit authorization required
+```
+
 ## Validation gates
 
 | Gate | Pass condition | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | G0 repository | branch based on audited `main`; diff contains only staging artifacts | Git diff / PR |
 | G1 static config | `validate-staging.sh` exits 0 | terminal log |
 | G2 CI | typecheck, build, unit tests, secret audit pass | CI run |
@@ -92,6 +178,8 @@ Reuse existing repository gates: `npm ci`, `npm run typecheck`, `npm run build`,
 
 ## Rollback
 
+- On any gate failure: `nebius compute instance stop <instance_id>` immediately (halts compute billing), record the failing gate + logs, restore the prior known-good image/commit, and `pg_dump`-restore volumes if schema/data changed.
+- Migrations are forward-only (`prisma migrate deploy`); rollback of schema means restoring a backup into a fresh volume, not down-migrating.
 - Stop staging with Compose `down`; volumes persist.
 - Never use `down -v` without explicit authorization to destroy staging data.
 - Keep Firebase production deployment and DNS unchanged.

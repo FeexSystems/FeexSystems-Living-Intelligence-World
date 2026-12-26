@@ -1,6 +1,6 @@
 # Requirements Document — Nebius Strictly-Nebius Staging Deployment
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-26
 
 ---

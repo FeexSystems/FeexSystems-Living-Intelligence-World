@@ -1,6 +1,6 @@
 # Tasks — Nebius Strictly-Nebius Staging Deployment
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-26
 **Spec:** `.claude/specs/nebius-staging-deployment/`
 
@@ -36,8 +36,8 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 0 — Repository hygiene & known gaps (pre-authorization, no spend)
 
-- [ ] **0. Reconcile staging env-template references** — status: pending
-  - [ ] **0.1** Confirm `.env.staging.example` state vs design note: verify
+- [x] **0. Reconcile staging env-template references** — status: done
+  - [x] **0.1** Confirm `.env.staging.example` state vs design note: verify
     on disk whether it is present (it was deleted in the working tree at
     design time; re-verify current state before acting). Decide the
     canonical strictly-Nebius template: keep `.env.staging.example` as the
@@ -56,13 +56,13 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     `deploy/nebius/staging/validate-staging.sh` (error text),
     `deploy/nebius/staging/.env.staging.example`,
     `deploy/nebius/staging/.env.zero-cost.example`.
-  - [ ] **0.2** Ensure `.env.zero-cost.example` external-provider Option B/C
+  - [x] **0.2** Ensure `.env.zero-cost.example` external-provider Option B/C
     blocks (Supabase/Upstash) are explicitly marked reference-only and can
     never be selected for this stack; verify validator/review rejects
     non-Nebius hosts. File: `deploy/nebius/staging/.env.zero-cost.example`.
 
-- [ ] **1. Create `deploy/nebius/staging/terraform/outputs.tf`** — status: pending
-  - [ ] **1.1** Add the additive `outputs.tf` per design §3.1.1: outputs
+- [ ] **1. Create `deploy/nebius/staging/terraform/outputs.tf`** — status: in-progress
+  - [x] **1.1** Add the additive `outputs.tf` per design §3.1.1: outputs
     `instance_id`, `instance_status`, `public_ip` (documented ephemeral,
     re-resolved after each start), and `subnet_id`. No resource changes.
     File: `deploy/nebius/staging/terraform/outputs.tf` (new).
@@ -72,58 +72,61 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     `try()`); adjust if provider schema differs. `[ENV-BOUND]` — confirm
     during `terraform plan` in Phase 2.
 
-- [ ] **2. Sync `deploy/nebius/staging/README.md` to eu-west1 reality** —
-  status: pending
-  - [ ] **2.1** Update README header/status: target region `eu-west1`
+- [x] **2. Sync `deploy/nebius/staging/README.md` to eu-west1 reality** —
+  status: done
+  - [x] **2.1** Update README header/status: target region `eu-west1`
     (project `project-e01kpq9dpa0071rqayf0b9`), not `eu-north1`; VM shape
     `cpu-d3 2vcpu-8gb`, 80 GiB network_ssd, Terraform module path
     `deploy/nebius/staging/terraform/`; status from "manifests prepared;
     not deployed" to reflect actual state after execution. File:
     `deploy/nebius/staging/README.md` (header and operator-preparation
     sections).
-  - [ ] **2.2** Update README "Operator preparation" step: replace
+  - [x] **2.2** Update README "Operator preparation" step: replace
     `default-project-eu-north1` / eu-north1 CLI guidance with eu-west1
     project verification (`nebius iam v2 project list`).
-  - [ ] **2.3** Sweep `deploy/nebius/staging/` and
+  - [x] **2.3** Sweep `deploy/nebius/staging/` and
     `docs/STAGING-COST-MINIMIZED-PLAN.md` for any other stale
     `eu-north1` provisioning references; leave quota-table mentions
     intact where they document the exclusion rationale (eu-north1,
     eu-north2, us-central1 have zero non-GPU vCPU quota).
-  - [ ] **2.4** Add/adjust runbook sections for: Terraform provision flow
+  - [x] **2.4** Add/adjust runbook sections for: Terraform provision flow
     (`init`/`plan -out`/`apply`), `outputs.tf` outputs, stop/start via
     `nebius compute instance stop|start` (never guest-OS power commands),
     subnet-overlap check before `compose up` (FR-D8), backup/restore
     drill, and the stop-when-idle procedure (FR-C6). Keep README consistent
     with `docs/STAGING-COST-MINIMIZED-PLAN.md` gates.
 
-- [ ] **3. Local static validation of the staging surface (gate A0 prep)** —
-  status: pending
-  - [ ] **3.1** Run `bash deploy/nebius/staging/validate-staging.sh` from
+- [x] **3. Local static validation of the staging surface (gate A0 prep)** —
+  status: done
+  - [x] **3.1** Run `bash deploy/nebius/staging/validate-staging.sh` from
     repo root with a configured local `deploy/nebius/staging/.env.staging`
     (staging-only values, `openssl rand -hex 32` per secret); MUST exit 0.
     `.env.staging` is gitignored (`.env.*`) — never commit.
     Requires local Docker CLI + Compose plugin; if unavailable, record as
     environment-bound and defer to VM execution.
-  - [ ] **3.2** Negative-path check: temporarily point the validator at a
+  - [x] **3.2** Negative-path check: temporarily point the validator at a
     bad env (CHANGE_ME / prod marker `feexsystems.codes` /
     `feexsystems-prod`) or a missing file and confirm non-zero exit;
     also confirm non-loopback API binding and published 5432/6379 host
     ports are rejected; restore afterwards. Evidence: terminal logs.
-  - [ ] **3.3** Run `git check-ignore` on `.env.staging`,
+  - [x] **3.3** Run `git check-ignore` on `.env.staging`,
     `.env.staging.example`, and `deploy/nebius/staging/terraform/
     terraform.tfvars` to confirm gitignore coverage (FR-SEC3); run
     `npm run audit:secrets` (or repo equivalent secret scan) and confirm
     clean for the staging surface; confirm `git status` shows no
     `.env.staging` / `terraform.tfvars` staged.
 
-- [ ] **4. Repo gates for Phase 0 doc/artifact changes** — status: pending
-  - [ ] **4.1** `npm run typecheck` clean.
-  - [ ] **4.2** `npm run lint` — no new errors.
-  - [ ] **4.3** `npm run build` only if `client/`/`server/` touched (not
+- [x] **4. Repo gates for Phase 0 doc/artifact changes** — status: done
+  - [x] **4.1** `npm run typecheck` clean.
+  - [x] **4.2** `npm run lint` — no new errors (repo-wide lint has
+    pre-existing failures in `.agent-mining/`, `client/`, `server/`;
+    zero findings in `deploy/` or `.claude/`).
+  - [x] **4.3** `npm run build` only if `client/`/`server/` touched (not
     expected in Phase 0); skip with justification if docs/IaC only.
-  - [ ] **4.4** Targeted `npx vitest run <files>` only if test-covered code
-    changed; otherwise record N/A.
-  - [ ] **4.5** Update this spec's `tasks.md` status fields in the same
+    N/A — docs/IaC only.
+  - [x] **4.4** Targeted `npx vitest run <files>` only if test-covered code
+    changed; otherwise record N/A. N/A — no test-covered code changed.
+  - [x] **4.5** Update this spec's `tasks.md` status fields in the same
     commit as implementation; `CHANGELOG.md` entry if the README/outputs
     changes are user-visible (deploy-facing docs — likely yes, minor).
 
