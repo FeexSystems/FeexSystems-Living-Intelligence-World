@@ -1,8 +1,8 @@
 # FeexSystems Staging — Cost-Minimized Deployment Plan
 
-**Status:** proposed — supersedes the compute-first assumption in `NEBIUS-STAGING-DEPLOYMENT-PLAN.md` for the initial staging milestone.
-**Objective:** staging operational at **$0/month new compute spend**, using genuinely free services wherever possible; paid Nebius infrastructure deferred to explicit later gates.
-**Date:** 2026-12-26
+**Status:** proposed — operator decision 2026-12-26: **strictly Nebius AI Cloud**. No external compute, database, or cache providers.
+**Objective:** minimum-cost staging entirely within Nebius; paid resources only behind explicit authorization.
+**Date:** 2026-12-26 (revised for strictly-Nebius constraint)
 **Evidence base:** Nebius CLI quota dump (549 entries, tenant `tenant-e00cvj6dr45f21be8v`), Nebius billing calculator estimates, and Nebius docs pricing pages — all verified 2026-12-25/26.
 
 ## 1. What is actually free on Nebius (verified)
@@ -12,74 +12,86 @@ Free-of-charge services (per `/signup-billing/billing-models/payg` and per-servi
 | Service | Cost | Staging use |
 | --- | --- | --- |
 | Container Registry | Free | Host built FeexSystems images |
-| Virtual Networks (VPC) | Free | Networking for any future Nebius resources |
+| Virtual Networks (VPC) | Free | Networking for Nebius resources |
 | SecretStash | Free (preview) | Staging secrets |
 | KMS | Free (preview) | Encryption keys |
 | Audit Logs | Free | Infrastructure audit trail |
-| Monitoring + Logging | Free (preview) | Health/metrics for deployed resources |
-| Nebius Tunnels | Free (preview) | Private access path to staging |
+| Monitoring + Logging | Free (preview) | Health/metrics |
+| Nebius Tunnels | Free (preview) | Private access path |
 | IAM / billing console / budgets | Free | Access management, spend guardrails |
 
-**Not free** (PAYG, per Compute pricing): VMs, Serverless AI Devlabs/Endpoints/Jobs (billed at Compute rates, $0 only while stopped/canceled), Managed Kubernetes node groups, Managed PostgreSQL (~$0.14/hr smallest preset ≈ $100/mo + $0.071/GiB/mo disk), Object Storage, Managed MLflow, Slurm/Soperator, Cloud Interconnect.
+**Not free** (PAYG): VMs, Serverless AI (billed at Compute rates; $0 only while stopped/canceled), Managed Kubernetes nodes (= VM pricing), Managed PostgreSQL (~$0.14/hr smallest preset ≈ $100/mo + $0.071/GiB/mo disk), Object Storage, Managed MLflow, Slurm/Soperator, Cloud Interconnect.
 
-**Preview caveat:** preview services are free *while in preview* and may become paid at GA; do not architect hard dependencies on preview pricing.
+**Preview caveat:** preview services are free *while in preview* and may become paid at GA.
+
+**Strictly-Nebius consequence:** there is no $0 compute or database on Nebius. Minimum spend is disk-only (~$4–8/mo) with a stopped VM, or ~$52/mo always-on.
 
 ## 2. Verified quota constraint
 
-Tenant quota dump shows `compute.instance.non-gpu.vcpu = 0` in **eu-north1**, eu-north2, and us-central1. Non-GPU VM quota is **200 vCPU** in eu-south1, eu-west1, eu-west2, me-west1, uk-south1, uk-south2, us-north1. `compute.instance.count = 4` per region; disk quota 2–5 TB network-ssd.
+`compute.instance.non-gpu.vcpu = 0` in **eu-north1**, eu-north2, us-central1. Non-GPU quota is **200 vCPU** in eu-south1, eu-west1, eu-west2, me-west1, uk-south1, uk-south2, us-north1. `compute.instance.count = 4` per region; disk quota 2–5 TB network-ssd.
 
-Consequence: the merged staging plan's eu-north1 VM target cannot be provisioned today. If a Nebius VM is ever needed, use eu-west1 (`project-e01kpq9dpa0071rqayf0b9`) or uk-south1, or request a eu-north1 quota increase via `nebius quotas quota-allowance create`.
+**Staging region: `eu-west1`** (`project-e01kpq9dpa0071rqayf0b9`) — full non-GPU quota, EU location. Alternatives: uk-south1, eu-south1. eu-north1 requires a quota-increase request via `nebius quotas quota-allowance create` (not pursued).
 
-## 3. Cost-minimized staging architecture
+## 3. Strictly-Nebius staging architecture
 
-The merged `deploy/nebius/staging/compose.yaml` is cloud-agnostic — it runs anywhere Docker Compose runs. Phase A requires **zero Nebius resources**.
+The merged `deploy/nebius/staging/compose.yaml` runs unchanged on a single Nebius VM. All data services stay bundled in Compose (Postgres+pgvector, Redis) — no managed database required.
 
-### Phase A — $0 staging runtime
+### Phase A — minimal Nebius VM (the only paid component)
 
 | Component | Choice | Cost |
 | --- | --- | --- |
-| Compute (API + worker + migrate) | Oracle Cloud Always Free VM (4 ARM cores / 24 GB / 200 GB) **or** local Docker Compose on operator machine | $0 |
-| PostgreSQL + pgvector | Bundled `pgvector/pgvector:pg15` container in the existing compose stack **or** Supabase free tier (500 MB). Compatibility verified 2026-12-26: `schema.prisma` uses `env("DATABASE_URL")` + `env("DIRECT_URL")` (the standard Prisma-on-Supabase pooler/direct split); migrations require extensions `vector` + `pg_trgm`, both Supabase trusted extensions. Confirm at G3. | $0 |
-| Redis | Bundled `redis:7-alpine` container **or** Upstash free tier | $0 |
+| Compute VM | cpu-d3 `2vcpu-8gb`, on-demand, eu-west1 | $0.066/hr ≈ **$48/mo if 24/7** |
+| Boot + data disk | 50–100 GB network_ssd | ~$3.7–7.3/mo (bills even when VM stopped) |
+| **Stop-when-idle pattern** | VM compute billing stops when VM is `Stopped`; disk continues | **~$4–8/mo** typical staging usage |
+| PostgreSQL + pgvector | Bundled `pgvector/pgvector:pg15` container | included |
+| Redis | Bundled `redis:7-alpine` container | included |
+| Secrets | `.env.staging` (gitignored); migrate to SecretStash | $0 |
+| Image distribution | Nebius Container Registry (free) — build on VM or push from CI | $0 |
+| Ingress | SSH tunnel / loopback `127.0.0.1:18080` only — unchanged | $0 |
+| Observability | Nebius Monitoring + Logging (preview, free) once VM exists | $0 |
 
-Ready-made env template for all three options: `deploy/nebius/staging/.env.zero-cost.example` (bundled / Supabase / Upstash variants with the `--no-deps` run commands for external data services).
-| Secrets | `.env.staging` (gitignored) now; migrate to Nebius SecretStash when a Nebius project resource exists | $0 |
-| Image distribution | Build on host; optionally push to Nebius Container Registry (free) for reuse | $0 |
-| Ingress | SSH tunnel / loopback only — unchanged from merged manifest | $0 |
+**Cost control mechanisms (verified):**
 
-ARM note: all images are multi-arch (`node:22-alpine`); `npm ci` works on arm64, builds are slower but viable on the 4-core free VM.
+- Per-second billing; `Stopped` VMs incur zero compute charge (docs: "computing resources of stopped VMs are not charged")
+- Budgets + pricing alerts via free billing console; set a monthly ceiling alert at authorization time
+- Dynamic public IP returns to pool after 1h stopped — use static IP only if needed (still free while allocated? verify at provisioning)
+- Preemptible/spot VM possible (~60–70% cheaper) but **not recommended** for the DB host — reclaim risk
 
-### Phase B — Nebius free services adoption (no compute)
+### Phase B — Nebius free services adoption
 
-- Create a Container Registry repository and push `feex-nebius-staging-app:local` / `-worker:local` images (free).
-- Store staging secrets in SecretStash; audit infra actions via Audit Logs.
-- Enable Monitoring/Logging only if/when Nebius resources exist.
+- Container Registry repo for `feex-nebius-staging-app` / `-worker` images.
+- SecretStash for staging secrets (replace `.env.staging` on-host storage).
+- Audit Logs for infrastructure change trail; Monitoring/Logging for VM health.
 
-### Phase C — paid expansion (explicit authorization gates)
+### Phase C — scale-up (explicit authorization gates)
 
-- Nebius VM in **eu-west1 or uk-south1** (not eu-north1 — zero non-GPU quota) when always-on managed hosting is justified (~$200/mo for 8 vCPU/32 GB cpu-d3 + ~$11/mo disk).
-- Managed PostgreSQL evaluation **after** Supabase/container Postgres proves insufficient (smallest preset ≈ $100/mo + storage).
-- GPU expansion (L40S/H100) for GPUStack workloads — separate budget decision.
+- 4 vCPU/16 GB (~$96/mo) or 8 vCPU/32 GB (~$192/mo) if build/runtime proves slow on 2 vCPU.
+- Managed PostgreSQL (~$100/mo+) only if bundled Postgres becomes a limitation.
+- GPU platforms (L40S/H100 quotas exist in eu-west1/eu-north1) for GPUStack — separate budget.
+- NKP migration — later architecture phase, node groups bill as VMs.
 
-## 4. Revised gate sequence
+## 4. Gate sequence
 
-| Gate | Pass condition | Cost |
+| Gate | Pass condition | Est. cost |
 | --- | --- | --- |
-| A0 | `validate-staging.sh` passes (done — G1 of #181) | $0 |
-| A1 | Compose stack boots on chosen $0 host; `/health/live` + `/health/ready` green | $0 |
-| A2 | `prisma migrate deploy` succeeds against staging DB (container or Supabase) | $0 |
-| A3 | API + worker healthy; World Model read/write + queue enqueue/consume verified | $0 |
-| A4 | Backup/restore evidence captured | $0 |
-| B1 | Images pushed to Nebius Container Registry; pull verified | $0 |
-| C1 | Paid provisioning only after explicit spend ceiling authorization | — |
+| A0 | `validate-staging.sh` passes (done — #181 G1) | $0 |
+| A1 | VM created in eu-west1 (stopped or running per ceiling); Docker + Compose installed | ~$0.07/hr while running |
+| A2 | `validate-staging.sh` + image build on VM; `/health/live` + `/health/ready` green | compute hours only |
+| A3 | `prisma migrate deploy` against bundled staging DB | included |
+| A4 | API + worker healthy; World Model read/write + queue verified | included |
+| A5 | Backup/restore evidence; stop-when-idle procedure documented | disk-only thereafter |
+| B1 | Images in Container Registry; secrets in SecretStash | $0 |
+| C1 | Resize/managed services only after spend-ceiling authorization | — |
 
-## 5. Open decisions for the operator
+## 5. Authorization checklist (required before provisioning)
 
-1. **$0 compute host:** Oracle Always Free VM vs. local machine vs. existing paid hosting.
-2. **Database:** bundled Postgres container vs. Supabase free tier (needs pgvector/`directUrl` verification).
-3. **Redis:** bundled container vs. Upstash free tier.
-4. Whether to request a eu-north1 non-GPU quota increase for future Nebius-native staging.
+1. **Region/project:** eu-west1, `project-e01kpq9dpa0071rqayf0b9`.
+2. **VM shape:** cpu-d3 `2vcpu-8gb` start; disk 50–100 GB network_ssd.
+3. **Spend ceiling:** e.g. "max $60/mo" — set Nebius budget alert to match.
+4. **Run mode:** always-on (~$52/mo) vs. stop-when-idle (~$4–8/mo + manual start for sessions).
+5. **SSH ingress:** restrict to operator's public IP only; no 80/443.
+6. **Secrets:** staging-only `.env.staging`; never production credentials.
 
 ## 6. Boundaries
 
-This plan creates no resources and changes no DNS. Paid provisioning requires explicit authorization of VM shape, region, and monthly spending ceiling. Production (`feexsystems.codes`, Firebase) remains untouched.
+This plan creates no resources and changes no DNS. Provisioning requires explicit approval of VM shape, region, and monthly ceiling. Production (`feexsystems.codes`, Firebase) remains untouched.
