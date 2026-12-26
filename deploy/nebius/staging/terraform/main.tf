@@ -75,5 +75,9 @@ resource "nebius_compute_v1_instance" "staging" {
     environment = "staging"
     component   = "feexsystems"
     managed_by  = "terraform"
+    # Nebius Observability: forward journald logs for these systemd units
+    # to Observability Logs (preinstalled monitoring agent; free).
+    "nebius.o11y.systemd-logs-collection.enabled" = "true"
+    "nebius.o11y.systemd-logs-collection.units"   = "docker.service;ssh.service"
   }
 }
