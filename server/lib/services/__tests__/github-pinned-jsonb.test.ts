@@ -100,10 +100,11 @@ describe("syncRepository JSONB metadata casts", () => {
     expect(evidence, "evidence bulk insert executed").toBeTruthy();
     expect(relationships, "relationships insert executed").toBeTruthy();
 
-    // One row → metadata is the last column → its placeholder is $7/$5/$5
+    // One row → metadata is the last column → its placeholder is $7/$6/$5
     // for artifacts/evidence/relationships respectively; assert the cast.
+    // (evidence gained an evidence_type column, so metadata moved $5 → $6.)
     expect(artifacts).toMatch(/\$7::jsonb/);
-    expect(evidence).toMatch(/\$5::jsonb/);
+    expect(evidence).toMatch(/\$6::jsonb/);
     expect(relationships).toMatch(/\$5::jsonb/);
 
     // One ::jsonb cast per inserted row's metadata column.
