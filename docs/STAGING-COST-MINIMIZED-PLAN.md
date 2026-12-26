@@ -57,11 +57,29 @@ The merged `deploy/nebius/staging/compose.yaml` runs unchanged on a single Nebiu
 - Dynamic public IP returns to pool after 1h stopped — use static IP only if needed (still free while allocated? verify at provisioning)
 - Preemptible/spot VM possible (~60–70% cheaper) but **not recommended** for the DB host — reclaim risk
 
-### Phase B — Nebius free services adoption
+### Phase B — Nebius free services + Serverless AI adoption
 
 - Container Registry repo for `feex-nebius-staging-app` / `-worker` images.
 - SecretStash for staging secrets (replace `.env.staging` on-host storage).
 - Audit Logs for infrastructure change trail; Monitoring/Logging for VM health.
+
+#### Serverless AI role (verified from Nebius docs, 2026-12-26)
+
+Serverless AI runs containerized workloads on managed Compute VMs with per-second billing. Billing by state:
+
+| Type | When stopped/canceled | Container disk | Fit |
+| --- | --- | --- | --- |
+| Endpoint | **$0 — no compute or storage billed** | Wiped on stop | Stateless API serving only — **cannot host Postgres** |
+| Job | $0 after completion | Removed on finish | Migrations, World Model syncs, evaluator/benchmark runs — cents per run |
+| Devlab | Disk billed, compute $0 | Workspace persists across stop/start | Interactive debugging/prototyping |
+
+**Decision: single-VM baseline retained.** The staging stack is stateful (Postgres+pgvector, Redis, Bull queues); endpoint/job container disks are ephemeral, and Object Storage mounts are billed — so Serverless cannot host the data plane at $0. A split design (Serverless endpoint for API + minimal VM for DB only) saves ~$25/mo but introduces a public ingress the isolation model deliberately avoids.
+
+**Approved Serverless uses (added value, not baseline):**
+
+- Jobs for `prisma migrate deploy` against the staging DB, AutoResearch evaluator runs, and World Model sync jobs — billed only while running.
+- Devlab for interactive debugging sessions against staging data.
+- Endpoints later for stateless AI inference experiments (GPU workloads are a separate Phase C decision).
 
 ### Phase C — scale-up (explicit authorization gates)
 
