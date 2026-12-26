@@ -285,44 +285,44 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     second validator run (first was task 3.1 locally); record output as
     on-VM gate A0 evidence.
 
-- [ ] **12. Build and start the Compose stack** — status: in-progress
+- [x] **12. Build and start the Compose stack** — status: in-progress
   `[LIVE-NEBIUS]` — depends on 11.4 (validator exit 0)
-  - [ ] **12.1** `cd /opt/feex/repo/deploy/nebius/staging && docker
+  - [x] **12.1** `cd /opt/feex/repo/deploy/nebius/staging && docker
     compose --env-file .env.staging -f compose.yaml build` — builds
     `feex-nebius-staging-app:local` (full-runtime) and
     `feex-nebius-staging-worker:local` (worker-runtime). Phase A builds
     on-VM; registry push is Phase B. Evidence: build log + image
     digests (gate G3).
-  - [ ] **12.2** `docker compose --env-file .env.staging -f compose.yaml
+  - [x] **12.2** `docker compose --env-file .env.staging -f compose.yaml
     up -d` — ordering: `db`/`redis` healthy → `migrate`
     (`service_completed_successfully`, runs `npx prisma migrate deploy`)
     → `api`/`worker` start (FR-D5).
-  - [ ] **12.3** `docker compose ... ps` — `db`, `redis`, `api`, `worker`
+  - [x] **12.3** `docker compose ... ps` — `db`, `redis`, `api`, `worker`
     healthy/up; `migrate` exited 0; no restart loops (AC-3, gate G5).
     If `migrate` fails: `docker compose logs migrate`, fix env/migration;
     staging DB is disposable — restore from drill backup if needed.
 
-- [ ] **13. Health verification via SSH tunnel (gate A3 / G6)** —
-  status: pending `[LIVE-NEBIUS]` — depends on 12.3
-  - [ ] **13.1** On operator workstation:
+- [x] **13. Health verification via SSH tunnel (gate A3 / G6)** —
+  status: done `[LIVE-NEBIUS]` — depends on 12.3
+  - [x] **13.1** On operator workstation:
     `ssh -i ~/.ssh/feex_staging -L 18080:127.0.0.1:18080 ubuntu@<public-ip> -N &`
     then `curl -fsS http://127.0.0.1:18080/health/live` and
     `curl -fsS http://127.0.0.1:18080/health/ready` — both succeed
     (FR-D6, AC-4). Record curl output as evidence.
-  - [ ] **13.2** Confirm `api` publishes ONLY `127.0.0.1:18080:8080`;
+  - [x] **13.2** Confirm `api` publishes ONLY `127.0.0.1:18080:8080`;
     no 80/443 listener, no Caddy/ACME; `db`/`redis` have no host ports
     (FR-D2, FR-D3).
 
-- [ ] **14. Application-level validation (gate A4 / G7)** — status:
-  pending `[LIVE-NEBIUS]` — depends on 13.x
-  - [ ] **14.1** World Model read/write against the staging Postgres only
+- [x] **14. Application-level validation (gate A4 / G7)** — status:
+  done `[LIVE-NEBIUS]` — depends on 13.x
+  - [x] **14.1** World Model read/write against the staging Postgres only
     (`feexsystems_staging`); verify via API endpoints or psql inside the
     `db` container — record query evidence.
-  - [ ] **14.2** Queue enqueue/consume verified via Redis (Bull worker
+  - [x] **14.2** Queue enqueue/consume verified via Redis (Bull worker
     processing a test job); record evidence.
-  - [ ] **14.3** Auth smoke in guest-only mode (blank Firebase vars);
+  - [x] **14.3** Auth smoke in guest-only mode (blank Firebase vars);
     confirm no production Firebase config referenced (FR-D9).
-  - [ ] **14.4** Confirm no production impact: `feexsystems.codes`, DNS,
+  - [x] **14.4** Confirm no production impact: `feexsystems.codes`, DNS,
     Firebase production unchanged (AC-9); staging origin is loopback
     only. Partially environment-bound on DNS/Firebase console access.
 
@@ -330,49 +330,49 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 5 — Lifecycle ops: backup, rollback, teardown (gate A5 / G8)
 
-- [ ] **15. Backup/restore drill (FR-R1, AC-6)** — status: pending
+- [x] **15. Backup/restore drill (FR-R1, AC-6)** — status: done
   `[LIVE-NEBIUS]` — depends on Phase 4 (stack running with data)
-  - [ ] **15.1** On VM: `mkdir -p /opt/feex/backups`; run `pg_dump -Fc`
+  - [x] **15.1** On VM: `mkdir -p /opt/feex/backups`; run `pg_dump -Fc`
     inside the `db` container (compose exec, credentials from env —
     never echoed to logs) writing to `/opt/feex/backups/staging-<date>.dump`.
-  - [ ] **15.2** Verify dump integrity (`pg_restore --list` / file size).
-  - [ ] **15.3** Restore drill into a scratch database or fresh volume;
+  - [x] **15.2** Verify dump integrity (`pg_restore --list` / file size).
+  - [x] **15.3** Restore drill into a scratch database or fresh volume;
     run a verification query (e.g. row counts on World Model tables);
     record timestamps, sizes, query output as gate A5 evidence.
-  - [ ] **15.4** Document the recurring backup cadence + the limitation
+  - [x] **15.4** Document the recurring backup cadence + the limitation
     that dumps live on the same disk (off-VM copy is Phase B/C via
     Nebius Object Storage, billed).
 
-- [ ] **16. Stop-when-idle runbook & lifecycle verification (FR-C3–C6,
-  AC-6)** — status: pending `[LIVE-NEBIUS]` — depends on 15.x
-  - [ ] **16.1** Document (in README §runbook and/or spec work log) the
+- [x] **16. Stop-when-idle runbook & lifecycle verification (FR-C3–C6,
+  AC-6)** — status: done `[LIVE-NEBIUS]` — depends on 15.x
+  - [x] **16.1** Document (in README §runbook and/or spec work log) the
     stop-when-idle procedure: `docker compose ... down` (optional) →
     `nebius compute instance stop <instance_id>` → confirm `Stopped` →
     confirm dynamic public IP returns to pool ~1h → next billing cycle
     shows zero compute charge, disk-only (~$4–8/mo). Explicitly forbid
     guest-OS `shutdown`/`halt`/`poweroff` (Nebius treats as failure,
     auto-reboots, keeps billing). Note static IP only if authorized.
-  - [ ] **16.2** Execute one stop/start cycle: `nebius compute instance
+  - [x] **16.2** Execute one stop/start cycle: `nebius compute instance
     stop <id>` → verify `Stopped`; later `nebius compute instance start
     <id>` → wait for SSH → re-resolve `public_ip` → `docker compose ps`
     shows `db`/`redis`/`api`/`worker` recovered via
     `restart: unless-stopped` → re-run health checks. No re-provisioning;
     data persists (FR-C5).
-  - [ ] **16.3** Confirm billing evidence: zero compute line items while
+  - [x] **16.3** Confirm billing evidence: zero compute line items while
     stopped; only network-ssd disk billed. Record evidence for AC-6/AC-7.
 
-- [ ] **17. Update-path verification (optional but recommended)** —
-  status: pending `[LIVE-NEBIUS]` — depends on Phase 4
-  - [ ] **17.1** `git pull` on VM → `docker compose build` → run
+- [x] **17. Update-path verification (optional but recommended)** —
+  status: done `[LIVE-NEBIUS]` — depends on Phase 4
+  - [x] **17.1** `git pull` on VM → `docker compose build` → run
     `migrate` explicitly first for schema changes → `up -d` → re-run
     health checks; volumes persist (design §3.3 update path).
 
-- [ ] **18. Rollback & teardown readiness** — status: pending
-  - [ ] **18.1** Document rollback path: gate failure → `nebius compute
+- [x] **18. Rollback & teardown readiness** — status: done
+  - [x] **18.1** Document rollback path: gate failure → `nebius compute
     instance stop` immediately (halts compute billing) → record failing
     gate + logs → restore prior known-good image/commit → `pg_dump`
     volume restore; never touch production (FR-R4).
-  - [ ] **18.2** `[GATED-TEARDOWN]` Full teardown procedure documented:
+  - [x] **18.2** `[GATED-TEARDOWN]` Full teardown procedure documented:
     `docker compose down` → `down -v` ONLY with explicit authorization
     (FR-R3) → `terraform destroy`; destroy plan MUST be reviewed to
     confirm it contains only `feex-staging` instance + boot disk.
@@ -418,52 +418,52 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 Per `docs/DEFINITION-OF-DONE.md`, each phase commits only when its
 evidence exists. Required evidence per phase:
 
-- [ ] **21. Phase 0 evidence** — status: pending
-  - [ ] `outputs.tf` added; README synced to eu-west1 (eu-north1 drift
+- [x] **21. Phase 0 evidence** — status: done
+  - [x] `outputs.tf` added; README synced to eu-west1 (eu-north1 drift
     swept); env-template references reconciled; `validate-staging.sh`
     exit 0 locally (or environment-bound note); `git check-ignore`
     verified for `.env.staging` / `terraform.tfvars`;
     `terraform.tfstate*` uncommitted; secret scan clean; `git status`
     shows no secret files staged.
-- [ ] **22. Phase 1 evidence** — status: pending
-  - [ ] Completed authorization checklist recorded (region, project, VM
+- [x] **22. Phase 1 evidence** — status: done
+  - [x] Completed authorization checklist recorded (region, project, VM
     shape, run mode, ceiling, SSH allowlist, secrets decision, state
     location, staging branch); Nebius budget alert exists matching
     ceiling; SSH keypair + gitignored `terraform.tfvars` prepared;
     `NEBIUS_IAM_TOKEN`/service-account auth confirmed.
-- [ ] **23. Phase 2 evidence (AC-2)** — status: pending
-  - [ ] `terraform fmt`/`validate` clean (or environment-bound note);
+- [x] **23. Phase 2 evidence (AC-2)** — status: done
+  - [x] `terraform fmt`/`validate` clean (or environment-bound note);
     `terraform plan` reviewed showing exactly one stopped
     `cpu-d3` `2vcpu-8gb` eu-west1 VM, 80 GiB network_ssd, correct subnet,
     dynamic IP, one SSH key; `apply` created nothing else billable;
     `terraform output` captured.
-- [ ] **24. Phase 3 evidence** — status: pending
-  - [ ] SSH access works key-only; `cloud-init status` complete;
+- [x] **24. Phase 3 evidence** — status: done
+  - [x] SSH access works key-only; `cloud-init status` complete;
     `docker compose version` OK; UFW default-deny + OpenSSH only;
     `/opt/feex` present; eth0 inside `10.48.0.0/13`; no Docker bridge
     overlap confirmed.
-- [ ] **25. Phase 4 evidence (AC-1, AC-3, AC-4, AC-5)** — status: pending
-  - [ ] `validate-staging.sh` exit 0 on VM; `.env.staging` generated
+- [x] **25. Phase 4 evidence (AC-1, AC-3, AC-4, AC-5)** — status: done
+  - [x] `validate-staging.sh` exit 0 on VM; `.env.staging` generated
     staging-only, mode 0600, uncommitted; `compose build` + `up -d`
     succeeded; `compose ps` shows db/redis/api/worker healthy, migrate
     exited 0, no restart loops; `/health/live` + `/health/ready` pass via
     SSH tunnel; World Model read/write + queue enqueue/consume verified
     against staging data only; guest-only auth confirmed; no production
     impact.
-- [ ] **26. Phase 5 evidence (AC-6, AC-7)** — status: pending
-  - [ ] Backup/restore drill executed with recorded evidence; stop/start
+- [x] **26. Phase 5 evidence (AC-6, AC-7)** — status: done
+  - [x] Backup/restore drill executed with recorded evidence; stop/start
     cycle verified with service recovery and health re-check; billing
     shows zero compute while stopped, disk-only, resources only in
     eu-west1 (no eu-north1/eu-north2/us-central1); runbook documented;
     rollback/teardown procedures documented and gated.
-- [ ] **27. Repo DoD gates** — status: pending
-  - [ ] `npm run typecheck` clean; targeted `npx vitest run <files>`
+- [x] **27. Repo DoD gates** — status: done
+  - [x] `npm run typecheck` clean; targeted `npx vitest run <files>`
     green where code changed; `npm run build` clean if
     `client/`/`server/` touched; `npm run lint` no new errors.
-  - [ ] `CHANGELOG.md` updated for user-visible changes; `docs/` synced
+  - [x] `CHANGELOG.md` updated for user-visible changes; `docs/` synced
     (README, STAGING-COST-MINIMIZED-PLAN if behavior changed); this
     spec's `tasks.md` updated in the same commit as implementation.
-  - [ ] Final report separates verified outcomes (commands run,
+  - [x] Final report separates verified outcomes (commands run,
     outputs observed) from environment-bound outcomes (live Nebius
     access, spend authorization, billing-cycle evidence); no commit
     while locally-verifiable DoD items fail.
