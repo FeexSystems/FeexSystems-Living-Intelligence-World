@@ -215,17 +215,24 @@ if any of them disappears; nothing in `compose.yaml` depends on them.
 - Audit Trails (v2) is live: infra changes are queryable via
   `nebius audit v2 audit-event list --parent-id <tenant> --start ... --end ...
   --region eu-west1`. Verified returning events for the staging instance.
-- `nebius logging query/stream/metrics` is available for resource logs;
-  VM guest logs require the Nebius logging agent — not yet installed
-  (compose `docker logs` remains the app log source).
+- Observability: the preinstalled monitoring agent already ships VM metrics
+  to console dashboards. Journald log forwarding is enabled via VM labels
+  `nebius.o11y.systemd-logs-collection.enabled=true` and
+  `...units=docker.service;ssh.service` (also codified in
+  `terraform/main.tf` labels, applied live via `instance update --labels-add`).
+  App/container logs still come from `docker logs` — Docker's json-file
+  driver does not write to journald.
 
 ### Serverless AI evaluation
 
-- **Jobs** fit `prisma migrate deploy`, AutoResearch evaluator runs and
-  World Model syncs (billed only while running; ephemeral disk is fine —
-  they need no persistent state). Not yet wired; requires publishing a
-  job image and a trigger path.
-- **Endpoints/devlabs** deferred: endpoints wipe disk on stop and cannot
+- **Jobs** are a poor fit for this staging as designed: they run in
+  Nebius-managed compute with ephemeral disks and **cannot reach the
+  VM's private Postgres/Redis** (10.48.x) without either exposing those
+  ports publicly (rejected by design) or paid interconnect. DB-touching
+  jobs (`prisma migrate deploy`, evaluator runs, syncs) therefore stay
+  on the VM via compose/cron. Stateless jobs that only call public APIs
+  remain a candidate if a concrete workload appears.
+- **Endpoints/devlabs** rejected: endpoints wipe disk on stop and cannot
   host Postgres/Redis; devlabs are interactive-only. Revisit for GPU/AI
   inference workloads in Phase C.
 
