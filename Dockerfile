@@ -180,4 +180,9 @@ FROM api-runtime AS worker-runtime
 
 # Same filesystem, different entrypoint: initializes infrastructure
 # (DB, Redis, AI + security queue processors) without binding a port.
+# The inherited api-runtime HEALTHCHECK (wget :8080/health) can never pass
+# here — override with a /proc scan for the worker process instead.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD node -e "const fs=require('fs');const ok=fs.readdirSync('/proc').filter(d=>/^\d+$/.test(d)).some(d=>{try{return fs.readFileSync('/proc/'+d+'/cmdline','latin1').includes('worker.mjs')}catch(e){return false}});process.exit(ok?0:1)"
+
 CMD ["node", "dist/server/worker.mjs"]
