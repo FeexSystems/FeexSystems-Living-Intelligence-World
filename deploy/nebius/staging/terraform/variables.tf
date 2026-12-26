@@ -30,8 +30,8 @@ variable "create_stopped" {
 
 variable "disk_type" {
   type        = string
-  default     = "network_ssd"
-  description = "Boot disk type"
+  default     = "NETWORK_SSD"
+  description = "Boot disk type — provider enum (NETWORK_SSD = network-ssd)"
 }
 
 variable "disk_size_gib" {

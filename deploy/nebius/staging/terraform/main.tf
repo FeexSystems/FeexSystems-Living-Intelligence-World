@@ -45,8 +45,8 @@ resource "nebius_compute_v1_instance" "staging" {
     managed_disk = {
       name = "${var.vm_name}-boot"
       spec = {
-        type                = var.disk_type
-        size_gibibytes      = var.disk_size_gib
+        type           = var.disk_type
+        size_gibibytes = var.disk_size_gib
         source_image_family = {
           image_family = var.image_family
         }

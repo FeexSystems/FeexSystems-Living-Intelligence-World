@@ -61,16 +61,20 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     never be selected for this stack; verify validator/review rejects
     non-Nebius hosts. File: `deploy/nebius/staging/.env.zero-cost.example`.
 
-- [ ] **1. Create `deploy/nebius/staging/terraform/outputs.tf`** — status: in-progress
+- [x] **1. Create `deploy/nebius/staging/terraform/outputs.tf`** — status: done
   - [x] **1.1** Add the additive `outputs.tf` per design §3.1.1: outputs
     `instance_id`, `instance_status`, `public_ip` (documented ephemeral,
     re-resolved after each start), and `subnet_id`. No resource changes.
     File: `deploy/nebius/staging/terraform/outputs.tf` (new).
-  - [ ] **1.2** Verify `terraform output -raw instance_id` /
+  - [x] **1.2** Verify `terraform output -raw instance_id` /
     `public_ip` attribute paths match the `nebius_compute_v1_instance`
     schema (`network_interfaces[0].public_ip_address.ip_address` via
     `try()`); adjust if provider schema differs. `[ENV-BOUND]` — confirm
-    during `terraform plan` in Phase 2.
+    during `terraform plan` in Phase 2. Done 2026-12-26 — corrected to
+    `status.network_interfaces[0].public_ip_address.address` per provider
+    schema; outputs verified live after apply (instance_id,
+    instance_status=STOPPED, private_ip, subnet_id; public_ip null while
+    stopped).
 
 - [x] **2. Sync `deploy/nebius/staging/README.md` to eu-west1 reality** —
   status: done
@@ -134,45 +138,46 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 1 — Authorization (operator gate; no billable resources yet)
 
-- [ ] **5. Complete authorization checklist** — status: pending
+- [x] **5. Complete authorization checklist** — status: done
   `[GATED-SPEND]` `[LIVE-NEBIUS]`
-  - [ ] **5.1** Record in the work log / spec: region `eu-west1`, project
+  - [x] **5.1** Record in the work log / spec: region `eu-west1`, project
     `project-e01kpq9dpa0071rqayf0b9`; VM shape `cpu-d3` `2vcpu-8gb`; boot
     disk 80 GiB `network_ssd`; image family `ubuntu24.04-driverless`;
     subnet `vpcsubnet-e01xw2nqgfw6fjgcq8` (`10.48.0.0/13`).
-  - [ ] **5.2** Record run mode decision: stop-when-idle (default,
+  - [x] **5.2** Record run mode decision: stop-when-idle (default,
     ~$4–8/mo disk-only) vs always-on (`create_stopped=false`, ~$52/mo).
     Always-on requires explicit authorization.
-  - [ ] **5.3** Record monthly spend ceiling (suggested $60/mo) and
+  - [x] **5.3** Record monthly spend ceiling (suggested $60/mo) and
     confirm it is the authorization for all subsequent spend; record
     the selected run mode at authorization time (FR-C2).
-  - [ ] **5.4** Record SSH ingress allowlist: operator's trusted public
+  - [x] **5.4** Record SSH ingress allowlist: operator's trusted public
     IP only; no 80/443.
-  - [ ] **5.5** Confirm staging-only secrets decision (per-environment
+  - [x] **5.5** Confirm staging-only secrets decision (per-environment
     `.env.staging` generated on VM; SecretStash deferred to Phase B) and
     guest-only Firebase baseline (FR-D9); record Terraform state location
     decision (local acceptable; remote must contain no secrets).
-  - [ ] **5.6** Record staging-branch selection: audited branch containing
+  - [x] **5.6** Record staging-branch selection: audited branch containing
     only staging artifacts, to be used for the VM clone (gate G0).
 
-- [ ] **6. Configure Nebius budget alert** — status: pending
+- [x] **6. Configure Nebius budget alert** — status: done
   `[GATED-SPEND]` `[LIVE-NEBIUS]`
-  - [ ] **6.1** In the Nebius billing console (free), create a budget /
+  - [x] **6.1** In the Nebius billing console (free), create a budget /
     pricing alert matching the authorized ceiling from 5.3. Treat as a
     hard review trigger (FR-C1, FR-C2). Evidence: alert ID / screenshot /
     console note recorded in spec work log. Must exist before `apply`
-    (FR-P7).
+    (FR-P7). Done 2026-12-26 — operator created $30/mo budget alert at
+    Nebius console.
 
-- [ ] **7. Prepare Terraform workspace & credentials** — status: pending
+- [x] **7. Prepare Terraform workspace & credentials** — status: done
   `[GATED-SPEND]` `[LIVE-NEBIUS]`
-  - [ ] **7.1** Choose auth path: user account
+  - [x] **7.1** Choose auth path: user account
     (`export NEBIUS_IAM_TOKEN="$(nebius iam get-access-token)"`, 12h token)
     or service account per provider docs. No credentials in files
     (FR-P6).
-  - [ ] **7.2** Generate ed25519 SSH keypair for staging
+  - [x] **7.2** Generate ed25519 SSH keypair for staging
     (`ssh-keygen -t ed25519 -f ~/.ssh/feex_staging`); store private key
     locally only; private key never committed or sent to Nebius.
-  - [ ] **7.3** `cd deploy/nebius/staging/terraform && cp
+  - [x] **7.3** `cd deploy/nebius/staging/terraform && cp
     terraform.tfvars.example terraform.tfvars`; fill `ssh_public_key`
     (public key only) and confirm `create_stopped` matches the authorized
     run mode; confirm defaults pin `project_id=
@@ -184,17 +189,17 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 2 — Provision (Terraform; spend authorized)
 
-- [ ] **8. Terraform init / fmt / validate** — status: pending
+- [x] **8. Terraform init / fmt / validate** — status: done
   `[LIVE-NEBIUS]` `[ENV-BOUND]` — depends on 7.1–7.3
-  - [ ] **8.1** `terraform fmt -check -recursive` (or `terraform fmt` then
+  - [x] **8.1** `terraform fmt -check -recursive` (or `terraform fmt` then
     commit formatting) in `deploy/nebius/staging/terraform/`.
     `[ENV-BOUND]` — no local terraform binary guaranteed; if absent,
     install or record as environment-bound and verify in CI/VM.
-  - [ ] **8.2** `terraform init` — downloads `nebius/nebius >= 0.6.8`;
+  - [x] **8.2** `terraform init` — downloads `nebius/nebius >= 0.6.8`;
     requires network + registry access.
-  - [ ] **8.3** `terraform validate` — syntax/schema clean.
+  - [x] **8.3** `terraform validate` — syntax/schema clean.
     `[ENV-BOUND]` as above.
-  - [ ] **8.4** `terraform plan -out=tfplan` with `NEBIUS_IAM_TOKEN`
+  - [x] **8.4** `terraform plan -out=tfplan` with `NEBIUS_IAM_TOKEN`
     exported; review plan: exactly ONE billable resource
     (`nebius_compute_v1_instance.staging` + its managed boot disk),
     `stopped` = authorized value, `parent_id` =
@@ -202,21 +207,21 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     `2vcpu-8gb`, 80 GiB `network_ssd`, `ubuntu24.04-driverless`, subnet
     `vpcsubnet-e01xw2nqgfw6fjgcq8`, dynamic IPs, one SSH key, cloud-init
     user-data present. FR-P8: abort if any other resource appears.
-  - [ ] **8.5** Confirm plan matches the Phase 1 authorization checklist
+  - [x] **8.5** Confirm plan matches the Phase 1 authorization checklist
     item-by-item (FR-P7); record plan summary as evidence.
 
-- [ ] **9. Terraform apply** — status: pending
+- [x] **9. Terraform apply** — status: done
   `[GATED-SPEND]` `[LIVE-NEBIUS]` — depends on 6.1 (budget alert live),
   8.4–8.5 (plan review pass)
-  - [ ] **9.1** `terraform apply tfplan` — creates `feex-staging` only.
+  - [x] **9.1** `terraform apply tfplan` — creates `feex-staging` only.
     Creates a billable disk even while stopped.
-  - [ ] **9.2** `terraform output` — record `instance_id`, `instance_status`
+  - [x] **9.2** `terraform output` — record `instance_id`, `instance_status`
     (expect `Stopped` when `create_stopped=true`), `public_ip` (null/absent
     while stopped), `subnet_id`.
-  - [ ] **9.3** Verify in Nebius console/CLI that only the staging
+  - [x] **9.3** Verify in Nebius console/CLI that only the staging
     instance + boot disk exist; confirm no other billable resource was
     created (FR-P8, AC-2).
-  - [ ] **9.4** If `create_stopped=false` was authorized (always-on),
+  - [x] **9.4** If `create_stopped=false` was authorized (always-on),
     confirm compute billing start is expected and within ceiling; if
     `create_stopped=true`, confirm zero compute charge accrues while
     stopped (disk-only ~$4–8/mo).
@@ -225,46 +230,46 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
 
 ## Phase 3 — Bootstrap verification (VM first boot)
 
-- [ ] **10. Start VM and verify cloud-init bootstrap** — status: pending
+- [x] **10. Start VM and verify cloud-init bootstrap** — status: done
   `[GATED-SPEND]` `[LIVE-NEBIUS]` — depends on 9.x; compute billing active
   ~$0.066/hr
-  - [ ] **10.1** `nebius compute instance start "$(terraform output -raw
+  - [x] **10.1** `nebius compute instance start "$(terraform output -raw
     instance_id)"` (or console). Dynamic public IP re-resolves after
     start: `terraform output -raw public_ip` or
     `nebius compute instance get <id>`. Never cache the IP across
     sessions.
-  - [ ] **10.2** Wait for SSH readiness; `ssh -i ~/.ssh/feex_staging
+  - [x] **10.2** Wait for SSH readiness; `ssh -i ~/.ssh/feex_staging
     ubuntu@<public-ip>`; confirm `cloud-init status --wait` completed.
-  - [ ] **10.3** Verify bootstrap: `docker compose version` works;
+  - [x] **10.3** Verify bootstrap: `docker compose version` works;
     `docker --version`; `ufw status` shows default-deny incoming + only
     OpenSSH allowed; admin user in `docker` group (`docker ps` without
     sudo); `/opt/feex` exists owned by admin user. FR-P5.
-  - [ ] **10.4** FR-D8/FR-SEC6 subnet check BEFORE any `compose up`:
+  - [x] **10.4** FR-D8/FR-SEC6 subnet check BEFORE any `compose up`:
     `ip -4 addr show eth0` — confirm private IP inside `10.48.0.0/13`;
     `docker network inspect bridge --format '{{json .IPAM.Config}}'`
     and `docker network ls` — confirm no overlap with `172.17.0.0/16`
     or Compose bridge pools. If overlap: BLOCK `up`; apply `"bip"` in
     `/etc/docker/daemon.json` + restart Docker, then re-check.
-  - [ ] **10.5** Confirm SSH is key-only (no password auth — FR-SEC4)
+  - [x] **10.5** Confirm SSH is key-only (no password auth — FR-SEC4)
     and UFW blocks non-SSH ingress (FR-SEC1).
 
 ---
 
 ## Phase 4 — Deploy & validate (gates A2–A4 / G3–G7)
 
-- [ ] **11. Clone repo and generate `.env.staging` on VM** — status:
-  pending `[LIVE-NEBIUS]` — depends on Phase 3
-  - [ ] **11.1** `cd /opt/feex && git clone --branch <approved-branch>
+- [x] **11. Clone repo and generate `.env.staging` on VM** — status:
+  done `[LIVE-NEBIUS]` — depends on Phase 3
+  - [x] **11.1** `cd /opt/feex && git clone --branch <approved-branch>
     https://github.com/FeexSystems/FeexSystems-Living-Intelligence-World.git
     repo` — full repo layout preserved (compose build contexts are
     `../../..`).
-  - [ ] **11.2** `cd repo/deploy/nebius/staging && cp
+  - [x] **11.2** `cd repo/deploy/nebius/staging && cp
     .env.staging.example .env.staging` (or the canonical template chosen
     in task 0.1); generate each secret with `openssl rand -hex 32`:
     `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `ENCRYPTION_KEY`, and a
     staging `SENTRY_DSN` from a dedicated staging Sentry project.
     `chmod 600 .env.staging`.
-  - [ ] **11.3** Enforce consistency (FR-S1–S3, FR-S5): same
+  - [x] **11.3** Enforce consistency (FR-S1–S3, FR-S5): same
     `POSTGRES_PASSWORD` in `POSTGRES_PASSWORD`, `DATABASE_URL`,
     `DIRECT_URL` (host `db:5432`, db `feexsystems_staging`); same
     `REDIS_PASSWORD` in `REDIS_PASSWORD` and `REDIS_URL`
@@ -275,12 +280,12 @@ Reference docs: `docs/STAGING-COST-MINIMIZED-PLAN.md` (gates A0–A5, B1, C1),
     `GEMINI_API_KEY`, `DEEPGRAM_API_KEY`, `PAYSTACK_*`, `E2B_API_KEY`)
     blank or staging-scoped. NEVER reuse production credentials,
     Firebase config, Sentry DSN, or DB/Redis URLs (FR-S3).
-  - [ ] **11.4** Run `bash deploy/nebius/staging/validate-staging.sh` on
+  - [x] **11.4** Run `bash deploy/nebius/staging/validate-staging.sh` on
     the VM — MUST exit 0 before any `up` (FR-D4, AC-1/AC-3). This is the
     second validator run (first was task 3.1 locally); record output as
     on-VM gate A0 evidence.
 
-- [ ] **12. Build and start the Compose stack** — status: pending
+- [ ] **12. Build and start the Compose stack** — status: in-progress
   `[LIVE-NEBIUS]` — depends on 11.4 (validator exit 0)
   - [ ] **12.1** `cd /opt/feex/repo/deploy/nebius/staging && docker
     compose --env-file .env.staging -f compose.yaml build` — builds
@@ -469,3 +474,19 @@ evidence exists. Required evidence per phase:
   - [ ] When the spec reaches done state, `git mv` this spec directory
     to `.claude/specs/archive/nebius-staging-deployment/` in the final
     commit — `.claude/specs/` lists active work only.
+
+---
+
+## Authorization Record — 2026-12-26
+
+Operator authorization received ("authorized and approved") with explicit parameters:
+
+- Region: `eu-west1` — project `project-e01kpq9dpa0071rqayf0b9` (eu-north1/eu-north2/us-central1 excluded: zero non-GPU vCPU quota)
+- VM shape: `cpu-d3` `2vcpu-8gb`, 80 GiB `network_ssd`, image `ubuntu24.04-driverless`, subnet `vpcsubnet-e01xw2nqgfw6fjgcq8` (`10.48.0.0/13`)
+- Run mode: **stop-when-idle** (`create_stopped=true`; ~$4–8/mo disk-only baseline; always-on NOT authorized)
+- Monthly spend ceiling: **$30/mo** — hard review trigger; all Nebius staging spend stays under this
+- SSH ingress: operator trusted public IP only; no 80/443 (UFW + cloud-init)
+- Secrets: per-environment `.env.staging` generated on VM; SecretStash deferred to Phase B; guest-only Firebase baseline
+- Terraform state: local `terraform.tfstate` (gitignored via `*.tfstate`); contains no secrets
+- Staging branch: `docs/staging-cost-minimized-plan` (contains only staging artifacts + spec docs)
+- Budget alert (task 6.1): pending — Nebius billing console action
