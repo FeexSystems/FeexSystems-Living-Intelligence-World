@@ -57,9 +57,9 @@ export async function syncRepository(repo: Repo, pinned?: PinnedRepository, chan
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_artifacts(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(project_id,path) DO UPDATE SET sha=EXCLUDED.sha,kind=EXCLUDED.kind,size=EXCLUDED.size,metadata=EXCLUDED.metadata,updated_at=NOW()`, ...params);
   }
   if (evidenceRows.length) {
-    const cols = ["id", "project_id", "source_url", "source_ref", "metadata"];
+    const cols = ["id", "project_id", "evidence_type", "source_url", "source_ref", "metadata"];
     const placeholders = evidenceRows.map((_, ri) => `(${cols.map((c, ci) => `$${ri * cols.length + ci + 1}${c === "metadata" ? "::jsonb" : ""}`).join(",")})`).join(",");
-    const params = evidenceRows.flat();
+    const params = evidenceRows.flatMap((r) => [r[0], r[1], "github_file", r[2], r[3], r[4]]);
     await prisma.$executeRawUnsafe(`INSERT INTO world_model_evidence(${cols.join(",")}) VALUES ${placeholders} ON CONFLICT(id) DO UPDATE SET observed_at=NOW(),metadata=EXCLUDED.metadata`, ...params);
   }
   const techList = techs(repo, files, aggregate);

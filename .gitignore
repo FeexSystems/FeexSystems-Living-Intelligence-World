@@ -196,3 +196,7 @@ playwright-report-pass10/
 
 # Local repo-mining scratch clones
 .agent-mining/
+
+# Terraform plan binaries (may embed sensitive values)
+**/tfplan
+**/tfplan.*

@@ -4,6 +4,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ## [unreleased]
 
+### Added
+
+- Nebius strictly-Nebius staging deployment spec + IaC hardening (spec `.claude/specs/nebius-staging-deployment`, plan `docs/STAGING-COST-MINIMIZED-PLAN.md`): approved requirements/design/tasks for a single `cpu-d3 2vcpu-8gb` eu-west1 VM (`project-e01kpq9dpa0071rqayf0b9`) running the merged `deploy/nebius/staging/` Compose stack, provisioned via the new Terraform module (`deploy/nebius/staging/terraform/` incl. additive `outputs.tf`). `validate-staging.sh` now rejects non-bundled data-service hosts (Supabase/Upstash) so external providers cannot be selected; `deploy/nebius/staging/README.md` synced to eu-west1 with a full provision/start/stop/backup/teardown runbook. Provisioning itself is gated on operator spend authorization.
+
 ### Changed
 
 - SORL lab TTS upstream swapped ElevenLabs → Deepgram (owner directive): `POST /api/lab/voice/tts` now defaults to Deepgram TTS (`/v1/speak` for `aura-*` models, `/v2/speak` for `flux-*` models — auto-routed by model prefix; WAV 24 kHz mono, `mip_opt_out=true`) selected by `VOICE_TTS_PROVIDER` (`"deepgram"` default, `"elevenlabs"` legacy opt-in); `DEEPGRAM_TTS_MODEL` overrides the voice (default `flux-ramon-en`). Deepgram returns no timestamp track, so `alignment` is `null` and the client uses its labeled estimated-viseme path; `durationMs` is parsed exactly from the RIFF header (clamped — Deepgram streams a placeholder ~2 GiB data size). Client contract and the `VITE_SORL_VOICE_RUNTIME` registry id are unchanged — no client edits needed. ElevenLabs path retained verbatim behind the env flag.

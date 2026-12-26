@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored.
+# Never commit real values.
+
+# REQUIRED — your SSH public key (ed25519 recommended):
+#   ssh-keygen -t ed25519 -f ~/.ssh/feex_staging
+#   cat ~/.ssh/feex_staging.pub
+ssh_public_key = "ssh-ed25519 AAAA...you@example.com"
+
+# Optional overrides (defaults shown are the approved staging values):
+# project_id      = "project-e01kpq9dpa0071rqayf0b9"  # eu-west1
+# vm_name         = "feex-staging"
+# preset          = "2vcpu-8gb"                        # ~$48/mo always-on, $0 compute when stopped
+# create_stopped  = true                               # create stopped; start when ready
+# disk_size_gib   = 80
+# subnet_id       = "vpcsubnet-e01xw2nqgfw6fjgcq8"      # 10.48.0.0/13 — no Docker conflict
