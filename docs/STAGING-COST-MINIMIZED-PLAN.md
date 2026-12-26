@@ -54,8 +54,13 @@ The merged `deploy/nebius/staging/compose.yaml` runs unchanged on a single Nebiu
 
 - Per-second billing; `Stopped` VMs incur zero compute charge (docs: "computing resources of stopped VMs are not charged")
 - Budgets + pricing alerts via free billing console; set a monthly ceiling alert at authorization time
-- Dynamic public IP returns to pool after 1h stopped — use static IP only if needed (still free while allocated? verify at provisioning)
+- Dynamic public IP returns to pool after 1h stopped — use static IP only if needed
 - Preemptible/spot VM possible (~60–70% cheaper) but **not recommended** for the DB host — reclaim risk
+
+**Operational gotchas (verified in Nebius Compute docs):**
+
+- **Stop the VM via Nebius, never the guest OS.** `shutdown`/`halt` inside the VM is treated as a failure — Compute auto-reboots it and keeps billing. Use `nebius compute instance stop <id>` (or the console) for the stop-when-idle pattern.
+- **Docker subnet conflict:** Nebius private IPs can land in `172.17.0.0/16`, which collides with Docker's default bridge and blackholes traffic. At provisioning, either assign the VM a subnet outside `172.17.0.0/16` or set `"bip"` in `/etc/docker/daemon.json` via cloud-init (see `/compute/virtual-machines/docker-subnet-conflict`). Our compose bridges (`staging-backplane`, `staging-egress`) also draw from 172.x — verify no overlap with the VM's assigned subnet before `up`.
 
 ### Phase B — Nebius free services + Serverless AI adoption
 
@@ -87,6 +92,7 @@ Serverless AI runs containerized workloads on managed Compute VMs with per-secon
 - Managed PostgreSQL (~$100/mo+) only if bundled Postgres becomes a limitation.
 - GPU platforms (L40S/H100 quotas exist in eu-west1/eu-north1) for GPUStack — separate budget.
 - NKP migration — later architecture phase, node groups bill as VMs.
+- **Cloud Interconnect** (dedicated physical links from colo/on-prem to Nebius PoPs, BGP private peering, MACsec) — enterprise private connectivity, paid, not relevant to staging; candidate only for future production private networking.
 
 ## 4. Gate sequence
 
