@@ -10,7 +10,7 @@
 Free-of-charge services (per `/signup-billing/billing-models/payg` and per-service pricing pages):
 
 | Service | Cost | Staging use |
-|---|---|---|
+| --- | --- | --- |
 | Container Registry | Free | Host built FeexSystems images |
 | Virtual Networks (VPC) | Free | Networking for any future Nebius resources |
 | SecretStash | Free (preview) | Staging secrets |
@@ -37,10 +37,12 @@ The merged `deploy/nebius/staging/compose.yaml` is cloud-agnostic — it runs an
 ### Phase A — $0 staging runtime
 
 | Component | Choice | Cost |
-|---|---|---|
+| --- | --- | --- |
 | Compute (API + worker + migrate) | Oracle Cloud Always Free VM (4 ARM cores / 24 GB / 200 GB) **or** local Docker Compose on operator machine | $0 |
-| PostgreSQL + pgvector | Bundled `pgvector/pgvector:pg15` container in the existing compose stack **or** Supabase free tier (500 MB, pgvector supported — verify extension + `directUrl` compatibility at G3) | $0 |
+| PostgreSQL + pgvector | Bundled `pgvector/pgvector:pg15` container in the existing compose stack **or** Supabase free tier (500 MB). Compatibility verified 2026-12-26: `schema.prisma` uses `env("DATABASE_URL")` + `env("DIRECT_URL")` (the standard Prisma-on-Supabase pooler/direct split); migrations require extensions `vector` + `pg_trgm`, both Supabase trusted extensions. Confirm at G3. | $0 |
 | Redis | Bundled `redis:7-alpine` container **or** Upstash free tier | $0 |
+
+Ready-made env template for all three options: `deploy/nebius/staging/.env.zero-cost.example` (bundled / Supabase / Upstash variants with the `--no-deps` run commands for external data services).
 | Secrets | `.env.staging` (gitignored) now; migrate to Nebius SecretStash when a Nebius project resource exists | $0 |
 | Image distribution | Build on host; optionally push to Nebius Container Registry (free) for reuse | $0 |
 | Ingress | SSH tunnel / loopback only — unchanged from merged manifest | $0 |
@@ -62,7 +64,7 @@ ARM note: all images are multi-arch (`node:22-alpine`); `npm ci` works on arm64,
 ## 4. Revised gate sequence
 
 | Gate | Pass condition | Cost |
-|---|---|---|
+| --- | --- | --- |
 | A0 | `validate-staging.sh` passes (done — G1 of #181) | $0 |
 | A1 | Compose stack boots on chosen $0 host; `/health/live` + `/health/ready` green | $0 |
 | A2 | `prisma migrate deploy` succeeds against staging DB (container or Supabase) | $0 |
