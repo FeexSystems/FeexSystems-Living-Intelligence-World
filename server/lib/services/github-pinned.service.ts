@@ -19,7 +19,7 @@ export async function discoverPinnedRepositories(): Promise<PinnedRepository[]> 
   const configured = configuredPinnedRepositories(); if (configured.length) return configured;
   const response = await fetch(PROFILE_URL, { headers: { Accept: "text/html", "User-Agent": "FEEXSYSTEMS-World-Model/1.0" } }); if (!response.ok) throw new Error(`GitHub profile request failed: ${response.status}`);
   const html = await response.text(); const pinned = html.match(/pinned-item-list[^>]*>([\s\S]*?)<\/ol>/i); const pinnedBody = pinned?.[1]; if (!pinnedBody) throw new Error("GitHub pinned repository section was not found; refusing to infer unrelated profile links");
-  const repositories = new Map<string, PinnedRepository>(); const pattern = new RegExp(`href=[\"']\/${ORG}\/([^\"'#?]+)[\"'][^>]*>`, "gi"); let m: RegExpExecArray | null;
+  const repositories = new Map<string, PinnedRepository>(); const pattern = new RegExp(`href=[\"']\/${ORG}\/([^\"'\/#?]+)[\"'][^>]*>`, "gi"); let m: RegExpExecArray | null;
   while ((m = pattern.exec(pinnedBody)) !== null) { const name = m[1]?.replace(/\/$/, ""); if (name && !name.startsWith(".") && !repositories.has(name)) repositories.set(name, { name, fullName: `${ORG}/${name}`, url: `https://github.com/${ORG}/${name}`, description: null, source: "github-profile-pinned" }); }
   return [...repositories.values()].slice(0, 6);
 }
@@ -35,7 +35,7 @@ export async function ensureWorldModelTables() {
 function techs(repo: Repo, files: TreeItem[], text: string) { const l = text.toLowerCase(), out = new Set<string>(); if (repo.language) out.add(repo.language); const sig: Record<string, string[]> = { React: ["react"], TypeScript: ["typescript", "tsconfig"], Vite: ["vite"], "Next.js": ["next"], "Node.js": ["express", "node"], PostgreSQL: ["postgres", "postgresql", "prisma"], Prisma: ["prisma"], Redis: ["redis", "ioredis"], Docker: ["docker", "dockerfile"], "Three.js": ["three", "react-three"], TailwindCSS: ["tailwind"], Supabase: ["supabase"], Python: ["python", "pyproject", "requirements.txt"], Kubernetes: ["kubernetes", "helm", "k8s"], GraphQL: ["graphql"], WebSockets: ["socket.io", "websocket"] }; for (const [n, needles] of Object.entries(sig)) if (needles.some(n => l.includes(n) || files.some(f => f.path.toLowerCase().includes(n)))) out.add(n); return [...out]; }
 
 export async function syncPinnedProjects() {
-  await ensureWorldModelTables(); const repos = await discoverPinnedRepositories(); for (const r of repos) { const repo = await gh(`/repos/${r.fullName}`) as Repo; await syncRepository(repo, r); } await Promise.all([
+  await ensureWorldModelTables(); const repos = await discoverPinnedRepositories(); for (const r of repos) { try { const repo = await gh(`/repos/${r.fullName}`) as Repo; if (!repo?.full_name) { console.warn("Skipping pinned repo with malformed GitHub response", { fullName: r.fullName }); continue; } await syncRepository(repo, r); } catch (err) { console.warn("Pinned repo sync failed, continuing", { fullName: r.fullName, reason: err instanceof Error ? err.message : err }); } } await Promise.all([
     cacheService.del(CacheService.keys.worldModelGraph()),
     cacheService.del(CacheService.keys.worldModelProjects()),
     cacheService.del(CacheService.keys.worldModelEvidenceSummary())
