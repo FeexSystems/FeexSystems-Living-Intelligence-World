@@ -38,6 +38,8 @@ The merged `deploy/nebius/staging/compose.yaml` runs unchanged on a single Nebiu
 
 ### Phase A — minimal Nebius VM (the only paid component)
 
+**Infrastructure as code:** `deploy/nebius/staging/terraform/` contains the full VM definition (cpu-d3 `2vcpu-8gb`, ubuntu24.04, 80 GB network_ssd, eu-west1 default subnet `10.48.0.0/13` — verified no Docker `172.17.0.0/16` overlap, cloud-init installs Docker+Compose+UFW, SSH-key-only ingress). Provision via `terraform apply` after authorization; `create_stopped=true` default means zero compute billing until explicitly started. Auth via `NEBIUS_IAM_TOKEN` or a service account.
+
 | Component | Choice | Cost |
 | --- | --- | --- |
 | Compute VM | cpu-d3 `2vcpu-8gb`, on-demand, eu-west1 | $0.066/hr ≈ **$48/mo if 24/7** |
