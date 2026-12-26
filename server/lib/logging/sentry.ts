@@ -38,8 +38,20 @@ export function scrubSensitive<T>(value: T, depth = 0): T {
   return value;
 }
 
+// Placeholder DSNs pass z.string().url() but deliver nothing (org/project 0,
+// example hosts, CHANGE_ME). Treat them as unset so Sentry stays disabled
+// instead of silently dropping events.
+function isPlaceholderDsn(dsn: string | undefined): boolean {
+  if (!dsn) return true;
+  return /CHANGE_ME|example\.|@o0\.|ingest\.sentry\.io\/0(?:[/?#]|$)/i.test(dsn);
+}
+
 export const initializeSentry = async (app: Express) => {
   const sentryAny = Sentry as any;
+  const dsn = isPlaceholderDsn(process.env.SENTRY_DSN) ? undefined : process.env.SENTRY_DSN;
+  if (process.env.SENTRY_DSN && !dsn) {
+    console.warn('SENTRY_DSN looks like a placeholder — Sentry disabled until a real DSN is configured');
+  }
   // Build default integrations
   const integrations: any[] = [];
   if (sentryAny.Integrations?.Http) integrations.push(new sentryAny.Integrations.Http({ tracing: true }));
@@ -68,7 +80,7 @@ export const initializeSentry = async (app: Express) => {
   const defaultRate = isProduction ? 0.2 : 1.0;
 
   Sentry.init({
-    dsn: process.env.SENTRY_DSN,
+    dsn,
     integrations,
     tracesSampleRate: parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, defaultRate),
     profilesSampleRate: parseSampleRate(process.env.SENTRY_PROFILES_SAMPLE_RATE, defaultRate),
