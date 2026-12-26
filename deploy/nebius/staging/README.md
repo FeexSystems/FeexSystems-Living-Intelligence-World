@@ -141,6 +141,19 @@ Restore into a scratch DB or fresh volume and verify row counts before relying o
 3. Dynamic IP returns to pool ~1h later; compute billing stops immediately.
 4. To resume: `nebius compute instance start`, wait for SSH, re-resolve `public_ip`, verify `docker compose ps` shows `db`/`redis`/`api`/`worker` recovered via `restart: unless-stopped`, re-run health checks. No re-provisioning; data persists.
 
+### State backup
+
+`terraform.tfstate` is local-only (gitignored). Back it up after every
+apply/destroy — losing it orphans the VM from Terraform:
+
+```bash
+cp terraform.tfstate ~/feex-backups/nebius-staging/terraform.tfstate.$(date +%F).bak
+```
+
+A dated copy already exists at `~/feex-backups/nebius-staging/` in WSL
+(`feexsystems` user). Consider a remote backend (e.g. Nebius Object
+Storage S3 backend) if this becomes routine.
+
 ### Teardown (requires explicit authorization)
 
 ```bash
