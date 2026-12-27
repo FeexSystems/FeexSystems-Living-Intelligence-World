@@ -1,7 +1,7 @@
 # UI/UX Design Refinement — Design
 
 **Spec:** ui-ux-design-refinement  
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-27  
 **Owner:** Product / Frontend Platform  
 **Source of truth:** `.claude/specs/ui-ux-design-refinement/requirements.md`
@@ -197,6 +197,6 @@ This design hardens the design system, unifies the visual contract, and aligns f
 
 ---
 
-**Status:** in-progress — awaiting your approval at the design gate before proceeding to `tasks.md`.
+**Status:** done — design approved 2026-12-27; spec complete.
 
 Please review the design above. If it matches your intent, confirm approval and I'll draft `tasks.md` (the authoritative implementation checklist). If you'd like to adjust scope, file mappings, or the approach to any section, let me know now.

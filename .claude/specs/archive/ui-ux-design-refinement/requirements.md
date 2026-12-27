@@ -1,7 +1,7 @@
 # UI/UX Design Refinement — Requirements
 
 **Spec:** ui-ux-design-refinement  
-**Status:** draft  
+**Status:** done  
 **Updated:** 2026-12-27  
 **Owner:** Product / Frontend Platform  
 **Source:** frontend/backend UI/UX design audit (2026-12-27); see `docs/DESIGN_TOKENS.md`, `docs/CONTRAST_REPORT.md`, `client/components/ui/COMPONENT_INVENTORY.md`, `client/ACCESSIBILITY.md`
@@ -140,6 +140,6 @@ Out of scope:
 
 ---
 
-**Status:** draft — awaiting your approval at the requirements gate before proceeding to `design.md`.
+**Status:** done — requirements approved 2026-12-27; spec complete.
 
 Please review the requirements above. If they match your intent, confirm approval and I'll proceed to draft `design.md`. If you'd like to add, remove, or re-scope any requirement, let me know now.

@@ -30,7 +30,7 @@ audited pair regresses (`npm run test:a11y`).
 ### Text pairs — all must be ≥ 4.5:1
 
 | # | Foreground | Background | Ratio | Verdict |
-|---|------------|------------|-------|---------|
+| --- | ------------ | ------------ | ------- | --------- |
 | 1 | `--foreground` `#fafafa` | `--background` `#000000` | **20.12:1** | ✅ AAA |
 | 2 | `--card-foreground` `#fafafa` | `--card` `#121212` | **17.95:1** | ✅ AAA |
 | 3 | `--popover-foreground` `#fafafa` | `--popover` `#121212` | **17.95:1** | ✅ AAA |
@@ -61,7 +61,7 @@ background. Rows 17–18 are **marginal** (≥ 4.5 but < 5) — see Constraints.
 ### UI component pairs — must be ≥ 3:1 (SC 1.4.11)
 
 | # | Element | Foreground | Background | Ratio | Verdict |
-|---|---------|------------|------------|-------|---------|
+| --- | --------- | ------------ | ------------ | ------- | --------- |
 | 24 | Input / select border (`--input`) | `#737373` *(new)* | `--background` `#000000` | **4.43:1** | ✅ |
 | 25 | Input / select border (`--input`) | `#737373` *(new)* | `--card` `#121212` | **3.95:1** | ✅ |
 | 26 | Focus ring (`--ring` / `focus-visible` dark) | `#ffffff` / `#00ff66` | `--background` `#000000` | **21.0 / 15.50:1** | ✅ |
@@ -105,9 +105,12 @@ background. Rows 17–18 are **marginal** (≥ 4.5 but < 5) — see Constraints.
   → **1.36:1** on white (documented in `docs/FOCUS_INDICATOR_SPEC.md` as ~2.5:1; the
   exact value computed with our utility is **1.36:1**). Any focus stop rendered on a
   pure-white surface (`.bg-white`, `bg-primary` buttons) had an unusable indicator.
-- **Fix:** new token `--focus-on-light: #0066cc` (**5.57:1** on white) plus a scoped
-  rule in `client/global.css` swapping `outline-color` on `.bg-white`, `.bg-primary`,
-  `.bg-foreground` focus stops. Dark surfaces keep the brand phosphor ring
+- **Fix:** new token `--focus-on-light: #0066cc` (**5.57:1** on white) plus rules in
+  `client/global.css` swapping `outline-color`: scoped to `.bg-white`, `.bg-primary`,
+  `.bg-foreground` focus stops, **and** document-wide under
+  `:root[data-theme="light"] :focus-visible` (ui-ux-design-refinement P5.1.3 — closes
+  the gap where a focused element without those classes on a light theme still got
+  the 1.36:1 phosphor ring). Dark surfaces keep the brand phosphor ring
   (**14.63:1** on `--bg-dark`).
 - **Status:** `docs/FOCUS_INDICATOR_SPEC.md` "Immediate #1" recommendation resolved.
 
@@ -147,7 +150,7 @@ regular `npm test` suite)
 ## WCAG 2.1 AA Coverage Summary
 
 | SC | Requirement | Status |
-|----|-------------|--------|
+| ---- | ------------- | -------- |
 | 1.4.3 Contrast (Minimum) | Text ≥ 4.5:1 (3:1 large) | ✅ all pairs pass (F1 fixed) |
 | 1.4.11 Non-text Contrast | UI components ≥ 3:1 | ✅ inputs/focus fixed (F2, F3) |
 | 1.4.4 Resize | No contrast loss on zoom | ✅ token-based, no imagery text |
