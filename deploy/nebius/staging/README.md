@@ -178,9 +178,9 @@ if any of them disappears; nothing in `compose.yaml` depends on them.
   `cr.eu-west1.nebius.cloud`, repo path `e01jp22x8cvxtf9k4c`.
 - Published images (digests pinned in `compose.registry.yaml`):
   - `cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/app:staging`
-    `@sha256:6e443ffdd05849ccabe6f984d874d5b85e721c62ca2a62e0dfa7bb7fccd3f672`
+    `@sha256:d9952a973dc222d27694487ec9b0df9de6034688577c8a8c5bca0a8930f0aad5`
   - `cr.eu-west1.nebius.cloud/e01jp22x8cvxtf9k4c/worker:staging`
-    `@sha256:ee635721d0a7900e5875f742d63896921c52eab430b0bf4ba661eb5c44d4dd90`
+    `@sha256:6df92ba2e481014743cdbdb1bb4579cc9afbf5ae237b0a2c328b45ede91559ef`
 - Deploy from registry images instead of on-VM builds:
 
   ```bash
