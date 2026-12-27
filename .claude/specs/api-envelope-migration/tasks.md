@@ -176,9 +176,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [ ] P2.7.1 Execute S1–S8 on `server/routes/robotics.ts`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
-**Parent task P2.8: `error-reporting.ts`** — [ ] pending — mount `/api/errors` (`index.ts:258`); 3 sites incl. `{success:false,message:'Rate limit exceeded'}` → `sendError(…,429,'Rate limit exceeded')` (design §2.3); beacon consumers (`client/lib/error-handler.ts`, `components/ui/ErrorBoundary.tsx`, `lib/performance-monitor.ts`) ignore the body — note in commit, no consumer edit unless assertions exist. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P2.8: `error-reporting.ts`** — [x] done — mount `/api/errors` (`index.ts:258`); 3 sites incl. `{success:false,message:'Rate limit exceeded'}` → `sendError(…,429,'Rate limit exceeded')` (design §2.3); beacon consumers (`client/lib/error-handler.ts`, `components/ui/ErrorBoundary.tsx`, `lib/performance-monitor.ts`) ignore the body — note in commit, no consumer edit unless assertions exist. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P2.8.1 Execute S1–S8 on `server/routes/error-reporting.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P2.8.1 Execute S1–S8 on `server/routes/error-reporting.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P2.9: `world-model-intelligence.ts`** — [ ] pending — mount `/api/world-model/intelligence` (`index.ts:232`); 8 sites; local `sendError` wrapper at `:24`; consumers likely `client/lib/worldModel*` modules — prefer `ApiSuccess<T>` typing at boundary. _Requirements: R5–R17, R22, R25, R29–R32_
 
@@ -406,7 +406,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | demo.ts | migrate | 1 | 1 | — | demo/landing pages TBD | pending |
 | devops.ts | pending | 86 | 86 | — | devops dashboard | pending |
 | e2b.ts | pending | 19 | 19 | — | client/lib/lab/*; server/sandbox fetchers | pending |
-| error-reporting.ts | pending | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
+| error-reporting.ts | migrate | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
 | farm.ts | pending | 37 | 27 | — | TBD at audit | pending |
 | health.ts | exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer | 7 | 7 | all 5 handlers | none (SPA) | pending |
 | knowledge.ts | pending | 17 | 13 | — | TBD at audit | pending |

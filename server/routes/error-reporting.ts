@@ -10,6 +10,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { logger } from '../lib/logging';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = express.Router();
 
@@ -52,12 +53,12 @@ router.post('/', (req, res) => {
   const ip = req.ip ?? 'unknown';
 
   if (!checkRateLimit(ip)) {
-    return res.status(429).json({ success: false, message: 'Rate limit exceeded' });
+    return sendError(req, res, 429, 'Rate limit exceeded');
   }
 
   const parsed = errorReportSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ success: false, message: 'Invalid error report' });
+    return sendError(req, res, 400, 'Invalid error report');
   }
 
   const report = parsed.data;
@@ -73,7 +74,7 @@ router.post('/', (req, res) => {
     // they're available in additionalContext if needed for debugging
   });
 
-  return res.status(202).json({ success: true, errorId: report.errorId });
+  return sendOk(req, res, { errorId: report.errorId }, { status: 202 });
 });
 
 export default router;
