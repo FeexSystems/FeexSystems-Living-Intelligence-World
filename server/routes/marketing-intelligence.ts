@@ -17,6 +17,7 @@ import {
   detectOpportunities,
   createRecyclingStub,
 } from "../lib/marketing/opportunity-engine.service";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = express.Router();
 
@@ -43,9 +44,9 @@ const RecycleStubSchema = z.object({
  */
 router.get(
   "/gaps",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const gaps = await detectContentGaps();
-    res.json({ success: true, data: gaps });
+    sendOk(req, res, gaps);
   })
 );
 
@@ -61,15 +62,12 @@ router.get(
       typeof raw === "string" && raw.trim() !== "" ? Number(raw) : 30;
 
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      res.status(400).json({
-        success: false,
-        error: "thresholdDays must be a positive number",
-      });
+      sendError(req, res, 400, "thresholdDays must be a positive number");
       return;
     }
 
     const decayed = await detectContentDecay(parsed);
-    res.json({ success: true, data: decayed });
+    sendOk(req, res, decayed);
   })
 );
 
@@ -79,9 +77,9 @@ router.get(
  */
 router.get(
   "/opportunities",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const opportunities = await detectOpportunities();
-    res.json({ success: true, data: opportunities });
+    sendOk(req, res, opportunities);
   })
 );
 
@@ -95,19 +93,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = RecycleStubSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
 
     try {
       const id = await createRecyclingStub(parsed.data.parentAssetId);
-      res.status(201).json({ success: true, data: { id } });
+      sendOk(req, res, { id }, { status: 201 });
     } catch (error) {
       // createRecyclingStub throws when the parent asset does not exist.
-      res.status(404).json({
-        success: false,
-        error: error instanceof Error ? error.message : "Parent asset not found",
-      });
+      sendError(req, res, 404, error instanceof Error ? error.message : "Parent asset not found");
     }
   })
 );

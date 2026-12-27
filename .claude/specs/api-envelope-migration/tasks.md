@@ -247,9 +247,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P4.2.1 Execute S1–S8 on `server/routes/marketing-telemetry.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P4.3: `marketing-intelligence.ts`** — [ ] pending — mount `/api/marketing/intelligence` (`index.ts:252`); 7 sites. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P4.3: `marketing-intelligence.ts`** — [x] done — mount `/api/marketing/intelligence` (`index.ts:252`); 7 sites. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P4.3.1 Execute S1–S8 on `server/routes/marketing-intelligence.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P4.3.1 Execute S1–S8 on `server/routes/marketing-intelligence.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P4.4: `ai-agents.ts`** — [ ] pending — mount `/api/ai-agents` (`index.ts:254`); ~30 sites; "compliant-by-flag" spread pattern → strict `data`-nesting (R6); `server/routes/__tests__/ai-agents-create*` assertion updates. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
@@ -411,7 +411,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | health.ts | exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer | 7 | 7 | all 5 handlers | none (SPA) | pending |
 | knowledge.ts | migrate | 17 | 13 | — | TBD at audit | pending |
 | lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
-| marketing-intelligence.ts | pending | 7 | 7 | — | marketing intelligence UI | pending |
+| marketing-intelligence.ts | migrate | 7 | 0 | — | client/pages/dashboard/marketing.tsx (already data.*); marketing-mount-order.test.ts | pending |
 | marketing-telemetry.ts | migrate | 8 | 0 | — | client/lib/telemetry.ts (body-ignoring beacon) | pending |
 | marketing.routes.ts | migrate | 17 | 0 | — | shared w/ marketing.ts; MarketingDigitalTwin.tsx | pending |
 | marketing.ts | migrate | 28 | 0 | — | marketing pages; MarketingDigitalTwin.tsx; marketing*.test.ts | pending |
