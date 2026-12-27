@@ -160,9 +160,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [ ] P2.3.1 Execute S1–S8 on `server/routes/rental.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-**Parent task P2.4: `chat.ts`** — [ ] pending — mount `/api/chat` (handler export `handleChat`, `index.ts:208`); 3 census sites; check `client/` chat/Sorl components + any SSE usage at audit (exempt only if `text/event-stream` confirmed, else `partial`). _Requirements: R5–R17, R22, R29–R32_
+**Parent task P2.4: `chat.ts`** — [x] done — mount `/api/chat` (handler export `handleChat`, `index.ts:208`); 3 census sites; check `client/` chat/Sorl components + any SSE usage at audit (exempt only if `text/event-stream` confirmed, else `partial`). _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P2.4.1 Execute S1–S8 on `server/routes/chat.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P2.4.1 Execute S1–S8 on `server/routes/chat.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P2.5: `e2b.ts`** — [ ] pending — mount `/api/e2b` (`index.ts:220`); ~17 sites; check sandbox/omni consumers in `client/lib/lab/*` and `server/sandbox` internal fetchers. _Requirements: R5–R17, R22, R29–R32_
 
@@ -402,7 +402,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | auth.ts | pending | 11 | 11 | — | firebase-auth.tsx; auth-state.ts; use-auth.ts; Login/Register; MSW auth mocks | pending |
 | billing.ts | pending | 20 | 20 | — | billing client modules; paystack-client.ts | pending |
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |
-| chat.ts | pending | 3 | 3 | — | client/ chat/Sorl components TBD | pending |
+| chat.ts | migrate | 3 | 3 | — | client/ chat/Sorl components TBD | pending |
 | demo.ts | migrate | 1 | 1 | — | demo/landing pages TBD | pending |
 | devops.ts | pending | 86 | 86 | — | devops dashboard | pending |
 | e2b.ts | pending | 19 | 19 | — | client/lib/lab/*; server/sandbox fetchers | pending |
