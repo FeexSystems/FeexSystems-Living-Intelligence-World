@@ -76,7 +76,7 @@ export const Large: Story = {
 export const IconOnly: Story = {
   render: (args: any) => (
     <Button {...args} size="icon" aria-label="Delete item">
-      <Trash2 className="h-4 w-4" />
+      <Trash2 className="h-4 w-4" aria-hidden="true" />
     </Button>
   ),
   args: { children: 'Click me' },
@@ -96,14 +96,14 @@ export const Disabled: Story = {
 
 export const WithIcon: Story = {
   args: {
-    leftIcon: <Search className="h-4 w-4" />,
+    leftIcon: <Search className="h-4 w-4" aria-hidden="true" />,
     children: 'Search',
   },
 };
 
 export const WithRightIcon: Story = {
   args: {
-    rightIcon: <ArrowRight className="h-4 w-4" />,
+    rightIcon: <ArrowRight className="h-4 w-4" aria-hidden="true" />,
     children: 'Continue',
   },
 };

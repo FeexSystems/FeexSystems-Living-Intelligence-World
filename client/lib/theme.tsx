@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+﻿import { createContext, useContext, useState, useEffect, useLayoutEffect, type ReactNode } from "react";
 
 type Theme = "light" | "dark" | "high-contrast";
 
@@ -33,8 +33,9 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   });
 
   // sync the data-attribute on <html> and the `.dark` class that drives
-  // Tailwind `dark:` variants + the `.dark` token block (global-body-p0.css)
-  useEffect(() => {
+  // Tailwind `dark:` variants + the `.dark` token block (global-body-p0.css).
+  // useLayoutEffect so the class is applied before first paint — no flash.
+  useLayoutEffect(() => {
     const html = document.documentElement;
     html.dataset.theme = theme;
     html.classList.toggle("dark", theme === "dark");

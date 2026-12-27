@@ -7,11 +7,11 @@
 ## Summary
 
 | Metric | Value |
-|--------|-------|
+| -------- | ------- |
 | Total components | **49** (all in `client/components/ui/*.tsx`) |
 | Radix-based (built-in keyboard/ARIA semantics) | 32 |
 | Interactive / static / native | 36 interactive · 13 static |
-| With unit tests | **0 / 49** ⚠️ |
+| With unit tests | ~10 covered (button, input, badge, table, alert, data-table, dialog, command + interaction suites for card/form/select/tabs) — see `client/test/` |
 | With explicit ARIA attributes in source | 7 (form, breadcrumb, pagination, sidebar, navigation-menu, carousel, alert) |
 | Used in ≥1 app file | 32 · **17 currently unused** |
 | Largest | sidebar (770 LOC), chart (364), carousel (261) |
@@ -19,7 +19,7 @@
 ## Status Legend
 
 | Icon | Meaning |
-|------|---------|
+| ------ | --------- |
 | ✅ | Reasonable a11y baseline (score ≥ 4), in active use |
 | ⚠️ | Needs tests (applies to everything until Sprint 14) |
 | ❌ | Needs a11y work: interactive with source score ≤ 2 |
@@ -31,7 +31,7 @@ Raw data: `.temp/ui-analysis.json`.*
 ## Inventory — Used Components (sorted by usage)
 
 | Component | LOC | Type | Key dependencies | Main exports | Used by (files) | A11y | Tests | Status |
-|-----------|-----|------|------------------|--------------|-----------------|------|-------|--------|
+| ----------- | ----- | ------ | ------------------ | -------------- | ----------------- | ------ | ------- | -------- |
 | button | 58 | Radix slot | cva, radix:slot | Button, ButtonProps, buttonVariants | **63** | 4 | 0 | ⚠️ |
 | card | 87 | static | react | Card, CardHeader, CardTitle… (7) | **52** | 2 | 0 | ⚠️ |
 | badge | 37 | static | cva | Badge, BadgeProps, badgeVariants | **46** | 1 | 0 | ⚠️ |
@@ -60,7 +60,7 @@ These ship in the bundle graph only if imported; candidates for Storybook docs
 (Sprint 13) or removal review (Sprint 15) before they rot.
 
 | Component | LOC | Type | Key dependencies | Main exports | A11y | Status |
-|-----------|-----|------|------------------|--------------|------|--------|
+| ----------- | ----- | ------ | ------------------ | -------------- | ------ | -------- |
 | accordion | 57 | Radix | radix:accordion | Accordion, AccordionItem, Trigger, Content | 4 | ⚠️ |
 | aspect-ratio | 6 | Radix | radix:aspect-ratio | AspectRatio | 3 | ⚠️ |
 | carousel | 261 | static | embla-carousel-react | Carousel, Content, Item, Previous, Next | 6 | ⚠️ |
@@ -79,9 +79,26 @@ These ship in the bundle graph only if imported; candidates for Storybook docs
 | sidebar | 770 | Radix | radix:slot, cva | Sidebar + 21 parts, useSidebar | 7 | ⚠️ |
 | toggle-group | 60 | Radix | radix:toggle-group, cva | ToggleGroup, ToggleGroupItem | 4 | ⚠️ |
 
-> Note: `command` shows 0 usage while a command palette exists — the launcher
-> (CommandLauncher / sovereign runtime) implements its own UI. Verify during
-> Sprint 15 whether `command.tsx` is dead code or a missed adoption.
+> Note: `command` shows 0 app usage — re-verified 2026-12-27 (ui-ux-design-refinement
+> P3.4): the only importer is `client/test/components/command.a11y.test.tsx`.
+> The omni-command launcher (`CommandLauncher` / sovereign runtime) implements
+> its own palette UI, so `command.tsx` is **dead in app code**.
+
+### Disposition log — ui-ux-design-refinement P3.4 (2026-12-27)
+
+Decision: **retain all dormant primitives; remove none.** Rationale: unimported
+modules are tree-shaken out of the bundle, so keeping them costs nothing at
+runtime; deleting 16 Radix wrappers would also strand their deps (embla,
+recharts, vaul, cmdk, react-resizable-panels) and discard a11y-reviewed code.
+Storybook does not exist in this repo, so "document" = this inventory.
+
+| Component | Disposition |
+| ----------- | ------------- |
+| sidebar (770 LOC) | **Dormant — not adopted.** DashboardLayout uses its own nav; sidebar retained as the canonical shadcn sidebar if a collapsible admin nav is ever needed. No adoption planned. |
+| command | **Dormant — dead in app code.** Omni launcher owns its palette; retained because cmdk is already a dep and a future ⌘K surface may adopt it. Covered by `command.a11y.test.tsx`. |
+| accordion, aspect-ratio, carousel, chart, collapsible, context-menu, drawer, hover-card, input-otp, menubar, navigation-menu, pagination, radio-group, resizable, toggle-group | **Dormant — retained library primitives.** Zero app imports (re-verified by grep 2026-12-27). Revisit only when a feature needs them; all received the P3.5 aria-hidden/ARIA sweep so they are not rotting. |
+
+> Re-verify before any future removal PR: `grep -rln "components/ui/<name>" client --include="*.tsx"`.
 
 ## Key Findings
 

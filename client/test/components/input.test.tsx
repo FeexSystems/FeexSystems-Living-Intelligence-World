@@ -58,8 +58,10 @@ describe('Input', () => {
     render(<Input error="This field is required" placeholder="Required" />);
     const input = screen.getByPlaceholderText('Required');
     expect(input).toHaveClass('border-red-500');
-    const errorText = screen.getByText('This field is required');
+    const errorText = screen.getAllByText('This field is required')
+      .find((el) => el.id.endsWith('-error'));
     expect(errorText).toBeInTheDocument();
+    expect(errorText).toHaveAttribute('role', 'alert');
   });
 
   it('renders with helper text', () => {

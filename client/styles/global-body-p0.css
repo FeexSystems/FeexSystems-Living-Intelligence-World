@@ -305,31 +305,8 @@
   color: var(--text-main);
 }
 
-.btn-dossier {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-family: "Rajdhani", "Google Sans", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #00f5d4;
-  background: rgba(0, 20, 28, 0.75);
-  border: 1px solid rgba(0, 245, 212, 0.45);
-  border-radius: 2px;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
-}
-
-.btn-dossier:hover {
-  color: #031014;
-  background: #00f5d4;
-  border-color: #00f5d4;
-  box-shadow: 0 0 24px rgba(0, 245, 212, 0.35);
-}
+/* .btn-dossier removed — canonical replacement is Button variant="dossier"
+   (client/components/ui/button.tsx), per ui-ux-design-refinement P3.1. */
 
 /* -------------------------------------------------------------------------
    Shared overlay + sensor utilities (moved from sovereign-hud-glass.css —
@@ -397,7 +374,6 @@
 }
 
 .nav-tab:focus-visible,
-.btn-dossier:focus-visible,
 .hud-panel button:focus-visible {
   outline: 1px solid var(--hud-phosphor, #00ff66);
   outline-offset: 2px;
@@ -405,7 +381,6 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-  .btn-dossier,
   .nav-tab {
     transition: none !important;
   }

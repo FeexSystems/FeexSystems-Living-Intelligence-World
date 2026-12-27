@@ -52,8 +52,8 @@ function Calendar({
         ...classNames,
       } as any}
       components={{
-        IconLeft: ({  }) => <ChevronLeft className="h-4 w-4" />,
-        IconRight: ({  }) => <ChevronRight className="h-4 w-4" />,
+        IconLeft: ({  }) => <ChevronLeft className="h-4 w-4"  aria-hidden="true" />,
+        IconRight: ({  }) => <ChevronRight className="h-4 w-4"  aria-hidden="true" />,
       } as any}
       {...props}
     />

@@ -5,6 +5,7 @@ import { TelemetrySparkPanel, seriesFromSeed } from "./TelemetrySparkPanel";
 import { PLANETARY_ECOSYSTEMS, type EcosystemSatellite } from "@/world-model";
 import type { SovereignTelemetryState } from "./SovereignTelemetry";
 import { sonikAudio } from "../../lib/sonikAudio";
+import { Button } from "@/components/ui/button";
 import type { GraphNode } from "@/components/galaxy/types";
 
 // Helper to bridge GraphNode to EcosystemSatellite
@@ -27,7 +28,7 @@ function nodeToSatellite(node: GraphNode | null): EcosystemSatellite {
       evidence: { class: "CANONICAL", source: "static-registry", verified: true },
     };
   }
-  
+
   const match = PLANETARY_ECOSYSTEMS.find(e => e.repo === node.repository);
   if (match) return match;
 
@@ -98,11 +99,12 @@ export function SovereignHUD({
         <div className="flex items-center gap-4">
           <button onClick={onMuteToggle} className="p-1.5 border border-[#ffffff]/50 hover:border-white transition bg-black/40 rounded-xs" title={isMuted ? "Unmute Audio DSP" : "Mute Audio DSP"} aria-label={isMuted ? "Unmute Audio DSP" : "Mute Audio DSP"}>{isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}</button>
           <button onClick={() => { sonikAudio.unlockAudio(); sonikAudio.playCyberClick(1.4); onVoiceOpen(); }} className="p-2 border border-white hover:bg-white hover:text-black transition rounded-xs" title="Voice Uplink // HoloKai" aria-label="Voice Uplink HoloKai"><Mic className="w-4 h-4" /></button>
-          {onDossier && <button className="btn-dossier hud-bracket-4 hud-bracket--cyan" onClick={onDossier}><span className="hud-c hud-c--tl" aria-hidden /><span className="hud-c hud-c--tr" aria-hidden /><span className="hud-c hud-c--bl" aria-hidden /><span className="hud-c hud-c--br" aria-hidden /><span className="relative z-10 flex items-center gap-2"><FileText className="w-4 h-4" />Technical Dossier</span></button>}
+          {onDossier && <Button variant="dossier" className="hud-bracket-4 hud-bracket--cyan" onClick={onDossier}><span className="hud-c hud-c--tl" aria-hidden /><span className="hud-c hud-c--tr" aria-hidden /><span className="hud-c hud-c--bl" aria-hidden /><span className="hud-c hud-c--br" aria-hidden /><span className="relative z-10 flex items-center gap-2"><FileText className="w-4 h-4" aria-hidden="true" />Technical Dossier</span></Button>}
         </div>
       </div>
       <div className="nav-bar pointer-events-auto overflow-x-auto whitespace-nowrap max-w-[800px] hide-scrollbar" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-        <style dangerouslySetInnerHTML={{__html: `
+        <style dangerouslySetInnerHTML={{
+          __html: `
           .nav-bar::-webkit-scrollbar { display: none; }
         `}} />
         {projects.length > 0 ? (
@@ -127,7 +129,7 @@ export function SovereignHUD({
           ))
         )}
       </div>
-      
+
       {isSelected && (
         <div className="mid-grid pointer-events-auto">
           <TelemetrySparkPanel title="Yield / Telemetry Index" series={seriesFromSeed((satellite.highlight.value.replace(/\D/g, "").length || 1) * 17 + satellite.id.length * 3)} caption={satellite.name + " · index"} />
@@ -139,11 +141,11 @@ export function SovereignHUD({
           </HudBracket>
         </div>
       )}
-      
+
       {isSelected && (
         <div className="bottom-grid pointer-events-auto mt-auto">
           <div className="hud-panel hud-bracket panel">
-            <div className="panel-header">Navigation & Vector Telemetry <span className="data-label">[ {satellite.id.toUpperCase().substring(0,12)} ]</span></div>
+            <div className="panel-header">Navigation & Vector Telemetry <span className="data-label">[ {satellite.id.toUpperCase().substring(0, 12)} ]</span></div>
             <div className="data-row"><span className="data-label">V-Vector</span><span className="data-value">WORLD MODEL PROJECTION <span className="data-label">[{telemetry.hexCrawl}]</span></span></div>
             <div className="data-row"><span className="data-label">Q-Core Yield</span><span className="data-value">ILLUSTRATIVE / DESIGN SPEC</span></div>
             <div className="data-row"><span className="data-label">Gyroscope</span><span className="data-value">ILLUSTRATIVE / DESIGN SPEC</span></div>

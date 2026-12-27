@@ -55,53 +55,53 @@
 
 **Goal:** Single button pattern; ARIA baseline on inputs; unit tests; unused-component disposition.
 
-**Parent task P3.1: Button unification** — [ ] pending
+**Parent task P3.1: Button unification** — [x] done
 
-- [ ] P3.1.1 `client/components/ui/button.tsx`: add `dossier` variant if `.btn-dossier` visual is to be preserved, else confirm removal plan
-- [ ] P3.1.2 `client/pages/Login.tsx`: replace hand-written inline button `className` with `Button variant="outline"`
-- [ ] P3.1.3 Grep all `client/pages/*` and `client/components/*` for hand-written inline button variants; route through `Button` variant/size/isLoading
+- [x] P3.1.1 `client/components/ui/button.tsx`: add `dossier` variant if `.btn-dossier` visual is to be preserved, else confirm removal plan
+- [x] P3.1.2 `client/pages/Login.tsx`: replace hand-written inline button `className` with `Button variant="outline"`
+- [x] P3.1.3 Grep all `client/pages/*` and `client/components/*` for hand-written inline button variants; route through `Button` variant/size/isLoading
 
-**Parent task P3.2: Input / textarea ARIA baseline** — [ ] pending
+**Parent task P3.2: Input / textarea ARIA baseline** — [x] done
 
-- [ ] P3.2.1 `client/components/ui/input.tsx`: wire `aria-invalid`, `aria-describedby` (error), `aria-required` passthrough
-- [ ] P3.2.2 `client/components/ui/textarea.tsx`: same ARIA wiring
-- [ ] P3.2.3 Error messages use `role="alert"`; announcements via `announceAssertive`/`announcePolite` (`client/lib/announcements.ts`)
+- [x] P3.2.1 `client/components/ui/input.tsx`: wire `aria-invalid`, `aria-describedby` (error), `aria-required` passthrough
+- [x] P3.2.2 `client/components/ui/textarea.tsx`: same ARIA wiring
+- [x] P3.2.3 Error messages use `role="alert"`; announcements via `announceAssertive`/`announcePolite` (`client/lib/announcements.ts`)
 
-**Parent task P3.3: Unit tests for UI components** — [ ] pending
+**Parent task P3.3: Unit tests for UI components** — [x] done
 
-- [ ] P3.3.1 `client/test/button.test.tsx` (or colocated `*.test.tsx`) — Button variants, disabled/loading states
-- [ ] P3.3.2 `client/test/card.test.tsx` — Card composition rendering
-- [ ] P3.3.3 `client/test/badge.test.tsx` — Badge variants
-- [ ] P3.3.4 `client/test/input.test.tsx` — Input ARIA attributes, disabled state
-- [ ] P3.3.5 `client/test/tabs.test.tsx` — Tabs keyboard/ARIA
-- [ ] P3.3.6 `client/test/select.test.tsx` — Select open/close, value
-- [ ] P3.3.7 `client/test/dialog.test.tsx` — Dialog open/close, focus trap
-- [ ] P3.3.8 `client/test/table.test.tsx` — Table row rendering
-- [ ] P3.3.9 `client/test/alert.test.tsx` — Alert role="alert"
-- [ ] P3.3.10 `client/test/form.test.tsx` — Form field wiring
-- [ ] P3.3.11 Confirm `client/test/` imports at least one `components/ui/*` module (closes 0/49 gap)
+- [x] P3.3.1 `client/test/button.test.tsx` (or colocated `*.test.tsx`) — Button variants, disabled/loading states
+- [x] P3.3.2 `client/test/card.test.tsx` — Card composition rendering
+- [x] P3.3.3 `client/test/badge.test.tsx` — Badge variants
+- [x] P3.3.4 `client/test/input.test.tsx` — Input ARIA attributes, disabled state
+- [x] P3.3.5 `client/test/tabs.test.tsx` — Tabs keyboard/ARIA
+- [x] P3.3.6 `client/test/select.test.tsx` — Select open/close, value
+- [x] P3.3.7 `client/test/dialog.test.tsx` — Dialog open/close, focus trap
+- [x] P3.3.8 `client/test/table.test.tsx` — Table row rendering
+- [x] P3.3.9 `client/test/alert.test.tsx` — Alert role="alert"
+- [x] P3.3.10 `client/test/form.test.tsx` — Form field wiring
+- [x] P3.3.11 Confirm `client/test/` imports at least one `components/ui/*` module (closes 0/49 gap)
 
-**Parent task P3.4: Unused component disposition** — [ ] pending
+**Parent task P3.4: Unused component disposition** — [x] done
 
-- [ ] P3.4.1 `sidebar` (770 LOC): adopt into DashboardLayout or remove + inventory note
-- [ ] P3.4.2 `command` palette: verify dead code vs missed adoption; document decision
-- [ ] P3.4.3 Remaining 15 unused components: adopt / Storybook-document / remove
-- [ ] P3.4.4 `client/components/ui/COMPONENT_INVENTORY.md` updated with disposition log
+- [x] P3.4.1 `sidebar` (770 LOC): adopt into DashboardLayout or remove + inventory note
+- [x] P3.4.2 `command` palette: verify dead code vs missed adoption; document decision
+- [x] P3.4.3 Remaining 15 unused components: adopt / Storybook-document / remove
+- [x] P3.4.4 `client/components/ui/COMPONENT_INVENTORY.md` updated with disposition log
 
-**Parent task P3.5: Web Interface Guidelines remediation** — [ ] pending
+**Parent task P3.5: Web Interface Guidelines remediation** — [x] done
 *Source: Vercel Web Interface Guidelines review of `client/components/ui/` (2026-12-27). Findings folded in verbatim; overlaps with P3.2 noted.*
 
-- [ ] P3.5.1 `client/components/ui/sonner.tsx`: fix `useTheme` import — it reads `next-themes` but the app mounts `@/lib/theme`; Toaster theme is stuck at `"system"`. Map `high-contrast` → sonner-appropriate theme or extend prop. **Functional bug, highest priority in this group**
-- [ ] P3.5.2 `client/components/ui/input.tsx`: error `<p>` gets `role="alert"` + `aria-live`; input gets `aria-invalid` + `aria-describedby` wiring *(overlaps P3.2.1 — do once)*
-- [ ] P3.5.3 `client/components/ui/textarea.tsx`: add `error`/`helperText` props with same ARIA wiring *(overlaps P3.2.2 — do once)*
-- [ ] P3.5.4 `client/components/ui/button.tsx`: `transition-all` → explicit properties (`transition-colors`, `transition-transform`, `transition-shadow`); `isLoading` spinner gets `aria-hidden` + `aria-busy` on button; **audit hardcoded white variants** (`text-white`, `border-white/*`) — invisible on light theme, must consume tokens instead *(ties to Phase 1/2)*
-- [ ] P3.5.5 `client/components/ui/select.tsx`: `focus:` → `focus-visible:` on `SelectTrigger`; add `aria-hidden="true"` to ChevronUp/ChevronDown/Check icons
-- [ ] P3.5.6 `client/components/ui/command.tsx`: Search icon `aria-hidden`; `CommandPrimitive.Input` needs visible focus indicator (currently `outline-hidden` with no ring replacement)
-- [ ] P3.5.7 `client/components/ui/dialog.tsx`: X close icon `aria-hidden="true"` (sr-only "Close" already present ✓)
-- [ ] P3.5.8 `client/components/ui/input-otp.tsx`: `transition-all` → explicit properties; `animate-caret-blink` needs `prefers-reduced-motion` guard; `Dot` separator icon `aria-hidden`
-- [ ] P3.5.9 `client/components/ui/navigation-menu.tsx`: trigger focus style — add `focus-visible` ring for parity with other primitives
-- [ ] P3.5.10 `client/components/ui/alert.tsx`: `AlertTitle` renders `<h5>` — breaks heading hierarchy outside h1–h4 context; switch to non-heading element or document required context
-- [ ] P3.5.11 Systemic icon sweep: add `aria-hidden="true"` to decorative lucide icons in `accordion`, `calendar`, `carousel`, `checkbox`, `context-menu`, `dropdown-menu`, `ErrorBoundary`, `menubar`, `radio-group`, `resizable`, `sheet`, `sidebar`, `toast` (18 files flagged; `navigation-menu.tsx:59` is the reference pattern)
+- [x] P3.5.1 `client/components/ui/sonner.tsx`: fix `useTheme` import — it reads `next-themes` but the app mounts `@/lib/theme`; Toaster theme is stuck at `"system"`. Map `high-contrast` → sonner-appropriate theme or extend prop. **Functional bug, highest priority in this group**
+- [x] P3.5.2 `client/components/ui/input.tsx`: error `<p>` gets `role="alert"` + `aria-live`; input gets `aria-invalid` + `aria-describedby` wiring *(overlaps P3.2.1 — do once)*
+- [x] P3.5.3 `client/components/ui/textarea.tsx`: add `error`/`helperText` props with same ARIA wiring *(overlaps P3.2.2 — do once)*
+- [x] P3.5.4 `client/components/ui/button.tsx`: `transition-all` → explicit properties (`transition-colors`, `transition-transform`, `transition-shadow`); `isLoading` spinner gets `aria-hidden` + `aria-busy` on button; **audit hardcoded white variants** (`text-white`, `border-white/*`) — invisible on light theme, must consume tokens instead *(ties to Phase 1/2)*
+- [x] P3.5.5 `client/components/ui/select.tsx`: `focus:` → `focus-visible:` on `SelectTrigger`; add `aria-hidden="true"` to ChevronUp/ChevronDown/Check icons
+- [x] P3.5.6 `client/components/ui/command.tsx`: Search icon `aria-hidden`; `CommandPrimitive.Input` needs visible focus indicator (currently `outline-hidden` with no ring replacement)
+- [x] P3.5.7 `client/components/ui/dialog.tsx`: X close icon `aria-hidden="true"` (sr-only "Close" already present ✓)
+- [x] P3.5.8 `client/components/ui/input-otp.tsx`: `transition-all` → explicit properties; `animate-caret-blink` needs `prefers-reduced-motion` guard; `Dot` separator icon `aria-hidden`
+- [x] P3.5.9 `client/components/ui/navigation-menu.tsx`: trigger focus style — add `focus-visible` ring for parity with other primitives
+- [x] P3.5.10 `client/components/ui/alert.tsx`: `AlertTitle` renders `<h5>` — breaks heading hierarchy outside h1–h4 context; switch to non-heading element or document required context
+- [x] P3.5.11 Systemic icon sweep: add `aria-hidden="true"` to decorative lucide icons in `accordion`, `calendar`, `carousel`, `checkbox`, `context-menu`, `dropdown-menu`, `ErrorBoundary`, `menubar`, `radio-group`, `resizable`, `sheet`, `sidebar`, `toast` (18 files flagged; `navigation-menu.tsx:59` is the reference pattern)
 
 **Verification:** `npx vitest run client/test/*.test.tsx` green; zero inline button `className` variants in refactored pages (grep); `COMPONENT_INVENTORY.md` disposition log complete; `sonner` Toaster follows app theme (manual check); grep confirms zero `transition-all` and zero un-`aria-hidden`'d lucide icons in `client/components/ui/`
 

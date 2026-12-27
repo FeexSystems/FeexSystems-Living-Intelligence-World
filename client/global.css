@@ -168,6 +168,7 @@ textarea {
 
 /* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -183,13 +184,8 @@ textarea {
   .hud-panel {
     border: 2px solid CanvasText;
   }
-  
-  .btn-dossier {
-    border: 2px solid LinkText;
-  }
-  
+
   .nav-tab:focus,
-  .btn-dossier:focus,
   button:focus-visible {
     outline: 2px solid Highlight;
   }
@@ -209,13 +205,17 @@ html[data-motion-paused="true"] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
 html[data-motion-paused="true"] video,
 html[data-motion-paused="true"] canvas {
   visibility: hidden !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto !important; }
+  html {
+    scroll-behavior: auto !important;
+  }
+
   html *,
   html *::before,
   html *::after {
