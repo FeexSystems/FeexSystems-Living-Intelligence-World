@@ -64,7 +64,7 @@ router.post("/plugins", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.registerPlugin(body as PluginDefinition, owner);
 
     if (!result.success) {
-      return sendError(req, res, 400, result.error);
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -90,7 +90,7 @@ router.delete("/plugins/:name", async (req, res) => {
     const result = await mcpToolRegistry.unregisterPlugin(req.params.name, owner.userId);
 
     if (!result.success) {
-      return sendError(req, res, 400, result.error);
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -156,7 +156,7 @@ router.post("/connectors", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.registerConnector(body as ConnectorDefinition, owner);
 
     if (!result.success) {
-      return sendError(req, res, 400, result.error);
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -182,7 +182,7 @@ router.delete("/connectors/:name", async (req, res) => {
     const result = await mcpToolRegistry.unregisterConnector(req.params.name, owner.userId);
 
     if (!result.success) {
-      return sendError(req, res, 400, result.error);
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -260,7 +260,7 @@ router.post("/tools/execute", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.invokeTool(request);
 
     if (!result.success) {
-      return sendError(req, res, 400, result.error);
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     sendOk(req, res, result);
