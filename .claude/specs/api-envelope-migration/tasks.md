@@ -172,9 +172,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [ ] P2.6.1 Execute S1–S8 on `server/routes/knowledge.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-**Parent task P2.7: `robotics.ts`** — [ ] pending — mount `/api/robotics` (`index.ts:242`); 8 sites (3/8 already conforming per Phase-4 audit — complete the remainder); file is `migrate` unless audit surfaces SSE endpoints → `partial:<n>-sse`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
+**Parent task P2.7: `robotics.ts`** — [x] done — mount `/api/robotics` (`index.ts:242`); 8 sites (3/8 already conforming per Phase-4 audit — complete the remainder); file is `migrate` unless audit surfaces SSE endpoints → `partial:<n>-sse`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
-- [ ] P2.7.1 Execute S1–S8 on `server/routes/robotics.ts`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
+- [x] P2.7.1 Execute S1–S8 on `server/routes/robotics.ts`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
 **Parent task P2.8: `error-reporting.ts`** — [x] done — mount `/api/errors` (`index.ts:258`); 3 sites incl. `{success:false,message:'Rate limit exceeded'}` → `sendError(…,429,'Rate limit exceeded')` (design §2.3); beacon consumers (`client/lib/error-handler.ts`, `components/ui/ErrorBoundary.tsx`, `lib/performance-monitor.ts`) ignore the body — note in commit, no consumer edit unless assertions exist. _Requirements: R5–R17, R22, R29–R32_
 
@@ -424,7 +424,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | operations.ts | pending | 17 | 12 | — | devops/operations dashboard | pending |
 | paystack.ts | pending | 12 | 12 | — | paystack-client.ts; Paystack (external webhook sender) | pending |
 | rental.ts | pending | 38 | 28 | — | TBD at audit | pending |
-| robotics.ts | pending | 8 | 8 | — | TBD at audit | pending |
+| robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
 | security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
 | subscriptions.ts | pending | 37 | 37 | — | subscription client modules | pending |
 | teams.ts | pending | 67 | 67 | — | client/lib/api/teams.api.ts; teams pages | pending |
