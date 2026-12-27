@@ -28,7 +28,9 @@ export function MarketingDigitalTwin() {
   useEffect(() => {
     fetch('/api/marketing/twin/snapshot')
       .then(res => res.json())
-      .then(data => setSnapshot(data))
+      .then(json => {
+        if (json?.success && json.data) setSnapshot(json.data);
+      })
       .catch(console.error);
   }, []);
 

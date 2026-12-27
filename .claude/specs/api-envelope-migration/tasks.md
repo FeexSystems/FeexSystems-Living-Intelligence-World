@@ -239,9 +239,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 **Goal:** remaining mid-risk files — marketing family (factory pair shares a commit, Req 22), agent-facing-but-REST `mcp.ts`, the omni cluster with its fragile `unwrap()` consumer, `ai-agents.ts`, and `lab-voice.ts` partial. _Requirements: R5–R17, R18–R20, R22, R26–R32_
 
-**Parent task P4.1: `marketing.ts` + `marketing.routes.ts` (cluster commit)** — [ ] pending — mounts `/api/marketing` (`index.ts:253`; `marketing.routes.ts` is the factory imported by `marketing.ts:11`, not separately mounted); 28 + 17 sites; `res.json(result)` identifier passthrough → `sendOk(req,res,result)` with service-boundary unwrap if `result` may already be an envelope (E1); `res.json({orphans})` → `sendOk(req,res,{orphans})`; fire-and-forget telemetry beacons noted unchanged. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P4.1: `marketing.ts` + `marketing.routes.ts` (cluster commit)** — [x] done — mounts `/api/marketing` (`index.ts:253`; `marketing.routes.ts` is the factory imported by `marketing.ts:11`, not separately mounted); 28 + 17 sites; `res.json(result)` identifier passthrough → `sendOk(req,res,result)` with service-boundary unwrap if `result` may already be an envelope (E1); `res.json({orphans})` → `sendOk(req,res,{orphans})`; fire-and-forget telemetry beacons noted unchanged. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P4.1.1 Execute S1–S8 applied to both files in ONE commit (shared consumers/factory). _Requirements: R5–R17, R22, R29–R32_
+- [x] P4.1.1 Execute S1–S8 applied to both files in ONE commit (shared consumers/factory). _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P4.2: `marketing-telemetry.ts`** — [ ] pending — mount `/api/marketing/telemetry` (`index.ts:251`); 8 sites; beacon-style consumers likely ignore body — verify at S1, note in commit. _Requirements: R5–R17, R22, R29–R32_
 
@@ -413,8 +413,8 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
 | marketing-intelligence.ts | pending | 7 | 7 | — | marketing intelligence UI | pending |
 | marketing-telemetry.ts | pending | 8 | 8 | — | telemetry beacons (body-ignoring?) | pending |
-| marketing.routes.ts | pending | 17 | 17 | — | shared w/ marketing.ts (one commit) | pending |
-| marketing.ts | pending | 28 | 28 | — | marketing pages (cluster w/ marketing.routes) | pending |
+| marketing.routes.ts | migrate | 17 | 0 | — | shared w/ marketing.ts; MarketingDigitalTwin.tsx | pending |
+| marketing.ts | migrate | 28 | 0 | — | marketing pages; MarketingDigitalTwin.tsx; marketing*.test.ts | pending |
 | mcp.ts | pending | 34 | 34 | — | MCP/agent clients (REST-shaped, verified) | pending |
 | metrics.ts | partial:1-non-json | 3 | 1 | GET / text exposition | Prometheus scraper | pending |
 | omni-command.ts | partial:1-sse | 5 | 0 | POST /stream | omni pages; sovereign HUD | pending |

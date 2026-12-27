@@ -22,6 +22,7 @@ import {
 import { marketingNavigator } from "../lib/marketing/marketing-navigator.service";
 
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = express.Router();
 const marketing = new MarketingService(prisma);
@@ -46,11 +47,11 @@ router.get(
   asyncHandler(async (req, res) => {
     const parsed = MarketingNavigatorQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const answer = await marketingNavigator.answer(parsed.data.q, parsed.data);
-    res.json({ data: answer, success: true });
+    sendOk(req, res, answer);
   })
 );
 
@@ -59,11 +60,11 @@ router.get(
   asyncHandler(async (req, res) => {
     const parsed = MarketingNavigatorQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const items = await marketingNavigator.recommendations(parsed.data.q, parsed.data);
-    res.json({ data: items, success: true });
+    sendOk(req, res, items);
   })
 );
 
@@ -77,9 +78,9 @@ function asyncHandler(
 
 router.get(
   "/products",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const items = await marketing.listProducts();
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
@@ -88,10 +89,10 @@ router.get(
   asyncHandler(async (req, res) => {
     const item = await marketing.getProduct(param(req, 'id'));
     if (!item) {
-      res.status(404).json({ error: "Product not found" });
+      sendError(req, res, 404, "Product not found");
       return;
     }
-    res.json({ item });
+    sendOk(req, res, { item });
   })
 );
 
@@ -101,11 +102,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateProductSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await marketing.createProduct(parsed.data);
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
@@ -115,7 +116,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateFeatureSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await prisma.marketingFeature.create({
@@ -126,7 +127,7 @@ router.post(
         description: parsed.data.description,
       },
     });
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
@@ -136,7 +137,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateTopicSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await prisma.marketingTopic.create({
@@ -144,15 +145,15 @@ router.post(
         name: parsed.data.name,
       },
     });
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
 router.get(
   "/topics",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const items = await prisma.marketingTopic.findMany({ orderBy: { name: "asc" } });
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
@@ -163,7 +164,7 @@ router.get(
       productId: typeof req.query.productId === "string" ? req.query.productId : undefined,
       lifecycle: typeof req.query.lifecycle === "string" ? req.query.lifecycle : undefined,
     });
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
@@ -173,11 +174,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateContentAssetSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await marketing.createContent(parsed.data);
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
@@ -187,7 +188,7 @@ router.get(
     const productId =
       typeof req.query.productId === "string" ? req.query.productId : undefined;
     const items = await marketing.listClaims(productId);
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
@@ -197,24 +198,24 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateClaimSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     try {
       const item = await marketing.createClaim(parsed.data);
-      res.status(201).json({ item });
+      sendOk(req, res, { item }, { status: 201 });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Claim create failed";
-      res.status(400).json({ error: message });
+      sendError(req, res, 400, message);
     }
   })
 );
 
 router.get(
   "/campaigns",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const items = await marketing.listCampaigns();
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
@@ -224,11 +225,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateCampaignSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await marketing.createCampaign(parsed.data);
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
@@ -238,7 +239,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = CreateAudienceSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
+      sendError(req, res, 400, { code: "VALIDATION_FAILED", message: "Validation failed", details: parsed.error.flatten() });
       return;
     }
     const item = await prisma.marketingAudience.create({
@@ -248,25 +249,25 @@ router.post(
         productId: (req.body as any).productId ?? "",
       },
     });
-    res.status(201).json({ item });
+    sendOk(req, res, { item }, { status: 201 });
   })
 );
 
 router.get(
   "/audiences",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const items = await prisma.marketingAudience.findMany({ orderBy: { name: "asc" } });
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
 router.post(
   "/channels/bootstrap",
   requireMarketingAdmin,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await marketing.ensureDefaultChannels();
     const items = await prisma.marketingChannel.findMany({ orderBy: { type: "asc" } });
-    res.json({ items });
+    sendOk(req, res, { items });
   })
 );
 
