@@ -10,14 +10,16 @@ export const teamApi = {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!res.ok) throw new Error('Failed to fetch teams');
-    return res.json();
+    const json = await res.json();
+    return json.data;
   },
   getTeamActivity: async (token: string, teamId: string, page = 1, limit = 50) => {
     const res = await fetch(`${API_URL}/api/teams/${teamId}/activity?page=${page}&limit=${limit}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!res.ok) throw new Error('Failed to fetch team activity');
-    return res.json();
+    const json = await res.json();
+    return json.data;
   },
   createTeam: async (token: string, data: { name: string; description?: string }) => {
     const res = await fetch(`${API_URL}/api/teams`, {
@@ -26,7 +28,8 @@ export const teamApi = {
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error('Failed to create team');
-    return res.json();
+    const json = await res.json();
+    return json.data;
   },
   inviteMember: async (token: string, teamId: string, data: { email: string; role?: string }) => {
     const res = await fetch(`${API_URL}/api/teams/${teamId}/invite`, {
@@ -38,6 +41,7 @@ export const teamApi = {
       const body = await res.json().catch(() => null);
       throw new Error(body?.error?.message || 'Failed to send invitation');
     }
-    return res.json();
+    const json = await res.json();
+    return json.data;
   }
 };

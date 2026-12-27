@@ -217,9 +217,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P3.5.1 Execute S1–S8 on `server/routes/users.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P3.6: `teams.ts`** — [ ] pending — mount `/api/teams` (`index.ts:225`); 67 sites; legacy error shape `error:{type:'INTERNAL_SERVER_ERROR',message,code:'TEAMS_FETCH_FAILED'}` → `sendError(…,500,{code:'TEAMS_FETCH_FAILED',message,details:{type:…}})` (§2.3); success spreads `{success:true,team|teams}` → `sendOk(req,res,{team|teams})`; `CreateTeamResponse{team,success}`/`GetTeamsResponse` reshaped to payload types in-commit; consumer `client/lib/api/teams.api.ts` untyped `res.json()` → annotate `Promise<ApiSuccess<T>>`, unwrap `.data` (§3.4). _Requirements: R5–R10, R11–R17, R22, R29–R32_
+**Parent task P3.6: `teams.ts`** — [x] done — mount `/api/teams` (`index.ts:225`); 67 sites; legacy error shape `error:{type:'INTERNAL_SERVER_ERROR',message,code:'TEAMS_FETCH_FAILED'}` → `sendError(…,500,{code:'TEAMS_FETCH_FAILED',message,details:{type:…}})` (§2.3); success spreads `{success:true,team|teams}` → `sendOk(req,res,{team|teams})`; `CreateTeamResponse{team,success}`/`GetTeamsResponse` reshaped to payload types in-commit; consumer `client/lib/api/teams.api.ts` untyped `res.json()` → annotate `Promise<ApiSuccess<T>>`, unwrap `.data` (§3.4). _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
-- [ ] P3.6.1 Execute S1–S8 on `server/routes/teams.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
+- [x] P3.6.1 Execute S1–S8 on `server/routes/teams.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
 **Parent task P3.7: `admin.ts`** — [ ] pending — mount `/api/admin` (`index.ts:226`); 27 sites; admin pages + `server/routes/__tests__/admin*` and cross-tenant-isolation test assertion updates in-commit. _Requirements: R5–R17, R22, R29–R32_
 
@@ -427,7 +427,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
 | security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
 | subscriptions.ts | migrate | 37 | 0 | — | client/pages/dashboard/billing.tsx (already data.*); billing-honesty.test.tsx; integration-guard.test.ts; subscriptions.test.ts | pending |
-| teams.ts | pending | 67 | 67 | — | client/lib/api/teams.api.ts; teams pages | pending |
+| teams.ts | migrate | 67 | 0 | — | client/lib/api/teams.api.ts; teams.test.ts; integration-guard.test.ts | pending |
 | usage.ts | migrate | 18 | 0 | — | none (SPA) — audited via git grep -n "/api/usage" | pending |
 | users.ts | migrate | 26 | 0 | — | client/hooks/use-auth.ts (already data.*); use-auth.test.tsx; users.test.ts | pending |
 | world-model-intelligence.ts | migrate | 7 | 5 | — | client/lib/worldModel* | pending |

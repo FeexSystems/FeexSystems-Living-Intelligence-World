@@ -73,9 +73,9 @@ describe('Teams API', () => {
         .expect(201);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.team).toBeDefined();
-      expect(response.body.team.name).toBe(teamData.name);
-      expect(response.body.team.description).toBe(teamData.description);
+      expect(response.body.data.team).toBeDefined();
+      expect(response.body.data.team.name).toBe(teamData.name);
+      expect(response.body.data.team.description).toBe(teamData.description);
     });
 
     it('should return validation error for invalid data', async () => {
@@ -85,7 +85,7 @@ describe('Teams API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -96,8 +96,8 @@ describe('Teams API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.teams).toBeDefined();
-      expect(Array.isArray(response.body.teams)).toBe(true);
+      expect(response.body.data.teams).toBeDefined();
+      expect(Array.isArray(response.body.data.teams)).toBe(true);
     });
   });
 
@@ -146,7 +146,7 @@ describe('Teams API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -158,7 +158,7 @@ describe('Teams API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
   });
 });
