@@ -494,6 +494,7 @@ export interface PaystackInitializeResponse {
     reference: string;
     publicKey: string;
   };
+  meta?: ApiMeta;
 }
 
 export interface PaystackVerifyResponse {
@@ -518,6 +519,7 @@ export interface PaystackVerifyResponse {
       currentPeriodEnd: string;
     };
   };
+  meta?: ApiMeta;
 }
 
 export interface PaystackConfigResponse {
@@ -534,6 +536,7 @@ export interface PaystackConfigResponse {
       interval: string;
     }[];
   };
+  meta?: ApiMeta;
 }
 
 export interface GetPaymentMethodsResponse {
