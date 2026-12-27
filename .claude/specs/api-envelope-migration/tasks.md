@@ -201,9 +201,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P3.1.1 Execute S1–S8 on `server/routes/usage.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P3.2: `billing.ts`** — [ ] pending — mount `/api/billing` (`index.ts:216`); 20 sites; pairs with `subscriptions.ts`/`paystack.ts` consumer modules — check for shared `shared/api.ts` types migrated with the *first* of the cluster (design §6). _Requirements: R5–R17, R22, R29–R32_
+**Parent task P3.2: `billing.ts`** — [x] done — mount `/api/billing` (`index.ts:216`); 20 sites; pairs with `subscriptions.ts`/`paystack.ts` consumer modules — check for shared `shared/api.ts` types migrated with the *first* of the cluster (design §6). _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P3.2.1 Execute S1–S8 on `server/routes/billing.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P3.2.1 Execute S1–S8 on `server/routes/billing.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P3.3: `subscriptions.ts`** — [ ] pending — mount `/api/subscriptions` (`index.ts:217`); 37 sites; shared billing/subscription consumer modules — reuse types from P3.2 if already reshaped. _Requirements: R5–R17, R22, R29–R32_
 
@@ -400,7 +400,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | ai.ts | pending | 46 | 46 | — | ai-services dashboard; navigator/omni; `server/` fetchers TBD | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
 | auth.ts | pending | 11 | 11 | — | firebase-auth.tsx; auth-state.ts; use-auth.ts; Login/Register; MSW auth mocks | pending |
-| billing.ts | pending | 20 | 20 | — | billing client modules; paystack-client.ts | pending |
+| billing.ts | migrate | 20 | 0 | — | none (SPA) — audited via git grep; cross-tenant-isolation.test.ts & billing.test.ts | pending |
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |
 | chat.ts | migrate | 3 | 3 | — | client/ chat/Sorl components TBD | pending |
 | demo.ts | migrate | 1 | 1 | — | demo/landing pages TBD | pending |

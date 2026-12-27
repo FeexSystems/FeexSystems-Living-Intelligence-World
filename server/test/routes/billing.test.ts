@@ -58,11 +58,12 @@ describe('Billing Routes', () => {
         .get('/api/billing/calculate')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           billing: mockBilling,
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(billingService.calculateBilling).toHaveBeenCalledWith('user-1', undefined);
@@ -101,7 +102,8 @@ describe('Billing Routes', () => {
         .get('/api/billing/calculate')
         .expect(500);
 
-      expect(response.body.error.type).toBe('INTERNAL_SERVER_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('INTERNAL_SERVER_ERROR');
       expect(response.body.error.code).toBe('BILLING_CALCULATION_FAILED');
     });
   });
@@ -147,12 +149,13 @@ describe('Billing Routes', () => {
         .get('/api/billing/history?months=6')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           history: mockHistory,
           months: 6,
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(billingService.getBillingHistory).toHaveBeenCalledWith('user-1', 6);
@@ -163,7 +166,8 @@ describe('Billing Routes', () => {
         .get('/api/billing/history?months=25')
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('INVALID_MONTHS_PARAMETER');
     });
 
@@ -203,11 +207,12 @@ describe('Billing Routes', () => {
         .get('/api/billing/estimate')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           estimate: mockEstimate,
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(billingService.estimateNextBill).toHaveBeenCalledWith('user-1');
@@ -220,7 +225,8 @@ describe('Billing Routes', () => {
         .get('/api/billing/estimate')
         .expect(500);
 
-      expect(response.body.error.type).toBe('INTERNAL_SERVER_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('INTERNAL_SERVER_ERROR');
       expect(response.body.error.code).toBe('BILLING_ESTIMATION_FAILED');
     });
   });
@@ -243,9 +249,10 @@ describe('Billing Routes', () => {
         .send({ period: '2024-01' })
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: mockResult,
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(billingService.processBillingForAllUsers).toHaveBeenCalledWith('2024-01');
@@ -287,7 +294,8 @@ describe('Billing Routes', () => {
         .send({ period: '2024-01' })
         .expect(500);
 
-      expect(response.body.error.type).toBe('INTERNAL_SERVER_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('INTERNAL_SERVER_ERROR');
       expect(response.body.error.code).toBe('BULK_BILLING_FAILED');
     });
   });
@@ -314,13 +322,14 @@ describe('Billing Routes', () => {
         .get('/api/billing/admin/revenue?months=12')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           revenue: mockRevenue,
           period: 'last_months',
           months: 12,
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(billingService.getRevenueAnalytics).toHaveBeenCalledWith(undefined, 12);
@@ -365,7 +374,8 @@ describe('Billing Routes', () => {
         .get('/api/billing/admin/revenue')
         .expect(500);
 
-      expect(response.body.error.type).toBe('INTERNAL_SERVER_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('INTERNAL_SERVER_ERROR');
       expect(response.body.error.code).toBe('REVENUE_ANALYTICS_FAILED');
     });
   });

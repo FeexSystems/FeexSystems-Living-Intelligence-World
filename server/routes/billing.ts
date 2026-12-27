@@ -8,6 +8,7 @@ import { getCurrentTenantKey } from '../lib/tenant/als-context.js';
 import type { TenantUsageSummary, UsageQuantity, BillableResourceClass } from '../../shared/billing-contract.js';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
 import { recomputeTenantUsageRollups } from '../lib/services/usage-metering.service.js';
+import { sendOk, sendError } from '../lib/api-response.js';
 
 const router = express.Router();
 
@@ -49,15 +50,19 @@ function authed(
 ): RequestHandler {
   return (req, res) => {
     if (!req.user) {
-      res.status(401).json({
-        error: { type: 'AUTHENTICATION_ERROR', message: 'Authentication required', code: 'AUTHENTICATION_REQUIRED' },
+      sendError(req, res, 401, {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Authentication required',
+        details: { type: 'AUTHENTICATION_ERROR' },
       });
       return;
     }
     Promise.resolve(handler(req, res)).catch((err: unknown) => {
       console.error(`${error.log}:`, err);
-      res.status(500).json({
-        error: { type: 'INTERNAL_SERVER_ERROR', message: error.message, code: error.code },
+      sendError(req, res, 500, {
+        code: error.code,
+        message: error.message,
+        details: { type: 'INTERNAL_SERVER_ERROR' },
       });
     });
   };
@@ -76,23 +81,16 @@ router.get('/calculate', authed(async (req, res) => {
   const userId = req.user.id;
   const period = parseBillingPeriod(req.query.period);
   if (period === null) {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
-        code: 'INVALID_PERIOD_PARAMETER',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_PERIOD_PARAMETER',
+      message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
 
   const billing = await billingService.calculateBilling(userId, period);
 
-  res.json({
-    success: true,
-    data: {
-      billing,
-    },
-  });
+  sendOk(req, res, { billing });
 }, { message: 'Failed to calculate billing', code: 'BILLING_CALCULATION_FAILED', log: 'Calculate billing error' }));
 
 /**
@@ -103,24 +101,16 @@ router.get('/history', authed(async (req, res) => {
   const userId = req.user.id;
   const months = parseMonths(req.query.months, 6);
   if (months === null) {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: 'Months parameter must be an integer between 1 and 24',
-        code: 'INVALID_MONTHS_PARAMETER',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_MONTHS_PARAMETER',
+      message: 'Months parameter must be an integer between 1 and 24',
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
 
   const history = await billingService.getBillingHistory(userId, months);
 
-  res.json({
-    success: true,
-    data: {
-      history,
-      months,
-    },
-  });
+  sendOk(req, res, { history, months });
 }, { message: 'Failed to retrieve billing history', code: 'BILLING_HISTORY_FAILED', log: 'Get billing history error' }));
 
 /**
@@ -132,12 +122,7 @@ router.get('/estimate', authed(async (req, res) => {
 
   const estimate = await billingService.estimateNextBill(userId);
 
-  res.json({
-    success: true,
-    data: {
-      estimate,
-    },
-  });
+  sendOk(req, res, { estimate });
 }, { message: 'Failed to estimate billing', code: 'BILLING_ESTIMATION_FAILED', log: 'Estimate billing error' }));
 
 /**
@@ -148,21 +133,16 @@ router.get('/estimate', authed(async (req, res) => {
 router.post('/process-all', requireAdmin, authed(async (req, res) => {
   const period = parseBillingPeriod(req.body?.period);
   if (period === null) {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
-        code: 'INVALID_PERIOD_PARAMETER',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_PERIOD_PARAMETER',
+      message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
 
   const result = await billingService.processBillingForAllUsers(period);
 
-  res.json({
-    success: true,
-    data: result,
-  });
+  sendOk(req, res, result);
 }, { message: 'Failed to process billing for all users', code: 'BULK_BILLING_FAILED', log: 'Process billing for all users error' }));
 
 /**
@@ -172,35 +152,28 @@ router.post('/process-all', requireAdmin, authed(async (req, res) => {
 router.get('/admin/revenue', requireAdmin, authed(async (req, res) => {
   const months = parseMonths(req.query.months, 12);
   if (months === null) {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: 'Months parameter must be an integer between 1 and 24',
-        code: 'INVALID_MONTHS_PARAMETER',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_MONTHS_PARAMETER',
+      message: 'Months parameter must be an integer between 1 and 24',
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
   const period = parseBillingPeriod(req.query.period);
   if (period === null) {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
-        code: 'INVALID_PERIOD_PARAMETER',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_PERIOD_PARAMETER',
+      message: "Period must be 'current', 'previous', or an ISO month (YYYY-MM)",
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
 
   // Get revenue data for the specified period or last N months
   const revenueData = await billingService.getRevenueAnalytics(period, months);
 
-  res.json({
-    success: true,
-    data: {
-      revenue: revenueData,
-      period: period || 'last_months',
-      months: period ? undefined : months,
-    },
+  sendOk(req, res, {
+    revenue: revenueData,
+    period: period || 'last_months',
+    months: period ? undefined : months,
   });
 }, { message: 'Failed to retrieve revenue analytics', code: 'REVENUE_ANALYTICS_FAILED', log: 'Get revenue analytics error' }));
 
@@ -224,13 +197,10 @@ router.get('/usage/events', authed(async (req, res) => {
   const items = hasMore ? events.slice(0, limit) : events;
   const nextCursor = hasMore ? items[items.length - 1]?.id : undefined;
 
-  res.json({
-    success: true,
-    data: {
-      events: items,
-      nextCursor,
-      hasMore,
-    },
+  sendOk(req, res, {
+    events: items,
+    nextCursor,
+    hasMore,
   });
 }, { message: 'Failed to get usage events', code: 'USAGE_EVENTS_FAILED', log: 'Get usage events error' }));
 
@@ -252,12 +222,10 @@ router.get('/usage/:period', authed(async (req, res) => {
   } else if (/^\d{4}-\d{2}$/.test(periodParam)) {
     period = periodParam;
   } else {
-    return res.status(400).json({
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: "Period must be 'current', 'previous', or YYYY-MM",
-        code: 'INVALID_PERIOD',
-      },
+    return sendError(req, res, 400, {
+      code: 'INVALID_PERIOD',
+      message: "Period must be 'current', 'previous', or YYYY-MM",
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
 
@@ -291,10 +259,7 @@ router.get('/usage/:period', authed(async (req, res) => {
     quantities,
   };
 
-  res.json({
-    success: true,
-    data: summary,
-  });
+  sendOk(req, res, summary);
 }, { message: 'Failed to get usage summary', code: 'USAGE_SUMMARY_FAILED', log: 'Get usage summary error' }));
 
 /**
@@ -311,10 +276,7 @@ router.get('/events', authed(async (req, res) => {
     take: limit,
   });
 
-  res.json({
-    success: true,
-    data: { events },
-  });
+  sendOk(req, res, { events });
 }, { message: 'Failed to get billing events', code: 'BILLING_EVENTS_FAILED', log: 'Get billing events error' }));
 
 /**
@@ -354,19 +316,16 @@ router.get('/summary', authed(async (req, res) => {
     quantities,
   };
 
-  res.json({
-    success: true,
-    data: summary,
-  });
+  sendOk(req, res, summary);
 }, { message: 'Failed to get billing summary', code: 'BILLING_SUMMARY_FAILED', log: 'Get billing summary error' }));
 
 /**
  * POST /api/billing/usage/recompute (Admin only)
  * Rebuild tenant_usage_rollups from platform_usage_events (R-MET-08).
  */
-router.post('/usage/recompute', requireAdmin, authed(async (_req, res) => {
+router.post('/usage/recompute', requireAdmin, authed(async (req, res) => {
   const groups = await recomputeTenantUsageRollups();
-  res.json({ success: true, data: { rollupGroups: groups } });
+  sendOk(req, res, { rollupGroups: groups });
 }, { message: 'Failed to recompute usage rollups', code: 'ROLLUP_RECOMPUTE_FAILED', log: 'Rollup recompute error' }));
 
 /**
@@ -380,8 +339,10 @@ router.post('/events/ack', requireAdmin, authed(async (req, res) => {
   if (Array.isArray(ids) && ids.length) where.id = { in: ids };
   if (typeof type === 'string' && type) where.type = type;
   if (Object.keys(where).length === 0) {
-    return res.status(400).json({
-      error: { type: 'VALIDATION_ERROR', message: 'Provide ids[] or type to ack', code: 'MISSING_ACK_FILTER' },
+    return sendError(req, res, 400, {
+      code: 'MISSING_ACK_FILTER',
+      message: 'Provide ids[] or type to ack',
+      details: { type: 'VALIDATION_ERROR' },
     });
   }
   const result = await prisma.billingEvent.updateMany({
@@ -391,7 +352,7 @@ router.post('/events/ack', requireAdmin, authed(async (req, res) => {
       ...(processed ? { processedAt: new Date() } : {}),
     },
   });
-  res.json({ success: true, data: { acknowledged: result.count } });
+  sendOk(req, res, { acknowledged: result.count });
 }, { message: 'Failed to ack billing events', code: 'EVENT_ACK_FAILED', log: 'Billing event ack error' }));
 
 export default router;
