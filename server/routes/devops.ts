@@ -9,6 +9,8 @@ import { gitProviderSchema, oauthCallbackSchema, repositoryQuerySchema, webhookP
 import { param } from '../lib/utils/route-params';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
+import { sendOk, sendError } from '../lib/api-response';
+
 const router = Router();
 
 // Initialize git providers
@@ -22,6 +24,7 @@ GitProviderFactory.initialize();
  * authenticated by HMAC signature (`x-hub-signature-256` / `x-gitlab-token`),
  * not a user JWT, and must remain reachable without `resolveTenantKey`.
  */
+// ENVELOPE-EXEMPT: webhook-receiver — git-provider HMAC webhook contract registered pre-auth.
 router.post('/webhooks/:provider', async (req, res) => {
   try {
     const provider = gitProviderSchema.parse(param(req, 'provider'));
@@ -60,29 +63,20 @@ router.use(authMiddleware, resolveTenantKey);
  * GET /api/devops/providers
  * Get available git providers
  */
-router.get('/providers', authMiddleware, async (_req, res) => {
+router.get('/providers', authMiddleware, async (req, res) => {
   try {
     const providers = GitProviderFactory.getAvailableProviders();
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         providers: providers.map(name => ({
           name,
           displayName: name.charAt(0).toUpperCase() + name.slice(1),
           available: true,
         })),
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting providers:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get available providers',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get available providers', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -97,39 +91,18 @@ router.get('/auth/:provider', authMiddleware, async (req, res) => {
     
     const authUrl = await repositoryService.getAuthUrl(provider, userId);
     
-    res.json({
-      success: true,
-      data: { authUrl },
-    });
+    sendOk(req, res, { authUrl });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.issues[0]?.message || 'Invalid provider',
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.issues[0]?.message || 'Invalid provider', details: { type: 'VALIDATION_ERROR' } });
     }
 
     if (error instanceof Error && error.message.includes('not available')) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     }
 
     console.error('Error getting auth URL:', error instanceof Error ? error.message : String(error));
-    return res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get authorization URL',
-      },
-    });
+    return sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get authorization URL', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -190,9 +163,7 @@ router.get('/repositories', authMiddleware, async (req, res) => {
     const total = repositories.length;
     const paginatedRepos = repositories.slice(query.offset, query.offset + query.limit);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         repositories: paginatedRepos,
         pagination: {
           total,
@@ -200,17 +171,10 @@ router.get('/repositories', authMiddleware, async (req, res) => {
           offset: query.offset,
           hasMore: query.offset + query.limit < total,
         },
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting repositories:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get repositories',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get repositories', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -227,35 +191,20 @@ router.get('/repositories/:id', authMiddleware, async (req, res) => {
     const repository = repositories.find(repo => repo.id === repositoryId);
     
     if (!repository) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: 'Repository not found',
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: 'Repository not found', details: { type: 'NOT_FOUND' } });
     }
     
     const details = await repositoryService.getRepositoryDetails(repositoryId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         repository: {
           ...repository,
           details,
         },
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting repository details:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get repository details',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get repository details', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -272,32 +221,17 @@ router.post('/repositories/:id/webhook', authMiddleware, async (req, res) => {
     const repository = repositories.find(repo => repo.id === repositoryId);
     
     if (!repository) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: 'Repository not found',
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: 'Repository not found', details: { type: 'NOT_FOUND' } });
     }
     
     await repositoryService.createWebhook(repositoryId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         message: 'Webhook created successfully',
-      },
-    });
+      });
   } catch (error) {
     console.error('Error creating webhook:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to create webhook',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to create webhook', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -314,32 +248,17 @@ router.delete('/repositories/:id/webhook', authMiddleware, async (req, res) => {
     const repository = repositories.find(repo => repo.id === repositoryId);
     
     if (!repository) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: 'Repository not found',
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: 'Repository not found', details: { type: 'NOT_FOUND' } });
     }
     
     await repositoryService.deleteWebhook(repositoryId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         message: 'Webhook deleted successfully',
-      },
-    });
+      });
   } catch (error) {
     console.error('Error deleting webhook:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to delete webhook',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to delete webhook', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -356,32 +275,17 @@ router.delete('/repositories/:id', authMiddleware, async (req, res) => {
     const repository = repositories.find(repo => repo.id === repositoryId);
     
     if (!repository) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: 'Repository not found',
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: 'Repository not found', details: { type: 'NOT_FOUND' } });
     }
     
     await repositoryService.removeRepository(repositoryId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         message: 'Repository access removed successfully',
-      },
-    });
+      });
   } catch (error) {
     console.error('Error removing repository:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to remove repository access',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to remove repository access', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -389,23 +293,14 @@ router.delete('/repositories/:id', authMiddleware, async (req, res) => {
  * GET /api/devops/pipelines/templates
  * Get available pipeline templates
  */
-router.get('/pipelines/templates', authMiddleware, async (_req, res) => {
+router.get('/pipelines/templates', authMiddleware, async (req, res) => {
   try {
     const templates = pipelineService.getPipelineTemplates();
     
-    res.json({
-      success: true,
-      data: { templates },
-    });
+    sendOk(req, res, { templates });
   } catch (error) {
     console.error('Error getting pipeline templates:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get pipeline templates',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get pipeline templates', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -429,46 +324,19 @@ router.post('/pipelines', authMiddleware, async (req, res) => {
       }
     );
     
-    res.status(201).json({
-      success: true,
-      data: { pipeline },
-    });
+    sendOk(req, res, { pipeline }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.issues[0]?.message || 'Validation error',
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.issues[0]?.message || 'Validation error', details: { type: 'VALIDATION_ERROR' } });
     }
 
     if (error instanceof Error && (error.message.includes('not found') || error.message.includes('access denied'))) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && error.message.includes('validation')) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     } else {
       console.error('Error creating pipeline:', error instanceof Error ? error.message : String(error));
-      return res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to create pipeline',
-        },
-      });
+      return sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to create pipeline', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -494,9 +362,7 @@ router.get('/repositories/:repositoryId/pipelines', authMiddleware, async (req, 
     const total = pipelines.length;
     const paginatedPipelines = pipelines.slice(query.offset, query.offset + query.limit);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         pipelines: paginatedPipelines,
         pagination: {
           total,
@@ -504,27 +370,14 @@ router.get('/repositories/:repositoryId/pipelines', authMiddleware, async (req, 
           offset: query.offset,
           hasMore: query.offset + query.limit < total,
         },
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting repository pipelines:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get repository pipelines',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get repository pipelines', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -540,29 +393,14 @@ router.get('/pipelines/:id', authMiddleware, async (req, res) => {
     
     const pipeline = await pipelineService.getPipeline(pipelineId, userId);
     
-    res.json({
-      success: true,
-      data: { pipeline },
-    });
+    sendOk(req, res, { pipeline });
   } catch (error) {
     console.error('Error getting pipeline:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get pipeline',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get pipeline', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -579,37 +417,16 @@ router.put('/pipelines/:id', authMiddleware, async (req, res) => {
     
     const pipeline = await pipelineService.updatePipeline(pipelineId, userId, updates as any);
     
-    res.json({
-      success: true,
-      data: { pipeline },
-    });
+    sendOk(req, res, { pipeline });
   } catch (error) {
     console.error('Error updating pipeline:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && error.message.includes('validation')) {
-      res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update pipeline',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to update pipeline', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -625,31 +442,16 @@ router.delete('/pipelines/:id', authMiddleware, async (req, res) => {
     
     await pipelineService.deletePipeline(pipelineId, userId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         message: 'Pipeline deleted successfully',
-      },
-    });
+      });
   } catch (error) {
     console.error('Error deleting pipeline:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to delete pipeline',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to delete pipeline', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -666,36 +468,15 @@ router.post('/pipelines/:id/execute', authMiddleware, async (req, res) => {
     
     const deployment = await pipelineService.executePipeline(pipelineId, userId, commit);
     
-    res.status(201).json({
-      success: true,
-      data: { deployment },
-    });
+    sendOk(req, res, { deployment }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      return sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && (error.message.includes('not active') || error.message.includes('inactive'))) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     } else {
       console.error('Error executing pipeline:', error instanceof Error ? error.message : String(error));
-      return res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to execute pipeline',
-        },
-      });
+      return sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to execute pipeline', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -715,19 +496,10 @@ router.get('/deployments', authMiddleware, async (req, res) => {
       offset: offset ? parseInt(offset as string) : undefined,
     });
     
-    res.json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result);
   } catch (error) {
     console.error('Error getting user deployments:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get deployments',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployments', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -742,37 +514,16 @@ router.get('/deployments/:id', authMiddleware, async (req, res) => {
     
     const deployment = await deploymentTrackingService.getDeployment(deploymentId, userId);
     
-    res.json({
-      success: true,
-      data: { deployment },
-    });
+    sendOk(req, res, { deployment });
   } catch (error) {
     console.error('Error getting deployment:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && error.message.includes('Access denied')) {
-      res.status(403).json({
-        success: false,
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 403, { code: 'AUTHORIZATION_ERROR', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get deployment',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -799,29 +550,14 @@ router.get('/repositories/:repositoryId/deployments', authMiddleware, async (req
       }
     );
     
-    res.json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result);
   } catch (error) {
     console.error('Error getting repository deployments:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get repository deployments',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get repository deployments', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -847,29 +583,14 @@ router.get('/deployments/:id/logs', authMiddleware, async (req, res) => {
       }
     );
     
-    res.json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result);
   } catch (error) {
     console.error('Error getting deployment logs:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get deployment logs',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment logs', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -886,39 +607,18 @@ router.post('/deployments/:id/cancel', authMiddleware, async (req, res) => {
     
     await deploymentTrackingService.cancelDeployment(deploymentId, userId, reason);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         message: 'Deployment canceled successfully',
-      },
-    });
+      });
   } catch (error) {
     console.error('Error canceling deployment:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && error.message.includes('Can only cancel')) {
-      res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to cancel deployment',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to cancel deployment', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -939,40 +639,19 @@ router.post('/deployments/:id/rollback', authMiddleware, async (req, res) => {
       { targetCommit, targetDeploymentId, reason, skipValidation }
     );
     
-    res.status(201).json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         deployment: rollbackDeployment,
         message: 'Rollback deployment created successfully',
-      },
-    });
+      }, { status: 201 });
   } catch (error) {
     console.error('Error rolling back deployment:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else if (error instanceof Error && error.message.includes('Can only rollback')) {
-      res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: error.message, details: { type: 'VALIDATION_ERROR' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to rollback deployment',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to rollback deployment', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -988,29 +667,14 @@ router.get('/deployments/:id/recovery', authMiddleware, async (req, res) => {
     
     const recoveryOptions = await deploymentTrackingService.getRecoveryOptions(deploymentId, userId);
     
-    res.json({
-      success: true,
-      data: recoveryOptions,
-    });
+    sendOk(req, res, recoveryOptions);
   } catch (error) {
     console.error('Error getting recovery options:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get recovery options',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get recovery options', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -1031,29 +695,14 @@ router.get('/repositories/:repositoryId/analytics', authMiddleware, async (req, 
       period as 'day' | 'week' | 'month' | 'year'
     );
     
-    res.json({
-      success: true,
-      data: { analytics },
-    });
+    sendOk(req, res, { analytics });
   } catch (error) {
     console.error('Error getting deployment analytics:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get deployment analytics',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment analytics', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -1072,34 +721,19 @@ router.get('/deployments/:id/status', authMiddleware, async (req, res) => {
     
     const cachedStatus = deploymentTrackingService.getDeploymentStatusFromCache(deploymentId);
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         deploymentId,
         status: cachedStatus?.status || 'unknown',
         lastUpdated: cachedStatus?.updatedAt || null,
         logs: cachedStatus?.logs || [],
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting deployment status:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get deployment status',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment status', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -1116,23 +750,11 @@ router.post('/deployments/:id/retry', authMiddleware, async (req, res) => {
     const deployment = await deploymentTrackingService.getDeployment(deploymentId, userId);
     
     if (deployment.status !== 'failed') {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Can only retry failed deployments',
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: 'Can only retry failed deployments', details: { type: 'VALIDATION_ERROR' } });
     }
     
     if (!deployment.pipelineId) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Cannot retry deployment without associated pipeline',
-        },
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_ERROR', message: 'Cannot retry deployment without associated pipeline', details: { type: 'VALIDATION_ERROR' } });
     }
     
     // Execute the pipeline again with the same commit
@@ -1142,32 +764,17 @@ router.post('/deployments/:id/retry', authMiddleware, async (req, res) => {
       deployment.commit
     );
     
-    res.status(201).json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         deployment: newDeployment,
         message: 'Deployment retry initiated successfully',
-      },
-    });
+      }, { status: 201 });
   } catch (error) {
     console.error('Error retrying deployment:', error);
     
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND',
-          message: error.message,
-        },
-      });
+      sendError(req, res, 404, { code: 'NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND' } });
     } else {
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to retry deployment',
-        },
-      });
+      sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to retry deployment', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 });
@@ -1226,9 +833,7 @@ router.get('/analytics/overview', authMiddleware, async (req, res) => {
       ? (aggregatedMetrics.successfulDeployments / aggregatedMetrics.totalDeployments) * 100
       : 0;
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         overview: {
           totalRepositories: repositories.length,
           totalDeployments: aggregatedMetrics.totalDeployments,
@@ -1240,17 +845,10 @@ router.get('/analytics/overview', authMiddleware, async (req, res) => {
         },
         repositoryAnalytics: allAnalytics,
         period,
-      },
-    });
+      });
   } catch (error) {
     console.error('Error getting deployment overview:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get deployment overview',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment overview', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -1264,19 +862,10 @@ router.get('/analytics/health', authMiddleware, async (req, res) => {
     
     const healthMetrics = await deploymentTrackingService.getDeploymentHealthMetrics(userId);
     
-    res.json({
-      success: true,
-      data: { healthMetrics },
-    });
+    sendOk(req, res, { healthMetrics });
   } catch (error) {
     console.error('Error getting deployment health metrics:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get deployment health metrics',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment health metrics', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -1294,19 +883,10 @@ router.get('/analytics/trends', authMiddleware, async (req, res) => {
       parseInt(days as string)
     );
     
-    res.json({
-      success: true,
-      data: { trends },
-    });
+    sendOk(req, res, { trends });
   } catch (error) {
     console.error('Error getting deployment trends:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to get deployment trends',
-      },
-    });
+    sendError(req, res, 500, { code: 'INTERNAL_SERVER_ERROR', message: 'Failed to get deployment trends', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 

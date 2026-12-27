@@ -144,7 +144,7 @@ describe('DevOps Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
 
     it('should require authentication', async () => {
@@ -261,7 +261,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -303,7 +303,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -346,7 +346,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -394,7 +394,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -501,7 +501,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -637,7 +637,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -712,7 +712,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -786,7 +786,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -863,7 +863,7 @@ describe('DevOps Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
 
     it('should return 404 for non-existent pipeline', async () => {
@@ -874,7 +874,7 @@ describe('DevOps Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('NOT_FOUND');
+      expect(response.body.error.details.type).toBe('NOT_FOUND');
     });
 
     it('should require authentication', async () => {
@@ -1019,7 +1019,7 @@ describe('DevOps Routes', () => {
           .expect(404);
 
         expect(response.body.success).toBe(false);
-        expect(response.body.error.type).toBe('NOT_FOUND');
+        expect(response.body.error.details.type).toBe('NOT_FOUND');
       });
 
       it('should require authentication', async () => {
@@ -1062,7 +1062,7 @@ describe('DevOps Routes', () => {
           .expect(400);
 
         expect(response.body.success).toBe(false);
-        expect(response.body.error.type).toBe('VALIDATION_ERROR');
+        expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
         expect(response.body.error.message).toBe('Can only retry failed deployments');
       });
 
@@ -1203,7 +1203,7 @@ describe('DevOps Routes', () => {
           .expect(404);
 
         expect(response.body.success).toBe(false);
-        expect(response.body.error.type).toBe('NOT_FOUND');
+        expect(response.body.error.details.type).toBe('NOT_FOUND');
       });
 
       it('should require authentication', async () => {

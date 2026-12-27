@@ -294,13 +294,13 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 - [ ] P5.1.6 Sub-commit E — CVE lookup cluster. _Requirements: R5–R17, R22, R25, R29_
 - [ ] P5.1.7 Sub-commit F — stats/analytics remainder → register `migrate`; audit → 0 non-envelope; `server/routes/__tests__/security*` green. _Requirements: R5–R17, R22, R25, R29, R32_
 
-**Parent task P5.2: `devops.ts` (partial: `/webhooks/:provider` exempt)** — [ ] pending — mount `/api/devops` (`index.ts:223`); 86 sites; devops dashboard consumers.
+**Parent task P5.2: `devops.ts` (partial: `/webhooks/:provider` exempt)** — [x] done — mount `/api/devops` (`index.ts:223`); 86 sites; devops dashboard consumers.
 
-- [ ] P5.2.1 Register `partial:webhook` — `POST /webhooks/:provider` exempt `webhook-receiver` (git-provider HMAC contract, registered pre-auth; `ENVELOPE-EXEMPT:` marker). _Requirements: R18–R20_
-- [ ] P5.2.2 Sub-commit A — repositories cluster (P5.0 procedure). _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.2.3 Sub-commit B — pipelines cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.2.4 Sub-commit C — deployments cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.2.5 Sub-commit D — analytics remainder → `migrate`; audit → 0 non-envelope JSON. _Requirements: R5–R17, R22, R25, R29, R32_
+- [x] P5.2.1 Register `partial:webhook` — `POST /webhooks/:provider` exempt `webhook-receiver` (git-provider HMAC contract, registered pre-auth; `ENVELOPE-EXEMPT:` marker). _Requirements: R18–R20_
+- [x] P5.2.2 Sub-commit A — repositories cluster (P5.0 procedure). _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.2.3 Sub-commit B — pipelines cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.2.4 Sub-commit C — deployments cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.2.5 Sub-commit D — analytics remainder → `migrate`; audit → 0 non-envelope JSON. _Requirements: R5–R17, R22, R25, R29, R32_
 
 **Parent task P5.3: `ai.ts`** — [x] done — mount `/api/ai` (`index.ts:222`); 46 sites; AI services dashboard + navigator/omni consumers — enumerate broadly (provider-neutral `aiService` paths may fetch internally; check `server/` fetchers).
 
@@ -404,7 +404,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |
 | chat.ts | migrate | 3 | 3 | — | client/ chat/Sorl components TBD | pending |
 | demo.ts | migrate | 1 | 1 | — | demo/landing pages TBD | pending |
-| devops.ts | pending | 86 | 86 | — | devops dashboard | pending |
+| devops.ts | partial:1-webhook | 86 | 2 | POST /webhooks/:provider (2 JSON); 2 OAuth redirects (non-json) | devops dashboard; devops.test.ts | pending |
 | e2b.ts | migrate | 19 | 19 | — | client/lib/lab/*; server/sandbox fetchers | pending |
 | error-reporting.ts | migrate | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
 | farm.ts | migrate | 37 | 27 | — | TBD at audit | pending |
