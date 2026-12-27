@@ -24,6 +24,7 @@
   color utility to any element that depends on these defaults.
 */
 @layer base {
+
   *,
   ::after,
   ::before,
@@ -48,6 +49,7 @@
 
 @utility hud-bracket {
   position: relative;
+
   &::before {
     content: '';
     position: absolute;
@@ -56,6 +58,7 @@
     border-color: rgba(0, 245, 212, 0.45);
     pointer-events: none;
   }
+
   &::after {
     content: '';
     position: absolute;
@@ -64,12 +67,14 @@
     border-color: rgba(0, 245, 212, 0.45);
     pointer-events: none;
   }
+
   &::before {
     top: -1px;
     left: -1px;
     border-top: 2px solid;
     border-left: 2px solid;
   }
+
   &::after {
     bottom: -1px;
     right: -1px;
@@ -117,6 +122,7 @@
     --glass-border: rgba(255, 255, 255, 0.15);
     --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
   }
+
   .dark {
     --background: 0 0% 0%;
     --foreground: 0 0% 98%;
@@ -131,7 +137,10 @@
 }
 
 @layer base {
-  * { @apply border-border; }
+  * {
+    @apply border-border;
+  }
+
   body {
     @apply bg-background text-foreground;
     margin: 0;
@@ -140,8 +149,14 @@
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
-  canvas { display: block; }
-  code, pre, .mono {
+
+  canvas {
+    display: block;
+  }
+
+  code,
+  pre,
+  .mono {
     font-family: "JetBrains Mono", "Courier New", monospace;
   }
 }
@@ -153,12 +168,15 @@
   --text-muted: #788896;
   --panel-bg: rgba(8, 12, 18, 0.72);
   --panel-border: rgba(0, 255, 102, 0.22);
-  --hud-border: rgba(0, 255, 102, 0.45);
+  /* --hud-border is defined once in sovereign-hud-glass.css (0.22 alpha);
+     the duplicate 0.45 definition here was dead — sovereign imports last. */
 
   /* Contrast tokens — Task 29 (docs/CONTRAST_REPORT.md is the source of truth).
      Do not darken/soften these without re-running `npm run test:a11y`. */
-  --text-on-dark: #e0e6ed; /* 15.78:1 on --bg-dark (AAA) — default text on dark surfaces */
-  --focus-on-light: #0066cc; /* 5.57:1 on white — focus ring for light surfaces (WCAG 1.4.11) */
+  --text-on-dark: #e0e6ed;
+  /* 15.78:1 on --bg-dark (AAA) — default text on dark surfaces */
+  --focus-on-light: #0066cc;
+  /* 5.57:1 on white — focus ring for light surfaces (WCAG 1.4.11) */
 }
 
 .dashboard-container {
@@ -171,7 +189,10 @@
   padding: 16px 20px 20px;
   gap: 12px;
 }
-.dashboard-container .pointer-events-auto { pointer-events: auto; }
+
+.dashboard-container .pointer-events-auto {
+  pointer-events: auto;
+}
 
 .top-header {
   display: flex;
@@ -180,6 +201,7 @@
   gap: 16px;
   flex-wrap: wrap;
 }
+
 .os-title {
   font-family: "Rajdhani", "Google Sans", sans-serif;
   font-size: 15px;
@@ -188,6 +210,7 @@
   text-transform: uppercase;
   color: var(--text-main);
 }
+
 .os-title .status-badge {
   margin-top: 4px;
   font-family: "JetBrains Mono", monospace;
@@ -195,12 +218,14 @@
   letter-spacing: 0.08em;
   color: rgba(0, 255, 102, 0.55);
 }
+
 .nav-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
+
 .nav-tab {
   padding: 5px 10px;
   font-size: 10px;
@@ -213,17 +238,20 @@
   border-radius: 1px;
   cursor: pointer;
 }
+
 .nav-tab.active {
   color: #00ff66;
   border-color: rgba(0, 255, 102, 0.45);
   background: rgba(0, 255, 102, 0.08);
 }
+
 .bottom-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
   margin-top: auto;
 }
+
 .panel {
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
@@ -232,6 +260,7 @@
   padding: 20px;
   position: relative;
 }
+
 .panel-header {
   font-family: "Rajdhani", "Google Sans", sans-serif;
   font-size: 14px;
@@ -239,19 +268,28 @@
   text-transform: uppercase;
   letter-spacing: 2px;
   margin-bottom: 15px;
-  border-bottom: 1px dashed rgba(255,255,255,0.1);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
   padding-bottom: 8px;
   display: flex;
   justify-content: space-between;
 }
+
 .data-row {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
   margin-bottom: 8px;
 }
-.data-label { color: var(--text-muted); }
-.data-value { color: var(--text-main); font-variant-numeric: tabular-nums; }
+
+.data-label {
+  color: var(--text-muted);
+}
+
+.data-value {
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
 .log-console {
   margin-top: 15px;
   padding: 10px;
@@ -262,7 +300,10 @@
   min-height: 2.8em;
   line-height: 1.6;
 }
-.log-console span { color: var(--text-main); }
+
+.log-console span {
+  color: var(--text-main);
+}
 
 .btn-dossier {
   position: relative;
@@ -278,9 +319,102 @@
   color: #00f5d4;
   background: rgba(0, 20, 28, 0.75);
   border: 1px solid rgba(0, 245, 212, 0.45);
+  border-radius: 2px;
   cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
+
 .btn-dossier:hover {
   color: #031014;
   background: #00f5d4;
+  border-color: #00f5d4;
+  box-shadow: 0 0 24px rgba(0, 245, 212, 0.35);
+}
+
+/* -------------------------------------------------------------------------
+   Shared overlay + sensor utilities (moved from sovereign-hud-glass.css —
+   single canonical styling layer; --hud-* tokens remain defined there).
+--------------------------------------------------------------------------- */
+
+.scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background: repeating-linear-gradient(0deg,
+      transparent,
+      transparent 3px,
+      rgba(0, 0, 0, 0.035) 3px,
+      rgba(0, 0, 0, 0.035) 4px);
+  opacity: 0.4;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  background: radial-gradient(ellipse 75% 70% at 50% 42%,
+      transparent 45%,
+      rgba(0, 0, 0, 0.42) 100%);
+}
+
+.hud-sensor-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hud-text-muted, #788896);
+  margin-top: 6px;
+}
+
+.hud-sensor-strip .sensor-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-sensor-strip .sensor-key {
+  color: var(--hud-phosphor-dim, rgba(0, 255, 102, 0.55));
+}
+
+.hud-sensor-strip .sensor-val {
+  color: var(--hud-text, #e0e6ed);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-sensor-strip .sensor-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hud-phosphor, #00ff66);
+  box-shadow: 0 0 6px var(--hud-phosphor-glow, rgba(0, 255, 102, 0.35));
+  flex-shrink: 0;
+}
+
+.nav-tab:focus-visible,
+.btn-dossier:focus-visible,
+.hud-panel button:focus-visible {
+  outline: 1px solid var(--hud-phosphor, #00ff66);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .btn-dossier,
+  .nav-tab {
+    transition: none !important;
+  }
+
+  .scanlines {
+    opacity: 0.25;
+  }
+
+  .hud-sensor-strip .sensor-dot {
+    box-shadow: none;
+  }
 }

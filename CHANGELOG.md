@@ -4,6 +4,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ## [unreleased]
 
+### Changed
+
+- UI/UX design refinement Phase 2 (spec `.claude/specs/ui-ux-design-refinement`): styling system unified — `.scanlines`, `.vignette`, `.hud-sensor-strip` and the canonical `.btn-dossier` now live solely in `client/styles/global-body-p0.css` (duplicate definitions removed from `sovereign-hud-glass.css`, which keeps only HUD-specific `.hud-*` layout); dead duplicate `--hud-border` token removed (effective value unchanged). Tailwind font stacks now use only families actually loaded in `index.html` — `sans` is Google Sans → Space Grotesk → system-ui (was Geist Mono → unloaded Plus Jakarta Sans/Inter → system-ui), `mono` is JetBrains Mono-first; `docs/DESIGN_TOKENS.md` documents the body/display/HUD/mono role mapping.
+
 ### Fixed
 
 - UI/UX design refinement Phase 1 (spec `.claude/specs/ui-ux-design-refinement`): theme system is now dark-first — fresh loads with no `feex-theme` localStorage value and no `?theme=` param default to `"dark"` instead of `"light"`; `ThemeProvider` now toggles the `.dark` class on `<html>` alongside `data-theme`, so Tailwind `dark:` variants and the `.dark` token block in `global-body-p0.css` actually respond to theme changes (previously only the attribute was set and `dark:` variants never applied). `ThemeToggleButton` cycle (`light → dark → high-contrast → light`) unchanged. New `client/test/lib/theme.test.tsx` covers default/restore/query-precedence/class-toggling (6 tests).

@@ -35,17 +35,17 @@
 
 **Goal:** One canonical token/utility layer; duplicated CSS removed; typography scale documented.
 
-**Parent task P2.1: Consolidate styling into `global-body-p0.css`** — [ ] pending
+**Parent task P2.1: Consolidate styling into `global-body-p0.css`** — [x] done
 
-- [ ] P2.1.1 Move surviving component utilities (`.btn-dossier`, `.panel`, `.data-row`, `.data-label`, `.data-value`, `.log-console`, `.nav-tab`, `.scanlines`, `.vignette`, `.hud-sensor-strip`) into `client/styles/global-body-p0.css` as `@utility`/`@layer components`
-- [ ] P2.1.2 Remove duplicated class definitions from `client/styles/sovereign-hud-glass.css`; keep HUD-specific layout (`.hud-panel`, `.hud-bracket-4`, `.hud-data-row`, `.hud-log-console`, `.mid-grid`) only
-- [ ] P2.1.3 Confirm tokens defined once in `:root`/`[data-theme="dark"]`; Tailwind `hsl(var(--*))` and CSS `var(--*)` both consume them
+- [x] P2.1.1 Move surviving component utilities (`.btn-dossier`, `.panel`, `.data-row`, `.data-label`, `.data-value`, `.log-console`, `.nav-tab`, `.scanlines`, `.vignette`, `.hud-sensor-strip`) into `client/styles/global-body-p0.css` as `@utility`/`@layer components`
+- [x] P2.1.2 Remove duplicated class definitions from `client/styles/sovereign-hud-glass.css`; keep HUD-specific layout (`.hud-panel`, `.hud-bracket-4`, `.hud-data-row`, `.hud-log-console`, `.mid-grid`) only
+- [x] P2.1.3 Confirm tokens defined once in `:root`/`[data-theme="dark"]`; Tailwind `hsl(var(--*))` and CSS `var(--*)` both consume them
 
-**Parent task P2.2: Typography scale** — [ ] pending
+**Parent task P2.2: Typography scale** — [x] done
 
-- [ ] P2.2.1 `tailwind.config.ts`: change `sans` from Geist Mono to body-appropriate family (Plus Jakarta Sans / Inter)
-- [ ] P2.2.2 `docs/DESIGN_TOKENS.md`: document body/headings/UI-chrome/HUD-monospace family mapping
-- [ ] P2.2.3 `docs/CONTRAST_REPORT.md` sync check (no token darkening/softening without re-running a11y test)
+- [x] P2.2.1 `tailwind.config.ts`: change `sans` from Geist Mono to body-appropriate family (Plus Jakarta Sans / Inter)
+- [x] P2.2.2 `docs/DESIGN_TOKENS.md`: document body/headings/UI-chrome/HUD-monospace family mapping
+- [x] P2.2.3 `docs/CONTRAST_REPORT.md` sync check (no token darkening/softening without re-running a11y test)
 
 **Verification:** `npm run build` clean; no duplicate `.btn-dossier`/`.panel` definitions (grep); `sans` no longer a mono font
 
@@ -196,7 +196,7 @@
 | Phase | Name | Status |
 | ------- | ------ | -------- |
 | 1 | Theme default fix | done |
-| 2 | Styling system unification | pending |
+| 2 | Styling system unification | done |
 | 3 | Component library & consistency | pending |
 | 4 | API contract & backend UX | pending |
 | 5 | Accessibility preservation | pending |
