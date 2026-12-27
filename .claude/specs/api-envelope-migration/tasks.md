@@ -243,9 +243,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P4.1.1 Execute S1–S8 applied to both files in ONE commit (shared consumers/factory). _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P4.2: `marketing-telemetry.ts`** — [ ] pending — mount `/api/marketing/telemetry` (`index.ts:251`); 8 sites; beacon-style consumers likely ignore body — verify at S1, note in commit. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P4.2: `marketing-telemetry.ts`** — [x] done — mount `/api/marketing/telemetry` (`index.ts:251`); 8 sites; beacon-style consumers likely ignore body — verify at S1, note in commit. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P4.2.1 Execute S1–S8 on `server/routes/marketing-telemetry.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P4.2.1 Execute S1–S8 on `server/routes/marketing-telemetry.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P4.3: `marketing-intelligence.ts`** — [ ] pending — mount `/api/marketing/intelligence` (`index.ts:252`); 7 sites. _Requirements: R5–R17, R22, R29–R32_
 
@@ -412,7 +412,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | knowledge.ts | migrate | 17 | 13 | — | TBD at audit | pending |
 | lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
 | marketing-intelligence.ts | pending | 7 | 7 | — | marketing intelligence UI | pending |
-| marketing-telemetry.ts | pending | 8 | 8 | — | telemetry beacons (body-ignoring?) | pending |
+| marketing-telemetry.ts | migrate | 8 | 0 | — | client/lib/telemetry.ts (body-ignoring beacon) | pending |
 | marketing.routes.ts | migrate | 17 | 0 | — | shared w/ marketing.ts; MarketingDigitalTwin.tsx | pending |
 | marketing.ts | migrate | 28 | 0 | — | marketing pages; MarketingDigitalTwin.tsx; marketing*.test.ts | pending |
 | mcp.ts | pending | 34 | 34 | — | MCP/agent clients (REST-shaped, verified) | pending |
