@@ -124,15 +124,23 @@ docker compose --env-file .env.staging -f compose.yaml up -d
 
 ### Backup / restore drill
 
+Off-VM backups are live (Phase C — see §Phase C below). The pipeline is
+`backup/backup-staging.sh` (cron `--scheduled` 03:30 UTC, `@reboot
+--catchup`, manual `--pre-stop` before any stop/resize, `--dry-run`)
+uploading `pg_dump -Fc` archives to
+`s3://feex-staging-backups-eu-west1/dumps/{daily,weekly}/` with sha256
+manifests under `manifests/` + `latest-manifest.json`. Verify a restore
+with `backup/restore-drill.sh` — it restores the latest dump into a
+scratch DB (`feexsystems_staging_drill`), runs verification queries, and
+prints `DRILL_PASS`/`DRILL_FAIL`. Manual same-disk dump remains useful
+for quick local inspection:
+
 ```bash
 mkdir -p /opt/feex/backups
 docker compose --env-file .env.staging -f compose.yaml exec -T db \
   pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /opt/feex/backups/staging-$(date +%F).dump
 pg_restore --list /opt/feex/backups/staging-$(date +%F).dump | head   # integrity check
 ```
-
-Dumps live on the same disk — an off-VM copy (Nebius Object Storage, billed) is a Phase B/C item.
-Restore into a scratch DB or fresh volume and verify row counts before relying on it.
 
 ### Stop-when-idle procedure
 
@@ -235,6 +243,111 @@ if any of them disappears; nothing in `compose.yaml` depends on them.
 - **Endpoints/devlabs** rejected: endpoints wipe disk on stop and cannot
   host Postgres/Redis; devlabs are interactive-only. Revisit for GPU/AI
   inference workloads in Phase C.
+
+## Phase C — capacity & durability (enabled 2026-12-27)
+
+Spec: `.claude/specs/nebius-staging-phase-c/` (requirements → design →
+tasks, judge-merged). Hard ceiling **$50/month** total Nebius staging
+spend; the budget alert was raised $30→$50 in the billing console BEFORE
+any Phase C apply (console-only step — no CLI/API equivalent).
+
+### Off-VM backups (Object Storage)
+
+- **Bucket** `feex-staging-backups-eu-west1` (`storagebucket-e0113468569988719413567`)
+  in eu-west1 — Terraform-managed (`enable_backup_infra`, default true).
+  STANDARD class, versioning DISABLED.
+- **Key layout** (§4.1 of the design):
+  `dumps/daily/YYYY/MM/DD/<name>.dump`, `dumps/weekly/<yyyy>-W<ww>/…`
+  (Sunday UTC second copy), `manifests/<ts>.json` (sha256/size/key),
+  `latest-manifest.json` pointer uploaded last.
+- **Retention** (provider-enforced lifecycle rules): daily+manifests 30d,
+  weekly 180d. Local `/opt/feex/backups` keeps 7 days as a fast cache.
+- **Pipeline** `backup/backup-staging.sh` on the VM:
+  - `--scheduled` — cron `30 3 * * *` → `/var/log/feex-backup.log`;
+    SKIP+exit 0 when db is unhealthy (a stopped/unhealthy window is a
+    *recorded* gap, never silent).
+  - `--pre-stop` — **mandatory before any stop or resize**; exit 1 on any
+    failure so it blocks the stop. Also the compensating control for the
+    fact that a STOPPED VM cannot run cron.
+  - `--catchup` — `@reboot` cron (sleep 120); runs only when the last
+    success is >26h old (`CATCHUP_BACKUP reason=gap_<h>h`).
+  - `--dry-run` — dump + `pg_restore --list` integrity gate only.
+- **Restore drill** `backup/restore-drill.sh` — resolves
+  `latest-manifest.json` (fallback: newest `dumps/daily/` object),
+  downloads, restores into scratch DB `feexsystems_staging_drill`,
+  verifies `_prisma_migrations` / public-table count / pgvector ext /
+  World Model row counts, drops the scratch DB via trap, writes
+  `drill-<ts>.log`. **DRILL_PASS is the hard gate that must exist before
+  any resize is authorized.** First pass evidence (2026-12-27):
+  28 migrations, 83 tables, pgvector=1, 6 projects, 1356 evidence rows.
+- **Credentials** — dedicated IAM service account
+  `feex-staging-backup` (`serviceaccount-e01pgpj5h7nhpsxvhq`) in group
+  `feex-staging-backup-writers`; bucket policy grants the GROUP
+  `storage.object-editor` on `dumps/*`, `manifests/*`,
+  `latest-manifest.json` only (anonymous = default-deny, verified 403).
+  Access key `accesskey-e01f311nqdd3jepkyn` (no expiry) is delivered to
+  the VM as `.env.backup` (0600, gitignored) via SecretStash payload key
+  `backup.env` — never in tfstate or git.
+- **AWS CLI** — v2.44.8 static installer on the VM (`/usr/local/bin/aws`);
+  only `s3 cp`, `s3 ls`, `s3api head-object` are used against
+  `https://storage.eu-west1.nebius.cloud`.
+
+### Credential rotation
+
+```bash
+# On the operator machine (WSL): creates a NEW access key and pushes a new
+# primary SecretStash version containing both staging.env + backup.env.
+deploy/nebius/staging/backup/provision-backup-creds.sh
+# Then on/against the VM:
+REQUIRE_BACKUP=1 deploy/nebius/staging/fetch-secrets.sh   # reinstalls .env.backup
+# Revoke the old access key in the Nebius console (IAM → service accounts).
+```
+
+`terraform output` values used: `backup_bucket_name`,
+`backup_service_account_id`. `--expires-at <RFC3339>` is supported if a
+key-expiry policy is adopted later.
+
+### Resize to 4vcpu-16gb (applied 2026-12-27)
+
+- `preset` stays `"2vcpu-8gb"` in `variables.tf` — the resize lives ONLY in
+  gitignored `terraform.tfvars` (`preset = "4vcpu-16gb"`). Rollback =
+  revert that line + plan/apply while STOPPED (verified: produces a clean
+  in-place reverse update, no replacement).
+- Apply sequence (binding): fresh `--pre-stop` backup →
+  `nebius compute instance stop` → `terraform apply` (VM must be Stopped —
+  zero compute billing during the change) → `instance start` →
+  **re-resolve the dynamic public IP** → health suite.
+- Verified post-resize: `nproc`=4, `free -h`=15Gi, all four services
+  healthy, `/health/live`+`/health/ready` 200, World Model API serving.
+- NEVER stop via guest OS (`shutdown`/`halt`) — Compute treats it as a
+  failure, reboots, and keeps billing. Control plane only.
+
+### Phase C cost model
+
+| Item | Basis | ~$/mo |
+| --- | --- | --- |
+| Compute 4vcpu-16gb | ~$0.13/hr × ≤150 running h | ~$19–20 |
+| Boot disk 80 GiB NETWORK_SSD | always (stopped too) | ~$4–8 |
+| Object Storage backups | <~1 GiB retained ≪ $0.50 | <$0.50 |
+| **Total (stop-idle)** | | **~$24–29 — inside $50 ceiling** |
+| Always-on 4vcpu-16gb (NOT authorized) | ~$0.13 × 730 h | ~$95 — exceeds ceiling |
+
+Budget alert: $50/mo, Nebius billing console (manual; no CLI equivalent).
+While STOPPED only disk + Object Storage accrue.
+
+### Phase C runbook (rebuild/teardown ordering)
+
+Enable: `terraform plan -out=tfplan` → review only-new-resource diff →
+`apply` → `provision-backup-creds.sh` → `fetch-secrets.sh` → install AWS
+CLI → write `/etc/cron.d/feex-backup` → first `--pre-stop` →
+`restore-drill.sh` (DRILL_PASS) → resize gate → rollback plan-review.
+
+Teardown `[GATED-TEARDOWN]` — explicit authorization required, in order:
+remove `/etc/cron.d/feex-backup` on VM → empty bucket
+(`aws s3 rm --recursive`) → `enable_backup_infra=false` targeted
+plan/apply → delete `backup.env` SecretStash payload key + `.env.backup`
+on VM → revoke `accesskey-e01f311nqdd3jepkyn` → `compose down` only if
+separately authorized → `terraform destroy` review/apply.
 
 ## Validation gates
 

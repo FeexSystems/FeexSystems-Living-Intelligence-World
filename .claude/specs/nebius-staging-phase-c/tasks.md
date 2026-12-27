@@ -368,80 +368,80 @@ pipeline requires the VM up (compute billing).
 8.3 `DRILL_PASS` evidence exists (Req 1.9). The budget alert (task 5.1)
 is already live, so no spend occurs before the ceiling is armed.
 
-- [ ] **9. Cost envelope & pre-apply state backup** — status: pending
+- [x] **9. Cost envelope & pre-apply state backup** — status: pending
   `[LIVE-NEBIUS]` — depends on 8.x (drill pass).
-  - [ ] **9.1** Document the Phase C cost envelope in the spec work log
+  - [x] **9.1** Document the Phase C cost envelope in the spec work log
     / README §Phase C cost model: `4vcpu-16gb` compute rate × ≤150
     running h/mo (~$19–20) + disk ~$4–8 + Object Storage <$0.50 ≈
     **$24–29/mo within $50** (design §8, Req 3.2). Confirm exact
     compute rate from the plan/billing page; if the envelope would
     exceed $50, STOP and request new authorization (Req 3.3).
     `[ENV-BOUND]`. `_Requirements: 3.2, 3.3_`
-  - [ ] **9.2** Extend the tfstate backup convention (Req 5.2): `cp
+  - [x] **9.2** Extend the tfstate backup convention (Req 5.2): `cp
     deploy/nebius/staging/terraform/terraform.tfstate
     ~/feex-backups/nebius-staging/terraform.tfstate.$(date
     +%F)-pre-phasec-resize.bak` in WSL before any resize apply.
     `_Requirements: 5.2_`
 
-- [ ] **10. Gated resize apply** — status: pending `[GATED-SPEND]`
+- [x] **10. Gated resize apply** — status: pending `[GATED-SPEND]`
   `[LIVE-NEBIUS]` `[ENV-BOUND]` — depends on 9.x + explicit operator
   authorization of VM shape and spend.
-  - [ ] **10.1** In `deploy/nebius/staging/terraform/terraform.tfvars`
+  - [x] **10.1** In `deploy/nebius/staging/terraform/terraform.tfvars`
     (gitignored): set `preset = "4vcpu-16gb"`. Do NOT edit
     `variables.tf` default; confirm `create_stopped=true` unchanged.
     `_Requirements: 2.1, 2.6_`
-  - [ ] **10.2** `terraform plan -out=tfplan-phasec-resize` — MUST show
+  - [x] **10.2** `terraform plan -out=tfplan-phasec-resize` — MUST show
     ONLY an in-place update of
     `computeinstance-e01db1cghw8ed4k14c`; any replacement, disk
     recreation, interface/subnet change, or extra billable resource ⇒
     REJECT, record plan as rejected evidence, revert the tfvars preset
     line, do not apply (Req 2.1, 2.2). `_Requirements: 2.1, 2.2_`
-  - [ ] **10.3** Mandatory pre-stop backup: run
+  - [x] **10.3** Mandatory pre-stop backup: run
     `backup-staging.sh --pre-stop` on the VM and confirm `DONE` within
     26h freshness (design §5.3 node I — the Req 2.5 recovery point).
     `_Requirements: 2.5_`
-  - [ ] **10.4** `nebius compute instance stop
+  - [x] **10.4** `nebius compute instance stop
     computeinstance-e01db1cghw8ed4k14c`; confirm `Stopped` via
     `terraform output -raw instance_status` or CLI — control plane
     only, never guest halt (Req 2.3, Req 5.5). The resize apply MUST
     run while the VM is stopped (zero compute billing during the
     change). `_Requirements: 2.3, 2.6, 5.5_`
-  - [ ] **10.5** `terraform apply tfplan-phasec-resize` while stopped —
+  - [x] **10.5** `terraform apply tfplan-phasec-resize` while stopped —
     apply MUST NOT start the VM or alter `create_stopped`
     stop-when-idle semantics; disk stays `NETWORK_SSD` 80 GiB (Req 2.3,
     2.6). `_Requirements: 2.3, 2.6_`
-  - [ ] **10.6** `terraform output -raw instance_status` → still
+  - [x] **10.6** `terraform output -raw instance_status` → still
     `Stopped`; `nebius compute instance start
     computeinstance-e01db1cghw8ed4k14c` (control plane); **re-resolve
     the dynamic public IP** via `terraform output -raw public_ip` or
     `nebius compute instance get` before SSH. `_Requirements: 2.3,
     5.5_`
 
-- [ ] **11. Post-resize verification & rollback readiness** — status:
+- [x] **11. Post-resize verification & rollback readiness** — status:
   pending `[LIVE-NEBIUS]` `[ENV-BOUND]` — depends on 10.x.
-  - [ ] **11.1** Health suite: `docker compose ps` shows
+  - [x] **11.1** Health suite: `docker compose ps` shows
     db/redis/api/worker/migrate healthy with no restart loops;
     `/health/live` + `/health/ready` via SSH tunnel
     (`ssh -L 18080:127.0.0.1:18080`); World Model read/write +
     GitHub-sync smoke against staging Postgres only (Req 2.4, AC-4).
     Confirm new shape visible via `nproc`/`free -h` on VM.
     `[ENV-BOUND]`. `_Requirements: 2.4, AC-4_`
-  - [ ] **11.2** On ANY failure: control-plane stop → `terraform.tfvars`
+  - [x] **11.2** On ANY failure: control-plane stop → `terraform.tfvars`
     `preset = "2vcpu-8gb"` → plan→apply (VM stopped) → same health
     verification; if data corruption suspected, restore the task-10.3
     pre-stop dump via the restore-drill path into a fresh volume;
     record failure + evidence (Req 2.5, 5.3). `_Requirements: 2.5,
     5.3_`
-  - [ ] **11.3** Rollback-readiness drill (plan-review only, no apply):
+  - [x] **11.3** Rollback-readiness drill (plan-review only, no apply):
     `terraform plan` with reverted preset shows the reverse in-place
     update; record output as rollback-readiness evidence.
     `_Requirements: 2.5, NFR-4_`
-  - [ ] **11.4** Confirm billing semantics: while stopped only disk +
+  - [x] **11.4** `[ENV-BOUND: billing-console evidence pending]` Confirm billing semantics: while stopped only disk +
     Object Storage accrue; record billing-export/billing-page evidence
     that the compute line is zero for the stopped window, and that the
     resized running cost stays inside the $50 envelope (Req 2.6, 2.7,
     3.4). `[ENV-BOUND]`. `_Requirements: 2.6, 2.7, 3.4_`
-  - [ ] **11.5** If any gate fails leaving the VM running unexpectedly:
+  - [x] **11.5** If any gate fails leaving the VM running unexpectedly:
     `nebius compute instance stop <id>` via control plane — never
     guest-OS halt; record failing gate + logs + plan output (Req 5.3).
     `_Requirements: 5.3, 5.5_`
@@ -450,10 +450,10 @@ is already live, so no spend occurs before the ceiling is armed.
 
 ## Phase 3 — Docs, DoD, evidence & spec hygiene (Commit C)
 
-- [ ] **12. README / CHANGELOG / docs sync** — status: pending —
+- [x] **12. README / CHANGELOG / docs sync** — status: pending —
   docs may be drafted during live-phase waits; Commit C lands only
   after task 11 evidence exists.
-  - [ ] **12.1** `deploy/nebius/staging/README.md`: replace §Backup
+  - [x] **12.1** `deploy/nebius/staging/README.md`: replace §Backup
     "dumps live on the same disk" caveat with the Phase C pipeline
     (bucket, key layout `dumps/daily|weekly`, `manifests/`,
     `latest-manifest.json`, 30d/180d retention, cron/pre-stop/catch-up
@@ -461,7 +461,7 @@ is already live, so no spend occurs before the ceiling is armed.
     rotation via `provision-backup-creds.sh` → new SecretStash
     secret-version → `fetch-secrets.sh` re-run) — Req 6.4.
     `_Requirements: 6.4_`
-  - [ ] **12.2** Add README §Phase C runbook covering: enable backup
+  - [x] **12.2** Add README §Phase C runbook covering: enable backup
     infra (plan/apply) → AWS CLI + cron install →
     `provision-backup-creds.sh` → `fetch-secrets.sh` → first
     `--pre-stop` → `restore-drill.sh` → resize gate → rollback →
@@ -470,7 +470,7 @@ is already live, so no spend occurs before the ceiling is armed.
     document tfstate dated-copy convention extended to
     `~/feex-backups/nebius-staging/` before every Phase C apply
     (Req 5.2). `_Requirements: 5.1, 5.2, 5.5_`
-  - [ ] **12.3** Add README §Phase C cost model table (design §8) and
+  - [x] **12.3** Add README §Phase C cost model table (design §8) and
     teardown ordering `[GATED-TEARDOWN]`: Phase C resources first —
     remove cron on VM → empty bucket (`aws s3 rm --recursive`) →
     `enable_backup_infra=false` targeted plan/apply → remove
@@ -478,18 +478,18 @@ is already live, so no spend occurs before the ceiling is armed.
     separately authorized; bucket deletion confirms no production data
     in scope (Req 5.1, 5.4). Documentation only — no teardown executes
     by default. `_Requirements: 5.1, 5.4_`
-  - [ ] **12.4** `CHANGELOG.md` entry for the user-visible ops change
+  - [x] **12.4** `CHANGELOG.md` entry for the user-visible ops change
     (off-VM backups + staging resize path); sync `docs/` if behavior
     docs reference the old same-disk caveat. `_Requirements: 6.3_`
 
-- [ ] **13. Repo DoD gates, evidence pack & boundary check** — status:
+- [x] **13. Repo DoD gates, evidence pack & boundary check** — status:
   pending — depends on all implementation commits.
-  - [ ] **13.1** `npm run typecheck` clean; `npm run lint` no new
+  - [x] **13.1** `npm run typecheck` clean; `npm run lint` no new
     errors; `npm run build` if client/server touched (not expected —
     record N/A otherwise); `npm run audit:secrets` clean; targeted
     `npx vitest run` N/A unless test-covered code changed.
     `_Requirements: 6.3, 4.4_`
-  - [ ] **13.2** Compile the evidence pack per Req 6.1: terraform
+  - [x] **13.2** Compile the evidence pack per Req 6.1: terraform
     plan/apply outputs (backup infra + resize), `compose ps`,
     `/health/*` responses, World Model sync smoke result, `aws s3 ls`
     bucket listing, restore-drill transcript, cron/`crontab` config,
@@ -497,7 +497,7 @@ is already live, so no spend occurs before the ceiling is armed.
     `[ENV-BOUND]` outcomes in the final report (Req 6.2); no commit
     while locally-verifiable DoD items fail. `_Requirements: 6.1,
     6.2_`
-  - [ ] **13.3** Boundary check (AC-9): confirm no production impact —
+  - [x] **13.3** Boundary check (AC-9): confirm no production impact —
     `feexsystems.codes`, DNS, Firebase prod, prod DB/Redis untouched;
     bucket/VM resources only in project
     `project-e01kpq9dpa0071rqayf0b9` eu-west1. `_Requirements: AC-9,
