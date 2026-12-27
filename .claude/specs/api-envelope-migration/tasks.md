@@ -58,22 +58,22 @@ Every `migrate`/`partial` route file executes this protocol (design §3.7); file
 
 **Goal:** the audit harness, optional codemod, conformance test, register, and last-mile emitters exist *before* the first route file is touched — every subsequent commit is evidence-backed (design §4.2, R10 mitigation). _Requirements: R1–R4, R29–R34_
 
-**Parent task P0.1: Audit harness + scanner module** — [ ] pending
+**Parent task P0.1: Audit harness + scanner module** — [x] done
 
 - [x] P0.1.1 Create `scripts/audit-api-envelope.mjs` (Node ESM, TS-compiler API, zero new deps) implementing the design §3.3 classifier (`helper | inline-envelope | bare-json | bare-send | stream | non-json`) with `--file`, `--check`, `--write-tasks`, and `--consumers` modes; `--check` exits non-zero on register violation. _Requirements: R2, R29, R30, R34_
 - [x] P0.1.2 Extract the shared scanner module consumed by both the script and `envelope-conformance.test.ts` (design §3.3). _Requirements: R29_
 - [x] P0.1.3 `package.json`: add `"audit:envelope": "node scripts/audit-api-envelope.mjs"` (config-level only). _Requirements: R29_
 
-**Parent task P0.2: Optional codemod** — [ ] pending
+**Parent task P0.2: Optional codemod** — [x] done
 
 - [x] P0.2.1 Create `scripts/api-envelope-codemod.mjs` per design §3.2: dry-run default, `--write`, `--report`, `--consumers`; transforms T1–T5; refusal list enforced (local `sendError`/`sendOk` declarations in `knowledge.ts:43`, `operations.ts:33`, `farm.ts:34`, `rental.ts:36`, `world-model-intelligence.ts:24`; `AMBIGUOUS-NEST`; `EXEMPT-SSE`; unprovable `req`/`res`; never edits `client/`/`e2e/`/`scripts/`/`workers/`). Proposal-only; never commits. _Requirements: R12, R17, R22–R25_
 - [x] P0.2.2 Smoke-test codemod dry-run on `server/routes/omni-tasks.ts` and one local-wrapper file (`knowledge.ts`) to confirm refusal markers. _Requirements: R5–R9_
 
-**Parent task P0.3: Vitest conformance guard** — [ ] pending
+**Parent task P0.3: Vitest conformance guard** — [x] done
 
 - [x] P0.3.1 Create `server/routes/__tests__/envelope-conformance.test.ts` importing the scanner module; assert zero `bare-json`/`bare-send`/`inline-envelope` sites for every register row dispositioned `migrate`. _Requirements: R29, R32_
 
-**Parent task P0.4: Phase-0 foundation emitters** — [ ] pending
+**Parent task P0.4: Phase-0 foundation emitters** — [x] done
 
 - [x] P0.4.1 `server/lib/middleware/request-context.ts`: after computing `requestId` (`:46-47`), set `(req as Request & { id?: string }).id = requestId;` alongside `res.locals['requestId']` so `sendOk`/`sendError` populate `meta.requestId` (`api-response.ts:18`) — helper contract unchanged; add/adjust unit test asserting `meta.requestId` through `requestContext`. _Requirements: R5, R32_
 - [x] P0.4.2 `server/lib/middleware/error.middleware.ts`: convert `errorHandler` (`:238`) and `notFoundHandler` (`:255`) to `sendError(req,res,status,{code:apiError.code,message:apiError.message,details:{type:apiError.type,…apiError.details}})` — `type` under `details`, `timestamp`/`requestId` move to `meta`. _Requirements: R8_
@@ -82,12 +82,12 @@ Every `migrate`/`partial` route file executes this protocol (design §3.7); file
 - [x] P0.4.5 Record auth/rate-limit/tenant middleware bodies (`auth.middleware.ts`, `production-security.ts`, `admin.middleware.ts`, `rate-limit.middleware.ts`, `tenant-*.ts`, `subscription.middleware.ts`, `edge-auth.ts`, `confidence-validation.middleware.ts`, `firebase-auth.ts`) as residual non-canonical emitters — explicitly out of scope (design §4.2); no code change. _Requirements: R9_
 - [x] P0.4.6 Commit Phase 0 foundation as its own commit(s) before any route file (R10 mitigation — `git revert` restores atomically). _Requirements: R22, R23_
 
-**Parent task P0.5: Seed the disposition register + ordering checklist** — [ ] pending
+**Parent task P0.5: Seed the disposition register + ordering checklist** — [x] done
 
 - [x] P0.5.1 Materialize the §Disposition register below with all **38** files under `server/routes/` (excluding `__tests__/` — verified by directory listing), seeded per design §5.2: `json_sites` from the §1.1 census (audit refines), `nonenvelope_sites`/`commit` `pending` (or `n/a` for pure-exempt rows); the four certain exempt rows carry their full `exempt:<category>:<reason>` disposition now, all others `pending` until their file's audit. _Requirements: R1–R4, R26–R28_
-- [ ] P0.5.2 Record the explicit migration checklist ordering (Phases 1–6 below) in this file so progress and remaining files are visible at every gate. _Requirements: R26–R28_
+- [x] P0.5.2 Record the explicit migration checklist ordering (Phases 1–6 below) in this file so progress and remaining files are visible at every gate. _Requirements: R26–R28_
 
-**Phase 0 ✅ committed c976041 —  verification**
+**Phase 0 ✅ committed 06fb3a4 —  verification**
 
 ```bash
 npm run audit:envelope -- --check          # register reconciles: 38 files
@@ -156,9 +156,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P2.2.1 Execute S1–S8 on `server/routes/farm.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-**Parent task P2.3: `rental.ts`** — [ ] pending — mount `/api/rental` (`index.ts:246`); 39 sites; same local `sendError` wrapper hazard at `:36`. _Requirements: R5–R17, R22, R25, R29–R32_
+**Parent task P2.3: `rental.ts`** — [x] done — mount `/api/rental` (`index.ts:246`); 39 sites; same local `sendError` wrapper hazard at `:36`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-- [ ] P2.3.1 Execute S1–S8 on `server/routes/rental.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P2.3.1 Execute S1–S8 on `server/routes/rental.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Parent task P2.4: `chat.ts`** — [x] done — mount `/api/chat` (handler export `handleChat`, `index.ts:208`); 3 census sites; check `client/` chat/Sorl components + any SSE usage at audit (exempt only if `text/event-stream` confirmed, else `partial`). _Requirements: R5–R17, R22, R29–R32_
 
@@ -186,8 +186,8 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 **Checkpoint G1 — GO/NO-GO after Wave L** — [ ] pending
 
-- [ ] G1.1 `npm run audit:envelope -- --check` → 15 files dispositioned (6 Phase-1 + 9 Wave-L), all `migrate` rows at 0 non-envelope. _Requirements: R30, R34_
-- [ ] G1.2 `npm run typecheck` clean; `npx vitest run` on all touched route/client test files green; `npm run build` clean. _Requirements: R31–R33_
+- [x] G1.1 `npm run audit:envelope -- --check` → 15 files dispositioned (6 Phase-1 + 9 Wave-L), all `migrate` rows at 0 non-envelope. _Requirements: R30, R34_
+- [x] G1.2 `npm run typecheck` clean; `npx vitest run` on all touched route/client test files green; `npm run build` clean. _Requirements: R31–R33_
 - [ ] G1.3 Manual smoke: `/dashboard`, `/navigator`, `/omni` load with no console errors on migrated surfaces. _Requirements: R11 (risk mitigation)_
 - [ ] G1.4 **GO criteria:** all above green AND register rows committed. NO-GO → fix forward before Phase 3; do not proceed with a mixed-shape tree. _Requirements: R22–R24_
 
@@ -423,7 +423,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | omni-workspaces.ts | pending | 21 | 21 | — | omni-workspace-api.ts | pending |
 | operations.ts | pending | 17 | 12 | — | devops/operations dashboard | pending |
 | paystack.ts | pending | 12 | 12 | — | paystack-client.ts; Paystack (external webhook sender) | pending |
-| rental.ts | pending | 38 | 28 | — | TBD at audit | pending |
+| rental.ts | migrate | 38 | 0 | — | RentAll.tsx (already res.data.*); cross-tenant-isolation.test.ts | pending |
 | robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
 | security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
 | subscriptions.ts | pending | 37 | 37 | — | subscription client modules | pending |
@@ -442,9 +442,9 @@ Pre-seeded dispositions per design §5.2 (final values set at each file's audit)
 
 | Phase | Name | Grouping logic | Status |
 |-------|------|----------------|--------|
-| 0 | Evidence & foundation | tooling-first: audit/codemod/test/register before any route edit | pending |
-| 1 | Exemption lock-in | all zero-consumer-churn dispositions frozen early | pending |
-| 2 | Wave L — low risk | client-lib-concentrated first (Req 27) | pending |
+| 0 | Evidence & foundation | tooling-first: audit/codemod/test/register before any route edit | done |
+| 1 | Exemption lock-in | all zero-consumer-churn dispositions frozen early | done |
+| 2 | Wave L — low risk | client-lib-concentrated first (Req 27) | done |
 | G1 | Checkpoint | go/no-go gate | pending |
 | 3 | Wave M1 — mid risk, domain clients | `client/lib/*` single-point consumers | pending |
 | 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | pending |
