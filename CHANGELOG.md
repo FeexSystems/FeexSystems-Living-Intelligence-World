@@ -4,6 +4,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ## [unreleased]
 
+### Fixed
+
+- UI/UX design refinement Phase 1 (spec `.claude/specs/ui-ux-design-refinement`): theme system is now dark-first — fresh loads with no `feex-theme` localStorage value and no `?theme=` param default to `"dark"` instead of `"light"`; `ThemeProvider` now toggles the `.dark` class on `<html>` alongside `data-theme`, so Tailwind `dark:` variants and the `.dark` token block in `global-body-p0.css` actually respond to theme changes (previously only the attribute was set and `dark:` variants never applied). `ThemeToggleButton` cycle (`light → dark → high-contrast → light`) unchanged. New `client/test/lib/theme.test.tsx` covers default/restore/query-precedence/class-toggling (6 tests).
+
 ### Added
 
 - Nebius staging Phase C — capacity & durability (spec `.claude/specs/nebius-staging-phase-c`, $50/mo ceiling): off-VM Postgres backups to Nebius Object Storage (`feex-staging-backups-eu-west1`, eu-west1) via Terraform-managed bucket + IAM service account/group with least-privilege bucket policy; `deploy/nebius/staging/backup/` scripts (`backup-staging.sh` scheduled/pre-stop/catchup/dry-run modes with pg_restore integrity gate, sha256 manifests, Sunday weekly copies, 30d/180d lifecycle retention; `restore-drill.sh` scratch-DB restore verification — DRILL_PASS evidence 28 migrations/83 tables/pgvector/6 projects/1356 evidence; `provision-backup-creds.sh` SecretStash credential issuance). `fetch-secrets.sh` now installs both `.env.staging` and `.env.backup` (0600) from SecretStash payload keys; `validate-staging.sh` rejects S3/AWS/BACKUP_* keys in `.env.staging` and enforces the eu-west1 endpoint + `feex-staging-*` bucket naming. Staging VM resized `2vcpu-8gb`→`4vcpu-16gb` via gitignored `terraform.tfvars` preset (default unchanged; in-place apply while stopped, verified healthy post-start).
