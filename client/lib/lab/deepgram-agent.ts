@@ -332,20 +332,22 @@ export class BushfeexerAgentSession {
         `muse think grant ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`,
       );
     }
-    const data = (await res.json()) as { url?: string };
-    if (!data.url || !data.url.startsWith("https://")) {
+    const envelope = (await res.json()) as { data?: { url?: string } };
+    const url = envelope.data?.url;
+    if (!url || !url.startsWith("https://")) {
       throw new Error("muse think grant returned no https endpoint url");
     }
-    return data.url;
+    return url;
   }
 
   async connect(): Promise<void> {
     const tokenFactory = async (): Promise<string> => {
       const res = await fetch("/api/lab/voice/deepgram-token");
       if (!res.ok) throw new Error(`agent token ${res.status}`);
-      const data = (await res.json()) as { token?: string };
-      if (!data.token) throw new Error("agent token missing");
-      return data.token;
+      const envelope = (await res.json()) as { data?: { token?: string } };
+      const token = envelope.data?.token;
+      if (!token) throw new Error("agent token missing");
+      return token;
     };
 
     const museThinkUrl =

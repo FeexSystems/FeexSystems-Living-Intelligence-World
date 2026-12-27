@@ -94,7 +94,8 @@ export function useConversationalSpeech(options: UseSpeechNavigationOptions = {}
     try {
       const tokenRes = await fetch("/api/lab/voice/deepgram-token");
       if (!tokenRes.ok) throw new Error(`token ${tokenRes.status}`);
-      const { token } = (await tokenRes.json()) as { token?: string };
+      const envelope = (await tokenRes.json()) as { data?: { token?: string } };
+      const token = envelope.data?.token;
       if (!token) throw new Error("no token");
 
       const stream = await navigator.mediaDevices.getUserMedia({

@@ -24,6 +24,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/utils/async-handler";
 import { logger } from "../lib/logging";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -100,7 +101,7 @@ router.post(
     const text =
       typeof req.body?.text === "string" ? req.body.text.slice(0, 2000) : "";
     if (!text.trim()) {
-      res.status(400).json({ error: "text is required" });
+      sendError(req, res, 400, "text is required");
       return;
     }
     const provider = (
@@ -110,7 +111,7 @@ router.post(
     if (provider !== "elevenlabs") {
       const apiKey = process.env.DEEPGRAM_API_KEY;
       if (!apiKey) {
-        res.status(503).json({ error: "DEEPGRAM_API_KEY is not configured" });
+        sendError(req, res, 503, "DEEPGRAM_API_KEY is not configured");
         return;
       }
       const model = process.env.DEEPGRAM_TTS_MODEL || "flux-ramon-en";
@@ -134,27 +135,25 @@ router.post(
           signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
         });
       } catch {
-        res.status(502).json({ error: "Deepgram upstream unreachable" });
+        sendError(req, res, 502, "Deepgram upstream unreachable");
         return;
       }
       if (!upstream.ok) {
-        res
-          .status(502)
-          .json({ error: `Deepgram upstream error ${upstream.status}` });
+        sendError(req, res, 502, `Deepgram upstream error ${upstream.status}`);
         return;
       }
       let wav: ArrayBuffer;
       try {
         wav = await upstream.arrayBuffer();
       } catch {
-        res.status(502).json({ error: "Deepgram audio stream interrupted" });
+        sendError(req, res, 502, "Deepgram audio stream interrupted");
         return;
       }
       if (wav.byteLength === 0) {
-        res.status(502).json({ error: "Deepgram returned no audio" });
+        sendError(req, res, 502, "Deepgram returned no audio");
         return;
       }
-      res.json({
+      sendOk(req, res, {
         audioBase64: Buffer.from(wav).toString("base64"),
         mediaType: "audio/wav",
         alignment: null,
@@ -165,7 +164,7 @@ router.post(
 
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) {
-      res.status(503).json({ error: "ELEVENLABS_API_KEY is not configured" });
+      sendError(req, res, 503, "ELEVENLABS_API_KEY is not configured");
       return;
     }
     const voiceId =
@@ -187,13 +186,11 @@ router.post(
         signal: AbortSignal.timeout(TTS_UPSTREAM_TIMEOUT_MS),
       });
     } catch {
-      res.status(502).json({ error: "ElevenLabs upstream unreachable" });
+      sendError(req, res, 502, "ElevenLabs upstream unreachable");
       return;
     }
     if (!upstream.ok) {
-      res
-        .status(502)
-        .json({ error: `ElevenLabs upstream error ${upstream.status}` });
+      sendError(req, res, 502, `ElevenLabs upstream error ${upstream.status}`);
       return;
     }
 
@@ -211,7 +208,7 @@ router.post(
       };
     };
     if (!data.audio_base64) {
-      res.status(502).json({ error: "ElevenLabs returned no audio" });
+      sendError(req, res, 502, "ElevenLabs returned no audio");
       return;
     }
 
@@ -236,7 +233,7 @@ router.post(
       }
     }
 
-    res.json({
+    sendOk(req, res, {
       audioBase64: data.audio_base64,
       mediaType: "audio/mpeg",
       alignment,
@@ -251,10 +248,10 @@ router.post(
 router.get(
   "/deepgram-token",
   voiceLimiter,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const apiKey = process.env.DEEPGRAM_API_KEY;
     if (!apiKey) {
-      res.status(503).json({ error: "DEEPGRAM_API_KEY is not configured" });
+      sendError(req, res, 503, "DEEPGRAM_API_KEY is not configured");
       return;
     }
     let upstream: Response;
@@ -269,13 +266,11 @@ router.get(
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
     } catch {
-      res.status(502).json({ error: "Deepgram upstream unreachable" });
+      sendError(req, res, 502, "Deepgram upstream unreachable");
       return;
     }
     if (!upstream.ok) {
-      res
-        .status(502)
-        .json({ error: `Deepgram upstream error ${upstream.status}` });
+      sendError(req, res, 502, `Deepgram upstream error ${upstream.status}`);
       return;
     }
     const data = (await upstream.json()) as {
@@ -283,10 +278,10 @@ router.get(
       expires_in?: number;
     };
     if (!data.access_token) {
-      res.status(502).json({ error: "Deepgram returned no token" });
+      sendError(req, res, 502, "Deepgram returned no token");
       return;
     }
-    res.json({ token: data.access_token, expiresIn: data.expires_in ?? 60 });
+    sendOk(req, res, { token: data.access_token, expiresIn: data.expires_in ?? 60 });
   }),
 );
 
@@ -447,29 +442,23 @@ function verifyMuseGrant(
 router.get(
   "/muse-think-grant",
   voiceLimiter,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     if (!museUpstream()) {
-      res.status(503).json({ error: "think upstream is not configured" });
+      sendError(req, res, 503, "think upstream is not configured");
       return;
     }
     const secret = museGrantSecret();
     if (!secret) {
-      res.status(503).json({
-        error:
-          "think grant secret not configured (AGENT_THINK_GRANT_SECRET or MODEL_API_KEY)",
-      });
+      sendError(req, res, 503, "think grant secret not configured (AGENT_THINK_GRANT_SECRET or MODEL_API_KEY)");
       return;
     }
     const publicBase = agentThinkPublicUrl();
     if (!publicBase) {
-      res.status(503).json({
-        error:
-          "AGENT_THINK_PROXY_PUBLIC_URL must be a public https URL Deepgram can reach",
-      });
+      sendError(req, res, 503, "AGENT_THINK_PROXY_PUBLIC_URL must be a public https URL Deepgram can reach");
       return;
     }
     const { grant, exp } = mintMuseGrant(secret);
-    res.json({
+    sendOk(req, res, {
       url: `${publicBase}/api/lab/voice/muse-think?grant=${encodeURIComponent(grant)}`,
       expiresAt: exp,
     });
@@ -478,6 +467,7 @@ router.get(
 
 /** Deepgram → proxy think call. Body is an OpenAI chat-completions
  *  request; we whitelist-forward a constrained subset to Meta. */
+// ENVELOPE-EXEMPT: non-spa-agent-facing — POST /muse-think proxies Deepgram/OpenAI-compatible upstream JSON/SSE verbatim; external consumer is Deepgram Voice Agent.
 router.post(
   "/muse-think",
   museThinkLimiter,
@@ -657,13 +647,11 @@ router.post(
 router.post(
   "/metaperson/token",
   voiceLimiter,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const clientId = process.env.METAPERSON_CLIENT_ID;
     const clientSecret = process.env.METAPERSON_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
-      res.status(503).json({
-        error: "METAPERSON_CLIENT_ID and METAPERSON_CLIENT_SECRET are not configured",
-      });
+      sendError(req, res, 503, "METAPERSON_CLIENT_ID and METAPERSON_CLIENT_SECRET are not configured");
       return;
     }
 
@@ -680,11 +668,11 @@ router.post(
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
     } catch {
-      res.status(502).json({ error: "MetaPerson authentication service unreachable" });
+      sendError(req, res, 502, "MetaPerson authentication service unreachable");
       return;
     }
     if (!upstream.ok) {
-      res.status(502).json({ error: `MetaPerson authentication error ${upstream.status}` });
+      sendError(req, res, 502, `MetaPerson authentication error ${upstream.status}`);
       return;
     }
 
@@ -693,11 +681,11 @@ router.post(
       expires_in?: number;
     };
     if (!data.access_token) {
-      res.status(502).json({ error: "MetaPerson returned no access token" });
+      sendError(req, res, 502, "MetaPerson returned no access token");
       return;
     }
     res.setHeader("Cache-Control", "no-store, private");
-    res.json({
+    sendOk(req, res, {
       accessToken: data.access_token,
       expiresIn: data.expires_in ?? null,
     });
@@ -714,16 +702,16 @@ router.post(
     const text =
       typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) {
-      res.status(400).json({ error: "text is required" });
+      sendError(req, res, 400, "text is required");
       return;
     }
     if (text.length > 2000) {
-      res.status(413).json({ error: "text exceeds the 2,000-character Flux TTS limit" });
+      sendError(req, res, 413, "text exceeds the 2,000-character Flux TTS limit");
       return;
     }
     const apiKey = process.env.DEEPGRAM_API_KEY;
     if (!apiKey) {
-      res.status(503).json({ error: "DEEPGRAM_API_KEY is not configured" });
+      sendError(req, res, 503, "DEEPGRAM_API_KEY is not configured");
       return;
     }
 
@@ -757,35 +745,35 @@ router.post(
       });
     } catch {
       if (!upstreamAbort.signal.aborted) {
-        res.status(502).json({ error: "Deepgram TTS upstream unreachable" });
+        sendError(req, res, 502, "Deepgram TTS upstream unreachable");
       }
       return;
     } finally {
       res.off("close", abortOnClientDisconnect);
     }
     if (!upstream.ok) {
-      res.status(502).json({ error: `Deepgram TTS upstream error ${upstream.status}` });
+      sendError(req, res, 502, `Deepgram TTS upstream error ${upstream.status}`);
       return;
     }
 
     const declaredLength = Number(upstream.headers.get("content-length") || 0);
     if (declaredLength > 12 * 1024 * 1024) {
-      res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
+      sendError(req, res, 502, "Deepgram audio response exceeded the 12 MiB limit");
       return;
     }
     let audio: Buffer;
     try {
       audio = Buffer.from(await upstream.arrayBuffer());
     } catch {
-      res.status(502).json({ error: "Deepgram audio stream interrupted" });
+      sendError(req, res, 502, "Deepgram audio stream interrupted");
       return;
     }
     if (audio.length > 12 * 1024 * 1024) {
-      res.status(502).json({ error: "Deepgram audio response exceeded the 12 MiB limit" });
+      sendError(req, res, 502, "Deepgram audio response exceeded the 12 MiB limit");
       return;
     }
     if (audio.length === 0 || audio.length % 2 !== 0) {
-      res.status(502).json({ error: "Deepgram returned invalid linear16 audio" });
+      sendError(req, res, 502, "Deepgram returned invalid linear16 audio");
       return;
     }
     res.set({
@@ -795,6 +783,7 @@ router.post(
       "X-Audio-Sample-Rate": "16000",
       "X-Audio-Channels": "1",
     });
+    // ENVELOPE-EXEMPT: non-json — binary linear16 PCM audio response.
     res.status(200).send(audio);
   }),
 );

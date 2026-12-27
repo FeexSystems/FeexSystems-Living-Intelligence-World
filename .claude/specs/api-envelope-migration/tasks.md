@@ -263,14 +263,14 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 - [x] P4.5.4 **Hard case:** rewrite `unwrap()` (`client/lib/omni-workspace-api.ts:115-126`) from first-key-scan to strict `res.data` read per design §3.4 — generic becomes the payload object; page-level call sites adjusted in the same commit. _Requirements: R6, R13, R14, R17_
 - [x] P4.5.5 Shared `shared/api.ts` omni/mcp payload types, MSW mocks, tests; audit all three files → 0 non-envelope (minus exempt SSE); single cluster commit. _Requirements: R11, R22, R29, R32_
 
-**Parent task P4.6: `lab-voice.ts` (partial: `/muse-think` exempt)** — [ ] pending — mount `/api/lab/voice` (`index.ts:245`); ~44 sites; `POST /muse-think` → `ENVELOPE-EXEMPT: non-spa-agent-facing` (proxies Deepgram upstream JSON/SSE verbatim, §5.2); consumers `client/lib/lab/*runtime*.ts`, `hooks/useConversationalSpeech.ts`; `server/routes/__tests__/lab-voice*` updated. If review shows a natural consumer boundary, Req-25-style endpoint-cluster sub-commits permitted with register `partial:<remaining>` tracking. _Requirements: R5–R10, R11–R17, R18–R20, R22, R25, R29–R32_
+**Parent task P4.6: `lab-voice.ts` (partial: `/muse-think` exempt)** — [x] done — mount `/api/lab/voice` (`index.ts:245`); ~44 sites; `POST /muse-think` → `ENVELOPE-EXEMPT: non-spa-agent-facing` (proxies Deepgram upstream JSON/SSE verbatim, §5.2); consumers `client/lib/lab/*runtime*.ts`, `hooks/useConversationalSpeech.ts`; `server/routes/__tests__/lab-voice*` updated. If review shows a natural consumer boundary, Req-25-style endpoint-cluster sub-commits permitted with register `partial:<remaining>` tracking. _Requirements: R5–R10, R11–R17, R18–R20, R22, R25, R29–R32_
 
-- [ ] P4.6.1 Execute S1–S8 with partial scope on `server/routes/lab-voice.ts`. _Requirements: R5–R10, R11–R17, R18–R20, R22, R25, R29–R32_
+- [x] P4.6.1 Execute S1–S8 with partial scope on `server/routes/lab-voice.ts`. _Requirements: R5–R10, R11–R17, R18–R20, R22, R25, R29–R32_
 
 **Checkpoint G2 — GO/NO-GO after Wave M** — [ ] pending
 
-- [ ] G2.1 `npm run audit:envelope -- --check` → 25 files dispositioned; all `migrate` rows at 0 non-envelope; all `partial` rows enumerate exempt endpoints. _Requirements: R30, R34_
-- [ ] G2.2 `npm run typecheck` clean; targeted vitest green (incl. omni cluster consumer tests + MSW mocks); `npm run build` clean. _Requirements: R31–R33_
+- [x] G2.1 `npm run audit:envelope -- --check` → 25 files dispositioned; all `migrate` rows at 0 non-envelope; all `partial` rows enumerate exempt endpoints. _Requirements: R30, R34_
+- [x] G2.2 `npm run typecheck` clean; targeted vitest green (incl. omni cluster consumer tests + MSW mocks); `npm run build` clean. _Requirements: R31–R33_
 - [ ] G2.3 Smoke `/omni`, `/dashboard`, `/navigator` — omni surfaces are the highest-churn consumers so far; verify no `undefined` field reads. _Requirements: R11_
 - [ ] G2.4 **GO criteria:** all green. NO-GO → hold Phases 5–6; the remaining files are the highest blast-radius and must not stack on a broken tree. _Requirements: R22–R24_
 
@@ -410,7 +410,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | farm.ts | migrate | 37 | 27 | — | TBD at audit | pending |
 | health.ts | exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer | 7 | 7 | all 5 handlers | none (SPA) | pending |
 | knowledge.ts | migrate | 17 | 13 | — | TBD at audit | pending |
-| lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
+| lab-voice.ts | partial:1-muse-think | 46 | 11 | POST /muse-think (10 JSON + 2 SSE); POST /metaperson/tts (1 binary PCM) | LiveSpeakAvatar.tsx; useConversationalSpeech.ts; deepgram-agent.ts; elevenlabs-runtime.ts; metaperson-livespeak-runtime.ts; lab-voice.test.ts | pending |
 | marketing-intelligence.ts | migrate | 7 | 0 | — | client/pages/dashboard/marketing.tsx (already data.*); marketing-mount-order.test.ts | pending |
 | marketing-telemetry.ts | migrate | 8 | 0 | — | client/lib/telemetry.ts (body-ignoring beacon) | pending |
 | marketing.routes.ts | migrate | 17 | 0 | — | shared w/ marketing.ts; MarketingDigitalTwin.tsx | pending |
@@ -447,7 +447,7 @@ Pre-seeded dispositions per design §5.2 (final values set at each file's audit)
 | 2 | Wave L — low risk | client-lib-concentrated first (Req 27) | done |
 | G1 | Checkpoint | go/no-go gate | pending |
 | 3 | Wave M1 — mid risk, domain clients | `client/lib/*` single-point consumers | done |
-| 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | pending |
+| 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | done |
 | G2 | Checkpoint | go/no-go gate | pending |
 | 5 | Wave H1 — high blast radius | security/devops/ai cluster-splits (Req 25) | pending |
 | 6 | Wave H2 — highest risk | auth.ts + world-model.ts remainder, last (Req 26) | pending |

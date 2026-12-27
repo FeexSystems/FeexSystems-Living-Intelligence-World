@@ -42,7 +42,7 @@ describe("POST /api/lab/voice/tts", () => {
       .post("/api/lab/voice/tts")
       .send({ text: "hello" });
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/DEEPGRAM_API_KEY/);
+    expect(res.body.error.message).toMatch(/DEEPGRAM_API_KEY/);
   });
 
   it("proxies Deepgram speak and returns WAV + exact duration", async () => {
@@ -76,10 +76,10 @@ describe("POST /api/lab/voice/tts", () => {
       .post("/api/lab/voice/tts")
       .send({ text: "hi" });
     expect(res.status).toBe(200);
-    expect(res.body.mediaType).toBe("audio/wav");
-    expect(res.body.alignment).toBeNull();
-    expect(res.body.durationMs).toBe(100); // 4800 B / 48000 Bps
-    expect(res.body.audioBase64).toBe(wav.toString("base64"));
+    expect(res.body.data.mediaType).toBe("audio/wav");
+    expect(res.body.data.alignment).toBeNull();
+    expect(res.body.data.durationMs).toBe(100); // 4800 B / 48000 Bps
+    expect(res.body.data.audioBase64).toBe(wav.toString("base64"));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("api.deepgram.com/v1/speak");
     expect(url).toContain("model=aura-test-en");
@@ -143,7 +143,7 @@ describe("POST /api/lab/voice/tts", () => {
       .post("/api/lab/voice/tts")
       .send({ text: "hi" });
     expect(res.status).toBe(502);
-    expect(res.body.error).toMatch(/Deepgram/);
+    expect(res.body.error.message).toMatch(/Deepgram/);
   });
 
   it("400s on empty text (elevenlabs provider)", async () => {
@@ -161,7 +161,7 @@ describe("POST /api/lab/voice/tts", () => {
       .post("/api/lab/voice/tts")
       .send({ text: "hello" });
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/ELEVENLABS_API_KEY/);
+    expect(res.body.error.message).toMatch(/ELEVENLABS_API_KEY/);
   });
 
   it("proxies ElevenLabs and normalizes the alignment", async () => {
@@ -186,9 +186,9 @@ describe("POST /api/lab/voice/tts", () => {
       .post("/api/lab/voice/tts")
       .send({ text: "hi" });
     expect(res.status).toBe(200);
-    expect(res.body.audioBase64).toBe("QUJD");
-    expect(res.body.alignment.characters).toEqual(["H", "i"]);
-    expect(res.body.durationMs).toBe(200);
+    expect(res.body.data.audioBase64).toBe("QUJD");
+    expect(res.body.data.alignment.characters).toEqual(["H", "i"]);
+    expect(res.body.data.durationMs).toBe(200);
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/with-timestamps"),
       expect.objectContaining({ method: "POST" }),
@@ -213,7 +213,7 @@ describe("GET /api/lab/voice/deepgram-token", () => {
   it("503s honestly when DEEPGRAM_API_KEY is unset", async () => {
     const res = await request(app).get("/api/lab/voice/deepgram-token");
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/DEEPGRAM_API_KEY/);
+    expect(res.body.error.message).toMatch(/DEEPGRAM_API_KEY/);
   });
 
   it("returns an ephemeral token", async () => {
@@ -229,7 +229,7 @@ describe("GET /api/lab/voice/deepgram-token", () => {
     );
     const res = await request(app).get("/api/lab/voice/deepgram-token");
     expect(res.status).toBe(200);
-    expect(res.body.token).toBe("tok-123");
+    expect(res.body.data.token).toBe("tok-123");
   });
 });
 
@@ -238,7 +238,7 @@ describe("GET /api/lab/voice/muse-think-grant", () => {
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
     const res = await request(app).get("/api/lab/voice/muse-think-grant");
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/upstream/);
+    expect(res.body.error.message).toMatch(/upstream/);
   });
 
   it("503s when the grant secret is missing", async () => {
@@ -247,7 +247,7 @@ describe("GET /api/lab/voice/muse-think-grant", () => {
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
     const res = await request(app).get("/api/lab/voice/muse-think-grant");
     expect(res.status).toBe(503);
-    expect(res.body.error).toMatch(/grant secret/);
+    expect(res.body.error.message).toMatch(/grant secret/);
   });
 
   it("503s when the public proxy URL is missing or non-https", async () => {
@@ -264,10 +264,10 @@ describe("GET /api/lab/voice/muse-think-grant", () => {
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com/";
     const res = await request(app).get("/api/lab/voice/muse-think-grant");
     expect(res.status).toBe(200);
-    expect(res.body.url).toMatch(
+    expect(res.body.data.url).toMatch(
       /^https:\/\/staging\.example\.com\/api\/lab\/voice\/muse-think\?grant=v1\./,
     );
-    expect(typeof res.body.expiresAt).toBe("number");
+    expect(typeof res.body.data.expiresAt).toBe("number");
   });
 });
 
@@ -276,7 +276,7 @@ describe("POST /api/lab/voice/muse-think", () => {
     process.env.MODEL_API_KEY = "test-meta-key";
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
     const res = await request(app).get("/api/lab/voice/muse-think-grant");
-    const url = new URL(res.body.url);
+    const url = new URL(res.body.data.url);
     return url.searchParams.get("grant") as string;
   }
 
@@ -379,7 +379,7 @@ describe("POST /api/lab/voice/muse-think", () => {
 
     const grantRes = await request(app).get("/api/lab/voice/muse-think-grant");
     expect(grantRes.status).toBe(200);
-    const grant = new URL(grantRes.body.url).searchParams.get("grant") as string;
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
 
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ choices: [] }), {
@@ -410,7 +410,7 @@ describe("POST /api/lab/voice/muse-think", () => {
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
 
     const grantRes = await request(app).get("/api/lab/voice/muse-think-grant");
-    const grant = new URL(grantRes.body.url).searchParams.get("grant") as string;
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
 
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ choices: [] }), { status: 200 }),
@@ -434,7 +434,7 @@ describe("POST /api/lab/voice/muse-think", () => {
     process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
 
     const grantRes = await request(app).get("/api/lab/voice/muse-think-grant");
-    const grant = new URL(grantRes.body.url).searchParams.get("grant") as string;
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
 
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ choices: [] }), { status: 200 }),

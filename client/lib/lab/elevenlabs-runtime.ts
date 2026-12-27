@@ -23,10 +23,13 @@ import {
 } from "./elevenlabs-align";
 
 interface TtsProxyResponse {
-  audioBase64?: string;
-  mediaType?: string;
-  alignment?: ElevenLabsAlignment | null;
-  error?: string;
+  success?: boolean;
+  data?: {
+    audioBase64?: string;
+    mediaType?: string;
+    alignment?: ElevenLabsAlignment | null;
+  };
+  error?: { message?: string } | string;
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -48,12 +51,14 @@ const elevenLabsRuntime: VoiceRuntime = {
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => null);
+      const errMsg = typeof detail?.error === "string" ? detail.error : detail?.error?.message;
       throw new Error(
-        `TTS proxy ${res.status}${detail?.error ? `: ${detail.error}` : ""}`,
+        `TTS proxy ${res.status}${errMsg ? `: ${errMsg}` : ""}`,
       );
     }
-    const data = (await res.json()) as TtsProxyResponse;
-    if (!data.audioBase64) throw new Error("TTS proxy returned no audio");
+    const envelope = (await res.json()) as TtsProxyResponse;
+    const data = envelope.data;
+    if (!data?.audioBase64) throw new Error("TTS proxy returned no audio");
 
     const bytes = base64ToBytes(data.audioBase64);
     const audio = new ReadableStream<Uint8Array>({
