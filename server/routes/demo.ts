@@ -1,9 +1,8 @@
 import { RequestHandler } from "express";
-import { DemoResponse } from "@shared/api";
+import { sendOk } from "../lib/api-response";
 
-export const handleDemo: RequestHandler = (_req, res) => {
-  const response: DemoResponse = {
+export const handleDemo: RequestHandler = (req, res) => {
+  sendOk(req, res, {
     message: "Hello from Express server",
-  };
-  res.status(200).json(response);
+  });
 };

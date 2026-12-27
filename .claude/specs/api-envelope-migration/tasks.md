@@ -148,9 +148,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 **Goal:** migrate the nine lowest-traffic `migrate` files (design §4.1 Phase-1 membership, Req 26). Each runs **S1–S8**, one atomic commit per file (R22); mount prefixes and hazards noted per file. _Requirements: R5–R17, R22, R26–R32_
 
-**Parent task P2.1: `demo.ts`** — [ ] pending — mount `/api/demo` (handler export `handleDemo`, `index.ts:207`); 1 census site; verify consumer surface at S1 (likely demo/landing pages or none → S8 evidence if empty). _Requirements: R5–R17, R22, R29–R32_
+**Parent task P2.1: `demo.ts`** — [x] done — mount `/api/demo` (handler export `handleDemo`, `index.ts:207`); 1 census site; verify consumer surface at S1 (likely demo/landing pages or none → S8 evidence if empty). _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P2.1.1 Execute S1–S8 on `server/routes/demo.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P2.1.1 Execute S1–S8 on `server/routes/demo.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P2.2: `farm.ts`** — [ ] pending — mount `/api/farm` (`index.ts:247`); 38 sites; **local `sendError(res,error,fallbackCode)` wrapper at `:34` must be deleted and call sites converted to canonical `sendError` (design §2.6) — codemod refuses this file, migrate by hand; health payloads' top-level `timestamp` dropped per E2. _Requirements: R5–R17, R22, R25, R29–R32_
 
@@ -403,7 +403,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | billing.ts | pending | 20 | 20 | — | billing client modules; paystack-client.ts | pending |
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |
 | chat.ts | pending | 3 | 3 | — | client/ chat/Sorl components TBD | pending |
-| demo.ts | pending | 1 | 1 | — | demo/landing pages TBD | pending |
+| demo.ts | migrate | 1 | 1 | — | demo/landing pages TBD | pending |
 | devops.ts | pending | 86 | 86 | — | devops dashboard | pending |
 | e2b.ts | pending | 19 | 19 | — | client/lib/lab/*; server/sandbox fetchers | pending |
 | error-reporting.ts | pending | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
