@@ -3,6 +3,7 @@ import { usageService } from '../lib/services/usage.service.js';
 import { requireAuth } from '../lib/middleware/auth.middleware.js';
 import { trackBandwidthUsage } from '../lib/middleware/rate-limit.middleware.js';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware.js';
+import { sendOk, sendError } from '../lib/api-response.js';
 
 const router = express.Router();
 
@@ -22,20 +23,13 @@ router.get('/current', async (req, res) => {
     
     const usage = await usageService.getUserUsage(userId, period);
     
-    res.json({
-      success: true,
-      data: {
-        usage,
-      },
-    });
+    sendOk(req, res, { usage });
   } catch (error) {
     console.error('Get current usage error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to retrieve usage data',
-        code: 'USAGE_RETRIEVAL_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'USAGE_RETRIEVAL_FAILED',
+      message: 'Failed to retrieve usage data',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -51,20 +45,13 @@ router.get('/report', async (req, res) => {
     
     const report = await usageService.getUserUsageReport(userId, period);
     
-    res.json({
-      success: true,
-      data: {
-        report,
-      },
-    });
+    sendOk(req, res, { report });
   } catch (error) {
     console.error('Get usage report error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to generate usage report',
-        code: 'USAGE_REPORT_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'USAGE_REPORT_FAILED',
+      message: 'Failed to generate usage report',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -79,32 +66,22 @@ router.get('/history', async (req, res) => {
     const months = parseInt(req.query.months as string) || 6;
     
     if (months < 1 || months > 24) {
-      return res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Months parameter must be between 1 and 24',
-          code: 'INVALID_MONTHS_PARAMETER',
-        },
+      return sendError(req, res, 400, {
+        code: 'INVALID_MONTHS_PARAMETER',
+        message: 'Months parameter must be between 1 and 24',
+        details: { type: 'VALIDATION_ERROR' },
       });
     }
     
     const history = await usageService.getUserUsageHistory(userId, months);
     
-    res.json({
-      success: true,
-      data: {
-        history,
-        months,
-      },
-    });
+    sendOk(req, res, { history, months });
   } catch (error) {
     console.error('Get usage history error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to retrieve usage history',
-        code: 'USAGE_HISTORY_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'USAGE_HISTORY_FAILED',
+      message: 'Failed to retrieve usage history',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -120,29 +97,22 @@ router.get('/check/:action', async (req, res) => {
     const period = req.query.period as string;
     
     if (!['ai_request', 'deployment', 'security_scan'].includes(action)) {
-      return res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid action type',
-          code: 'INVALID_ACTION_TYPE',
-        },
+      return sendError(req, res, 400, {
+        code: 'INVALID_ACTION_TYPE',
+        message: 'Invalid action type',
+        details: { type: 'VALIDATION_ERROR' },
       });
     }
     
     const result = await usageService.canPerformAction(userId, action, period);
     
-    res.json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result);
   } catch (error) {
     console.error('Check action error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to check action availability',
-        code: 'ACTION_CHECK_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'ACTION_CHECK_FAILED',
+      message: 'Failed to check action availability',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -156,34 +126,28 @@ router.post('/increment', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Admin access required',
-          code: 'ADMIN_ACCESS_REQUIRED',
-        },
+      return sendError(req, res, 403, {
+        code: 'ADMIN_ACCESS_REQUIRED',
+        message: 'Admin access required',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
     }
 
     const { userId, type, amount, storageBytes, bandwidthBytes, period } = req.body;
     
     if (!userId || !type) {
-      return res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'userId and type are required',
-          code: 'MISSING_REQUIRED_FIELDS',
-        },
+      return sendError(req, res, 400, {
+        code: 'MISSING_REQUIRED_FIELDS',
+        message: 'userId and type are required',
+        details: { type: 'VALIDATION_ERROR' },
       });
     }
 
     if (!['ai_request', 'deployment', 'security_scan', 'storage', 'bandwidth'].includes(type)) {
-      return res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid usage type',
-          code: 'INVALID_USAGE_TYPE',
-        },
+      return sendError(req, res, 400, {
+        code: 'INVALID_USAGE_TYPE',
+        message: 'Invalid usage type',
+        details: { type: 'VALIDATION_ERROR' },
       });
     }
 
@@ -198,20 +162,13 @@ router.post('/increment', async (req, res) => {
 
     const result = await usageService.incrementUsage(increment);
     
-    res.json({
-      success: true,
-      data: {
-        usage: result,
-      },
-    });
+    sendOk(req, res, { usage: result });
   } catch (error) {
     console.error('Increment usage error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to increment usage',
-        code: 'USAGE_INCREMENT_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'USAGE_INCREMENT_FAILED',
+      message: 'Failed to increment usage',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -225,33 +182,26 @@ router.get('/admin/aggregated', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Admin access required',
-          code: 'ADMIN_ACCESS_REQUIRED',
-        },
+      return sendError(req, res, 403, {
+        code: 'ADMIN_ACCESS_REQUIRED',
+        message: 'Admin access required',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
     }
 
     const period = req.query.period as string;
     const aggregated = await usageService.getAggregatedUsage(period);
     
-    res.json({
-      success: true,
-      data: {
-        aggregated,
-        period: period || new Date().toISOString().slice(0, 7),
-      },
+    sendOk(req, res, {
+      aggregated,
+      period: period || new Date().toISOString().slice(0, 7),
     });
   } catch (error) {
     console.error('Get aggregated usage error:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to retrieve aggregated usage data',
-        code: 'AGGREGATED_USAGE_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'AGGREGATED_USAGE_FAILED',
+      message: 'Failed to retrieve aggregated usage data',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });

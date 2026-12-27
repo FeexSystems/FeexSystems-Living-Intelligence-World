@@ -197,9 +197,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 **Goal:** mid-traffic files whose consumers concentrate in `client/lib/*` single-point modules (Req 27) — cheapest consumer updates per site. Design §4.1 Phase-2 membership. _Requirements: R5–R17, R22, R26–R32_
 
-**Parent task P3.1: `usage.ts`** — [ ] pending — mount `/api/usage` (`index.ts:215`); 18 sites; likely `client/lib` usage/billing modules + dashboard pages. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P3.1: `usage.ts`** — [x] done — mount `/api/usage` (`index.ts:215`); 18 sites; likely `client/lib` usage/billing modules + dashboard pages. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P3.1.1 Execute S1–S8 on `server/routes/usage.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P3.1.1 Execute S1–S8 on `server/routes/usage.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P3.2: `billing.ts`** — [ ] pending — mount `/api/billing` (`index.ts:216`); 20 sites; pairs with `subscriptions.ts`/`paystack.ts` consumer modules — check for shared `shared/api.ts` types migrated with the *first* of the cluster (design §6). _Requirements: R5–R17, R22, R29–R32_
 
@@ -428,7 +428,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
 | subscriptions.ts | pending | 37 | 37 | — | subscription client modules | pending |
 | teams.ts | pending | 67 | 67 | — | client/lib/api/teams.api.ts; teams pages | pending |
-| usage.ts | pending | 18 | 18 | — | client/lib usage/billing modules | pending |
+| usage.ts | migrate | 18 | 0 | — | none (SPA) — audited via git grep -n "/api/usage" | pending |
 | users.ts | pending | 26 | 26 | — | admin/user pages; firebase-auth.tsx; auth-state.ts | pending |
 | world-model-intelligence.ts | migrate | 7 | 5 | — | client/lib/worldModel* | pending |
 | world-model-telemetry-stream.ts | exempt:sse-stream:consumer useProductionServerTelemetry.ts is an SSE client; GET /stream only | 0 | 0 | GET /stream | useProductionServerTelemetry.ts | pending |
