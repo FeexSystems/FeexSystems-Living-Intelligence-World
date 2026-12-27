@@ -180,9 +180,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P2.8.1 Execute S1–S8 on `server/routes/error-reporting.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P2.9: `world-model-intelligence.ts`** — [ ] pending — mount `/api/world-model/intelligence` (`index.ts:232`); 8 sites; local `sendError` wrapper at `:24`; consumers likely `client/lib/worldModel*` modules — prefer `ApiSuccess<T>` typing at boundary. _Requirements: R5–R17, R22, R25, R29–R32_
+**Parent task P2.9: `world-model-intelligence.ts`** — [x] done — mount `/api/world-model/intelligence` (`index.ts:232`); 8 sites; local `sendError` wrapper at `:24`; consumers likely `client/lib/worldModel*` modules — prefer `ApiSuccess<T>` typing at boundary. _Requirements: R5–R17, R22, R25, R29–R32_
 
-- [ ] P2.9.1 Execute S1–S8 on `server/routes/world-model-intelligence.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P2.9.1 Execute S1–S8 on `server/routes/world-model-intelligence.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Checkpoint G1 — GO/NO-GO after Wave L** — [ ] pending
 
@@ -430,7 +430,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | teams.ts | pending | 67 | 67 | — | client/lib/api/teams.api.ts; teams pages | pending |
 | usage.ts | pending | 18 | 18 | — | client/lib usage/billing modules | pending |
 | users.ts | pending | 26 | 26 | — | admin/user pages; firebase-auth.tsx; auth-state.ts | pending |
-| world-model-intelligence.ts | pending | 7 | 5 | — | client/lib/worldModel* | pending |
+| world-model-intelligence.ts | migrate | 7 | 5 | — | client/lib/worldModel* | pending |
 | world-model-telemetry-stream.ts | exempt:sse-stream:consumer useProductionServerTelemetry.ts is an SSE client; GET /stream only | 0 | 0 | GET /stream | useProductionServerTelemetry.ts | pending |
 | world-model.ts | pending | 49 | 49 | — | worldModelClient.ts; worldModelMutations.ts; /world; /navigator; /evidence; /projects | pending |
 
