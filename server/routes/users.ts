@@ -19,6 +19,7 @@ import {
   UpdateUserEmailInput
 } from '../lib/validations/user';
 import { AuthError } from '../lib/auth';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = Router();
 const authService = new AuthService(prisma);
@@ -74,14 +75,10 @@ router.get(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -106,36 +103,20 @@ router.get(
         }
       });
 
-      res.json({
-        success: true,
-        data: {
-          user,
-          stats,
-          activity
-        },
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, { user, stats, activity });
     } catch (error) {
       if (error instanceof AuthError) {
-        res.status(error.statusCode).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: error.message,
-            code: error.code,
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, error.statusCode, {
+          code: error.code,
+          message: error.message,
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       } else {
         console.error('Get profile error:', error);
-        res.status(500).json({
-          success: false,
-          error: {
-            type: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to get user profile',
-            code: 'GET_PROFILE_FAILED',
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, 500, {
+          code: 'GET_PROFILE_FAILED',
+          message: 'Failed to get user profile',
+          details: { type: 'INTERNAL_SERVER_ERROR' },
         });
       }
     }
@@ -155,14 +136,10 @@ router.put(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -192,33 +169,20 @@ router.put(
         }
       });
 
-      res.json({
-        success: true,
-        message: 'Profile updated successfully',
-        data: { user: updatedUser },
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, { user: updatedUser });
     } catch (error) {
       if (error instanceof AuthError) {
-        res.status(error.statusCode).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: error.message,
-            code: error.code,
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, error.statusCode, {
+          code: error.code,
+          message: error.message,
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       } else {
         console.error('Update profile error:', error);
-        res.status(500).json({
-          success: false,
-          error: {
-            type: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to update user profile',
-            code: 'UPDATE_PROFILE_FAILED',
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, 500, {
+          code: 'UPDATE_PROFILE_FAILED',
+          message: 'Failed to update user profile',
+          details: { type: 'INTERNAL_SERVER_ERROR' },
         });
       }
     }
@@ -242,14 +206,10 @@ router.put(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -268,33 +228,20 @@ router.put(
         },
       });
 
-      res.json({
-        success: true,
-        message: 'Email updated successfully. Please verify the new address.',
-        data: { user: updatedUser },
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, { user: updatedUser });
     } catch (error) {
       if (error instanceof AuthError) {
-        return res.status(error.statusCode).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: error.message,
-            code: error.code,
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, error.statusCode, {
+          code: error.code,
+          message: error.message,
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
       console.error('Update email error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update email address',
-          code: 'UPDATE_EMAIL_FAILED',
-          timestamp: new Date().toISOString(),
-        },
+      sendError(req, res, 500, {
+        code: 'UPDATE_EMAIL_FAILED',
+        message: 'Failed to update email address',
+        details: { type: 'INTERNAL_SERVER_ERROR' },
       });
     }
   }
@@ -316,14 +263,10 @@ router.post(
   (req: Request, res: Response, next: NextFunction) => {
     upload.single('avatar')(req, res, (err: any) => {
       if (err) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: err.message || 'Invalid file',
-            code: 'INVALID_FILE',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 400, {
+          code: 'INVALID_FILE',
+          message: err.message || 'Invalid file',
+          details: { type: 'VALIDATION_ERROR' },
         });
       }
       next();
@@ -332,26 +275,18 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
       if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'No file uploaded',
-            code: 'NO_FILE_UPLOADED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 400, {
+          code: 'NO_FILE_UPLOADED',
+          message: 'No file uploaded',
+          details: { type: 'VALIDATION_ERROR' },
         });
       }
 
@@ -392,15 +327,7 @@ router.post(
         }
       });
 
-      res.json({
-        success: true,
-        message: 'Avatar uploaded successfully',
-        data: { 
-          user: updatedUser,
-          avatarUrl 
-        },
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, { user: updatedUser, avatarUrl });
     } catch (error) {
       // Clean up uploaded file if there was an error
       if (req.file) {
@@ -412,25 +339,17 @@ router.post(
       }
 
       if (error instanceof AuthError) {
-        res.status(error.statusCode).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: error.message,
-            code: error.code,
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, error.statusCode, {
+          code: error.code,
+          message: error.message,
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       } else {
         console.error('Avatar upload error:', error);
-        res.status(500).json({
-          success: false,
-          error: {
-            type: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to upload avatar',
-            code: 'AVATAR_UPLOAD_FAILED',
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, 500, {
+          code: 'AVATAR_UPLOAD_FAILED',
+          message: 'Failed to upload avatar',
+          details: { type: 'INTERNAL_SERVER_ERROR' },
         });
       }
     }
@@ -448,14 +367,10 @@ router.delete(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -463,14 +378,10 @@ router.delete(
       const currentUser = await authService.getProfile(req.user.id);
       
       if (!currentUser.profileImageUrl) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'No avatar to delete',
-            code: 'NO_AVATAR_EXISTS',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 400, {
+          code: 'NO_AVATAR_EXISTS',
+          message: 'No avatar to delete',
+          details: { type: 'VALIDATION_ERROR' },
         });
       }
 
@@ -500,33 +411,20 @@ router.delete(
         }
       });
 
-      res.json({
-        success: true,
-        message: 'Avatar deleted successfully',
-        data: { user: updatedUser },
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, { user: updatedUser });
     } catch (error) {
       if (error instanceof AuthError) {
-        res.status(error.statusCode).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: error.message,
-            code: error.code,
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, error.statusCode, {
+          code: error.code,
+          message: error.message,
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       } else {
         console.error('Avatar delete error:', error);
-        res.status(500).json({
-          success: false,
-          error: {
-            type: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to delete avatar',
-            code: 'AVATAR_DELETE_FAILED',
-            timestamp: new Date().toISOString(),
-          },
+        sendError(req, res, 500, {
+          code: 'AVATAR_DELETE_FAILED',
+          message: 'Failed to delete avatar',
+          details: { type: 'INTERNAL_SERVER_ERROR' },
         });
       }
     }
@@ -544,14 +442,10 @@ router.get(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -567,21 +461,13 @@ router.get(
         { action, resource }
       );
 
-      res.json({
-        success: true,
-        data: activities,
-        timestamp: new Date().toISOString(),
-      });
+      sendOk(req, res, activities);
     } catch (error) {
       console.error('Get activity logs error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to get activity logs',
-          code: 'GET_ACTIVITY_LOGS_FAILED',
-          timestamp: new Date().toISOString(),
-        },
+      sendError(req, res, 500, {
+        code: 'GET_ACTIVITY_LOGS_FAILED',
+        message: 'Failed to get activity logs',
+        details: { type: 'INTERNAL_SERVER_ERROR' },
       });
     }
   }
