@@ -19,7 +19,7 @@ export async function discoverPinnedRepositories(): Promise<PinnedRepository[]> 
   const configured = configuredPinnedRepositories(); if (configured.length) return configured;
   const response = await fetch(PROFILE_URL, { headers: { Accept: "text/html", "User-Agent": "FEEXSYSTEMS-World-Model/1.0" } }); if (!response.ok) throw new Error(`GitHub profile request failed: ${response.status}`);
   const html = await response.text(); const pinned = html.match(/pinned-item-list[^>]*>([\s\S]*?)<\/ol>/i); const pinnedBody = pinned?.[1]; if (!pinnedBody) throw new Error("GitHub pinned repository section was not found; refusing to infer unrelated profile links");
-  const repositories = new Map<string, PinnedRepository>(); const pattern = new RegExp(`href=[\"']\/${ORG}\/([^\"'#?]+)[\"'][^>]*>`, "gi"); let m: RegExpExecArray | null;
+  const repositories = new Map<string, PinnedRepository>(); const pattern = new RegExp(`href=[\"']\/${ORG}\/([^\"'\/#?]+)[\"'][^>]*>`, "gi"); let m: RegExpExecArray | null;
   while ((m = pattern.exec(pinnedBody)) !== null) { const name = m[1]?.replace(/\/$/, ""); if (name && !name.startsWith(".") && !repositories.has(name)) repositories.set(name, { name, fullName: `${ORG}/${name}`, url: `https://github.com/${ORG}/${name}`, description: null, source: "github-profile-pinned" }); }
   return [...repositories.values()].slice(0, 6);
 }
@@ -35,7 +35,7 @@ export async function ensureWorldModelTables() {
 function techs(repo: Repo, files: TreeItem[], text: string) { const l = text.toLowerCase(), out = new Set<string>(); if (repo.language) out.add(repo.language); const sig: Record<string, string[]> = { React: ["react"], TypeScript: ["typescript", "tsconfig"], Vite: ["vite"], "Next.js": ["next"], "Node.js": ["express", "node"], PostgreSQL: ["postgres", "postgresql", "prisma"], Prisma: ["prisma"], Redis: ["redis", "ioredis"], Docker: ["docker", "dockerfile"], "Three.js": ["three", "react-three"], TailwindCSS: ["tailwind"], Supabase: ["supabase"], Python: ["python", "pyproject", "requirements.txt"], Kubernetes: ["kubernetes", "helm", "k8s"], GraphQL: ["graphql"], WebSockets: ["socket.io", "websocket"] }; for (const [n, needles] of Object.entries(sig)) if (needles.some(n => l.includes(n) || files.some(f => f.path.toLowerCase().includes(n)))) out.add(n); return [...out]; }
 
 export async function syncPinnedProjects() {
-  await ensureWorldModelTables(); const repos = await discoverPinnedRepositories(); for (const r of repos) { const repo = await gh(`/repos/${r.fullName}`) as Repo; await syncRepository(repo, r); } await Promise.all([
+  await ensureWorldModelTables(); const repos = await discoverPinnedRepositories(); for (const r of repos) { try { const repo = await gh(`/repos/${r.fullName}`) as Repo; if (!repo?.full_name) { console.warn("Skipping pinned repo with malformed GitHub response", { fullName: r.fullName }); continue; } await syncRepository(repo, r); } catch (err) { console.warn("Pinned repo sync failed, continuing", { fullName: r.fullName, reason: err instanceof Error ? err.message : err }); } } await Promise.all([
     cacheService.del(CacheService.keys.worldModelGraph()),
     cacheService.del(CacheService.keys.worldModelProjects()),
     cacheService.del(CacheService.keys.worldModelEvidenceSummary())
@@ -44,7 +44,13 @@ export async function syncPinnedProjects() {
 
 export async function syncRepository(repo: Repo, pinned?: PinnedRepository, changedPaths: string[] = []) {
   await ensureWorldModelTables(); const projectId = `github:${repo.full_name}`;
-  await prisma.$executeRawUnsafe(`INSERT INTO world_model_projects(id,repository,name,owner,url,description,is_pinned,source,metadata,repo_id,last_observed_at) VALUES($1,$2,$3,$4,$5,$6,$7,'github',$8::jsonb,$9,NOW()) ON CONFLICT(repository) DO UPDATE SET name=EXCLUDED.name,url=EXCLUDED.url,description=COALESCE(EXCLUDED.description,world_model_projects.description),is_pinned=CASE WHEN EXCLUDED.is_pinned THEN TRUE ELSE world_model_projects.is_pinned END,metadata=EXCLUDED.metadata,repo_id=EXCLUDED.repo_id,last_observed_at=NOW()`, projectId, repo.full_name, repo.name, ORG, repo.html_url, repo.description, Boolean(pinned), JSON.stringify({ discovery: pinned?.source || "github", stars: repo.stargazers_count, pushedAt: repo.pushed_at, updatedAt: repo.updated_at, defaultBranch: repo.default_branch, language: repo.language, topics: repo.topics || [] }), repo.id);
+  const projectMeta = JSON.stringify({ discovery: pinned?.source || "github", stars: repo.stargazers_count, pushedAt: repo.pushed_at, updatedAt: repo.updated_at, defaultBranch: repo.default_branch, language: repo.language, topics: repo.topics || [] });
+  const projectParams = [projectId, repo.full_name, repo.name, ORG, repo.html_url, repo.description, Boolean(pinned), projectMeta, repo.id] as const;
+  // UPDATE-then-INSERT: rows may exist under either key (id "github:owner/repo"
+  // or a stub row keyed by bare repository). A single ON CONFLICT(repository)
+  // insert 23505s when BOTH id and repository already exist.
+  const updated = await prisma.$executeRawUnsafe(`UPDATE world_model_projects SET name=$3,url=$5,description=COALESCE($6,world_model_projects.description),is_pinned=world_model_projects.is_pinned OR $7,metadata=$8::jsonb,repo_id=$9,last_observed_at=NOW() WHERE repository=$2 OR id=$1`, ...projectParams);
+  if (!updated) await prisma.$executeRawUnsafe(`INSERT INTO world_model_projects(id,repository,name,owner,url,description,is_pinned,source,metadata,repo_id,last_observed_at) VALUES($1,$2,$3,$4,$5,$6,$7,'github',$8::jsonb,$9,NOW()) ON CONFLICT DO NOTHING`, ...projectParams);
   if (pinned) await prisma.$executeRawUnsafe(`INSERT INTO world_model_evidence(id,project_id,evidence_type,source_url,source_ref,metadata) VALUES($1,$2,'repository-discovery',$3,$4,$5::jsonb) ON CONFLICT(id) DO UPDATE SET observed_at=NOW(),metadata=EXCLUDED.metadata`, key("evidence", repo.full_name), projectId, PROFILE_URL, "profile-pinned", JSON.stringify({ repository: repo.full_name }));
   const tree = await gh(`/repos/${repo.full_name}/git/trees/${repo.default_branch}?recursive=1`) as { tree: TreeItem[] }; const files = tree.tree.filter(f => f.type === "blob" && TEXT.test(f.path)); const target = changedPaths.length ? new Set(changedPaths) : null; const selected = target ? files.filter(f => target.has(f.path)) : files.slice(0, MAX_FILES); let aggregate = `${repo.name} ${repo.description || ""} ${repo.language || ""}`; const artifacts: string[] = [];
   const artifactRows: any[] = [];
