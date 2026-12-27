@@ -152,9 +152,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P2.1.1 Execute S1–S8 on `server/routes/demo.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P2.2: `farm.ts`** — [ ] pending — mount `/api/farm` (`index.ts:247`); 38 sites; **local `sendError(res,error,fallbackCode)` wrapper at `:34` must be deleted and call sites converted to canonical `sendError` (design §2.6) — codemod refuses this file, migrate by hand; health payloads' top-level `timestamp` dropped per E2. _Requirements: R5–R17, R22, R25, R29–R32_
+**Parent task P2.2: `farm.ts`** — [x] done — mount `/api/farm` (`index.ts:247`); 38 sites; **local `sendError(res,error,fallbackCode)` wrapper at `:34` must be deleted and call sites converted to canonical `sendError` (design §2.6) — codemod refuses this file, migrate by hand; health payloads' top-level `timestamp` dropped per E2. _Requirements: R5–R17, R22, R25, R29–R32_
 
-- [ ] P2.2.1 Execute S1–S8 on `server/routes/farm.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P2.2.1 Execute S1–S8 on `server/routes/farm.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Parent task P2.3: `rental.ts`** — [ ] pending — mount `/api/rental` (`index.ts:246`); 39 sites; same local `sendError` wrapper hazard at `:36`. _Requirements: R5–R17, R22, R25, R29–R32_
 
@@ -407,7 +407,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | devops.ts | pending | 86 | 86 | — | devops dashboard | pending |
 | e2b.ts | migrate | 19 | 19 | — | client/lib/lab/*; server/sandbox fetchers | pending |
 | error-reporting.ts | migrate | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
-| farm.ts | pending | 37 | 27 | — | TBD at audit | pending |
+| farm.ts | migrate | 37 | 27 | — | TBD at audit | pending |
 | health.ts | exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer | 7 | 7 | all 5 handlers | none (SPA) | pending |
 | knowledge.ts | migrate | 17 | 13 | — | TBD at audit | pending |
 | lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
