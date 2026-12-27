@@ -107,7 +107,7 @@ describe('AI Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toContain('Invalid category');
+      expect(response.body.error.message).toContain('Invalid category');
     });
   });
 
@@ -155,7 +155,7 @@ describe('AI Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Invalid request data');
+      expect(response.body.error.message).toBe('Invalid request data');
     });
 
     it('should handle service errors', async () => {
@@ -174,7 +174,7 @@ describe('AI Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Service not available');
+      expect(response.body.error.message).toBe('Service not available');
     });
   });
 
@@ -226,7 +226,7 @@ describe('AI Routes', () => {
         .expect(403);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Unauthorized access to request');
+      expect(response.body.error.message).toBe('Unauthorized access to request');
     });
 
     it('should handle non-existent request', async () => {
@@ -240,7 +240,7 @@ describe('AI Routes', () => {
         .expect(404);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Request not found');
+      expect(response.body.error.message).toBe('Request not found');
     });
   });
 
@@ -256,7 +256,7 @@ describe('AI Routes', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.message).toBe('Request cancelled successfully');
+      expect(response.body.data.message).toBe('Request cancelled successfully');
 
       expect(aiService.cancelRequest).toHaveBeenCalledWith('req-123', testUser.id);
     });
@@ -273,7 +273,7 @@ describe('AI Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Request already completed');
+      expect(response.body.error.message).toBe('Request already completed');
     });
   });
 
@@ -369,7 +369,7 @@ describe('AI Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toContain('Invalid period');
+      expect(response.body.error.message).toContain('Invalid period');
     });
   });
 
@@ -452,7 +452,7 @@ describe('AI Routes', () => {
           .expect(403);
 
         expect(response.body.success).toBe(false);
-        expect(response.body.error).toBe('Admin access required');
+        expect(response.body.error.message).toBe('Admin access required');
       });
     });
   });

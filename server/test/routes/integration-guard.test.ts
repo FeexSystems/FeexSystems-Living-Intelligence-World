@@ -82,7 +82,7 @@ describe('Route-level integration guards', () => {
         .expect(403);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.error).toBe('Admin access required');
+      expect(res.body.error.message).toBe('Admin access required');
     });
 
     it('allows an admin user with 200', async () => {

@@ -302,9 +302,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 - [ ] P5.2.4 Sub-commit C — deployments cluster. _Requirements: R5–R17, R22, R25, R29_
 - [ ] P5.2.5 Sub-commit D — analytics remainder → `migrate`; audit → 0 non-envelope JSON. _Requirements: R5–R17, R22, R25, R29, R32_
 
-**Parent task P5.3: `ai.ts`** — [ ] pending — mount `/api/ai` (`index.ts:222`); 46 sites; AI services dashboard + navigator/omni consumers — enumerate broadly (provider-neutral `aiService` paths may fetch internally; check `server/` fetchers).
+**Parent task P5.3: `ai.ts`** — [x] done — mount `/api/ai` (`index.ts:222`); 46 sites; AI services dashboard + navigator/omni consumers — enumerate broadly (provider-neutral `aiService` paths may fetch internally; check `server/` fetchers).
 
-- [ ] P5.3.1 Execute S1–S8 on `server/routes/ai.ts`; split into endpoint-cluster sub-commits only if review shows a natural consumer boundary (design §4.4), otherwise single commit. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P5.3.1 Execute S1–S8 on `server/routes/ai.ts`; split into endpoint-cluster sub-commits only if review shows a natural consumer boundary (design §4.4), otherwise single commit. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Phase 5 verification**
 
@@ -397,7 +397,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 |------|-------------|-----------:|-----------------:|------------------|-----------|--------|
 | admin.ts | migrate | 26 | 0 | — | client/pages/admin/{index,users,security,audit-logs,health,subscriptions}.tsx; admin.test.ts | pending |
 | ai-agents.ts | partial:1-sse | 29 | 0 | POST /kfc/stream | ai-agents dashboard; ai-observability dashboard; KFCPipelineCockpit.tsx (SSE); ai-agents-create.test.ts | pending |
-| ai.ts | pending | 46 | 46 | — | ai-services dashboard; navigator/omni; `server/` fetchers TBD | pending |
+| ai.ts | migrate | 46 | 0 | — | ai-services dashboard (already data.*); ai.test.ts; integration-guard.test.ts | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
 | auth.ts | pending | 11 | 11 | — | firebase-auth.tsx; auth-state.ts; use-auth.ts; Login/Register; MSW auth mocks | pending |
 | billing.ts | migrate | 20 | 0 | — | none (SPA) — audited via git grep; cross-tenant-isolation.test.ts & billing.test.ts | pending |
