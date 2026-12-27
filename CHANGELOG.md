@@ -6,6 +6,10 @@ All notable changes to the FEEXSYSTEMS Living Intelligence World platform will b
 
 ### Added
 
+- Nebius staging Phase C — capacity & durability (spec `.claude/specs/nebius-staging-phase-c`, $50/mo ceiling): off-VM Postgres backups to Nebius Object Storage (`feex-staging-backups-eu-west1`, eu-west1) via Terraform-managed bucket + IAM service account/group with least-privilege bucket policy; `deploy/nebius/staging/backup/` scripts (`backup-staging.sh` scheduled/pre-stop/catchup/dry-run modes with pg_restore integrity gate, sha256 manifests, Sunday weekly copies, 30d/180d lifecycle retention; `restore-drill.sh` scratch-DB restore verification — DRILL_PASS evidence 28 migrations/83 tables/pgvector/6 projects/1356 evidence; `provision-backup-creds.sh` SecretStash credential issuance). `fetch-secrets.sh` now installs both `.env.staging` and `.env.backup` (0600) from SecretStash payload keys; `validate-staging.sh` rejects S3/AWS/BACKUP_* keys in `.env.staging` and enforces the eu-west1 endpoint + `feex-staging-*` bucket naming. Staging VM resized `2vcpu-8gb`→`4vcpu-16gb` via gitignored `terraform.tfvars` preset (default unchanged; in-place apply while stopped, verified healthy post-start).
+
+### Added
+
 - Nebius strictly-Nebius staging deployment spec + IaC hardening (spec `.claude/specs/nebius-staging-deployment`, plan `docs/STAGING-COST-MINIMIZED-PLAN.md`): approved requirements/design/tasks for a single `cpu-d3 2vcpu-8gb` eu-west1 VM (`project-e01kpq9dpa0071rqayf0b9`) running the merged `deploy/nebius/staging/` Compose stack, provisioned via the new Terraform module (`deploy/nebius/staging/terraform/` incl. additive `outputs.tf`). `validate-staging.sh` now rejects non-bundled data-service hosts (Supabase/Upstash) so external providers cannot be selected; `deploy/nebius/staging/README.md` synced to eu-west1 with a full provision/start/stop/backup/teardown runbook. Provisioning itself is gated on operator spend authorization.
 
 ### Changed

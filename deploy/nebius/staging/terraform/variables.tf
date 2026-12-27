@@ -63,3 +63,31 @@ variable "admin_user" {
   default     = "ubuntu"
   description = "Admin user created by cloud-init"
 }
+
+# ── Phase C: off-VM backup infrastructure (Object Storage + IAM) ────────────
+# Free/near-free tier: bucket + IAM resources cost pennies (storage usage
+# only). Set enable_backup_infra=false for a VM-only plan.
+
+variable "enable_backup_infra" {
+  type        = bool
+  default     = true
+  description = "Create Object Storage backup bucket + IAM SA/group/membership"
+}
+
+variable "backup_bucket_name" {
+  type        = string
+  default     = "feex-staging-backups-eu-west1"
+  description = "Backup bucket name — region-unique, 3-63 chars"
+}
+
+variable "backup_daily_retention_days" {
+  type        = number
+  default     = 30
+  description = "Lifecycle expiry for dumps/daily/* and manifests/*"
+}
+
+variable "backup_weekly_retention_days" {
+  type        = number
+  default     = 180
+  description = "Lifecycle expiry for dumps/weekly/*"
+}

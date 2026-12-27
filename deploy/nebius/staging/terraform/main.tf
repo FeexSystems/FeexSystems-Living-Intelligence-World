@@ -81,3 +81,81 @@ resource "nebius_compute_v1_instance" "staging" {
     "nebius.o11y.systemd-logs-collection.units"   = "docker.service;ssh.service"
   }
 }
+
+# ── Phase C: off-VM backup infrastructure ───────────────────────────────────
+# Object Storage bucket for pg_dump archives + IAM service account whose
+# access key is issued out-of-band (provision-backup-creds.sh) into
+# SecretStash — no secret material ever enters tfstate (design Decision C1).
+# Bucket policy subjects are anonymous|group_id only (verified provider
+# schema), so the SA is granted access via a group membership.
+
+resource "nebius_storage_v1_bucket" "backups" {
+  count = var.enable_backup_infra ? 1 : 0
+
+  parent_id             = var.project_id
+  name                  = var.backup_bucket_name
+  region                = "eu-west1"
+  default_storage_class = "STANDARD"
+  versioning_policy     = "DISABLED" # dumps are timestamp-addressed; versioning doubles cost
+  force_storage_class   = true
+
+  labels = {
+    environment = "staging"
+    component   = "backup"
+    managed_by  = "terraform"
+  }
+
+  # Least privilege: grant the backup GROUP object read/write/delete on this
+  # bucket's prefixes only. `storage.object-editor` covers
+  # Get/Head/Put/Delete/List (docs.nebius.com/object-storage/supported-actions).
+  # anonymous stays unset → default-deny for everyone else.
+  bucket_policy = {
+    rules = [{
+      group_id = nebius_iam_v1_group.backup[0].id
+      paths    = ["dumps/*", "manifests/*", "latest-manifest.json"]
+      roles    = ["storage.object-editor"]
+    }]
+  }
+
+  lifecycle_configuration = {
+    rules = [
+      {
+        id         = "expire-daily"
+        status     = "ENABLED"
+        filter     = { prefix = "dumps/daily/" }
+        expiration = { days = var.backup_daily_retention_days }
+      },
+      {
+        id         = "expire-weekly"
+        status     = "ENABLED"
+        filter     = { prefix = "dumps/weekly/" }
+        expiration = { days = var.backup_weekly_retention_days }
+      },
+      {
+        id         = "expire-manifests"
+        status     = "ENABLED"
+        filter     = { prefix = "manifests/" }
+        expiration = { days = var.backup_daily_retention_days }
+      },
+    ]
+  }
+}
+
+resource "nebius_iam_v1_service_account" "backup" {
+  count     = var.enable_backup_infra ? 1 : 0
+  parent_id = var.project_id
+  name      = "feex-staging-backup"
+}
+
+resource "nebius_iam_v1_group" "backup" {
+  count     = var.enable_backup_infra ? 1 : 0
+  parent_id = var.project_id
+  name      = "feex-staging-backup-writers"
+}
+
+# parent_id = the GROUP id (membership's parent resource); member_id = SA id.
+resource "nebius_iam_v1_group_membership" "backup" {
+  count     = var.enable_backup_infra ? 1 : 0
+  parent_id = nebius_iam_v1_group.backup[0].id
+  member_id = nebius_iam_v1_service_account.backup[0].id
+}
