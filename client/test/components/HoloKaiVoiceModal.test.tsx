@@ -19,9 +19,12 @@ describe("HoloKaiVoiceModal", () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        explanation: "HoloKai analysis: FarmPlug agricultural telemetry is 100% nominal.",
-        confidence: 0.98,
-        suggestions: ["Explain Yurrheeler Med-Net", "Query KappaXchangefin"],
+        success: true,
+        data: {
+          explanation: "HoloKai analysis: FarmPlug agricultural telemetry is 100% nominal.",
+          confidence: 0.98,
+          suggestions: ["Explain Yurrheeler Med-Net", "Query KappaXchangefin"],
+        },
       }),
     });
   });

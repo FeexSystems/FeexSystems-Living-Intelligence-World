@@ -85,7 +85,7 @@ describe('Robotics Routes', () => {
     ]);
     const res = await request(app).get('/api/robotics');
     expect(res.status).toBe(200);
-    expect(res.body.data[0].holokaiIntegrated).toBe(true);
-    expect(res.body.data[1].holokaiIntegrated).toBe(false);
+    expect(res.body.data.items[0].holokaiIntegrated).toBe(true);
+    expect(res.body.data.items[1].holokaiIntegrated).toBe(false);
   });
 });
