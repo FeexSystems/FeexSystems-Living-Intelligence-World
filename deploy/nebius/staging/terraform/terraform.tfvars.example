@@ -13,3 +13,14 @@ ssh_public_key = "ssh-ed25519 AAAA...you@example.com"
 # create_stopped  = true                               # create stopped; start when ready
 # disk_size_gib   = 80
 # subnet_id       = "vpcsubnet-e01xw2nqgfw6fjgcq8"      # 10.48.0.0/13 — no Docker conflict
+
+# ── Phase C: resize + off-VM backups ────────────────────────────────────────
+# Resize target (Phase C): set ONLY in terraform.tfvars, never the default —
+# rollback = revert this line to "2vcpu-8gb" and apply while the VM is stopped.
+# preset          = "4vcpu-16gb"                        # Phase C target (~$19-20/mo at <=150 running h)
+#
+# Backup infra (defaults shown; bucket/SA/group are near-free, storage pennies):
+# enable_backup_infra        = true
+# backup_bucket_name         = "feex-staging-backups-eu-west1"
+# backup_daily_retention_days  = 30    # dumps/daily/* + manifests/*
+# backup_weekly_retention_days = 180   # dumps/weekly/*
