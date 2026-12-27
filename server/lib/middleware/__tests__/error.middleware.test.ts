@@ -34,16 +34,19 @@ describe('Error Middleware', () => {
       errorHandler(error, req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.VALIDATION_ERROR,
           code: 'VALIDATION_FAILED',
           // `.issues` is the Zod v4 API; `.errors` was the v3 alias and no
-          // longer exists on ZodError.
-          details: { issues: error.issues }
+          // longer exists on ZodError. `type` moved under `details` in the
+          // canonical envelope (api-envelope-migration P0.4.2).
+          details: expect.objectContaining({
+            type: ErrorType.VALIDATION_ERROR,
+            issues: error.issues,
+          })
         })
-      });
+      }));
     });
 
     it('should handle PrismaClientKnownRequestError for unique constraint violation', () => {
@@ -59,14 +62,16 @@ describe('Error Middleware', () => {
       errorHandler(error, req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.VALIDATION_ERROR,
           code: 'UNIQUE_CONSTRAINT_VIOLATION',
-          details: { fields: ['email'] }
+          details: expect.objectContaining({
+            type: ErrorType.VALIDATION_ERROR,
+            fields: ['email'],
+          })
         })
-      });
+      }));
     });
 
     it('should handle PrismaClientKnownRequestError for not found records', () => {
@@ -82,13 +87,13 @@ describe('Error Middleware', () => {
       errorHandler(error, req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.NOT_FOUND_ERROR,
-          code: 'RECORD_NOT_FOUND'
+          code: 'RECORD_NOT_FOUND',
+          details: expect.objectContaining({ type: ErrorType.NOT_FOUND_ERROR })
         })
-      });
+      }));
     });
 
     it('should handle auth errors', () => {
@@ -103,13 +108,13 @@ describe('Error Middleware', () => {
       errorHandler(error, req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.AUTHENTICATION_ERROR,
-          code: 'INVALID_TOKEN'
+          code: 'INVALID_TOKEN',
+          details: expect.objectContaining({ type: ErrorType.AUTHENTICATION_ERROR })
         })
-      });
+      }));
     });
 
     it('should handle unknown errors as internal server errors', () => {
@@ -121,13 +126,13 @@ describe('Error Middleware', () => {
       errorHandler(error, req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.INTERNAL_SERVER_ERROR,
-          code: 'INTERNAL_ERROR'
+          code: 'INTERNAL_ERROR',
+          details: expect.objectContaining({ type: ErrorType.INTERNAL_SERVER_ERROR })
         })
-      });
+      }));
     });
   });
 
@@ -139,13 +144,13 @@ describe('Error Middleware', () => {
       notFoundHandler(req, res);
 
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          type: ErrorType.NOT_FOUND_ERROR,
-          code: 'RESOURCE_NOT_FOUND'
+          code: 'RESOURCE_NOT_FOUND',
+          details: expect.objectContaining({ type: ErrorType.NOT_FOUND_ERROR })
         })
-      });
+      }));
     });
   });
 });

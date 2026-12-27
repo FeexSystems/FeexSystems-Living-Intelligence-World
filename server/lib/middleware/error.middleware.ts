@@ -2,21 +2,22 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { logger } from '../logging';
+import { sendError } from '../api-response';
 
 // ─────────────────────────────────────────────────────────────────
 // Error taxonomy
 // ─────────────────────────────────────────────────────────────────
 
 export enum ErrorType {
-  VALIDATION_ERROR     = 'VALIDATION_ERROR',
+  VALIDATION_ERROR = 'VALIDATION_ERROR',
   AUTHENTICATION_ERROR = 'AUTHENTICATION_ERROR',
-  AUTHORIZATION_ERROR  = 'AUTHORIZATION_ERROR',
-  RATE_LIMIT_ERROR     = 'RATE_LIMIT_ERROR',
-  SERVICE_UNAVAILABLE  = 'SERVICE_UNAVAILABLE',
-  PAYMENT_ERROR        = 'PAYMENT_ERROR',
-  EXTERNAL_API_ERROR   = 'EXTERNAL_API_ERROR',
-  INTERNAL_SERVER_ERROR= 'INTERNAL_SERVER_ERROR',
-  NOT_FOUND_ERROR      = 'NOT_FOUND_ERROR',
+  AUTHORIZATION_ERROR = 'AUTHORIZATION_ERROR',
+  RATE_LIMIT_ERROR = 'RATE_LIMIT_ERROR',
+  SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE',
+  PAYMENT_ERROR = 'PAYMENT_ERROR',
+  EXTERNAL_API_ERROR = 'EXTERNAL_API_ERROR',
+  INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR',
+  NOT_FOUND_ERROR = 'NOT_FOUND_ERROR',
 }
 
 export interface ApiError {
@@ -59,14 +60,14 @@ export class AppError extends Error {
 
 function getStatusCode(errorType: ErrorType): number {
   const map: Record<ErrorType, number> = {
-    [ErrorType.VALIDATION_ERROR]:      400,
-    [ErrorType.AUTHENTICATION_ERROR]:  401,
-    [ErrorType.AUTHORIZATION_ERROR]:   403,
-    [ErrorType.RATE_LIMIT_ERROR]:      429,
-    [ErrorType.PAYMENT_ERROR]:         402,
-    [ErrorType.NOT_FOUND_ERROR]:       404,
-    [ErrorType.EXTERNAL_API_ERROR]:    502,
-    [ErrorType.SERVICE_UNAVAILABLE]:   503,
+    [ErrorType.VALIDATION_ERROR]: 400,
+    [ErrorType.AUTHENTICATION_ERROR]: 401,
+    [ErrorType.AUTHORIZATION_ERROR]: 403,
+    [ErrorType.RATE_LIMIT_ERROR]: 429,
+    [ErrorType.PAYMENT_ERROR]: 402,
+    [ErrorType.NOT_FOUND_ERROR]: 404,
+    [ErrorType.EXTERNAL_API_ERROR]: 502,
+    [ErrorType.SERVICE_UNAVAILABLE]: 503,
     [ErrorType.INTERNAL_SERVER_ERROR]: 500,
   };
   return map[errorType] ?? 500;
@@ -235,7 +236,11 @@ export function errorHandler(
   }
 
   if (res && !res.headersSent && typeof res.status === 'function') {
-    res.status(statusCode).json({ success: false, error: apiError });
+    sendError(req, res, statusCode, {
+      code: apiError.code,
+      message: apiError.message,
+      details: { type: apiError.type, ...apiError.details },
+    });
   }
 }
 
@@ -244,14 +249,11 @@ export function errorHandler(
  */
 export function notFoundHandler(req: Request, res: Response) {
   const requestId = (res?.locals?.['requestId'] as string | undefined) ?? 'unknown';
-  const apiError: ApiError = {
-    type: ErrorType.NOT_FOUND_ERROR,
-    message: `Cannot ${req?.method ?? 'GET'} ${req?.originalUrl ?? req?.url ?? ''}`,
-    code: 'RESOURCE_NOT_FOUND',
-    timestamp: new Date().toISOString(),
-    requestId,
-  };
   if (res && typeof res.status === 'function') {
-    res.status(404).json({ success: false, error: apiError });
+    sendError(req, res, 404, {
+      code: 'RESOURCE_NOT_FOUND',
+      message: `Cannot ${req?.method ?? 'GET'} ${req?.originalUrl ?? req?.url ?? ''}`,
+      details: { type: ErrorType.NOT_FOUND_ERROR, requestId },
+    });
   }
 }

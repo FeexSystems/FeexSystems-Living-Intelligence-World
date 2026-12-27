@@ -14,7 +14,7 @@ import type { ApiErrorBody, ApiMeta } from "../../shared/api";
 
 function buildMeta(req: Request): ApiMeta {
   const requestId =
-    (req.headers["x-request-id"] as string | undefined) ||
+    (req.headers?.["x-request-id"] as string | undefined) ||
     (req as Request & { id?: string }).id;
   return {
     timestamp: new Date().toISOString(),

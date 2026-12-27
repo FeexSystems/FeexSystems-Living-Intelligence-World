@@ -49,6 +49,10 @@ export function requestContext(req: Request, res: Response, next: NextFunction) 
   res.locals['requestId'] = requestId;
   res.locals['log'] = logger.child(requestId);
 
+  // `sendOk`/`sendError` read `req.id` (or the X-Request-Id header) to populate
+  // `meta.requestId` — without this the envelope meta never carries it.
+  (req as Request & { id?: string }).id = requestId;
+
   // Propagate the request ID in the response so clients can correlate errors
   res.setHeader('X-Request-Id', requestId);
 
@@ -72,7 +76,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     const duration = Date.now() - start;
     const level = res.statusCode >= 500 ? 'error'
       : res.statusCode >= 400 ? 'warn'
-      : 'info';
+        : 'info';
 
     log[level](`${req.method} ${req.originalUrl}`, {
       method: req.method,

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/node';
-import { Express } from 'express';
+import { Express, Request, Response } from 'express';
+import { sendError } from '../api-response';
 
 /**
  * Recursively redact secret-bearing fields before they leave the process.
@@ -121,12 +122,12 @@ export const setupSentryErrorHandler = (app: Express) => {
       Sentry.captureException(err);
     });
 
-    res.status(status).json({
-      error: {
-        message,
-        status,
+    sendError(req as Request, res as Response, status, {
+      code: `HTTP_${status}`,
+      message,
+      details: {
         ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
-      }
+      },
     });
   });
 };

@@ -95,7 +95,8 @@
     "review:env-fit": "node scripts/capture-env-fit-review.mjs",
     "verify:feex-sorl:v2": "node scripts/verify-feex-sorl-v2-assets.mjs && node scripts/verify-feex-humanoid-clips.mjs assets/feex-sorl/character/v2/feex-character-avatarsdk-v2.glb --clip-manifest assets/feex-sorl/character/v2/clip-manifest.json",
     "smoke:e2b": "node scripts/e2b-smoke.mjs",
-    "verify:feex-sorl:env": "node scripts/verify-feex-sorl-env.mjs"
+    "verify:feex-sorl:env": "node scripts/verify-feex-sorl-env.mjs",
+    "audit:envelope": "node scripts/audit-api-envelope.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
