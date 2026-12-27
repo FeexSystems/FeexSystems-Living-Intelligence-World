@@ -225,9 +225,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [ ] P3.7.1 Execute S1–S8 on `server/routes/admin.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P3.8: `operations.ts`** — [ ] pending — mount `/api/operations` (`index.ts:255`); 18 sites; local `sendError` wrapper at `:33`; devops/operations dashboard consumers. _Requirements: R5–R17, R22, R25, R29–R32_
+**Parent task P3.8: `operations.ts`** — [x] done — mount `/api/operations` (`index.ts:255`); 18 sites; local `sendError` wrapper at `:33`; devops/operations dashboard consumers. _Requirements: R5–R17, R22, R25, R29–R32_
 
-- [ ] P3.8.1 Execute S1–S8 on `server/routes/operations.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P3.8.1 Execute S1–S8 on `server/routes/operations.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Parent task P3.9: `omni-projects.ts`** — [ ] pending — mount `/api/omni/projects` (`index.ts:236`); ~11 sites; consumer `client/lib/omni-workspace-api.ts` — coordinate generics with the omni cluster commit (P4.5) so the `unwrap()` rewrite lands once. _Requirements: R5–R17, R22, R29–R32_
 
@@ -421,7 +421,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | omni-projects.ts | pending | 12 | 12 | — | omni-workspace-api.ts | pending |
 | omni-tasks.ts | pending | 10 | 10 | — | omni-workspace-api.ts | pending |
 | omni-workspaces.ts | pending | 21 | 21 | — | omni-workspace-api.ts | pending |
-| operations.ts | pending | 17 | 12 | — | devops/operations dashboard | pending |
+| operations.ts | migrate | 12 | 0 | — | client/pages/Operations.tsx (already data.*); cross-tenant-isolation.test.ts | pending |
 | paystack.ts | partial:1-webhook | 12 | 3 | POST /webhook | paystack-client.ts; Paystack (external webhook sender); paystack.test.ts | pending |
 | rental.ts | migrate | 38 | 0 | — | RentAll.tsx (already res.data.*); cross-tenant-isolation.test.ts | pending |
 | robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
