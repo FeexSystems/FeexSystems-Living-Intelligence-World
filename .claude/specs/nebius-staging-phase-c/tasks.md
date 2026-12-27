@@ -1,6 +1,6 @@
 # Tasks — Nebius Staging Phase C (Capacity & Durability)
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-27
 **Spec:** `.claude/specs/nebius-staging-phase-c/`
 
@@ -82,8 +82,8 @@ provider facts), design §9 (requirements traceability).
 
 All work here is locally verifiable. No live Nebius calls, no spend.
 
-- [ ] **0. Resolve design open decisions & preflight checks** — status: pending
-  - [ ] **0.1** Confirm exact `storage.*` role strings and
+- [x] **0. Resolve design open decisions & preflight checks** — status: pending
+  - [x] **0.1** Confirm exact `storage.*` role strings and
     `nebius_iam_v1_group_membership` member field name against the
     vendored provider schema: in WSL, `cd
     deploy/nebius/staging/terraform && terraform providers schema -json`
@@ -91,7 +91,7 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     `nebius_iam_v1_group_membership`). Record resolved strings in the
     spec work log (design §11.1). Local, no apply.
     `_Requirements: 1.1, SEC-2_`
-  - [ ] **0.2** Confirm CLI syntax for `nebius iam v2 access-key create`
+  - [x] **0.2** Confirm CLI syntax for `nebius iam v2 access-key create`
     and `nebius secretstash payload create|update` — read-only help:
     `nebius iam v2 access-key create --help`, `nebius secretstash
     payload --help` (WSL `~/.nebius/bin/nebius`). If unavailable
@@ -99,34 +99,34 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     fallback (`nebius_iam_v2_access_key` + MYSTERY_BOX manual copy into
     the SecretStash payload, documented runbook step). (design §11.4)
     `_Requirements: 1.5, SEC-2_`
-  - [ ] **0.3** Decide AWS CLI flavor for the VM runbook: AWS CLI v2
+  - [x] **0.3** Decide AWS CLI flavor for the VM runbook: AWS CLI v2
     static installer (preferred — pinned installer, not Ubuntu's
     `awscli` v1) vs v1 fallback; only `s3 cp`, `s3api head-object`,
     `s3 ls`, `s3 rm` are used (design §11.2). Record choice in README
     Phase C section. `_Requirements: 1.3_`
-  - [ ] **0.4** Decide access-key expiry policy: no expiry + documented
+  - [x] **0.4** Decide access-key expiry policy: no expiry + documented
     rotation runbook (default) vs 90-day expiry choreography (design
     §11.3). Record in README runbook. `_Requirements: SEC-2_`
-  - [ ] **0.5** Confirm exact app-table names for drill verification
+  - [x] **0.5** Confirm exact app-table names for drill verification
     queries against `prisma/schema.prisma` (e.g.
     `"_prisma_migrations"`, public table count, `pg_extension`
     `extname='vector'`) — record the query set to embed in
     `restore-drill.sh` (design §3.3). Local file read.
     `_Requirements: 1.6_`
-  - [ ] **0.6** Decide `latest-manifest.json` staleness alert: include
+  - [x] **0.6** Decide `latest-manifest.json` staleness alert: include
     the optional session-start warning (backup >48h while VM ran) in
     `backup-staging.sh --scheduled` log line, or defer (design §11.8).
     Record decision. `_Requirements: 1.7_`
 
-- [ ] **1. Terraform backup-infrastructure resources** — status: pending — depends on 0.1
-  - [ ] **1.1** `deploy/nebius/staging/terraform/variables.tf`: add
+- [x] **1. Terraform backup-infrastructure resources** — status: pending — depends on 0.1
+  - [x] **1.1** `deploy/nebius/staging/terraform/variables.tf`: add
     `enable_backup_infra` (bool, default `true`),
     `backup_bucket_name` (string, default
     `"feex-staging-backups-eu-west1"`), `backup_daily_retention_days`
     (number, default `30`), `backup_weekly_retention_days` (number,
     default `180`) per design §3.1. Do NOT change the `preset` default —
     it stays `"2vcpu-8gb"`. `_Requirements: 1.1, 1.4_`
-  - [ ] **1.2** `deploy/nebius/staging/terraform/main.tf`: add
+  - [x] **1.2** `deploy/nebius/staging/terraform/main.tf`: add
     `nebius_storage_v1_bucket.backups`,
     `nebius_iam_v1_service_account.backup`,
     `nebius_iam_v1_group.backup`,
@@ -140,23 +140,23 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     `lifecycle_configuration` rules (daily 30d / weekly 180d /
     manifests 30d). `nebius_compute_v1_instance.staging` UNTOUCHED.
     `_Requirements: 1.1, 1.4, SEC-1, SEC-2, NFR-5_`
-  - [ ] **1.3** `deploy/nebius/staging/terraform/outputs.tf`: add
+  - [x] **1.3** `deploy/nebius/staging/terraform/outputs.tf`: add
     `backup_bucket_name`, `backup_bucket_id`,
     `backup_s3_endpoint` (`https://storage.eu-west1.nebius.cloud`),
     `backup_service_account_id`. No secret outputs — none exist under
     credential path C1. `_Requirements: 1.1, SEC-2_`
-  - [ ] **1.4** `deploy/nebius/staging/terraform/terraform.tfvars.example`:
+  - [x] **1.4** `deploy/nebius/staging/terraform/terraform.tfvars.example`:
     document the four new vars and `preset = "4vcpu-16gb"` as the Phase
     C target with the `"2vcpu-8gb"` rollback note (design §3.1).
     `terraform.tfvars` itself stays gitignored and is only touched in
     Phase 2. `_Requirements: 2.1, 5.1_`
-  - [ ] **1.5** `terraform fmt -recursive` then `terraform validate` in
+  - [x] **1.5** `terraform fmt -recursive` then `terraform validate` in
     `deploy/nebius/staging/terraform/` (WSL terraform 1.9.8, vendored
     provider 0.6.103). `[ENV-BOUND]` if terraform unavailable — record
     and verify at Phase 1 plan time. `_Requirements: NFR-5_`
 
-- [ ] **2. Backup pipeline scripts** — status: pending
-  - [ ] **2.1** Create `deploy/nebius/staging/backup/backup-staging.sh`
+- [x] **2. Backup pipeline scripts** — status: pending
+  - [x] **2.1** Create `deploy/nebius/staging/backup/backup-staging.sh`
     (LF endings, `chmod +x`, `set -euo pipefail`, `umask 077`, no
     `set -x`) per design §3.2 with modes `--scheduled` (SKIP+exit 0 on
     unhealthy db after 60s health preflight via `docker compose
@@ -182,7 +182,7 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     dump contents (Req 1.8). Missing `.env.backup` ⇒ refuse to run,
     log "creds missing" (design §6). `_Requirements: 1.3, 1.7, 1.8,
     SEC-3_`
-  - [ ] **2.2** Create `deploy/nebius/staging/backup/restore-drill.sh`
+  - [x] **2.2** Create `deploy/nebius/staging/backup/restore-drill.sh`
     (LF, `chmod +x`, same shell discipline) per design §3.3: resolve
     key from `s3://$BACKUP_BUCKET/latest-manifest.json` (fallback
     newest `dumps/daily/` via `aws s3 ls`) → `aws s3 cp` to
@@ -192,7 +192,7 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     transcript to stdout AND `/opt/feex/backups/drill-<ts>.log`;
     `--latest-only` flag. NEVER touches `feexsystems_staging`; scratch
     DB name fixed/prefixed. `_Requirements: 1.6, 1.9_`
-  - [ ] **2.3** Create `deploy/nebius/staging/backup/
+  - [x] **2.3** Create `deploy/nebius/staging/backup/
     provision-backup-creds.sh` (LF, `chmod +x`) per design §3.4:
     operator-run once; `nebius iam v2 access-key create` for the
     Terraform-managed SA `feex-staging-backup` → builds `backup.env`
@@ -204,26 +204,26 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     (JSON→python→API); never echoes secret values, prints only
     resource IDs; honors task 0.2 CLI verification and 0.4 expiry
     decision. `_Requirements: 1.5, SEC-2, SEC-5_`
-  - [ ] **2.4** Create `deploy/nebius/staging/backup.env.example`
+  - [x] **2.4** Create `deploy/nebius/staging/backup.env.example`
     documenting the five keys with `CHANGE_ME` placeholders (design
     §4.3); real `.env.backup` lives only on the VM
     (`deploy/nebius/staging/.env.backup`, 0600, covered by `.gitignore`
     `.env.*`). `_Requirements: 1.5, SEC-2_`
-  - [ ] **2.5** Static validation of new/modified scripts: `bash -n`
+  - [x] **2.5** Static validation of new/modified scripts: `bash -n`
     each `.sh`; `shellcheck` if available (record version); grep for
     CRLF (`grep -c $'\r' <file>` == 0); confirm no `set -x`, no secret
     literals; `git check-ignore` on `.env.backup`, `.env.staging`,
     `terraform.tfvars`, `terraform.tfstate*`. `_Requirements: SEC-5,
     SEC-2_`
 
-- [ ] **3. Secret-fetch & validator extensions** — status: pending — depends on 2.4
-  - [ ] **3.1** Modify `deploy/nebius/staging/fetch-secrets.sh`: add a
+- [x] **3. Secret-fetch & validator extensions** — status: pending — depends on 2.4
+  - [x] **3.1** Modify `deploy/nebius/staging/fetch-secrets.sh`: add a
     second fetch for payload key `backup.env` → remote
     `/opt/feex/repo/deploy/nebius/staging/.env.backup`, `umask 077`,
     `chmod 600`; keep the existing `staging.env` path and IP-resolution
     logic (terraform output → nebius CLI → `VM_IP`) unchanged
     (design §3.5). Never print values. `_Requirements: 1.5, SEC-2_`
-  - [ ] **3.2** Modify `deploy/nebius/staging/validate-staging.sh` per
+  - [x] **3.2** Modify `deploy/nebius/staging/validate-staging.sh` per
     design §3.6: reject `S3_*`/`AWS_*`/`BACKUP_*` keys inside
     `.env.staging`; if `.env.backup` exists require
     `BACKUP_S3_ENDPOINT=https://storage.eu-west1.nebius.cloud`
@@ -232,7 +232,7 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     unchanged (prod markers, `CHANGE_ME`, `@db:5432`, `@redis:6379`,
     loopback `127.0.0.1:18080`, no published DB/cache ports).
     `_Requirements: 4.3_`
-  - [ ] **3.3** Fixture-test the validator locally: run
+  - [x] **3.3** Fixture-test the validator locally: run
     `bash deploy/nebius/staging/validate-staging.sh` with a valid
     staging-only `.env.staging` (MUST exit 0); negative cases —
     `BACKUP_*` key in `.env.staging`, `.env.backup` with `http://`
@@ -240,12 +240,12 @@ All work here is locally verifiable. No live Nebius calls, no spend.
     restore fixtures after. `npm run audit:secrets` clean; `git status`
     clean of env files. `_Requirements: 4.3, 4.4, AC-7_`
 
-- [ ] **4. Commit A — IaC & tooling review** — status: pending — depends on 0–3
-  - [ ] **4.1** Repo gates: `npm run typecheck` clean; `npm run lint` no
+- [x] **4. Commit A — IaC & tooling review** — status: pending — depends on 0–3
+  - [x] **4.1** Repo gates: `npm run typecheck` clean; `npm run lint` no
     new errors; `npx vitest run` targeted only if test-covered code
     changed (none expected — `deploy/` only); `npm run build` N/A (no
     client/server changes) — record justification.
-  - [ ] **4.2** Commit `deploy/nebius/staging/terraform/{main,variables,
+  - [x] **4.2** Commit `deploy/nebius/staging/terraform/{main,variables,
     outputs,terraform.tfvars.example}.tf*`, `deploy/nebius/staging/
     backup/*.sh`, `backup.env.example`, `fetch-secrets.sh`,
     `validate-staging.sh` as Commit A. Record `terraform validate` /
