@@ -1,6 +1,6 @@
 # Requirements Document — Nebius Staging Phase C (Capacity & Durability)
 
-**Status:** draft
+**Status:** done
 **Updated:** 2026-12-28
 
 ---

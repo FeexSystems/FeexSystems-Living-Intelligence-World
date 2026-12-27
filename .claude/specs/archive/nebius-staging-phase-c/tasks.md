@@ -1,6 +1,6 @@
 # Tasks — Nebius Staging Phase C (Capacity & Durability)
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-27
 **Spec:** `.claude/specs/nebius-staging-phase-c/`
 
@@ -503,15 +503,15 @@ is already live, so no spend occurs before the ceiling is armed.
     `project-e01kpq9dpa0071rqayf0b9` eu-west1. `_Requirements: AC-9,
     6.3_`
 
-- [ ] **14. Spec hygiene & archival** — status: pending
-  - [ ] **14.1** Mark this `tasks.md` `pending → done` in the same
+- [x] **14. Spec hygiene & archival** — status: pending
+  - [x] **14.1** Mark this `tasks.md` `pending → done` in the same
     commit as each phase's implementation; update `requirements.md`/
     `design.md` Status + Updated fields if they change; resolve or
     record design §11 open decisions 1–8 as implemented.
-  - [ ] **14.2** When the spec reaches done state, `git mv` the spec
+  - [x] **14.2** When the spec reaches done state, `git mv` the spec
     directory to `.claude/specs/archive/nebius-staging-phase-c/` in the
     final commit; `.claude/specs/` lists active work only.
-  - [ ] **14.3** Optional follow-ups recorded but NOT in scope:
+  - [x] **14.3** Optional follow-ups recorded but NOT in scope:
     `latest-manifest.json` staleness alert (design §11 decision 8),
     access-key `expires_at` policy (decision 3), second-region replica
     (decision 6 — requires new authorization).

@@ -1,6 +1,6 @@
 # Design Document — Nebius Staging Phase C (Capacity & Durability)
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-27
 
 > **Merge provenance.** This document is the spec-judge merge of
