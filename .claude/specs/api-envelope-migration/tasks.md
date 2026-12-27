@@ -229,9 +229,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P3.8.1 Execute S1–S8 on `server/routes/operations.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-**Parent task P3.9: `omni-projects.ts`** — [ ] pending — mount `/api/omni/projects` (`index.ts:236`); ~11 sites; consumer `client/lib/omni-workspace-api.ts` — coordinate generics with the omni cluster commit (P4.5) so the `unwrap()` rewrite lands once. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P3.9: `omni-projects.ts`** — [x] done — mount `/api/omni/projects` (`index.ts:236`); ~11 sites; consumer `client/lib/omni-workspace-api.ts` — coordinate generics with the omni cluster commit (P4.5) so the `unwrap()` rewrite lands once. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P3.9.1 Execute S1–S8 on `server/routes/omni-projects.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P3.9.1 Execute S1–S8 on `server/routes/omni-projects.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 ---
 
@@ -418,7 +418,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | mcp.ts | pending | 34 | 34 | — | MCP/agent clients (REST-shaped, verified) | pending |
 | metrics.ts | partial:1-non-json | 3 | 1 | GET / text exposition | Prometheus scraper | pending |
 | omni-command.ts | partial:1-sse | 5 | 0 | POST /stream | omni pages; sovereign HUD | pending |
-| omni-projects.ts | pending | 12 | 12 | — | omni-workspace-api.ts | pending |
+| omni-projects.ts | migrate | 12 | 0 | — | client/components/omni/workspace/WorkspaceHeader.tsx | pending |
 | omni-tasks.ts | pending | 10 | 10 | — | omni-workspace-api.ts | pending |
 | omni-workspaces.ts | pending | 21 | 21 | — | omni-workspace-api.ts | pending |
 | operations.ts | migrate | 12 | 0 | — | client/pages/Operations.tsx (already data.*); cross-tenant-isolation.test.ts | pending |
