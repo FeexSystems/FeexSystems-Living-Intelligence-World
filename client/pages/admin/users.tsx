@@ -103,9 +103,9 @@ export default function AdminUsersPage() {
       
       const data = await response.json();
       
-      if (data.success) {
+      if (data.success && data.data) {
         // Map the backend structure to our frontend interface if necessary
-        const mappedUsers = data.users.map((u: any) => ({
+        const mappedUsers = data.data.users.map((u: any) => ({
           id: u.id,
           email: u.email,
           firstName: u.firstName,
@@ -118,7 +118,7 @@ export default function AdminUsersPage() {
           subscriptionStatus: u.subscriptions?.[0]?.status || null
         }));
         setUsers(mappedUsers);
-        setTotalPages(data.pagination.totalPages);
+        setTotalPages(data.data.pagination.totalPages);
       }
     } catch (error) {
       console.error('Error fetching users:', error);

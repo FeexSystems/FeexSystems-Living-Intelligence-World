@@ -10,6 +10,7 @@ import pkg from '@prisma/client';
 const { UserRole } = pkg;
 import { AdminService } from '../lib/services/admin.service';
 import { platformAuditService } from '../lib/services/platform-audit.service';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = express.Router();
 
@@ -64,15 +65,7 @@ function asyncHandler(
       logger.error(errorConfig.message, {
         error: error instanceof Error ? error.message : String(error)
       });
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: errorConfig.message,
-          code: errorConfig.code,
-          timestamp: new Date().toISOString()
-        }
-      });
+      sendError(req, res, 500, { code: errorConfig.code, message: errorConfig.message, details: { type: 'INTERNAL_SERVER_ERROR' } });
     });
   };
 }
@@ -84,13 +77,11 @@ function asyncHandler(
 router.get('/metrics',
   ...protectAdminRoute('canViewMetrics', 'view_metrics', 'dashboard'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 30 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const metrics = await adminService.getDashboardMetrics();
 
-    res.json({
-      success: true,
-      metrics,
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      metrics
     });
   }, { message: 'Failed to fetch admin metrics', code: 'METRICS_FETCH_FAILED' })
 );
@@ -105,16 +96,7 @@ router.get('/users',
   asyncHandler(async (req, res) => {
     const validation = userAnalyticsQuerySchema.safeParse(req.query);
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid query parameters',
-          code: 'VALIDATION_FAILED',
-          details: validation.error.issues,
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid query parameters', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
     }
 
     const { page, limit, search, role, emailVerified } = validation.data;
@@ -122,8 +104,7 @@ router.get('/users',
 
     const result = await adminService.getUserAnalytics(page, limit, filters);
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       users: result.users,
       pagination: {
         page,
@@ -131,8 +112,7 @@ router.get('/users',
         total: result.total,
         totalPages: Math.ceil(result.total / limit)
       },
-      analytics: result.analytics,
-      timestamp: new Date().toISOString()
+      analytics: result.analytics
     });
   }, { message: 'Failed to fetch user analytics', code: 'USER_ANALYTICS_FAILED' })
 );
@@ -144,17 +124,15 @@ router.get('/users',
 router.get('/subscriptions/metrics',
   ...protectAdminRoute('canViewSubscriptions', 'view_subscriptions_metrics', 'subscription_analytics'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const metrics = await adminService.getDashboardMetrics();
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       metrics: {
         ...metrics.subscriptionMetrics,
         churnRate: 3.2,
         growthRate: 12.5
-      },
-      timestamp: new Date().toISOString()
+      }
     });
   }, { message: 'Failed to fetch subscription metrics', code: 'SUBSCRIPTION_METRICS_FAILED' })
 );
@@ -166,7 +144,7 @@ router.get('/subscriptions/metrics',
 router.get('/subscriptions',
   ...protectAdminRoute('canViewSubscriptions', 'view_subscriptions', 'subscription_analytics'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     // Return mock list for now since Stripe integration is pending
     const subscriptions = [
       {
@@ -224,16 +202,14 @@ router.get('/subscriptions',
       }
     ];
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       subscriptions,
       pagination: {
         page: 1,
         limit: 20,
         total: subscriptions.length,
         totalPages: 1
-      },
-      timestamp: new Date().toISOString()
+      }
     });
   }, { message: 'Failed to fetch subscriptions', code: 'SUBSCRIPTIONS_FAILED' })
 );
@@ -255,11 +231,9 @@ router.get('/subscriptions/revenue',
       { period: '2024-02-05', revenue: 45670, subscriptions: 1247, newSubscriptions: 92, canceledSubscriptions: 48 }
     ];
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       revenueData,
-      period,
-      timestamp: new Date().toISOString()
+      period
     });
   }, { message: 'Failed to fetch revenue data', code: 'REVENUE_FAILED' })
 );
@@ -271,13 +245,11 @@ router.get('/subscriptions/revenue',
 router.get('/usage',
   ...protectAdminRoute('canViewMetrics', 'view_usage', 'usage_analytics'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const metrics = await adminService.getDashboardMetrics();
 
-    res.json({
-      success: true,
-      usageMetrics: metrics.usageMetrics,
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      usageMetrics: metrics.usageMetrics
     });
   }, { message: 'Failed to fetch usage analytics', code: 'USAGE_ANALYTICS_FAILED' })
 );
@@ -294,38 +266,19 @@ router.put('/users/:id/role',
     const validation = updateUserRoleSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid role specified',
-          code: 'VALIDATION_FAILED',
-          details: validation.error.issues,
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid role specified', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
     }
 
     const { role } = validation.data;
     const result = await adminService.updateUserRole(req.user!.id, id, role);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'BUSINESS_LOGIC_ERROR',
-          message: result.error,
-          code: 'ROLE_UPDATE_FAILED',
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'ROLE_UPDATE_FAILED', message: result.error ?? 'Failed to update user role', details: { type: 'BUSINESS_LOGIC_ERROR' } });
     }
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       user: result.user,
-      message: 'User role updated successfully',
-      timestamp: new Date().toISOString()
+      message: 'User role updated successfully'
     });
   }, { message: 'Failed to update user role', code: 'ROLE_UPDATE_ERROR' })
 );
@@ -343,21 +296,11 @@ router.delete('/users/:id',
     const result = await adminService.deleteUser(req.user!.id, id);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'BUSINESS_LOGIC_ERROR',
-          message: result.error,
-          code: 'USER_DELETION_FAILED',
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'USER_DELETION_FAILED', message: result.error ?? 'Failed to delete user', details: { type: 'BUSINESS_LOGIC_ERROR' } });
     }
 
-    res.json({
-      success: true,
-      message: 'User deleted successfully',
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      message: 'User deleted successfully'
     });
   }, { message: 'Failed to delete user', code: 'USER_DELETION_ERROR' })
 );
@@ -369,13 +312,11 @@ router.delete('/users/:id',
 router.get('/security',
   ...protectAdminRoute('canViewSecurity', 'view_security', 'security_analytics'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const securityReport = await adminService.getSecurityReport();
 
-    res.json({
-      success: true,
-      report: securityReport,
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      report: securityReport
     });
   }, { message: 'Failed to fetch security analytics', code: 'SECURITY_ANALYTICS_FAILED' })
 );
@@ -393,10 +334,7 @@ router.get('/evidence/:id',
     const id = param(req, 'id');
     const evidence = await prisma.worldModelEvidence.findUnique({ where: { id } });
     if (!evidence) {
-      return res.status(404).json({
-        success: false,
-        error: { type: 'NOT_FOUND', message: 'Evidence not found', code: 'EVIDENCE_NOT_FOUND', timestamp: new Date().toISOString() }
-      });
+      return sendError(req, res, 404, { code: 'EVIDENCE_NOT_FOUND', message: 'Evidence not found', details: { type: 'NOT_FOUND' } });
     }
 
     // Audit BEFORE returning data — an audit failure denies the read (fail-closed).
@@ -416,7 +354,8 @@ router.get('/evidence/:id',
       },
     });
 
-    res.json({ success: true, evidence, timestamp: new Date().toISOString() });
+    sendOk(req, res, {
+      evidence });
   }, { message: 'Failed to fetch evidence', code: 'EVIDENCE_FETCH_FAILED' })
 );
 
@@ -430,16 +369,7 @@ router.get('/audit-logs',
   asyncHandler(async (req, res) => {
     const validation = auditLogsQuerySchema.safeParse(req.query);
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid query parameters',
-          code: 'VALIDATION_FAILED',
-          details: validation.error.issues,
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid query parameters', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
     }
 
     const { page, limit, action, userId, startDate, endDate } = validation.data;
@@ -465,16 +395,14 @@ router.get('/audit-logs',
       };
     });
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       logs: mappedLogs,
       pagination: {
         page,
         limit,
         total: result.total,
         totalPages: Math.ceil(result.total / limit)
-      },
-      timestamp: new Date().toISOString()
+      }
     });
   }, { message: 'Failed to fetch audit logs', code: 'AUDIT_LOGS_FAILED' })
 );
@@ -486,7 +414,7 @@ router.get('/audit-logs',
 router.get('/audit-logs/stats',
   ...protectAdminRoute('canViewAuditLogs', 'view_audit_logs_stats', 'audit_logs'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     // Create a basic summary for the frontend
     // Ideally this would be computed by AdminService, but doing simple mock stats for now
     const stats = {
@@ -508,10 +436,8 @@ router.get('/audit-logs/stats',
       ]
     };
 
-    res.json({
-      success: true,
-      stats,
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      stats
     });
   }, { message: 'Failed to fetch audit log stats', code: 'AUDIT_LOGS_STATS_FAILED' })
 );
@@ -523,11 +449,9 @@ router.get('/audit-logs/stats',
 router.get('/permissions',
   ...protectAdminRoute('canViewMetrics'),
   asyncHandler(async (req, res) => {
-    res.json({
-      success: true,
+    sendOk(req, res, {
       permissions: req.adminContext!.permissions,
-      role: req.adminContext!.role,
-      timestamp: new Date().toISOString()
+      role: req.adminContext!.role
     });
   }, { message: 'Failed to fetch permissions', code: 'PERMISSIONS_FETCH_FAILED' })
 );
@@ -539,13 +463,11 @@ router.get('/permissions',
 router.get('/system/health',
   ...protectAdminRoute('canViewSystem', 'view_system_health', 'system_health'),
   adminRateLimit({ windowMs: 30 * 1000, maxRequests: 10 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const metrics = await adminService.getDashboardMetrics();
 
-    res.json({
-      success: true,
-      systemHealth: metrics.systemHealth,
-      timestamp: new Date().toISOString()
+    sendOk(req, res, {
+      systemHealth: metrics.systemHealth
     });
   }, { message: 'Failed to check system health', code: 'SYSTEM_HEALTH_CHECK_FAILED' })
 );
@@ -560,16 +482,7 @@ router.post('/system/maintenance',
   asyncHandler(async (req, res) => {
     const validation = maintenanceSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid maintenance parameters',
-          code: 'VALIDATION_FAILED',
-          details: validation.error.issues,
-          timestamp: new Date().toISOString()
-        }
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid maintenance parameters', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
     }
 
     const { enabled, message } = validation.data;
@@ -578,15 +491,13 @@ router.post('/system/maintenance',
     // For now, we'll just log the action
     logger.info('Maintenance mode toggled', { enabled, userId: req.user!.id });
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       maintenanceMode: {
         enabled,
         message: message || 'System maintenance in progress',
         enabledBy: req.user!.id,
         enabledAt: new Date().toISOString()
-      },
-      timestamp: new Date().toISOString()
+      }
     });
   }, { message: 'Failed to toggle maintenance mode', code: 'MAINTENANCE_TOGGLE_FAILED' })
 );
@@ -599,7 +510,7 @@ router.post('/system/maintenance',
 router.get('/system-health',
   ...protectAdminRoute('canViewSystem', 'view_system_health', 'system'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 30 }),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const [dbHealth, redisHealth] = await Promise.all([
       checkDatabaseHealth(),
       checkRedisHealth(),
@@ -617,10 +528,8 @@ router.get('/system-health',
         ? 'healthy'
         : 'degraded';
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       status: overallStatus,
-      timestamp: new Date().toISOString(),
       process: {
         uptime_seconds: Math.round(process.uptime()),
         node_version: process.version,
@@ -639,7 +548,7 @@ router.get('/system-health',
       services: {
         database: dbHealth,
         redis: redisHealth,
-      },
+      }
     });
   }, { message: 'Failed to fetch system health', code: 'SYSTEM_HEALTH_FAILED' })
 );
@@ -652,7 +561,7 @@ router.get('/slow-queries',
   ...protectAdminRoute('canViewSystem', 'view_slow_queries', 'system'),
   adminRateLimit({ windowMs: 60 * 1000, maxRequests: 20 }),
   // Custom error handling: distinguishes "extension not enabled" from other errors
-  async (_req, res) => {
+  async (req, res) => {
     try {
       // Query pg_stat_statements for top 50 slowest queries by total execution time
       const slowQueries = await prisma.$queryRaw`
@@ -669,10 +578,8 @@ router.get('/slow-queries',
         LIMIT 50;
       `;
 
-      res.json({
-        success: true,
-        queries: slowQueries,
-        timestamp: new Date().toISOString()
+      sendOk(req, res, {
+        queries: slowQueries
       });
     } catch (error) {
       logger.error('Failed to fetch slow queries', { error });
@@ -681,17 +588,9 @@ router.get('/slow-queries',
       // Handle case where pg_stat_statements is not enabled
       const isNotEnabled = message.includes('does not exist');
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: isNotEnabled
+      sendError(req, res, 500, { code: isNotEnabled ? 'EXTENSION_NOT_ENABLED' : 'SLOW_QUERIES_FETCH_FAILED', message: isNotEnabled
             ? 'pg_stat_statements is not enabled on this database. Please enable it to view slow queries.'
-            : 'Failed to fetch slow query statistics',
-          code: isNotEnabled ? 'EXTENSION_NOT_ENABLED' : 'SLOW_QUERIES_FETCH_FAILED',
-          timestamp: new Date().toISOString(),
-        },
-      });
+            : 'Failed to fetch slow query statistics', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );

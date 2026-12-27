@@ -53,8 +53,8 @@ export default function AdminDashboardPage() {
       const metricsData = await metricsRes.json();
       const usersData = await usersRes.json();
 
-      if (metricsData.success) {
-        const { userMetrics, subscriptionMetrics, usageMetrics, securityMetrics } = metricsData.metrics;
+      if (metricsData.success && metricsData.data) {
+        const { userMetrics, subscriptionMetrics, usageMetrics, securityMetrics } = metricsData.data.metrics;
 
         const mappedMetrics: SystemMetrics = {
           totalUsers: userMetrics.totalUsers || 0,
@@ -76,11 +76,11 @@ export default function AdminDashboardPage() {
           const healthRes = await fetch('/api/admin/system/health');
           if (healthRes.ok) {
             const healthData = await healthRes.json();
-            if (healthData.success && healthData.systemHealth) {
+            if (healthData.success && healthData.data?.systemHealth) {
               setSystemHealth({
-                status: healthData.systemHealth.status,
-                database: healthData.systemHealth.database,
-                redis: healthData.systemHealth.redis
+                status: healthData.data.systemHealth.status,
+                database: healthData.data.systemHealth.database,
+                redis: healthData.data.systemHealth.redis
               });
             }
           }
@@ -89,9 +89,9 @@ export default function AdminDashboardPage() {
         }
       }
 
-      if (usersData.success && usersData.analytics) {
+      if (usersData.success && usersData.data?.analytics) {
         // Build analytics from users endpoint
-        const analytics = usersData.analytics;
+        const analytics = usersData.data.analytics;
 
         // Convert roleDistribution object to array
         const roleDistArray = Object.entries(analytics.roleDistribution || {}).map(([role, count]) => ({

@@ -62,13 +62,15 @@ const EMPTY_ERRORS: SystemMetrics['errors'] = [];
 /** Raw usage metrics subset consumed from /api/admin/metrics */
 interface AdminUsageMetricsPayload {
   success: boolean;
-  metrics?: {
-    usageMetrics?: {
-      aiRequests?: number;
-      deployments?: number;
-      securityScans?: number;
-      storage?: number;
-      bandwidth?: number;
+  data?: {
+    metrics?: {
+      usageMetrics?: {
+        aiRequests?: number;
+        deployments?: number;
+        securityScans?: number;
+        storage?: number;
+        bandwidth?: number;
+      };
     };
   };
 }
@@ -150,10 +152,10 @@ export default function AdminHealthPage() {
       const sysHealthData = await sysHealthRes.json();
       const metricsData = (await metricsRes.json()) as AdminUsageMetricsPayload;
 
-      if (sysHealthData.success && sysHealthData.systemHealth) {
-        const health: SystemHealth = sysHealthData.systemHealth;
+      if (sysHealthData.success && sysHealthData.data?.systemHealth) {
+        const health: SystemHealth = sysHealthData.data.systemHealth;
         setSystemHealth(health);
-        setLastUpdated(sysHealthData.timestamp ?? new Date().toISOString());
+        setLastUpdated(sysHealthData.meta?.timestamp ?? new Date().toISOString());
 
         // Derive CPU utilization from the delta against the previous sample.
         const now = Date.now();
@@ -188,7 +190,7 @@ export default function AdminHealthPage() {
           }
         ]);
 
-        const usage = metricsData.metrics?.usageMetrics;
+        const usage = metricsData.data?.metrics?.usageMetrics;
         const totalRequests =
           (usage?.aiRequests ?? 0) + (usage?.deployments ?? 0) + (usage?.securityScans ?? 0);
         const failedRequests = usage?.deployments ?? 0; // deployments counted as attempted work

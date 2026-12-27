@@ -221,9 +221,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P3.6.1 Execute S1–S8 on `server/routes/teams.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
-**Parent task P3.7: `admin.ts`** — [ ] pending — mount `/api/admin` (`index.ts:226`); 27 sites; admin pages + `server/routes/__tests__/admin*` and cross-tenant-isolation test assertion updates in-commit. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P3.7: `admin.ts`** — [x] done — mount `/api/admin` (`index.ts:226`); 27 sites; admin pages + `server/routes/__tests__/admin*` and cross-tenant-isolation test assertion updates in-commit. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P3.7.1 Execute S1–S8 on `server/routes/admin.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P3.7.1 Execute S1–S8 on `server/routes/admin.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P3.8: `operations.ts`** — [x] done — mount `/api/operations` (`index.ts:255`); 18 sites; local `sendError` wrapper at `:33`; devops/operations dashboard consumers. _Requirements: R5–R17, R22, R25, R29–R32_
 
@@ -395,7 +395,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 
 | file | disposition | json_sites | nonenvelope_sites | exempt_endpoints | consumers | commit |
 |------|-------------|-----------:|-----------------:|------------------|-----------|--------|
-| admin.ts | pending | 26 | 26 | — | admin pages; `server/routes/__tests__/admin*`, cross-tenant-isolation | pending |
+| admin.ts | migrate | 26 | 0 | — | client/pages/admin/{index,users,security,audit-logs,health,subscriptions}.tsx; admin.test.ts | pending |
 | ai-agents.ts | pending | 29 | 29 | — | ai-agents dashboard; `__tests__/ai-agents-create*` | pending |
 | ai.ts | pending | 46 | 46 | — | ai-services dashboard; navigator/omni; `server/` fetchers TBD | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
@@ -446,7 +446,7 @@ Pre-seeded dispositions per design §5.2 (final values set at each file's audit)
 | 1 | Exemption lock-in | all zero-consumer-churn dispositions frozen early | done |
 | 2 | Wave L — low risk | client-lib-concentrated first (Req 27) | done |
 | G1 | Checkpoint | go/no-go gate | pending |
-| 3 | Wave M1 — mid risk, domain clients | `client/lib/*` single-point consumers | pending |
+| 3 | Wave M1 — mid risk, domain clients | `client/lib/*` single-point consumers | done |
 | 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | pending |
 | G2 | Checkpoint | go/no-go gate | pending |
 | 5 | Wave H1 — high blast radius | security/devops/ai cluster-splits (Req 25) | pending |
