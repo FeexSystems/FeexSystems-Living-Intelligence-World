@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   Shield,
   TrendingUp,
@@ -372,17 +373,15 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="p-12 text-center border border-white/10 rounded-xl bg-black/40 font-mono">
-                <Folder className="w-10 h-10 mx-auto text-zinc-300 mb-3" />
-                <p className="text-white text-[10px]">No synchronized repositories found</p>
-                <p className="text-[10px] text-zinc-400 mt-1 mb-4">Trigger a sync with the FeexSystems GitHub organization.</p>
-                <Button
-                  onClick={() => refetchProjects()}
-                  className="font-mono text-[10px] bg-white text-black hover:bg-zinc-200"
-                >
-                  Sync Pinned Repositories
-                </Button>
-              </div>
+              <EmptyState
+                icon={Folder}
+                title="No synchronized repositories found"
+                description="Trigger a sync with the FeexSystems GitHub organization."
+                action={{
+                  label: "Sync Pinned Repositories",
+                  onClick: () => refetchProjects(),
+                }}
+              />
             )}
           </TabsContent>
 
@@ -411,9 +410,10 @@ export default function DashboardPage() {
                       </div>
                     );
                   }) : (
-                    <div className="text-center p-6 border border-white/5 rounded-md text-zinc-400 font-mono text-[10px]">
-                      Activity feed empty.
-                    </div>
+                    <EmptyState
+                      className="border-white/5 p-6"
+                      title="Activity feed empty."
+                    />
                   )}
                 </div>
               </CardContent>
