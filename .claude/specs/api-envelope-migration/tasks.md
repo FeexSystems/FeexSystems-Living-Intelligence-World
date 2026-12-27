@@ -205,9 +205,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P3.2.1 Execute S1–S8 on `server/routes/billing.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P3.3: `subscriptions.ts`** — [ ] pending — mount `/api/subscriptions` (`index.ts:217`); 37 sites; shared billing/subscription consumer modules — reuse types from P3.2 if already reshaped. _Requirements: R5–R17, R22, R29–R32_
+**Parent task P3.3: `subscriptions.ts`** — [x] done — mount `/api/subscriptions` (`index.ts:217`); 37 sites; shared billing/subscription consumer modules — reuse types from P3.2 if already reshaped. _Requirements: R5–R17, R22, R29–R32_
 
-- [ ] P3.3.1 Execute S1–S8 on `server/routes/subscriptions.ts`. _Requirements: R5–R17, R22, R29–R32_
+- [x] P3.3.1 Execute S1–S8 on `server/routes/subscriptions.ts`. _Requirements: R5–R17, R22, R29–R32_
 
 **Parent task P3.4: `paystack.ts` (partial: `/webhook` exempt)** — [ ] pending — mount `/api/paystack` (`index.ts:218`); 12 sites; `POST /webhook` → `ENVELOPE-EXEMPT: webhook-receiver` (Paystack HMAC ack contract, §5.2); `/config`, `/initialize`, `/verify/:reference` migrate — already `{success,data}` inline → `sendOk`/`sendError`; `Paystack*Response` types (`shared/api.ts:489-537`) already match — gain `meta?` or re-alias to `ApiSuccess<…>` minimally (design §6); consumer `client/lib/services/paystack-client.ts`. _Requirements: R5–R10, R11–R17, R18–R20, R22, R29–R32_
 
@@ -426,7 +426,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | rental.ts | migrate | 38 | 0 | — | RentAll.tsx (already res.data.*); cross-tenant-isolation.test.ts | pending |
 | robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
 | security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
-| subscriptions.ts | pending | 37 | 37 | — | subscription client modules | pending |
+| subscriptions.ts | migrate | 37 | 0 | — | client/pages/dashboard/billing.tsx (already data.*); billing-honesty.test.tsx; integration-guard.test.ts; subscriptions.test.ts | pending |
 | teams.ts | pending | 67 | 67 | — | client/lib/api/teams.api.ts; teams pages | pending |
 | usage.ts | migrate | 18 | 0 | — | none (SPA) — audited via git grep -n "/api/usage" | pending |
 | users.ts | pending | 26 | 26 | — | admin/user pages; firebase-auth.tsx; auth-state.ts | pending |

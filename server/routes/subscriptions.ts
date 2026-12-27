@@ -11,6 +11,7 @@ import {
   updateSubscriptionRequestSchema,
   cancelSubscriptionRequestSchema,
 } from '../lib/validations/subscription.js';
+import { sendOk, sendError } from '../lib/api-response.js';
 
 const router = express.Router();
 
@@ -18,22 +19,17 @@ const router = express.Router();
  * GET /api/subscriptions/plans
  * Get all available subscription plans
  */
-router.get('/plans', async (_req, res) => {
+router.get('/plans', async (req, res) => {
   try {
     const plans = await subscriptionService.getPlans();
 
-    res.json({
-      success: true,
-      data: { plans },
-    });
+    sendOk(req, res, { plans });
   } catch (error) {
     console.error('Error fetching plans:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch subscription plans',
-        code: 'PLANS_FETCH_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'PLANS_FETCH_FAILED',
+      message: 'Failed to fetch subscription plans',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -46,18 +42,13 @@ router.get('/current', authMiddleware, resolveTenantKey, async (req, res) => {
   try {
     const subscription = await subscriptionService.getUserSubscription(req.user!.id);
 
-    res.json({
-      success: true,
-      data: { subscription },
-    });
+    sendOk(req, res, { subscription });
   } catch (error) {
     console.error('Error fetching subscription:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch subscription',
-        code: 'SUBSCRIPTION_FETCH_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_FETCH_FAILED',
+      message: 'Failed to fetch subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -75,55 +66,43 @@ router.post('/create', authMiddleware, resolveTenantKey, async (req, res) => {
       ...(validatedData as any),
     });
 
-    res.status(201).json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result, { status: 201 });
   } catch (error) {
     console.error('Error creating subscription:', error instanceof Error ? error.stack : String(error));
 
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid request data',
-          code: 'VALIDATION_FAILED',
-          details: error.issues,
-        },
+      sendError(req, res, 400, {
+        code: 'VALIDATION_FAILED',
+        message: 'Invalid request data',
+        details: { type: 'VALIDATION_ERROR', issues: error.issues },
       });
       return;
     }
 
     if (error instanceof Error) {
       if (error.message.includes('already has an active subscription')) {
-        res.status(409).json({
-          error: {
-            type: 'SUBSCRIPTION_ERROR',
-            message: error.message,
-            code: 'SUBSCRIPTION_EXISTS',
-          },
+        sendError(req, res, 409, {
+          code: 'SUBSCRIPTION_EXISTS',
+          message: error.message,
+          details: { type: 'SUBSCRIPTION_ERROR' },
         });
         return;
       }
 
       if (error.message.includes('not found')) {
-        res.status(404).json({
-          error: {
-            type: 'SUBSCRIPTION_ERROR',
-            message: error.message,
-            code: 'RESOURCE_NOT_FOUND',
-          },
+        sendError(req, res, 404, {
+          code: 'RESOURCE_NOT_FOUND',
+          message: error.message,
+          details: { type: 'SUBSCRIPTION_ERROR' },
         });
         return;
       }
     }
 
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to create subscription',
-        code: 'SUBSCRIPTION_CREATE_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_CREATE_FAILED',
+      message: 'Failed to create subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -141,12 +120,10 @@ router.put('/:id/update', authMiddleware, resolveTenantKey, requireActiveSubscri
     // Verify user owns this subscription
     const currentSubscription = await subscriptionService.getUserSubscription(req.user!.id);
     if (!currentSubscription || currentSubscription.id !== subscriptionId) {
-      res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Not authorized to modify this subscription',
-          code: 'SUBSCRIPTION_ACCESS_DENIED',
-        },
+      sendError(req, res, 403, {
+        code: 'SUBSCRIPTION_ACCESS_DENIED',
+        message: 'Not authorized to modify this subscription',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
       return;
     }
@@ -156,42 +133,32 @@ router.put('/:id/update', authMiddleware, resolveTenantKey, requireActiveSubscri
       ...validatedData,
     });
 
-    res.json({
-      success: true,
-      data: { subscription: updatedSubscription },
-    });
+    sendOk(req, res, { subscription: updatedSubscription });
   } catch (error) {
     console.error('Error updating subscription:', error);
 
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid request data',
-          code: 'VALIDATION_FAILED',
-          details: error.issues,
-        },
+      sendError(req, res, 400, {
+        code: 'VALIDATION_FAILED',
+        message: 'Invalid request data',
+        details: { type: 'VALIDATION_ERROR', issues: error.issues },
       });
       return;
     }
 
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: error.message,
-          code: 'SUBSCRIPTION_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: error.message,
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
 
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to update subscription',
-        code: 'SUBSCRIPTION_UPDATE_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_UPDATE_FAILED',
+      message: 'Failed to update subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -213,12 +180,10 @@ router.put('/:id', authMiddleware, resolveTenantKey, requireActiveSubscription, 
       currentSub: currentSubscription?.id,
     });
     if (!currentSubscription || currentSubscription.id !== subscriptionId) {
-      res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Not authorized to modify this subscription',
-          code: 'SUBSCRIPTION_ACCESS_DENIED',
-        },
+      sendError(req, res, 403, {
+        code: 'SUBSCRIPTION_ACCESS_DENIED',
+        message: 'Not authorized to modify this subscription',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
       return;
     }
@@ -228,42 +193,32 @@ router.put('/:id', authMiddleware, resolveTenantKey, requireActiveSubscription, 
       ...validatedData,
     });
 
-    res.json({
-      success: true,
-      data: { subscription: updatedSubscription },
-    });
+    sendOk(req, res, { subscription: updatedSubscription });
   } catch (error) {
     console.error('Error updating subscription:', error);
 
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid request data',
-          code: 'VALIDATION_FAILED',
-          details: error.issues,
-        },
+      sendError(req, res, 400, {
+        code: 'VALIDATION_FAILED',
+        message: 'Invalid request data',
+        details: { type: 'VALIDATION_ERROR', issues: error.issues },
       });
       return;
     }
 
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: error.message,
-          code: 'SUBSCRIPTION_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: error.message,
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
 
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to update subscription',
-        code: 'SUBSCRIPTION_UPDATE_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_UPDATE_FAILED',
+      message: 'Failed to update subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -281,12 +236,10 @@ router.delete('/:id/cancel', authMiddleware, resolveTenantKey, requireActiveSubs
     // Verify user owns this subscription
     const currentSubscription = await subscriptionService.getUserSubscription(req.user!.id);
     if (!currentSubscription || currentSubscription.id !== subscriptionId) {
-      res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Not authorized to cancel this subscription',
-          code: 'SUBSCRIPTION_ACCESS_DENIED',
-        },
+      sendError(req, res, 403, {
+        code: 'SUBSCRIPTION_ACCESS_DENIED',
+        message: 'Not authorized to cancel this subscription',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
       return;
     }
@@ -296,30 +249,23 @@ router.delete('/:id/cancel', authMiddleware, resolveTenantKey, requireActiveSubs
       immediate
     );
 
-    res.json({
-      success: true,
-      data: { subscription: canceledSubscription },
-    });
+    sendOk(req, res, { subscription: canceledSubscription });
   } catch (error) {
     console.error('Error canceling subscription:', error);
 
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: error.message,
-          code: 'SUBSCRIPTION_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: error.message,
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
 
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to cancel subscription',
-        code: 'SUBSCRIPTION_CANCEL_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_CANCEL_FAILED',
+      message: 'Failed to cancel subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -336,12 +282,10 @@ router.delete('/:id', authMiddleware, resolveTenantKey, requireActiveSubscriptio
     // Verify user owns this subscription
     const currentSubscription = await subscriptionService.getUserSubscription(req.user!.id);
     if (!currentSubscription || currentSubscription.id !== subscriptionId) {
-      res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Not authorized to cancel this subscription',
-          code: 'SUBSCRIPTION_ACCESS_DENIED',
-        },
+      sendError(req, res, 403, {
+        code: 'SUBSCRIPTION_ACCESS_DENIED',
+        message: 'Not authorized to cancel this subscription',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
       return;
     }
@@ -351,30 +295,23 @@ router.delete('/:id', authMiddleware, resolveTenantKey, requireActiveSubscriptio
       immediate
     );
 
-    res.json({
-      success: true,
-      data: { subscription: canceledSubscription },
-    });
+    sendOk(req, res, { subscription: canceledSubscription });
   } catch (error) {
     console.error('Error canceling subscription:', error);
 
     if (error instanceof Error && error.message.includes('not found')) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: error.message,
-          code: 'SUBSCRIPTION_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: error.message,
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
 
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to cancel subscription',
-        code: 'SUBSCRIPTION_CANCEL_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_CANCEL_FAILED',
+      message: 'Failed to cancel subscription',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -398,28 +335,23 @@ router.get('/usage', authMiddleware, resolveTenantKey, async (req, res) => {
       },
     });
 
-    res.json({
-      success: true,
-      data: {
-        limits,
-        usage: usage || {
-          aiRequestsCount: 0,
-          deploymentCount: 0,
-          securityScansCount: 0,
-          storageUsed: 0,
-          bandwidthUsed: 0,
-        },
-        period,
+    sendOk(req, res, {
+      limits,
+      usage: usage || {
+        aiRequestsCount: 0,
+        deploymentCount: 0,
+        securityScansCount: 0,
+        storageUsed: 0,
+        bandwidthUsed: 0,
       },
+      period,
     });
   } catch (error) {
     console.error('Error fetching usage:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch usage information',
-        code: 'USAGE_FETCH_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'USAGE_FETCH_FAILED',
+      message: 'Failed to fetch usage information',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -437,12 +369,10 @@ router.get('/:id/details', authMiddleware, resolveTenantKey, async (req, res) =>
     // Verify user owns this subscription
     const currentSubscription = await subscriptionService.getUserSubscription(req.user!.id);
     if (!currentSubscription || currentSubscription.id !== subscriptionId) {
-      res.status(403).json({
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: 'Not authorized to view this subscription',
-          code: 'SUBSCRIPTION_ACCESS_DENIED',
-        },
+      sendError(req, res, 403, {
+        code: 'SUBSCRIPTION_ACCESS_DENIED',
+        message: 'Not authorized to view this subscription',
+        details: { type: 'AUTHORIZATION_ERROR' },
       });
       return;
     }
@@ -458,28 +388,23 @@ router.get('/:id/details', authMiddleware, resolveTenantKey, async (req, res) =>
       },
     });
 
-    res.json({
-      success: true,
-      data: {
-        subscription: currentSubscription,
-        usage: usage || {
-          aiRequestsCount: 0,
-          deploymentCount: 0,
-          securityScansCount: 0,
-          storageUsed: 0,
-          bandwidthUsed: 0,
-        },
-        period,
+    sendOk(req, res, {
+      subscription: currentSubscription,
+      usage: usage || {
+        aiRequestsCount: 0,
+        deploymentCount: 0,
+        securityScansCount: 0,
+        storageUsed: 0,
+        bandwidthUsed: 0,
       },
+      period,
     });
   } catch (error) {
     console.error('Error fetching subscription details:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch subscription details',
-        code: 'SUBSCRIPTION_DETAILS_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'SUBSCRIPTION_DETAILS_FAILED',
+      message: 'Failed to fetch subscription details',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
@@ -493,24 +418,20 @@ router.post('/preview-change', authMiddleware, resolveTenantKey, requireActiveSu
     const { planId } = updateSubscriptionRequestSchema.parse(req.body);
 
     if (!planId) {
-      res.status(400).json({
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Plan ID is required for preview',
-          code: 'MISSING_PLAN_ID',
-        },
+      sendError(req, res, 400, {
+        code: 'MISSING_PLAN_ID',
+        message: 'Plan ID is required for preview',
+        details: { type: 'VALIDATION_ERROR' },
       });
       return;
     }
 
     const currentSubscription = await subscriptionService.getUserSubscription(req.user!.id);
     if (!currentSubscription) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: 'No active subscription found',
-          code: 'SUBSCRIPTION_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: 'No active subscription found',
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
@@ -520,12 +441,10 @@ router.post('/preview-change', authMiddleware, resolveTenantKey, requireActiveSu
     });
 
     if (!newPlan || !newPlan.isActive) {
-      res.status(404).json({
-        error: {
-          type: 'SUBSCRIPTION_ERROR',
-          message: 'Plan not found or inactive',
-          code: 'PLAN_NOT_FOUND',
-        },
+      sendError(req, res, 404, {
+        code: 'PLAN_NOT_FOUND',
+        message: 'Plan not found or inactive',
+        details: { type: 'SUBSCRIPTION_ERROR' },
       });
       return;
     }
@@ -540,37 +459,32 @@ router.post('/preview-change', authMiddleware, resolveTenantKey, requireActiveSu
     const proratedCharge = Math.round((newPlan.price * daysRemaining) / daysInPeriod);
     const netAmount = proratedCharge - proratedCredit;
 
-    res.json({
-      success: true,
-      data: {
-        currentPlan: {
-          id: currentPlan.id,
-          name: currentPlan.name,
-          price: currentPlan.price,
-        },
-        newPlan: {
-          id: newPlan.id,
-          name: newPlan.name,
-          price: newPlan.price,
-        },
-        proration: {
-          daysRemaining,
-          proratedCredit,
-          proratedCharge,
-          netAmount,
-          currency: newPlan.currency,
-        },
-        effectiveDate: new Date().toISOString(),
+    sendOk(req, res, {
+      currentPlan: {
+        id: currentPlan.id,
+        name: currentPlan.name,
+        price: currentPlan.price,
       },
+      newPlan: {
+        id: newPlan.id,
+        name: newPlan.name,
+        price: newPlan.price,
+      },
+      proration: {
+        daysRemaining,
+        proratedCredit,
+        proratedCharge,
+        netAmount,
+        currency: newPlan.currency,
+      },
+      effectiveDate: new Date().toISOString(),
     });
   } catch (error) {
     console.error('Error previewing subscription change:', error);
-    res.status(500).json({
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to preview subscription change',
-        code: 'PREVIEW_FAILED',
-      },
+    sendError(req, res, 500, {
+      code: 'PREVIEW_FAILED',
+      message: 'Failed to preview subscription change',
+      details: { type: 'INTERNAL_SERVER_ERROR' },
     });
   }
 });
