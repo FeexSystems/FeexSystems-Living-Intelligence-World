@@ -251,9 +251,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P4.3.1 Execute S1–S8 on `server/routes/marketing-intelligence.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P4.4: `ai-agents.ts`** — [ ] pending — mount `/api/ai-agents` (`index.ts:254`); ~30 sites; "compliant-by-flag" spread pattern → strict `data`-nesting (R6); `server/routes/__tests__/ai-agents-create*` assertion updates. _Requirements: R5–R10, R11–R17, R22, R29–R32_
+**Parent task P4.4: `ai-agents.ts`** — [x] done — mount `/api/ai-agents` (`index.ts:254`); ~30 sites; "compliant-by-flag" spread pattern → strict `data`-nesting (R6); `server/routes/__tests__/ai-agents-create*` assertion updates. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
-- [ ] P4.4.1 Execute S1–S8 on `server/routes/ai-agents.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
+- [x] P4.4.1 Execute S1–S8 on `server/routes/ai-agents.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
 **Parent task P4.5: Omni cluster — `omni-tasks.ts` + `omni-workspaces.ts` + `mcp.ts` (cluster commit)** — [ ] pending — all three run S1–S8 in ONE commit (shared consumer `client/lib/omni-workspace-api.ts`, Req 22). _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
@@ -396,7 +396,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | file | disposition | json_sites | nonenvelope_sites | exempt_endpoints | consumers | commit |
 |------|-------------|-----------:|-----------------:|------------------|-----------|--------|
 | admin.ts | migrate | 26 | 0 | — | client/pages/admin/{index,users,security,audit-logs,health,subscriptions}.tsx; admin.test.ts | pending |
-| ai-agents.ts | pending | 29 | 29 | — | ai-agents dashboard; `__tests__/ai-agents-create*` | pending |
+| ai-agents.ts | partial:1-sse | 29 | 0 | POST /kfc/stream | ai-agents dashboard; ai-observability dashboard; KFCPipelineCockpit.tsx (SSE); ai-agents-create.test.ts | pending |
 | ai.ts | pending | 46 | 46 | — | ai-services dashboard; navigator/omni; `server/` fetchers TBD | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
 | auth.ts | pending | 11 | 11 | — | firebase-auth.tsx; auth-state.ts; use-auth.ts; Login/Register; MSW auth mocks | pending |
