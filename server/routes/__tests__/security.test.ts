@@ -159,7 +159,8 @@ describe('Security API Routes', () => {
         .send(scanRequest)
         .expect(201);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           scanId: 'scan-123',
@@ -194,7 +195,7 @@ describe('Security API Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Invalid scan target');
+      expect(response.body.error.message).toBe('Invalid scan target');
     });
 
     it('should reject scan when service returns error', async () => {
@@ -218,10 +219,7 @@ describe('Security API Routes', () => {
         .send(scanRequest)
         .expect(400);
 
-      expect(response.body).toEqual({
-        success: false,
-        error: 'Rate limit exceeded'
-      });
+      expect(response.body).toMatchObject({ success: false, error: { message: 'Rate limit exceeded' }, meta: { timestamp: expect.any(String) } });
     });
 
     it('should not expose scan endpoints without an Authorization header', async () => {
@@ -269,7 +267,8 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           scans: mockScans,
@@ -333,7 +332,8 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           scan: mockScan,
@@ -356,10 +356,7 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(404);
 
-      expect(response.body).toEqual({
-        success: false,
-        error: 'Scan not found'
-      });
+      expect(response.body).toMatchObject({ success: false, error: { message: 'Scan not found' }, meta: { timestamp: expect.any(String) } });
     });
 
     it('should return 403 for unauthorized access', async () => {
@@ -373,10 +370,7 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(403);
 
-      expect(response.body).toEqual({
-        success: false,
-        error: 'Unauthorized'
-      });
+      expect(response.body).toMatchObject({ success: false, error: { message: 'Unauthorized' }, meta: { timestamp: expect.any(String) } });
     });
   });
 
@@ -392,10 +386,7 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
-      expect(response.body).toEqual({
-        success: true,
-        message: 'Scan cancelled successfully'
-      });
+      expect(response.body).toMatchObject({ success: true, data: { message: 'Scan cancelled successfully' }, meta: { timestamp: expect.any(String) } });
 
       expect(securityService.cancelScan).toHaveBeenCalledWith('scan-123', testUser.id);
     });
@@ -412,10 +403,7 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(400);
 
-      expect(response.body).toEqual({
-        success: false,
-        error: 'Scan already completed'
-      });
+      expect(response.body).toMatchObject({ success: false, error: { message: 'Scan already completed' }, meta: { timestamp: expect.any(String) } });
     });
   });
 
@@ -438,7 +426,8 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           scanners: mockScanners,
@@ -466,7 +455,8 @@ describe('Security API Routes', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           cves: mockCVEs,
@@ -485,7 +475,7 @@ describe('Security API Routes', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error).toBe('Invalid search parameters');
+      expect(response.body.error.message).toBe('Invalid search parameters');
     });
   });
 
@@ -513,7 +503,8 @@ describe('Security API Routes', () => {
         .send(scheduleRequest)
         .expect(201);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
         success: true,
         data: {
           scheduleId: 'schedule-123',
@@ -553,10 +544,7 @@ describe('Security API Routes', () => {
         .send(scheduleRequest)
         .expect(400);
 
-      expect(response.body).toEqual({
-        success: false,
-        error: 'Invalid cron expression'
-      });
+      expect(response.body).toMatchObject({ success: false, error: { message: 'Invalid cron expression' }, meta: { timestamp: expect.any(String) } });
     });
   });
 
@@ -578,9 +566,10 @@ describe('Security API Routes', () => {
           .set('Authorization', `Bearer ${adminToken}`)
           .expect(200);
 
-        expect(response.body).toEqual({
-          success: true,
-          data: { stats: mockStats }
+        expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
+        success: true,
+        data: { stats: mockStats }
         });
       });
 
@@ -590,10 +579,7 @@ describe('Security API Routes', () => {
           .set('Authorization', `Bearer ${authToken}`)
           .expect(403);
 
-        expect(response.body).toEqual({
-          success: false,
-          error: 'Admin access required'
-        });
+        expect(response.body).toMatchObject({ success: false, error: { message: 'Admin access required' }, meta: { timestamp: expect.any(String) } });
       });
     });
 
@@ -614,9 +600,10 @@ describe('Security API Routes', () => {
           .set('Authorization', `Bearer ${adminToken}`)
           .expect(200);
 
-        expect(response.body).toEqual({
-          success: true,
-          data: { stats: mockStats }
+        expect(response.body).toMatchObject({
+        meta: { timestamp: expect.any(String) },
+        success: true,
+        data: { stats: mockStats }
         });
       });
     });
@@ -639,10 +626,7 @@ describe('Security API Routes', () => {
           .send(updates)
           .expect(200);
 
-        expect(response.body).toEqual({
-          success: true,
-          message: 'Scanner updated successfully'
-        });
+        expect(response.body).toMatchObject({ success: true, data: { message: 'Scanner updated successfully' }, meta: { timestamp: expect.any(String) } });
 
         expect(securityService.updateScanner).toHaveBeenCalledWith('owasp-zap', updates);
       });
@@ -654,10 +638,7 @@ describe('Security API Routes', () => {
           .send({ isActive: false })
           .expect(403);
 
-        expect(response.body).toEqual({
-          success: false,
-          error: 'Admin access required'
-        });
+        expect(response.body).toMatchObject({ success: false, error: { message: 'Admin access required' }, meta: { timestamp: expect.any(String) } });
       });
     });
   });

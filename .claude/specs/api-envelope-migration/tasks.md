@@ -280,19 +280,19 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 **Goal:** the three largest remaining files, each allowed Req-25 endpoint-cluster sub-commits that each leave the tree green. _Requirements: R5–R17, R22, R25, R29–R34_
 
-**Parent task P5.0: cluster-split procedure for large files** — [ ] pending
+**Parent task P5.0: cluster-split procedure for large files** — [x] done
 
-- [ ] P5.0.1 For each sub-commit: enumerate consumers for that endpoint cluster only (S1 scoped); audit counts; migrate endpoints + consumers + types + tests atomically; register tracks `partial:<remaining-sites>` between sub-commits until `migrate`. _Requirements: R12, R19, R22, R25, R28_
+- [x] P5.0.1 For each sub-commit: enumerate consumers for that endpoint cluster only (S1 scoped); audit counts; migrate endpoints + consumers + types + tests atomically; register tracks `partial:<remaining-sites>` between sub-commits until `migrate`. _Requirements: R12, R19, R22, R25, R28_
 
-**Parent task P5.1: `security.ts` — endpoint-cluster sub-commits** — [ ] pending — mount `/api/security` (`index.ts:224`); 161 census sites (largest file).
+**Parent task P5.1: `security.ts` — endpoint-cluster sub-commits** — [x] done — mount `/api/security` (`index.ts:224`); 161 census sites (largest file).
 
-- [ ] P5.1.1 S1 for whole file: audit (~161 sites), enumerate all consumers (security dashboard pages, `client/lib` security modules, scan/vuln/compliance UI, route tests); set register `partial:<remaining-sites>`. _Requirements: R2, R12, R28_
-- [ ] P5.1.2 Sub-commit A — scans CRUD cluster: migrate endpoints + consumers + types + tests; register `partial:<remaining>`. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.1.3 Sub-commit B — vulnerabilities cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.1.4 Sub-commit C — compliance cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.1.5 Sub-commit D — recurring scans cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.1.6 Sub-commit E — CVE lookup cluster. _Requirements: R5–R17, R22, R25, R29_
-- [ ] P5.1.7 Sub-commit F — stats/analytics remainder → register `migrate`; audit → 0 non-envelope; `server/routes/__tests__/security*` green. _Requirements: R5–R17, R22, R25, R29, R32_
+- [x] P5.1.1 S1 for whole file: audit (~161 sites), enumerate all consumers (security dashboard pages, `client/lib` security modules, scan/vuln/compliance UI, route tests); set register `partial:<remaining-sites>`. _Requirements: R2, R12, R28_
+- [x] P5.1.2 Sub-commit A — scans CRUD cluster: migrate endpoints + consumers + types + tests; register `partial:<remaining>`. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.1.3 Sub-commit B — vulnerabilities cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.1.4 Sub-commit C — compliance cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.1.5 Sub-commit D — recurring scans cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.1.6 Sub-commit E — CVE lookup cluster. _Requirements: R5–R17, R22, R25, R29_
+- [x] P5.1.7 Sub-commit F — stats/analytics remainder → register `migrate`; audit → 0 non-envelope; `server/routes/__tests__/security*` green. _Requirements: R5–R17, R22, R25, R29, R32_
 
 **Parent task P5.2: `devops.ts` (partial: `/webhooks/:provider` exempt)** — [x] done — mount `/api/devops` (`index.ts:223`); 86 sites; devops dashboard consumers.
 
@@ -425,7 +425,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | paystack.ts | partial:1-webhook | 12 | 3 | POST /webhook | paystack-client.ts; Paystack (external webhook sender); paystack.test.ts | pending |
 | rental.ts | migrate | 38 | 0 | — | RentAll.tsx (already res.data.*); cross-tenant-isolation.test.ts | pending |
 | robotics.ts | migrate | 8 | 8 | — | TBD at audit | pending |
-| security.ts | pending | 161 | 161 | — | security dashboard; scan/vuln/compliance UI | pending |
+| security.ts | migrate | 161 | 0 | — | security dashboard; security.test.ts; security-dashboard-honesty.test.tsx | pending |
 | subscriptions.ts | migrate | 37 | 0 | — | client/pages/dashboard/billing.tsx (already data.*); billing-honesty.test.tsx; integration-guard.test.ts; subscriptions.test.ts | pending |
 | teams.ts | migrate | 67 | 0 | — | client/lib/api/teams.api.ts; teams.test.ts; integration-guard.test.ts | pending |
 | usage.ts | migrate | 18 | 0 | — | none (SPA) — audited via git grep -n "/api/usage" | pending |
@@ -449,7 +449,7 @@ Pre-seeded dispositions per design §5.2 (final values set at each file's audit)
 | 3 | Wave M1 — mid risk, domain clients | `client/lib/*` single-point consumers | done |
 | 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | done |
 | G2 | Checkpoint | go/no-go gate | pending |
-| 5 | Wave H1 — high blast radius | security/devops/ai cluster-splits (Req 25) | pending |
+| 5 | Wave H1 — high blast radius | security/devops/ai cluster-splits (Req 25) | done |
 | 6 | Wave H2 — highest risk | auth.ts + world-model.ts remainder, last (Req 26) | pending |
 | 7 | Final reconciliation & DoD | audit `--write-tasks`, full suite, archive | pending |
 

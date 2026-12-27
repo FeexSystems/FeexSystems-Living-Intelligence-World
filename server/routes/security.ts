@@ -17,6 +17,8 @@ import { vulnerabilityReportingService } from '../lib/services/vulnerability-rep
 import { vulnerabilityAlertingService } from '../lib/services/vulnerability-alerting.service';
 import { vulnerabilityRemediationService } from '../lib/services/vulnerability-remediation.service';
 
+import { sendOk, sendError } from '../lib/api-response';
+
 const router = express.Router();
 
 // Apply authentication to all security routes.
@@ -39,11 +41,7 @@ router.post('/scan',
       // Validate request body
       const validation = securityScanRequestSchema.safeParse(req.body);
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid request data',
-          details: validation.error.issues
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { issues: validation.error.issues } });
       }
 
       const { target, scanType, configuration, scheduledAt, priority } = validation.data;
@@ -52,11 +50,7 @@ router.post('/scan',
       // Additional target validation
       const targetValidation = validateScanTarget(target);
       if (!targetValidation.isValid) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid scan target',
-          details: targetValidation.errors
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid scan target', details: { issues: targetValidation.errors } });
       }
 
       // Sanitize configuration if provided
@@ -67,10 +61,7 @@ router.post('/scan',
 
       // Validate scheduled date is in the future
       if (scheduledDate && scheduledDate <= new Date()) {
-        return res.status(400).json({
-          success: false,
-          error: 'Scheduled time must be in the future'
-        });
+        return sendError(req, res, 400, 'Scheduled time must be in the future');
       }
 
       // Submit the scan
@@ -84,27 +75,18 @@ router.post('/scan',
       });
 
       if (!result.success) {
-        return res.status(400).json({
-          success: false,
-          error: result.error
-        });
+        return sendError(req, res, 400, result.error ?? 'Request failed');
       }
 
-      res.status(201).json({
-        success: true,
-        data: {
+      sendOk(req, res, {
           scanId: result.scanId,
           status: 'queued',
           message: scheduledDate ? 'Scan scheduled successfully' : 'Scan initiated successfully'
-        }
-      });
+        }, { status: 201 });
 
     } catch (error) {
       console.error('Error initiating security scan:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to initiate security scan'
-      });
+      sendError(req, res, 500, 'Failed to initiate security scan');
     }
   }
 );
@@ -118,11 +100,7 @@ router.get('/scans', async (req, res) => {
     // Validate query parameters
     const queryValidation = scanQuerySchema.safeParse(req.query);
     if (!queryValidation.success) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid query parameters',
-        details: queryValidation.error.issues
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid query parameters', details: { issues: queryValidation.error.issues } });
     }
 
     const { limit = 20, offset = 0, status, scanType } = queryValidation.data;
@@ -136,9 +114,7 @@ router.get('/scans', async (req, res) => {
       scanType
     });
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scans: result.scans,
         pagination: {
           total: result.total,
@@ -146,15 +122,11 @@ router.get('/scans', async (req, res) => {
           offset,
           hasMore: offset + limit < result.total
         }
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching security scans:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch security scans'
-    });
+    sendError(req, res, 500, 'Failed to fetch security scans');
   }
 });
 
@@ -169,10 +141,7 @@ router.get('/scan/:id/results', async (req, res) => {
 
     // Validate scan ID format
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid scan ID'
-      });
+      return sendError(req, res, 400, 'Invalid scan ID');
     }
 
     const result = await securityService.getScanResults(id, userId);
@@ -180,34 +149,22 @@ router.get('/scan/:id/results', async (req, res) => {
     if (result.error) {
       const statusCode = result.error === 'Scan not found' ? 404 :
         result.error === 'Unauthorized' ? 403 : 400;
-      return res.status(statusCode).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, statusCode, result.error ?? 'Request failed');
     }
 
     if (!result.scan) {
-      return res.status(404).json({
-        success: false,
-        error: 'Scan not found'
-      });
+      return sendError(req, res, 404, 'Scan not found');
     }
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scan: result.scan,
         hasResults: !!result.scan.results,
         completedAt: result.scan.completedAt
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching scan results:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch scan results'
-    });
+    sendError(req, res, 500, 'Failed to fetch scan results');
   }
 });
 
@@ -222,43 +179,28 @@ router.get('/scan/:id/status', async (req, res) => {
 
     // Validate scan ID format
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid scan ID'
-      });
+      return sendError(req, res, 400, 'Invalid scan ID');
     }
 
     const result = await securityService.getScanStatus(id);
 
     if (result.error) {
-      return res.status(404).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, 404, result.error);
     }
 
     // Check if scan belongs to user
     if (result.scan?.userId !== userId) {
-      return res.status(403).json({
-        success: false,
-        error: 'Unauthorized access to scan'
-      });
+      return sendError(req, res, 403, 'Unauthorized access to scan');
     }
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scan: result.scan,
         queueStatus: result.queueStatus
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching scan status:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch scan status'
-    });
+    sendError(req, res, 500, 'Failed to fetch scan status');
   }
 });
 
@@ -273,10 +215,7 @@ router.delete('/scan/:id', async (req, res) => {
 
     // Validate scan ID format
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid scan ID'
-      });
+      return sendError(req, res, 400, 'Invalid scan ID');
     }
 
     const result = await securityService.cancelScan(id, userId);
@@ -284,23 +223,14 @@ router.delete('/scan/:id', async (req, res) => {
     if (!result.success) {
       const statusCode = result.error === 'Scan not found' ? 404 :
         result.error === 'Unauthorized' ? 403 : 400;
-      return res.status(statusCode).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, statusCode, result.error ?? 'Request failed');
     }
 
-    res.json({
-      success: true,
-      message: 'Scan cancelled successfully'
-    });
+    sendOk(req, res, { message: 'Scan cancelled successfully' });
 
   } catch (error) {
     console.error('Error cancelling security scan:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to cancel security scan'
-    });
+    sendError(req, res, 500, 'Failed to cancel security scan');
   }
 });
 
@@ -308,23 +238,17 @@ router.delete('/scan/:id', async (req, res) => {
  * GET /api/security/scanners
  * Get available security scanners
  */
-router.get('/scanners', async (_req, res) => {
+router.get('/scanners', async (req, res) => {
   try {
     const scanners = securityService.getAvailableScanners();
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scanners,
         total: scanners.length
-      }
-    });
+      });
   } catch (error) {
     console.error('Error fetching security scanners:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch security scanners'
-    });
+    sendError(req, res, 500, 'Failed to fetch security scanners');
   }
 });
 
@@ -339,28 +263,19 @@ router.get('/scanners/:scanType', async (req, res) => {
     // Validate scan type
     const validScanTypes = ['VULNERABILITY', 'PENETRATION', 'COMPLIANCE'];
     if (!validScanTypes.includes(scanType.toUpperCase())) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid scan type. Must be one of: ' + validScanTypes.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid scan type. Must be one of: ' + validScanTypes.join(', '));
     }
 
     const scanners = securityService.getScannersByScanType(scanType.toUpperCase() as any);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scanners,
         scanType,
         total: scanners.length
-      }
-    });
+      });
   } catch (error) {
     console.error('Error fetching scanners by type:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch scanners'
-    });
+    sendError(req, res, 500, 'Failed to fetch scanners');
   }
 });
 
@@ -376,28 +291,19 @@ router.get('/stats', async (req, res) => {
     // Validate period
     const validPeriods = ['hour', 'day', 'week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const stats = await securityService.getUserStats(userId, period as any);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         stats,
         period
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching security stats:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch security statistics'
-    });
+    sendError(req, res, 500, 'Failed to fetch security statistics');
   }
 });
 
@@ -410,32 +316,22 @@ router.get('/cve/search', async (req, res) => {
     // Validate query parameters
     const validation = cveSearchSchema.safeParse(req.query);
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid search parameters',
-        details: validation.error.issues
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid search parameters', details: { issues: validation.error.issues } });
     }
 
     const { keyword, limit = 50 } = validation.data;
 
     const results = await securityService.searchCVEs(keyword, limit);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         cves: results,
         keyword,
         total: results.length
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error searching CVEs:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to search CVE database'
-    });
+    sendError(req, res, 500, 'Failed to search CVE database');
   }
 });
 
@@ -450,32 +346,20 @@ router.get('/cve/:id', async (req, res) => {
     // Validate CVE ID format
     const cveIdRegex = /^CVE-\d{4}-\d{4,}$/;
     if (!cveIdRegex.test(id)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid CVE ID format. Expected format: CVE-YYYY-NNNN'
-      });
+      return sendError(req, res, 400, 'Invalid CVE ID format. Expected format: CVE-YYYY-NNNN');
     }
 
     const cve = await securityService.getCVE(id);
 
     if (!cve) {
-      return res.status(404).json({
-        success: false,
-        error: 'CVE not found'
-      });
+      return sendError(req, res, 404, 'CVE not found');
     }
 
-    res.json({
-      success: true,
-      data: { cve }
-    });
+    sendOk(req, res, { cve });
 
   } catch (error) {
     console.error('Error fetching CVE:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch CVE information'
-    });
+    sendError(req, res, 500, 'Failed to fetch CVE information');
   }
 });
 
@@ -490,36 +374,24 @@ router.get('/cve/recent', async (req, res) => {
 
     // Validate parameters
     if (days < 1 || days > 365) {
-      return res.status(400).json({
-        success: false,
-        error: 'Days must be between 1 and 365'
-      });
+      return sendError(req, res, 400, 'Days must be between 1 and 365');
     }
 
     if (limit < 1 || limit > 500) {
-      return res.status(400).json({
-        success: false,
-        error: 'Limit must be between 1 and 500'
-      });
+      return sendError(req, res, 400, 'Limit must be between 1 and 500');
     }
 
     const cves = await securityService.getRecentCVEs(days, limit);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         cves,
         days,
         total: cves.length
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching recent CVEs:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch recent CVEs'
-    });
+    sendError(req, res, 500, 'Failed to fetch recent CVEs');
   }
 });
 
@@ -533,21 +405,15 @@ router.get('/scanner/:id/test', async (req, res) => {
 
     const result = await securityService.testScanner(id);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         scannerId: id,
         available: result.success,
         error: result.error
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error testing scanner:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to test scanner'
-    });
+    sendError(req, res, 500, 'Failed to test scanner');
   }
 });
 
@@ -560,25 +426,16 @@ router.get('/admin/queue/stats', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const stats = await securityService.getQueueStats();
 
-    res.json({
-      success: true,
-      data: { stats }
-    });
+    sendOk(req, res, { stats });
 
   } catch (error) {
     console.error('Error fetching queue stats:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch queue statistics'
-    });
+    sendError(req, res, 500, 'Failed to fetch queue statistics');
   }
 });
 
@@ -590,25 +447,16 @@ router.get('/admin/system/stats', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const stats = await securityService.getSystemStats();
 
-    res.json({
-      success: true,
-      data: { stats }
-    });
+    sendOk(req, res, { stats });
 
   } catch (error) {
     console.error('Error fetching system stats:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch system statistics'
-    });
+    sendError(req, res, 500, 'Failed to fetch system statistics');
   }
 });
 
@@ -620,25 +468,16 @@ router.get('/admin/health', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const health = await securityService.getHealthStatus();
 
-    res.json({
-      success: true,
-      data: { health }
-    });
+    sendOk(req, res, { health });
 
   } catch (error) {
     console.error('Error fetching health status:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch health status'
-    });
+    sendError(req, res, 500, 'Failed to fetch health status');
   }
 });
 
@@ -650,10 +489,7 @@ router.put('/admin/scanner/:id', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const id = param(req, 'id');
@@ -661,32 +497,20 @@ router.put('/admin/scanner/:id', async (req, res) => {
 
     // Basic validation
     if (!updates || typeof updates !== 'object') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid update data'
-      });
+      return sendError(req, res, 400, 'Invalid update data');
     }
 
     const result = await securityService.updateScanner(id, updates);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, 400, result.error ?? 'Request failed');
     }
 
-    res.json({
-      success: true,
-      message: 'Scanner updated successfully'
-    });
+    sendOk(req, res, { message: 'Scanner updated successfully' });
 
   } catch (error) {
     console.error('Error updating scanner:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to update scanner'
-    });
+    sendError(req, res, 500, 'Failed to update scanner');
   }
 });
 
@@ -705,29 +529,19 @@ router.post('/schedule',
 
       // Validate required fields
       if (!target || !scanType || !cronExpression) {
-        return res.status(400).json({
-          success: false,
-          error: 'Target, scan type, and cron expression are required'
-        });
+        return sendError(req, res, 400, 'Target, scan type, and cron expression are required');
       }
 
       // Validate target
       const targetValidation = validateScanTarget(target);
       if (!targetValidation.isValid) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid scan target',
-          details: targetValidation.errors
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid scan target', details: { issues: targetValidation.errors } });
       }
 
       // Validate scan type
       const validScanTypes = ['VULNERABILITY', 'PENETRATION', 'COMPLIANCE'];
       if (!validScanTypes.includes(scanType.toUpperCase())) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid scan type. Must be one of: ' + validScanTypes.join(', ')
-        });
+        return sendError(req, res, 400, 'Invalid scan type. Must be one of: ' + validScanTypes.join(', '));
       }
 
       // Sanitize configuration if provided
@@ -743,26 +557,17 @@ router.post('/schedule',
       });
 
       if (!result.success) {
-        return res.status(400).json({
-          success: false,
-          error: result.error
-        });
+        return sendError(req, res, 400, result.error ?? 'Request failed');
       }
 
-      res.status(201).json({
-        success: true,
-        data: {
+      sendOk(req, res, {
           scheduleId: result.scheduleId,
           message: 'Recurring scan schedule created successfully'
-        }
-      });
+        }, { status: 201 });
 
     } catch (error) {
       console.error('Error creating recurring scan schedule:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to create recurring scan schedule'
-      });
+      sendError(req, res, 500, 'Failed to create recurring scan schedule');
     }
   }
 );
@@ -778,10 +583,7 @@ req.user!.id;
 
     // Validate schedule ID format
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid schedule ID'
-      });
+      return sendError(req, res, 400, 'Invalid schedule ID');
     }
 
     // TODO: Add authorization check to ensure user owns the schedule (future enhancement - service currently handles ownership globally)
@@ -789,23 +591,14 @@ req.user!.id;
     const result = await securityCronService.stopRecurringScan(id);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, 400, result.error ?? 'Request failed');
     }
 
-    res.json({
-      success: true,
-      message: 'Recurring scan schedule stopped successfully'
-    });
+    sendOk(req, res, { message: 'Recurring scan schedule stopped successfully' });
 
   } catch (error) {
     console.error('Error stopping recurring scan schedule:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to stop recurring scan schedule'
-    });
+    sendError(req, res, 500, 'Failed to stop recurring scan schedule');
   }
 });
 
@@ -817,25 +610,16 @@ router.get('/admin/cron/status', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const status = securityCronService.getStatus();
 
-    res.json({
-      success: true,
-      data: { status }
-    });
+    sendOk(req, res, { status });
 
   } catch (error) {
     console.error('Error fetching cron status:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch cron status'
-    });
+    sendError(req, res, 500, 'Failed to fetch cron status');
   }
 });
 
@@ -853,25 +637,16 @@ router.get('/dashboard', async (req, res) => {
     // Validate timeframe
     const validTimeframes = ['7d', '30d', '90d'];
     if (!validTimeframes.includes(timeframe)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid timeframe. Must be one of: ' + validTimeframes.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid timeframe. Must be one of: ' + validTimeframes.join(', '));
     }
 
     const dashboardData = await vulnerabilityReportingService.getDashboardData(userId, timeframe as any);
 
-    res.json({
-      success: true,
-      data: dashboardData
-    });
+    sendOk(req, res, dashboardData);
 
   } catch (error) {
     console.error('Error fetching vulnerability dashboard:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch vulnerability dashboard data'
-    });
+    sendError(req, res, 500, 'Failed to fetch vulnerability dashboard data');
   }
 });
 
@@ -887,25 +662,16 @@ router.get('/vulnerability-trends', async (req, res) => {
     // Validate period
     const validPeriods = ['7d', '30d', '90d'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const trends = await vulnerabilityReportingService.getVulnerabilityTrends(userId, period as any);
 
-    res.json({
-      success: true,
-      data: trends
-    });
+    sendOk(req, res, trends);
 
   } catch (error) {
     console.error('Error fetching vulnerability trends:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch vulnerability trends'
-    });
+    sendError(req, res, 500, 'Failed to fetch vulnerability trends');
   }
 });
 
@@ -945,17 +711,11 @@ router.get('/vulnerability-report', async (req, res) => {
 
     const report = await vulnerabilityReportingService.getVulnerabilityReport(userId, filters);
 
-    res.json({
-      success: true,
-      data: report
-    });
+    sendOk(req, res, report);
 
   } catch (error) {
     console.error('Error generating vulnerability report:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to generate vulnerability report'
-    });
+    sendError(req, res, 500, 'Failed to generate vulnerability report');
   }
 });
 
@@ -970,19 +730,13 @@ router.post('/compliance-report', async (req, res) => {
 
     // Validate required fields
     if (!framework || !startDate || !endDate) {
-      return res.status(400).json({
-        success: false,
-        error: 'Framework, start date, and end date are required'
-      });
+      return sendError(req, res, 400, 'Framework, start date, and end date are required');
     }
 
     // Validate framework
     const validFrameworks = ['SOC2', 'ISO27001', 'PCI_DSS', 'HIPAA', 'GDPR'];
     if (!validFrameworks.includes(framework)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid framework. Must be one of: ' + validFrameworks.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid framework. Must be one of: ' + validFrameworks.join(', '));
     }
 
     // Validate dates
@@ -990,17 +744,11 @@ router.post('/compliance-report', async (req, res) => {
     const end = new Date(endDate);
 
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid date format'
-      });
+      return sendError(req, res, 400, 'Invalid date format');
     }
 
     if (start >= end) {
-      return res.status(400).json({
-        success: false,
-        error: 'Start date must be before end date'
-      });
+      return sendError(req, res, 400, 'Start date must be before end date');
     }
 
     const report = await vulnerabilityReportingService.generateComplianceReport(
@@ -1009,17 +757,11 @@ router.post('/compliance-report', async (req, res) => {
       { startDate: start, endDate: end }
     );
 
-    res.json({
-      success: true,
-      data: report
-    });
+    sendOk(req, res, report);
 
   } catch (error) {
     console.error('Error generating compliance report:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to generate compliance report'
-    });
+    sendError(req, res, 500, 'Failed to generate compliance report');
   }
 });
 
@@ -1049,9 +791,7 @@ router.get('/alerts', async (req, res) => {
 
     const result = await vulnerabilityAlertingService.getUserAlerts(userId, filters);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         alerts: result.alerts,
         pagination: {
           total: result.total,
@@ -1059,15 +799,11 @@ router.get('/alerts', async (req, res) => {
           offset: filters.offset,
           hasMore: filters.offset + filters.limit < result.total
         }
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching alerts:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch alerts'
-    });
+    sendError(req, res, 500, 'Failed to fetch alerts');
   }
 });
 
@@ -1082,26 +818,17 @@ router.post('/alert-rules', async (req, res) => {
 
     // Validate required fields
     if (!name || !conditions || !actions) {
-      return res.status(400).json({
-        success: false,
-        error: 'Name, conditions, and actions are required'
-      });
+      return sendError(req, res, 400, 'Name, conditions, and actions are required');
     }
 
     // Validate conditions array
     if (!Array.isArray(conditions) || conditions.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'At least one condition is required'
-      });
+      return sendError(req, res, 400, 'At least one condition is required');
     }
 
     // Validate actions array
     if (!Array.isArray(actions) || actions.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'At least one action is required'
-      });
+      return sendError(req, res, 400, 'At least one action is required');
     }
 
     const rule = await vulnerabilityAlertingService.createAlertRule(userId, {
@@ -1112,17 +839,11 @@ router.post('/alert-rules', async (req, res) => {
       isActive
     });
 
-    res.status(201).json({
-      success: true,
-      data: rule
-    });
+    sendOk(req, res, rule, { status: 201 });
 
   } catch (error) {
     console.error('Error creating alert rule:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to create alert rule'
-    });
+    sendError(req, res, 500, 'Failed to create alert rule');
   }
 });
 
@@ -1135,20 +856,14 @@ router.get('/alert-rules', async (req, res) => {
     const userId = req.user!.id;
     const rules = await vulnerabilityAlertingService.getAlertRules(userId);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         rules,
         total: rules.length
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching alert rules:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch alert rules'
-    });
+    sendError(req, res, 500, 'Failed to fetch alert rules');
   }
 });
 
@@ -1163,32 +878,20 @@ router.put('/alert-rules/:id', async (req, res) => {
 
     // Validate rule ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid rule ID'
-      });
+      return sendError(req, res, 400, 'Invalid rule ID');
     }
 
     const updatedRule = await vulnerabilityAlertingService.updateAlertRule(id, updates);
 
     if (!updatedRule) {
-      return res.status(404).json({
-        success: false,
-        error: 'Alert rule not found'
-      });
+      return sendError(req, res, 404, 'Alert rule not found');
     }
 
-    res.json({
-      success: true,
-      data: updatedRule
-    });
+    sendOk(req, res, updatedRule);
 
   } catch (error) {
     console.error('Error updating alert rule:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to update alert rule'
-    });
+    sendError(req, res, 500, 'Failed to update alert rule');
   }
 });
 
@@ -1202,32 +905,20 @@ router.delete('/alert-rules/:id', async (req, res) => {
 
     // Validate rule ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid rule ID'
-      });
+      return sendError(req, res, 400, 'Invalid rule ID');
     }
 
     const deleted = await vulnerabilityAlertingService.deleteAlertRule(id);
 
     if (!deleted) {
-      return res.status(404).json({
-        success: false,
-        error: 'Alert rule not found'
-      });
+      return sendError(req, res, 404, 'Alert rule not found');
     }
 
-    res.json({
-      success: true,
-      message: 'Alert rule deleted successfully'
-    });
+    sendOk(req, res, { message: 'Alert rule deleted successfully' });
 
   } catch (error) {
     console.error('Error deleting alert rule:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to delete alert rule'
-    });
+    sendError(req, res, 500, 'Failed to delete alert rule');
   }
 });
 
@@ -1242,32 +933,20 @@ router.put('/alerts/:id/acknowledge', async (req, res) => {
 
     // Validate alert ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid alert ID'
-      });
+      return sendError(req, res, 400, 'Invalid alert ID');
     }
 
     const acknowledged = await vulnerabilityAlertingService.acknowledgeAlert(id, userId);
 
     if (!acknowledged) {
-      return res.status(404).json({
-        success: false,
-        error: 'Alert not found or already acknowledged'
-      });
+      return sendError(req, res, 404, 'Alert not found or already acknowledged');
     }
 
-    res.json({
-      success: true,
-      message: 'Alert acknowledged successfully'
-    });
+    sendOk(req, res, { message: 'Alert acknowledged successfully' });
 
   } catch (error) {
     console.error('Error acknowledging alert:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to acknowledge alert'
-    });
+    sendError(req, res, 500, 'Failed to acknowledge alert');
   }
 });
 
@@ -1282,32 +961,20 @@ router.put('/alerts/:id/resolve', async (req, res) => {
 
     // Validate alert ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid alert ID'
-      });
+      return sendError(req, res, 400, 'Invalid alert ID');
     }
 
     const resolved = await vulnerabilityAlertingService.resolveAlert(id, userId);
 
     if (!resolved) {
-      return res.status(404).json({
-        success: false,
-        error: 'Alert not found or already resolved'
-      });
+      return sendError(req, res, 404, 'Alert not found or already resolved');
     }
 
-    res.json({
-      success: true,
-      message: 'Alert resolved successfully'
-    });
+    sendOk(req, res, { message: 'Alert resolved successfully' });
 
   } catch (error) {
     console.error('Error resolving alert:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to resolve alert'
-    });
+    sendError(req, res, 500, 'Failed to resolve alert');
   }
 });
 
@@ -1315,24 +982,18 @@ router.put('/alerts/:id/resolve', async (req, res) => {
  * GET /api/security/notification-templates
  * Get available notification templates
  */
-router.get('/notification-templates', async (_req, res) => {
+router.get('/notification-templates', async (req, res) => {
   try {
     const templates = vulnerabilityAlertingService.getNotificationTemplates();
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         templates,
         total: templates.length
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching notification templates:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch notification templates'
-    });
+    sendError(req, res, 500, 'Failed to fetch notification templates');
   }
 });
 
@@ -1346,19 +1007,13 @@ router.post('/notification-templates', async (req, res) => {
 
     // Validate required fields
     if (!name || !type || !body) {
-      return res.status(400).json({
-        success: false,
-        error: 'Name, type, and body are required'
-      });
+      return sendError(req, res, 400, 'Name, type, and body are required');
     }
 
     // Validate type
     const validTypes = ['email', 'slack', 'webhook'];
     if (!validTypes.includes(type)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid type. Must be one of: ' + validTypes.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid type. Must be one of: ' + validTypes.join(', '));
     }
 
     const template = await vulnerabilityAlertingService.createNotificationTemplate({
@@ -1369,17 +1024,11 @@ router.post('/notification-templates', async (req, res) => {
       variables: variables || []
     });
 
-    res.status(201).json({
-      success: true,
-      data: template
-    });
+    sendOk(req, res, template, { status: 201 });
 
   } catch (error) {
     console.error('Error creating notification template:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to create notification template'
-    });
+    sendError(req, res, 500, 'Failed to create notification template');
   }
 });
 
@@ -1421,9 +1070,7 @@ router.get('/remediation/tickets', async (req, res) => {
 
     const result = await vulnerabilityRemediationService.getRemediationTickets(userId, filters);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         tickets: result.tickets,
         pagination: {
           total: result.total,
@@ -1431,15 +1078,11 @@ router.get('/remediation/tickets', async (req, res) => {
           offset: filters.offset,
           hasMore: filters.offset + filters.limit < result.total
         }
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching remediation tickets:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch remediation tickets'
-    });
+    sendError(req, res, 500, 'Failed to fetch remediation tickets');
   }
 });
 
@@ -1454,18 +1097,12 @@ router.post('/remediation/tickets', async (req, res) => {
 
     // Validate required fields
     if (!vulnerability || !scanId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Vulnerability and scan ID are required'
-      });
+      return sendError(req, res, 400, 'Vulnerability and scan ID are required');
     }
 
     // Validate vulnerability object
     if (!vulnerability.id || !vulnerability.title || !vulnerability.severity) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid vulnerability object. Must include id, title, and severity'
-      });
+      return sendError(req, res, 400, 'Invalid vulnerability object. Must include id, title, and severity');
     }
 
     const options: any = {};
@@ -1483,17 +1120,11 @@ router.post('/remediation/tickets', async (req, res) => {
       options
     );
 
-    res.status(201).json({
-      success: true,
-      data: ticket
-    });
+    sendOk(req, res, ticket, { status: 201 });
 
   } catch (error) {
     console.error('Error creating remediation ticket:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to create remediation ticket'
-    });
+    sendError(req, res, 500, 'Failed to create remediation ticket');
   }
 });
 
@@ -1508,17 +1139,11 @@ router.post('/remediation/tickets/bulk', async (req, res) => {
 
     // Validate required fields
     if (!scanId || !vulnerabilities || !Array.isArray(vulnerabilities)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Scan ID and vulnerabilities array are required'
-      });
+      return sendError(req, res, 400, 'Scan ID and vulnerabilities array are required');
     }
 
     if (vulnerabilities.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'At least one vulnerability is required'
-      });
+      return sendError(req, res, 400, 'At least one vulnerability is required');
     }
 
     const options: any = {};
@@ -1534,20 +1159,14 @@ router.post('/remediation/tickets/bulk', async (req, res) => {
       options
     );
 
-    res.status(201).json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         tickets,
         count: tickets.length
-      }
-    });
+      }, { status: 201 });
 
   } catch (error) {
     console.error('Error bulk creating remediation tickets:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to bulk create remediation tickets'
-    });
+    sendError(req, res, 500, 'Failed to bulk create remediation tickets');
   }
 });
 
@@ -1562,10 +1181,7 @@ router.put('/remediation/tickets/:id', async (req, res) => {
 
     // Validate ticket ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid ticket ID'
-      });
+      return sendError(req, res, 400, 'Invalid ticket ID');
     }
 
     // Parse date fields if provided
@@ -1576,23 +1192,14 @@ router.put('/remediation/tickets/:id', async (req, res) => {
     const updatedTicket = await vulnerabilityRemediationService.updateRemediationTicket(id, updates);
 
     if (!updatedTicket) {
-      return res.status(404).json({
-        success: false,
-        error: 'Remediation ticket not found'
-      });
+      return sendError(req, res, 404, 'Remediation ticket not found');
     }
 
-    res.json({
-      success: true,
-      data: updatedTicket
-    });
+    sendOk(req, res, updatedTicket);
 
   } catch (error) {
     console.error('Error updating remediation ticket:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to update remediation ticket'
-    });
+    sendError(req, res, 500, 'Failed to update remediation ticket');
   }
 });
 
@@ -1608,40 +1215,25 @@ router.post('/remediation/tickets/:id/notes', async (req, res) => {
 
     // Validate ticket ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid ticket ID'
-      });
+      return sendError(req, res, 400, 'Invalid ticket ID');
     }
 
     // Validate content
     if (!content || typeof content !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Note content is required'
-      });
+      return sendError(req, res, 400, 'Note content is required');
     }
 
     const note = await vulnerabilityRemediationService.addNote(id, userId, content, isInternal);
 
     if (!note) {
-      return res.status(404).json({
-        success: false,
-        error: 'Remediation ticket not found'
-      });
+      return sendError(req, res, 404, 'Remediation ticket not found');
     }
 
-    res.status(201).json({
-      success: true,
-      data: note
-    });
+    sendOk(req, res, note, { status: 201 });
 
   } catch (error) {
     console.error('Error adding note to remediation ticket:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to add note to remediation ticket'
-    });
+    sendError(req, res, 500, 'Failed to add note to remediation ticket');
   }
 });
 
@@ -1655,32 +1247,20 @@ router.get('/remediation/tickets/:id/progress', async (req, res) => {
 
     // Validate ticket ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid ticket ID'
-      });
+      return sendError(req, res, 400, 'Invalid ticket ID');
     }
 
     const progress = await vulnerabilityRemediationService.getProgress(id);
 
     if (!progress) {
-      return res.status(404).json({
-        success: false,
-        error: 'Progress tracking not found for this ticket'
-      });
+      return sendError(req, res, 404, 'Progress tracking not found for this ticket');
     }
 
-    res.json({
-      success: true,
-      data: progress
-    });
+    sendOk(req, res, progress);
 
   } catch (error) {
     console.error('Error fetching remediation progress:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch remediation progress'
-    });
+    sendError(req, res, 500, 'Failed to fetch remediation progress');
   }
 });
 
@@ -1695,10 +1275,7 @@ router.put('/remediation/tickets/:id/progress', async (req, res) => {
 
     // Validate ticket ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid ticket ID'
-      });
+      return sendError(req, res, 400, 'Invalid ticket ID');
     }
 
     const updates: any = {};
@@ -1710,23 +1287,14 @@ router.put('/remediation/tickets/:id/progress', async (req, res) => {
     const progress = await vulnerabilityRemediationService.updateProgress(id, updates);
 
     if (!progress) {
-      return res.status(404).json({
-        success: false,
-        error: 'Progress tracking not found for this ticket'
-      });
+      return sendError(req, res, 404, 'Progress tracking not found for this ticket');
     }
 
-    res.json({
-      success: true,
-      data: progress
-    });
+    sendOk(req, res, progress);
 
   } catch (error) {
     console.error('Error updating remediation progress:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to update remediation progress'
-    });
+    sendError(req, res, 500, 'Failed to update remediation progress');
   }
 });
 
@@ -1742,25 +1310,16 @@ router.get('/remediation/metrics', async (req, res) => {
     // Validate timeframe
     const validTimeframes = ['7d', '30d', '90d'];
     if (!validTimeframes.includes(timeframe)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid timeframe. Must be one of: ' + validTimeframes.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid timeframe. Must be one of: ' + validTimeframes.join(', '));
     }
 
     const metrics = await vulnerabilityRemediationService.getRemediationMetrics(userId, timeframe as any);
 
-    res.json({
-      success: true,
-      data: metrics
-    });
+    sendOk(req, res, metrics);
 
   } catch (error) {
     console.error('Error fetching remediation metrics:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch remediation metrics'
-    });
+    sendError(req, res, 500, 'Failed to fetch remediation metrics');
   }
 });
 
@@ -1768,24 +1327,18 @@ router.get('/remediation/metrics', async (req, res) => {
  * GET /api/security/remediation/templates
  * Get available remediation templates
  */
-router.get('/remediation/templates', async (_req, res) => {
+router.get('/remediation/templates', async (req, res) => {
   try {
     const templates = vulnerabilityRemediationService.getRemediationTemplates();
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         templates,
         total: templates.length
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching remediation templates:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch remediation templates'
-    });
+    sendError(req, res, 500, 'Failed to fetch remediation templates');
   }
 });
 
@@ -1799,32 +1352,20 @@ router.get('/remediation/templates/:id', async (req, res) => {
 
     // Validate template ID
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid template ID'
-      });
+      return sendError(req, res, 400, 'Invalid template ID');
     }
 
     const template = vulnerabilityRemediationService.getRemediationTemplate(id);
 
     if (!template) {
-      return res.status(404).json({
-        success: false,
-        error: 'Remediation template not found'
-      });
+      return sendError(req, res, 404, 'Remediation template not found');
     }
 
-    res.json({
-      success: true,
-      data: template
-    });
+    sendOk(req, res, template);
 
   } catch (error) {
     console.error('Error fetching remediation template:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch remediation template'
-    });
+    sendError(req, res, 500, 'Failed to fetch remediation template');
   }
 });
 
@@ -1838,18 +1379,12 @@ router.post('/remediation/templates', async (req, res) => {
 
     // Validate required fields
     if (!name || !vulnerabilityType || !severity || !steps) {
-      return res.status(400).json({
-        success: false,
-        error: 'Name, vulnerability type, severity, and steps are required'
-      });
+      return sendError(req, res, 400, 'Name, vulnerability type, severity, and steps are required');
     }
 
     // Validate steps array
     if (!Array.isArray(steps) || steps.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'At least one step is required'
-      });
+      return sendError(req, res, 400, 'At least one step is required');
     }
 
     const template = await vulnerabilityRemediationService.createRemediationTemplate({
@@ -1864,17 +1399,11 @@ router.post('/remediation/templates', async (req, res) => {
       references: references || []
     });
 
-    res.status(201).json({
-      success: true,
-      data: template
-    });
+    sendOk(req, res, template, { status: 201 });
 
   } catch (error) {
     console.error('Error creating remediation template:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to create remediation template'
-    });
+    sendError(req, res, 500, 'Failed to create remediation template');
   }
 });
 
@@ -1889,10 +1418,7 @@ router.post('/remediation/report', async (req, res) => {
 
     // Validate required fields
     if (!startDate || !endDate) {
-      return res.status(400).json({
-        success: false,
-        error: 'Start date and end date are required'
-      });
+      return sendError(req, res, 400, 'Start date and end date are required');
     }
 
     // Validate dates
@@ -1900,17 +1426,11 @@ router.post('/remediation/report', async (req, res) => {
     const end = new Date(endDate);
 
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid date format'
-      });
+      return sendError(req, res, 400, 'Invalid date format');
     }
 
     if (start >= end) {
-      return res.status(400).json({
-        success: false,
-        error: 'Start date must be before end date'
-      });
+      return sendError(req, res, 400, 'Start date must be before end date');
     }
 
     const report = await vulnerabilityRemediationService.generateRemediationReport(
@@ -1918,17 +1438,11 @@ router.post('/remediation/report', async (req, res) => {
       { startDate: start, endDate: end }
     );
 
-    res.json({
-      success: true,
-      data: report
-    });
+    sendOk(req, res, report);
 
   } catch (error) {
     console.error('Error generating remediation report:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to generate remediation report'
-    });
+    sendError(req, res, 500, 'Failed to generate remediation report');
   }
 });
 
