@@ -33,7 +33,10 @@ describe("GET /metrics", () => {
     tokenRef.value = undefined;
     const res = await request(app).get("/metrics");
     expect(res.status).toBe(503);
-    expect(res.body.error).toBe("metrics_not_configured");
+    // Canonical envelope: error is { code, message } (api-envelope-migration P1.6).
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe("METRICS_NOT_CONFIGURED");
+    expect(res.body.error.message).toBe("METRICS_BEARER_TOKEN is not set");
   });
 
   it("returns 401 without an Authorization header", async () => {

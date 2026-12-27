@@ -64,6 +64,7 @@ router.post("/", ...omniAuth, async (req: Request, res: Response) => {
   }
 });
 
+// ENVELOPE-EXEMPT: sse-stream — POST /stream emits text/event-stream trace frames.
 router.post("/stream", ...omniAuth, async (req: Request, res: Response) => {
   const parsed = validateOmniRequest(req.body);
   if (!parsed.success || !parsed.data) {

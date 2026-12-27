@@ -103,33 +103,33 @@ Expected: audit parses; conformance test passes vacuously (no `migrate` rows yet
 
 **Goal:** every `exempt`/`already-compliant`/marker-only disposition lands and is diff-verified *before* migration waves begin — exempt wire formats are frozen early so later commits can't accidentally convert them (design R8 mitigation). Only `metrics.ts` has code changes here (two JSON error bodies). _Requirements: R3, R5, R8–R10, R18–R20, R29–R34_
 
-**Parent task P1.1: `exempt:infra-probe` — `health.ts`** — [ ] pending
+**Parent task P1.1: `exempt:infra-probe` — `health.ts`** — [x] done
 
-- [ ] P1.1.1 Register row → `exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer`; `// ENVELOPE-EXEMPT: infra-probe` markers above all 5 handlers (`handleHealthCheck`, `handleReadinessCheck`, `handleLivenessCheck`, `handleMetrics`, `handleCapabilitiesCheck` — handler exports mounted at `/health*` outside `/api`); zero handler-body diff. _Requirements: R3, R18–R20, R34_
+- [x] P1.1.1 Register row → `exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer`; `// ENVELOPE-EXEMPT: infra-probe` markers above all 5 handlers (`handleHealthCheck`, `handleReadinessCheck`, `handleLivenessCheck`, `handleMetrics`, `handleCapabilitiesCheck` — handler exports mounted at `/health*` outside `/api`); zero handler-body diff. _Requirements: R3, R18–R20, R34_
 
-**Parent task P1.2: `exempt:sse-stream` — `world-model-telemetry-stream.ts`** — [ ] pending
+**Parent task P1.2: `exempt:sse-stream` — `world-model-telemetry-stream.ts`** — [x] done
 
-- [ ] P1.2.1 Register row → `exempt:sse-stream:GET /stream emits text/event-stream for Sovereign HUD`; `ENVELOPE-EXEMPT:` marker; consumer `client/components/sovereign/useProductionServerTelemetry.ts` named. Mount `/api/world-model/telemetry` (`index.ts:240`). _Requirements: R3, R10, R18, R20_
+- [x] P1.2.1 Register row → `exempt:sse-stream:GET /stream emits text/event-stream for Sovereign HUD`; `ENVELOPE-EXEMPT:` marker; consumer `client/components/sovereign/useProductionServerTelemetry.ts` named. Mount `/api/world-model/telemetry` (`index.ts:240`). _Requirements: R3, R10, R18, R20_
 
-**Parent task P1.3: `exempt:non-spa-agent-facing` — `bq-remote.ts`** — [ ] pending
+**Parent task P1.3: `exempt:non-spa-agent-facing` — `bq-remote.ts`** — [x] done
 
-- [ ] P1.3.1 Register row → `exempt:non-spa-agent-facing:BigQuery remote-function contract {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery`; `ENVELOPE-EXEMPT:` markers on all handlers; zero handler-body diff. Mount `/api/bq-remote` (`index.ts:219`). _Requirements: R3, R18, R20_
+- [x] P1.3.1 Register row → `exempt:non-spa-agent-facing:BigQuery remote-function contract {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery`; `ENVELOPE-EXEMPT:` markers on all handlers; zero handler-body diff. Mount `/api/bq-remote` (`index.ts:219`). _Requirements: R3, R18, R20_
 
-**Parent task P1.4: `exempt:already-compliant` — `analytics.ts`** — [ ] pending
+**Parent task P1.4: `exempt:already-compliant` — `analytics.ts`** — [x] done
 
-- [ ] P1.4.1 Register row → `exempt:already-compliant:both handlers already sendOk/sendError (:9-31); web-vitals beacon ignores body`; audit confirms 0 non-envelope; no code change. Mount: handler export `handlePerformanceMetrics` at `POST /api/analytics/performance` (`index.ts:209`). _Requirements: R3_
+- [x] P1.4.1 Register row → `exempt:already-compliant:both handlers already sendOk/sendError (:9-31); web-vitals beacon ignores body`; audit confirms 0 non-envelope; no code change. Mount: handler export `handlePerformanceMetrics` at `POST /api/analytics/performance` (`index.ts:209`). _Requirements: R3_
 
-**Parent task P1.5: `partial:1-sse` — `omni-command.ts`** — [ ] pending
+**Parent task P1.5: `partial:1-sse` — `omni-command.ts`** — [x] done
 
-- [ ] P1.5.1 JSON `POST /` already on helpers — audit → 0 non-envelope JSON; `POST /stream` gets `ENVELOPE-EXEMPT: sse-stream`; register → `partial:1-sse`. Mount `/api/world-model/omni-command` (`index.ts:233`). _Requirements: R10, R19_
+- [x] P1.5.1 JSON `POST /` already on helpers — audit → 0 non-envelope JSON; `POST /stream` gets `ENVELOPE-EXEMPT: sse-stream`; register → `partial:1-sse`. Mount `/api/world-model/omni-command` (`index.ts:233`). _Requirements: R10, R19_
 
-**Parent task P1.6: `partial:1-non-json` — `metrics.ts`** — [ ] pending
+**Parent task P1.6: `partial:1-non-json` — `metrics.ts`** — [x] done
 
-- [ ] P1.6.1 Migrate the two JSON error bodies (`:28-32,40`) to `sendError` (mini S2/S6; Prometheus scraper is the only consumer — verify no SPA consumer at S1); `GET /` Prometheus `res.send(body)` text exposition (`:45`) untouched + `ENVELOPE-EXEMPT: non-json`; register → `partial:1-non-json`. Mount `/metrics` outside `/api` (`index.ts:205`). _Requirements: R5, R8, R9, R19_
+- [x] P1.6.1 Migrate the two JSON error bodies (`:28-32,40`) to `sendError` (mini S2/S6; Prometheus scraper is the only consumer — verify no SPA consumer at S1); `GET /` Prometheus `res.send(body)` text exposition (`:45`) untouched + `ENVELOPE-EXEMPT: non-json`; register → `partial:1-non-json`. Mount `/metrics` outside `/api` (`index.ts:205`). _Requirements: R5, R8, R9, R19_
 
-**Parent task P1.7: Phase-1 reconciliation** — [ ] pending
+**Parent task P1.7: Phase-1 reconciliation** — [x] done
 
-- [ ] P1.7.1 `npm run audit:envelope -- --check` → 6 Phase-1 files reconcile (4 `exempt` + 2 `partial`); `git show`/`git diff` confirms exempt handler ranges unchanged; `npm run typecheck` + targeted vitest green. _Requirements: R30, R34_
+- [x] P1.7.1 `npm run audit:envelope -- --check` → 6 Phase-1 files reconcile (4 `exempt` + 2 `partial`); `git show`/`git diff` confirms exempt handler ranges unchanged; `npm run typecheck` + targeted vitest green. _Requirements: R30, R34_
 
 **Phase 1 verification**
 
@@ -416,8 +416,8 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | marketing.routes.ts | pending | 17 | 17 | — | shared w/ marketing.ts (one commit) | pending |
 | marketing.ts | pending | 28 | 28 | — | marketing pages (cluster w/ marketing.routes) | pending |
 | mcp.ts | pending | 34 | 34 | — | MCP/agent clients (REST-shaped, verified) | pending |
-| metrics.ts | pending | 3 | 3 | — | Prometheus scraper | pending |
-| omni-command.ts | pending | 5 | 0 | — | omni pages; sovereign HUD | pending |
+| metrics.ts | partial:1-non-json | 3 | 1 | GET / text exposition | Prometheus scraper | pending |
+| omni-command.ts | partial:1-sse | 5 | 0 | POST /stream | omni pages; sovereign HUD | pending |
 | omni-projects.ts | pending | 12 | 12 | — | omni-workspace-api.ts | pending |
 | omni-tasks.ts | pending | 10 | 10 | — | omni-workspace-api.ts | pending |
 | omni-workspaces.ts | pending | 21 | 21 | — | omni-workspace-api.ts | pending |
