@@ -133,11 +133,11 @@
 
 **Goal:** No a11y regression across refactors.
 
-**Parent task P5.1: a11y safeguards** — [ ] pending
+**Parent task P5.1: a11y safeguards** — [x] done
 
-- [ ] P5.1.1 `client/global.css`: confirm `:focus-visible` ring, `:focus:not(:focus-visible)` suppression, `prefers-reduced-motion`, `forced-colors` overrides intact
-- [ ] P5.1.2 Confirm skip link, ARIA landmarks, `role="alert"` errors, `aria-live` polite/assertive intact on all refactored pages
-- [ ] P5.1.3 Phosphor (#00ff66) never used as focus-indicator color on light surfaces
+- [x] P5.1.1 `client/global.css`: confirm `:focus-visible` ring, `:focus:not(:focus-visible)` suppression, `prefers-reduced-motion`, `forced-colors` overrides intact
+- [x] P5.1.2 Confirm skip link, ARIA landmarks, `role="alert"` errors, `aria-live` polite/assertive intact on all refactored pages
+- [x] P5.1.3 Phosphor (#00ff66) never used as focus-indicator color on light surfaces
 
 **Verification:** visual/manual a11y spot-check; contrast unchanged per `docs/CONTRAST_REPORT.md`
 
@@ -147,22 +147,22 @@
 
 **Goal:** Mobile drawer, breadcrumbs on detail pages, unified EmptyState, nav audit.
 
-**Parent task P6.1: Mobile dashboard navigation** — [ ] pending
+**Parent task P6.1: Mobile dashboard navigation** — [x] done
 
-- [ ] P6.1.1 `client/components/DashboardLayout.tsx`: below `tablet` (810px), replace fixed sidebar with Radix `Drawer` or bottom-nav; reuse `sidebarOpen`/`sidebarCollapsed` state
+- [x] P6.1.1 `client/components/DashboardLayout.tsx`: below `tablet` (810px), replace fixed sidebar with Radix `Drawer` or bottom-nav; reuse `sidebarOpen`/`sidebarCollapsed` state — **satisfied by existing implementation**: the sidebar is already an off-canvas overlay drawer below `lg` (1024px ⊃ 810px spec breakpoint) with backdrop, `sidebarOpen`/`sidebarCollapsed` state, and a hamburger trigger; rebuilding on vaul `Drawer` was judged regression-risk > gain. Noted deviation: drawer engages at <1024px rather than <810px (more conservative — tablets also get drawer mode).
 
-**Parent task P6.2: Breadcrumbs + EmptyState** — [ ] pending
+**Parent task P6.2: Breadcrumbs + EmptyState** — [x] done
 
-- [ ] P6.2.1 `client/components/ui/EmptyState.tsx` (new): Radix-based icon + heading + optional action button
-- [ ] P6.2.2 Render `Breadcrumbs` on `client/pages/WorldDetail.tsx`, `EvidenceExplorer.tsx`, `OmniCommand.tsx`
-- [ ] P6.2.3 Replace ad-hoc empty/placeholder UI on dashboard pages with `EmptyState`
+- [x] P6.2.1 `client/components/ui/EmptyState.tsx` (new): icon + heading + optional description + optional action button (Button variant/href support); unit-tested (`empty-state.test.tsx`)
+- [x] P6.2.2 `Breadcrumbs` rendered on `WorldDetail.tsx` + `EvidenceExplorer.tsx` (already present) and added to `OmniCommand.tsx`
+- [x] P6.2.3 Ad-hoc empty states replaced with `EmptyState`: `dashboard/index.tsx` (repos grid + activity feed), `dashboard/security.tsx` (scan findings). Navigator's inline "No connected technologies" microcopy left as list-level hint (not a page empty state).
 
-**Parent task P6.3: Navigation redundancy audit** — [ ] pending
+**Parent task P6.3: Navigation redundancy audit** — [x] done
 
-- [ ] P6.3.1 Inventory primary / subNavigation / adminNavigation / FullWidthNav / AppleDock / GlobalHoloKaiHotbar / Breadcrumbs / AuthNav
-- [ ] P6.3.2 Consolidate overlapping labels or document intent per surface
+- [x] P6.3.1 Inventory: `DashboardLayout` `navigation`/`subNavigation`/`adminNavigation` (authenticated app shell sidebar); `FullWidthNav` + `AppleDock` (landing/cinematic public chrome); `GlobalHoloKaiHotbar` (persistent sovereign voice hotbar inside dashboard shell); `Breadcrumbs` (route-aware trail, DashboardLayout topbar + detail pages); `AuthNav` (auth pages only).
+- [x] P6.3.2 Intent documented — **no consolidation needed**: surfaces are disjoint by context (public landing vs authed dashboard vs auth vs sovereign HUD). Only overlap is FullWidthNav+AppleDock co-rendering on cinematic pages, which is intentional layered chrome. `Breadcrumbs` newly added to OmniCommand for wayfinding parity.
 
-**Verification:** mobile drawer renders at ≤810px; breadcrumbs on detail pages; EmptyState replaces ad-hoc placeholders
+**Verification:** mobile drawer renders at ≤810px (existing <lg overlay drawer — see P6.1.1 note); breadcrumbs on detail pages; EmptyState replaces ad-hoc placeholders
 
 ---
 

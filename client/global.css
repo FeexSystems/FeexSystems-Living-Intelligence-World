@@ -125,6 +125,13 @@ p {
   outline-color: var(--focus-on-light, #0066cc);
 }
 
+/* Light theme: phosphor #00ff66 is ~1.36:1 on light surfaces — swap the ring
+   color document-wide when data-theme="light" (ui-ux-design-refinement P5.1.3).
+   Dark theme keeps the brand phosphor ring. */
+:root[data-theme="light"] :focus-visible {
+  outline-color: var(--focus-on-light, #0066cc);
+}
+
 /* Remove focus outline for mouse users */
 :focus:not(:focus-visible) {
   outline: none;
