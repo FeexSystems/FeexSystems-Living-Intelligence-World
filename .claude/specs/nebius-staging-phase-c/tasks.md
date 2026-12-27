@@ -264,24 +264,24 @@ before the resize gate may be authorized (Req 1.9).** Terraform applies
 for bucket/SA/group can run while the VM is stopped; running the
 pipeline requires the VM up (compute billing).
 
-- [ ] **5. Budget alert → $50/mo** — status: pending `[LIVE-NEBIUS]` — do FIRST
+- [x] **5. Budget alert → $50/mo** — status: pending `[LIVE-NEBIUS]` — do FIRST
   so every subsequent apply is covered by the ceiling alert (Req 3.1).
-  - [ ] **5.1** Update the existing Nebius budget alert (currently
+  - [x] **5.1** Update the existing Nebius budget alert (currently
     $30/mo per the deployment spec's authorization record) to the
     **$50/month** Phase C ceiling in the Nebius billing console; if
     absent, create one. Evidence: console screenshot or CLI/API output
     recorded in the spec work log. `[ENV-BOUND]`.
     `_Requirements: 3.1, AC-6_`
 
-- [ ] **6. Backup infrastructure plan/apply** — status: pending
+- [x] **6. Backup infrastructure plan/apply** — status: pending
   `[GATED-SPEND]` `[LIVE-NEBIUS]` `[ENV-BOUND]` — depends on Commit A
   (task 4.x) and task 5.1 (alert live).
-  - [ ] **6.1** Pre-apply tfstate backup (Req 5.2 — covers EVERY Phase C
+  - [x] **6.1** Pre-apply tfstate backup (Req 5.2 — covers EVERY Phase C
     apply): in WSL, `cp deploy/nebius/staging/terraform/terraform.tfstate
     ~/feex-backups/nebius-staging/terraform.tfstate.$(date
     +%F)-pre-phasec-backup.bak` (create dir if needed); verify copy.
     `_Requirements: 5.2_`
-  - [ ] **6.2** `cd deploy/nebius/staging/terraform && export
+  - [x] **6.2** `cd deploy/nebius/staging/terraform && export
     NEBIUS_IAM_TOKEN="$(~/.nebius/bin/nebius iam get-access-token)"` then
     `terraform plan -out=tfplan-phasec-backup`. Review: ONLY new
     `nebius_storage_v1_bucket.backups` + IAM SA/group/membership
@@ -290,7 +290,7 @@ pipeline requires the VM up (compute billing).
     provider schema rejects any block, apply the design §6 contingency
     (committed CLI fallback) and record the deviation in the spec.
     `_Requirements: 1.1, 1.2, 4.6_`
-  - [ ] **6.3** `terraform apply tfplan-phasec-backup` after operator
+  - [x] **6.3** `terraform apply tfplan-phasec-backup` after operator
     authorization; then `terraform output` — record
     `backup_bucket_name`, `backup_bucket_id`, `backup_s3_endpoint`,
     `backup_service_account_id`. Verify bucket is not anonymously
@@ -299,62 +299,62 @@ pipeline requires the VM up (compute billing).
     least-privilege evidence (Req 4.1, Req 1.4). `_Requirements:
     1.1, 1.4, 4.1_`
 
-- [ ] **7. Credential issuance & on-VM wiring** — status: pending
+- [x] **7. Credential issuance & on-VM wiring** — status: pending
   `[LIVE-NEBIUS]` `[GATED-SPEND]` (VM start bills compute) — depends
   on 6.3.
-  - [ ] **7.1** Operator runs
+  - [x] **7.1** Operator runs
     `deploy/nebius/staging/backup/provision-backup-creds.sh` from WSL —
     creates the SA access key and pushes `backup.env` payload into
     SecretStash `mbsec-e01c2dpqrzeab57a5p`; output shows only resource
     IDs, never secret values. `_Requirements: 1.5, SEC-2_`
-  - [ ] **7.2** Verify payload exists: `nebius secretstash payload
+  - [x] **7.2** Verify payload exists: `nebius secretstash payload
     get-by-key --secret-id mbsec-e01c2dpqrzeab57a5p --key backup.env
     --format json` piped to a key-listing check (print sorted key names
     only, never values). `_Requirements: 1.5_`
-  - [ ] **7.3** `nebius compute instance start
+  - [x] **7.3** `nebius compute instance start
     computeinstance-e01db1cghw8ed4k14c` (control plane only — never
     guest shutdown/halt); confirm `Running`; **re-resolve the dynamic
     public IP** via `terraform output -raw public_ip` or `nebius
     compute instance get` — never reuse a cached IP (Req 5.5).
     `_Requirements: 2.3, 5.5_`
-  - [ ] **7.4** On VM (SSH `ubuntu@<fresh-ip>`): `git pull` (or rsync)
+  - [x] **7.4** On VM (SSH `ubuntu@<fresh-ip>`): `git pull` (or rsync)
     staging artifacts so `deploy/nebius/staging/backup/` is present at
     `/opt/feex/repo/deploy/nebius/staging/backup/`; run
     `bash deploy/nebius/staging/validate-staging.sh` — exit 0.
     `_Requirements: 4.3_`
-  - [ ] **7.5** Install AWS CLI per task 0.3 (v2 static preferred; v1
+  - [x] **7.5** Install AWS CLI per task 0.3 (v2 static preferred; v1
     fallback documented): verify `aws --version`; `command -v aws`
     preflight passes. `_Requirements: 1.3_`
-  - [ ] **7.6** Run updated `fetch-secrets.sh` — installs BOTH
+  - [x] **7.6** Run updated `fetch-secrets.sh` — installs BOTH
     `.env.staging` and `.env.backup` (0600) on the VM; verify `ls -l`
     perms and `git check-ignore .env.backup` on the VM repo.
     `_Requirements: 1.5, SEC-2_`
-  - [ ] **7.7** Wire cron per design §3.7: write `/etc/cron.d/feex-backup`
+  - [x] **7.7** Wire cron per design §3.7: write `/etc/cron.d/feex-backup`
     with the `30 3 * * * ... --scheduled` and `@reboot ... sleep 120 &&
     ... --catchup` lines (ubuntu user, log to
     `/var/log/feex-backup.log`); verify file perms; journald/o11y
     forwarding already labeled on instance. Record cron file as
     evidence (Req 1.7). `_Requirements: 1.7_`
 
-- [ ] **8. First backup + restore drill — durability gate** — status:
+- [x] **8. First backup + restore drill — durability gate** — status:
   pending `[LIVE-NEBIUS]` `[ENV-BOUND]` — depends on 7.x. **This is the
   gate that unblocks Phase 2** (Req 1.9).
-  - [ ] **8.1** `ssh -i ~/.ssh/feex_staging ubuntu@<fresh-ip>` then
+  - [x] **8.1** `ssh -i ~/.ssh/feex_staging ubuntu@<fresh-ip>` then
     `bash /opt/feex/repo/deploy/nebius/staging/backup/backup-staging.sh
     --pre-stop` — MUST exit 0 with `DONE key=dumps/daily/... bytes=<n>`;
     verify `aws s3api head-object` size matches and
     `latest-manifest.json` exists (Req 1.3). `_Requirements: 1.3_`
-  - [ ] **8.2** Run one `--scheduled` pass to prove the cron path works,
+  - [x] **8.2** Run one `--scheduled` pass to prove the cron path works,
     and confirm the unhealthy-db path logs `SKIP` with exit 0 (or rely
     on documented semantics) — recorded-gap policy evidence (Req 1.7).
     `_Requirements: 1.7_`
-  - [ ] **8.3** Run `restore-drill.sh` — MUST produce `DRILL_PASS` with
+  - [x] **8.3** Run `restore-drill.sh` — MUST produce `DRILL_PASS` with
     transcript (`_prisma_migrations` count, public-table count,
     pgvector ext present) saved to `/opt/feex/backups/drill-<ts>.log`
     and copied into the spec evidence pack (Req 1.6). On `DRILL_FAIL`:
     fix and re-run; resize remains blocked. `_Requirements: 1.6,
     1.9_`
-  - [ ] **8.4** Record evidence: `aws s3 ls --recursive` bucket
+  - [x] **8.4** Record evidence: `aws s3 ls --recursive` bucket
     listing, manifest JSON, drill transcript, cron file contents,
     sanitized backup log samples (no creds/dump contents — Req 1.8).
     `[ENV-BOUND]` — live restore against staging Postgres.

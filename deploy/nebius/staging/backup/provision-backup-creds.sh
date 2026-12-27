@@ -21,6 +21,8 @@ set -euo pipefail
 umask 077
 
 SECRET_ID="${SECRET_ID:-mbsec-e01c2dpqrzeab57a5p}"
+# --parent-id is the PROJECT id. --region is REQUIRED: without it the CLI
+# resolves the wrong regional endpoint and returns "project not found".
 PROJECT_ID="${PROJECT_ID:-project-e01kpq9dpa0071rq9ayf0b9}"
 KEY_NAME="${KEY_NAME:-feex-staging-backup-s3}"
 NEBIUS="${NEBIUS:-nebius}"
@@ -36,7 +38,7 @@ while [ $# -gt 0 ]; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TF_DIR="$SCRIPT_DIR/terraform"
+TF_DIR="$SCRIPT_DIR/../terraform"
 
 log() { printf '%s\n' "$*"; }
 die() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
@@ -57,6 +59,7 @@ ENDPOINT="https://storage.eu-west1.nebius.cloud"
 CREATE_ARGS=(iam v2 access-key create
   --account-service-account-id "$SA_ID"
   --parent-id "$PROJECT_ID"
+  --region eu-west1
   --name "$KEY_NAME"
   --description "Staging Object Storage backup uploads (AWS CLI on feex-staging VM)"
   --format json)

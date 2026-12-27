@@ -65,17 +65,17 @@ export AWS_SECRET_ACCESS_KEY="$BACKUP_AWS_SECRET_ACCESS_KEY"
 export AWS_DEFAULT_REGION="${BACKUP_REGION:-eu-west1}"
 command -v aws >/dev/null 2>&1 || die "aws CLI not installed"
 
-AWS="aws --endpoint-url $BACKUP_S3_ENDPOINT"
+aws_s3() { aws --endpoint-url "$BACKUP_S3_ENDPOINT" "$@"; }
 
 # --- resolve dump key ----------------------------------------------------------
 
 KEY=""
 if [ "$LATEST_ONLY" -eq 0 ]; then
-  KEY="$("$AWS" s3 cp "s3://$BACKUP_BUCKET/latest-manifest.json" - 2>/dev/null \
+  KEY="$(aws_s3 s3 cp "s3://$BACKUP_BUCKET/latest-manifest.json" - 2>/dev/null \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])' 2>/dev/null || true)"
 fi
 if [ -z "$KEY" ]; then
-  KEY="$("$AWS" s3 ls "s3://$BACKUP_BUCKET/dumps/daily/" --recursive 2>/dev/null \
+  KEY="$(aws_s3 s3 ls "s3://$BACKUP_BUCKET/dumps/daily/" --recursive 2>/dev/null \
     | sort | tail -n1 | awk '{print $4}' || true)"
 fi
 [ -n "$KEY" ] || die "no backup objects found under dumps/daily/"
@@ -83,7 +83,7 @@ log "RESOLVE key=$KEY"
 
 # --- download ------------------------------------------------------------------
 
-"$AWS" s3 cp "s3://$BACKUP_BUCKET/$KEY" "$DUMP" || die "download failed class=s3_get key=$KEY"
+aws_s3 s3 cp "s3://$BACKUP_BUCKET/$KEY" "$DUMP" || die "download failed class=s3_get key=$KEY"
 chmod 600 "$DUMP"
 log "DOWNLOAD ok bytes=$(stat -c %s "$DUMP")"
 
