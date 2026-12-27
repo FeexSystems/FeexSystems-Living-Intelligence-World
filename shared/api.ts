@@ -1153,3 +1153,35 @@ export interface GetSecurityAnalyticsResponse {
   analytics: SecurityAnalytics;
   success: boolean;
 }
+
+// ── API response envelope (ui-ux-design-refinement Phase 4) ────────────────
+// Canonical contract for JSON responses returned to the SPA. Server routes
+// SHOULD emit this shape; `server/lib/api-response.ts` provides sendOk /
+// sendError helpers. `data` is omitted on failures; `error` is omitted on
+// success. `meta` carries optional request metadata (timestamp, requestId).
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+  retryable?: boolean;
+}
+
+export interface ApiMeta {
+  timestamp: string;
+  requestId?: string;
+}
+
+export interface ApiSuccess<T = unknown> {
+  success: true;
+  data: T;
+  meta?: ApiMeta;
+}
+
+export interface ApiFailure {
+  success: false;
+  error: ApiErrorBody | string;
+  meta?: ApiMeta;
+}
+
+export type ApiEnvelope<T = unknown> = ApiSuccess<T> | ApiFailure;

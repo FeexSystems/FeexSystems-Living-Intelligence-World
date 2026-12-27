@@ -11,6 +11,7 @@ import {
   subscribeOmni,
 } from "../lib/world-model/world-model-event-bus";
 import { GpuTierWarmingError } from "../lib/services/gpu-tier.service";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -42,39 +43,31 @@ router.post("/", ...omniAuth, async (req: Request, res: Response) => {
   try {
     const parsed = validateOmniRequest(req.body);
     if (!parsed.success || !parsed.data) {
-      return res.status(400).json({
-        success: false,
-        error: parsed.error || "Invalid Omni-Command request",
-      });
+      return sendError(req, res, 400, parsed.error || "Invalid Omni-Command request");
     }
 
     const result = await executeOmniCommand(parsed.data);
-    res.json({ success: true, data: result });
+    return sendOk(req, res, result);
   } catch (error) {
     // Scale-resilience req. 10–11: GPU tier scaling from zero is a distinct,
     // retryable degraded state — 503 + Retry-After + GPU_TIER_WARMING code.
     if (error instanceof GpuTierWarmingError) {
       res.setHeader("Retry-After", String(error.retryAfterSeconds));
-      return res.status(error.status).json({
-        success: false,
-        error: { code: error.code, message: error.message, retryable: true },
+      return sendError(req, res, error.status, {
+        code: error.code,
+        message: error.message,
+        retryable: true,
       });
     }
     console.error("[omni-command] failed:", error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : "Omni-Command failed",
-    });
+    return sendError(req, res, 500, error instanceof Error ? error.message : "Omni-Command failed");
   }
 });
 
 router.post("/stream", ...omniAuth, async (req: Request, res: Response) => {
   const parsed = validateOmniRequest(req.body);
   if (!parsed.success || !parsed.data) {
-    return res.status(400).json({
-      success: false,
-      error: parsed.error || "Invalid Omni-Command request",
-    });
+    return sendError(req, res, 400, parsed.error || "Invalid Omni-Command request");
   }
 
   res.setHeader("Content-Type", "text/event-stream");

@@ -9,7 +9,7 @@
  * has no honest path to RESPONDING.
  *
  * `groundedEvidenceCount` is deliberately NOT used: it is an aggregate
- * count, not a stable evidence ID (see normalizeNavigatorResponse).
+ * count, not a stable evidence ID.
  */
 
 function isRecord(value: unknown): value is Record<string, unknown> {

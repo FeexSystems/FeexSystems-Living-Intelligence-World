@@ -111,19 +111,21 @@
 
 **Goal:** Universal `{ success, data, error?, meta? }` envelope; client normalizer removed.
 
-**Parent task P4.1: Server envelope standardization** — [ ] pending
+**Parent task P4.1: Server envelope standardization** — [~] partial (sliced — see audit below)
 
-- [ ] P4.1.1 Audit `server/routes/*` (40+ files) for raw JSON responses to SPA; list non-compliant endpoints
-- [ ] P4.1.2 Migrate non-compliant endpoints to `{ success, data, error?, meta? }` envelope; reference `server/routes/world-model.ts` metadata/synced routes as pattern
-- [ ] P4.1.3 `shared/api.ts` (or equivalent API contract) type updates for envelope — cross-cutting surface, coordinate per spec gates
+- [x] P4.1.1 Audit `server/routes/*` (40+ files) for raw JSON responses to SPA; list non-compliant endpoints — **done 2026-12-27**, table below
+- [~] P4.1.2 Migrate non-compliant endpoints to `{ success, data, error?, meta? }` envelope — **partial**: contract types (`shared/api.ts` → `ApiEnvelope`/`ApiSuccess`/`ApiFailure`/`ApiErrorBody`/`ApiMeta`) + helpers (`server/lib/api-response.ts` → `sendOk`/`sendError`, unit-tested) landed; `omni-command.ts` + `analytics.ts` migrated; `world-model.ts` navigator/metadata routes already compliant (reference pattern). **Deferred:** ~30 route files / ~640 response sites (security 159, devops 86, teams 67, ai 46, lab-voice 42, subscriptions 37, admin 25, users 21, billing 18, usage 18, marketing*, farm, rental, paystack, operations, knowledge, e2b, health, etc.) — each requires coordinated client-consumer updates; tracked as follow-up work, not silently dropped.
+- [x] P4.1.3 `shared/api.ts` envelope types added (`ApiEnvelope<T>` union)
 
-**Parent task P4.2: Client normalizer removal** — [ ] pending
+**Parent task P4.2: Client normalizer removal** — [x] done
 
-- [ ] P4.2.1 Update `client/lib/normalizeNavigatorResponse.ts` consumers to read `response.data` directly
-- [ ] P4.2.2 Delete `client/lib/normalizeNavigatorResponse.ts`
-- [ ] P4.2.3 `client/lib/api-client.ts` `handleApiError` status→message mapping preserved (400/401/403/404/409/422/429/500/503)
+- [x] P4.2.1 `HoloKaiVoiceModal.tsx`, `SorlConversationDock.tsx` (×2) read `envelope.data` directly — server navigator routes already emit `{ success, data }`
+- [x] P4.2.2 `client/lib/normalizeNavigatorResponse.ts` + its test deleted
+- [x] P4.2.3 `client/lib/api-client.ts` `handleApiError` status→message mapping preserved (untouched; now also tolerates `{code,message}` error objects)
 
-**Verification:** `{ success, data }` envelope on all audited endpoints; `normalizeNavigatorResponse.ts` deleted; no regression in `handleApiError` mappings
+**Audit table (P4.1.1, 2026-12-27):** response sites lacking strict `{success,data}` envelope per file — security 159/159, devops 86/86, teams 67/67, ai 46/46, lab-voice 42/42, subscriptions 37/37, marketing 26/28, admin 25/26, users 21/21, billing 18/20, usage 18/18, marketing.routes 17/17, world-model 15/49, paystack 12/12, auth 10/10, bq-remote 7/7, operations 7/10, health 5/5 (infra probes — exempt candidate), world-model-intelligence 4/4, robotics 3/8, marketing-telemetry 3/8, omni-command 3/5→0, chat 3/3, e2b 3/16, marketing-intelligence 2/7, analytics 3/3→0, omni-workspaces 2/19, knowledge 2/12, omni-projects 2/11, rental 1/27, farm 1/26, metrics 1/2, demo 1/1. Note: many "success"-flagged routes (omni-tasks, omni-workspaces, mcp, ai-agents) spread payload fields at top level rather than nesting under `data` — counted compliant-by-flag but NOT strict-envelope; migration must restructure payload + consumers together.
+
+**Verification:** `{ success, data }` envelope on migrated endpoints (omni-command, analytics, world-model navigator/metadata); `normalizeNavigatorResponse.ts` deleted; `handleApiError` mappings unchanged; `sendOk`/`sendError` unit tests green; typecheck clean
 
 ---
 

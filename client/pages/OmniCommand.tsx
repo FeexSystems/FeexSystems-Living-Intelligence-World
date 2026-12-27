@@ -39,7 +39,11 @@ async function streamOmniCommand(
       body: JSON.stringify({ query, context }),
     });
     const json = await fallback.json();
-    if (!fallback.ok || !json.success) throw new Error(json.error || "Omni-Command failed");
+    if (!fallback.ok || !json.success) {
+      const err = json.error;
+      const msg = typeof err === "string" ? err : err?.message;
+      throw new Error(msg || "Omni-Command failed");
+    }
     return json.data as OmniCommandResponse;
   }
 

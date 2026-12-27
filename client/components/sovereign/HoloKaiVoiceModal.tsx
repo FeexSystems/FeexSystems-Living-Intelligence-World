@@ -3,7 +3,6 @@ import { Mic, MicOff, Send, X, Volume2, VolumeX } from "lucide-react";
 import { sonikAudio } from "../../lib/sonikAudio";
 import { setSpeechLevel } from "../../lib/lab/speechLevel";
 import { useSpeechNavigation } from "../../hooks/useSpeechNavigation";
-import { normalizeNavigatorResponse } from "../../lib/normalizeNavigatorResponse";
 import type { EILAgentRuntime } from "../../lib/eil/useEILAgentRuntime";
 import { extractNavigatorEvidenceRefs } from "../../lib/eil/navigatorEvidenceRefs";
 import { DataSourceBadge } from "../../../packages/feex-eil/renderer/DataSourceBadge";
@@ -66,7 +65,7 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const handleSubmitRef = useRef<(query?: string) => Promise<void>>(async () => {});
+  const handleSubmitRef = useRef<(query?: string) => Promise<void>>(async () => { });
   const speech = useSpeechNavigation({
     autoSubmit: true,
     onFinalTranscript: (text) => { void handleSubmitRef.current(text); },
@@ -256,17 +255,22 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
 
       const envelope = await response.json();
 
-      // The endpoint returns { success: true, data: NavigatorResult }.
+      // The endpoint returns the canonical envelope { success, data }.
       // Read provenance fields from the unwrapped payload — reading the
       // transport envelope directly yields undefined llm/projects/
       // explanation and silently degrades every answer to "no results".
-      const normalized = normalizeNavigatorResponse(envelope);
-      if (normalized.kind !== "success" || !normalized.data) {
-        throw new Error(normalized.errorMessage || "Navigator response unavailable");
+      const payload =
+        envelope && typeof envelope === "object" && envelope.success === true
+          ? envelope.data
+          : null;
+      if (!payload || typeof payload !== "object") {
+        const err =
+          envelope && typeof envelope === "object" ? envelope.error : undefined;
+        const msg =
+          typeof err === "string" ? err : (err as { message?: string })?.message;
+        throw new Error(msg || "Navigator response unavailable");
       }
-      // The normalizer preserves the source payload. No EIL evidence object
-      // is constructed from summaries, provider metadata, or evidence counts.
-      const data = normalized.data as any;
+      const data = payload as Record<string, unknown>;
 
       // Provenance: the navigator result carries an `llm` block describing
       // which provider answered and whether it fell back. Surface it honestly
@@ -312,11 +316,11 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
         explanation =
           projects.length > 0
             ? `Retrieval returned ${projects.length} project${projects.length === 1 ? "" : "s"}` +
-              (names ? ` (${names})` : "") +
-              (evidenceCount > 0 ? ` with ${evidenceCount} grounded evidence references.` : ".") +
-              (usedFallback ? " AI reasoning layer unavailable — retrieval metadata only." : "")
+            (names ? ` (${names})` : "") +
+            (evidenceCount > 0 ? ` with ${evidenceCount} grounded evidence references.` : ".") +
+            (usedFallback ? " AI reasoning layer unavailable — retrieval metadata only." : "")
             : "No matching World Model entities retrieved for this query." +
-              (usedFallback ? " AI reasoning layer unavailable." : "");
+            (usedFallback ? " AI reasoning layer unavailable." : "");
       }
 
       // Confidence is only surfaced when the backend supplies a calibrated
@@ -325,9 +329,9 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
       const rawConfidence = data.confidence;
       const confidence =
         typeof rawConfidence === "number" &&
-        Number.isFinite(rawConfidence) &&
-        rawConfidence >= 0 &&
-        rawConfidence <= 1
+          Number.isFinite(rawConfidence) &&
+          rawConfidence >= 0 &&
+          rawConfidence <= 1
           ? rawConfidence
           : undefined;
 
@@ -338,7 +342,9 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
         confidence,
         sourceLabel,
         model: typeof data.aiModel === "string" ? data.aiModel : typeof llm.model === "string" ? llm.model : undefined,
-        suggestions: data.suggestions || (Array.isArray(llm.suggestions) ? llm.suggestions : [])
+        suggestions:
+          (Array.isArray(data.suggestions) ? (data.suggestions as string[]) : undefined) ||
+          (Array.isArray(llm.suggestions) ? (llm.suggestions as string[]) : [])
       };
 
       setMessages((prev) => [...prev, holokaiMsg]);
@@ -443,11 +449,10 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`p-4 border ${
-                msg.role === "holokai"
-                  ? "border-[#1c1c1c] bg-[#060606] text-[#e0e0e0]"
-                  : "border-[#00ff41]/40 bg-[#00ff41]/5 text-white ml-8"
-              }`}
+              className={`p-4 border ${msg.role === "holokai"
+                ? "border-[#1c1c1c] bg-[#060606] text-[#e0e0e0]"
+                : "border-[#00ff41]/40 bg-[#00ff41]/5 text-white ml-8"
+                }`}
             >
               <div className="flex items-center justify-between text-[10px] text-[#666] mb-2 tracking-wider">
                 <span className="flex items-center gap-2">
@@ -508,11 +513,10 @@ export function HoloKaiVoiceModal({ isOpen, onClose, activeEcosystem: _activeEco
         <div className="p-4 border-t border-[#1f1f1f] bg-[#070707] flex items-center gap-3">
           <button
             onClick={toggleListening}
-            className={`p-3 border transition flex items-center justify-center ${
-              isListening
-                ? "border-[#00ff41] bg-[#00ff41] text-black shadow-[0_0_15px_rgba(0,255,65,0.5)]"
-                : "border-[#333] text-[#777] hover:border-[#00ff41] hover:text-[#00ff41] bg-black"
-            }`}
+            className={`p-3 border transition flex items-center justify-center ${isListening
+              ? "border-[#00ff41] bg-[#00ff41] text-black shadow-[0_0_15px_rgba(0,255,65,0.5)]"
+              : "border-[#333] text-[#777] hover:border-[#00ff41] hover:text-[#00ff41] bg-black"
+              }`}
             title={isListening ? "Listening... click to stop" : "Speak to HoloKai (Push to Talk)"}
           >
             {isListening ? <MicOff className="w-4 h-4 animate-bounce" /> : <Mic className="w-4 h-4" />}

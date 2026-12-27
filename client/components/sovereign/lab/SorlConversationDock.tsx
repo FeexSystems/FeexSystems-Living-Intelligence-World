@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mic, MicOff, Send, Square, Volume2, VolumeX } from "lucide-react";
-import { normalizeNavigatorResponse } from "@/lib/normalizeNavigatorResponse";
 import { setSpeechLevel } from "@/lib/lab/speechLevel";
 import { startVisemeSequence, stopVisemeSequence } from "@/lib/lab/viseme";
 import { labActor, stopActor, emitActorEvent } from "@/lib/lab/actor-runtime";
@@ -683,10 +682,10 @@ export function SorlConversationDock({
           }),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const normalized = normalizeNavigatorResponse(await response.json());
+        const envelope = await response.json();
         const data =
-          normalized.kind === "success" && normalized.data
-            ? (normalized.data as Record<string, unknown>)
+          envelope && typeof envelope === "object" && envelope.success === true
+            ? (envelope.data as Record<string, unknown> | null)
             : null;
         const text =
           (typeof data?.explanation === "string" && data.explanation) ||
@@ -1028,11 +1027,19 @@ export function SorlConversationDock({
           navigatorTimeoutMs,
         );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const normalized = normalizeNavigatorResponse(await response.json());
-        if (normalized.kind !== "success" || !normalized.data) {
-          throw new Error(normalized.errorMessage || "Navigator unavailable");
+        const envelope = await response.json();
+        const payload =
+          envelope && typeof envelope === "object" && envelope.success === true
+            ? envelope.data
+            : null;
+        if (!payload || typeof payload !== "object") {
+          const err =
+            envelope && typeof envelope === "object" ? envelope.error : undefined;
+          const msg =
+            typeof err === "string" ? err : (err as { message?: string })?.message;
+          throw new Error(msg || "Navigator unavailable");
         }
-        const data = normalized.data as Record<string, unknown>;
+        const data = payload as Record<string, unknown>;
         const llmRaw = data.llm;
         const llm =
           llmRaw !== null && typeof llmRaw === "object"
