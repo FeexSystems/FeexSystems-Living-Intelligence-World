@@ -26,6 +26,7 @@ import {
 } from "../lib/services/omni-workspace.service";
 import { E2BJobError } from "../lib/services/e2b-job.service";
 import { WORKSPACE_RUN_PROFILES } from "../lib/services/omni-workspace-execution";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -37,8 +38,8 @@ const workspaceRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false },
-  handler: (_req, res) => {
-    res.status(429).json({ success: false, error: "workspace rate limit exceeded" });
+  handler: (req, res) => {
+    sendError(req, res, 429, "workspace rate limit exceeded");
   },
 });
 
@@ -124,20 +125,20 @@ function jobErrorStatus(err: E2BJobError): number {
   }
 }
 
-function handleError(res: Response, err: unknown, fallback: string) {
+function handleError(req: Request, res: Response, err: unknown, fallback: string) {
   if (err instanceof WorkspaceError) {
-    res.status(errorStatus(err)).json({ success: false, error: err.message, code: err.code });
+    sendError(req, res, errorStatus(err), { code: err.code, message: err.message });
     return;
   }
   console.error(`[omni-workspaces] ${fallback}:`, err);
-  res.status(500).json({ success: false, error: fallback });
+  sendError(req, res, 500, fallback);
 }
 
 router.post("/", workspaceRateLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid workspace payload" });
+      sendError(req, res, 400, "invalid workspace payload");
       return;
     }
     const ws = await omniWorkspaceService.createWorkspace({
@@ -145,45 +146,45 @@ router.post("/", workspaceRateLimiter, async (req: Request, res: Response) => {
       tenantId: (req.user as { tenantId?: string }).tenantId,
       ...parsed.data,
     });
-    res.status(201).json({ success: true, workspace: ws });
+    sendOk(req, res, { workspace: ws }, { status: 201 });
   } catch (err) {
-    handleError(res, err, "workspace creation failed");
+    handleError(req, res, err, "workspace creation failed");
   }
 });
 
 router.get("/", async (req: Request, res: Response) => {
   try {
     const workspaces = await omniWorkspaceService.listWorkspaces(req.user!.id);
-    res.json({ success: true, workspaces });
+    sendOk(req, res, { workspaces });
   } catch (err) {
-    handleError(res, err, "workspace listing failed");
+    handleError(req, res, err, "workspace listing failed");
   }
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
   try {
     const workspace = await omniWorkspaceService.getWorkspace(req.params.id!, req.user!.id);
-    res.json({ success: true, workspace });
+    sendOk(req, res, { workspace });
   } catch (err) {
-    handleError(res, err, "workspace lookup failed");
+    handleError(req, res, err, "workspace lookup failed");
   }
 });
 
 router.post("/:id/stop", async (req: Request, res: Response) => {
   try {
     const workspace = await omniWorkspaceService.stopWorkspace(req.params.id!, req.user!.id);
-    res.json({ success: true, workspace });
+    sendOk(req, res, { workspace });
   } catch (err) {
-    handleError(res, err, "workspace stop failed");
+    handleError(req, res, err, "workspace stop failed");
   }
 });
 
 router.get("/:id/tree", async (req: Request, res: Response) => {
   try {
     const tree = await omniWorkspaceService.tree(req.params.id!, req.user!.id);
-    res.json({ success: true, tree });
+    sendOk(req, res, { tree });
   } catch (err) {
-    handleError(res, err, "workspace tree failed");
+    handleError(req, res, err, "workspace tree failed");
   }
 });
 
@@ -191,9 +192,9 @@ router.get("/:id/files", async (req: Request, res: Response) => {
   try {
     const rawPath = String(req.query.path ?? "");
     const file = await omniWorkspaceService.readFile(req.params.id!, req.user!.id, rawPath);
-    res.json({ success: true, file });
+    sendOk(req, res, { file });
   } catch (err) {
-    handleError(res, err, "file read failed");
+    handleError(req, res, err, "file read failed");
   }
 });
 
@@ -201,7 +202,7 @@ router.patch("/:id/files", workspaceRateLimiter, async (req: Request, res: Respo
   try {
     const parsed = patchSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid patch payload" });
+      sendError(req, res, 400, "invalid patch payload");
       return;
     }
     const result = await omniWorkspaceService.applyFilePatch(
@@ -211,9 +212,9 @@ router.patch("/:id/files", workspaceRateLimiter, async (req: Request, res: Respo
       parsed.data.edits,
       { expectedSha256: parsed.data.expectedSha256 }
     );
-    res.json({ success: true, file: result });
+    sendOk(req, res, { file: result });
   } catch (err) {
-    handleError(res, err, "file patch failed");
+    handleError(req, res, err, "file patch failed");
   }
 });
 
@@ -221,10 +222,7 @@ router.post("/:id/run", workspaceRateLimiter, async (req: Request, res: Response
   try {
     const parsed = runSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        success: false,
-        error: `profile must be one of: ${WORKSPACE_RUN_PROFILES.join(", ")}`,
-      });
+      sendError(req, res, 400, `profile must be one of: ${WORKSPACE_RUN_PROFILES.join(", ")}`);
       return;
     }
     const result = await omniWorkspaceService.runValidation(
@@ -233,13 +231,13 @@ router.post("/:id/run", workspaceRateLimiter, async (req: Request, res: Response
       parsed.data.profile,
       parsed.data.idempotencyKey
     );
-    res.status(202).json({ success: true, ...result });
+    sendOk(req, res, { ...result }, { status: 202 });
   } catch (err) {
     if (err instanceof E2BJobError) {
-      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      sendError(req, res, jobErrorStatus(err), { code: err.code, message: err.message });
       return;
     }
-    handleError(res, err, "workspace validation submission failed");
+    handleError(req, res, err, "workspace validation submission failed");
   }
 });
 
@@ -248,7 +246,7 @@ router.put("/:id/preview", workspaceRateLimiter, async (req: Request, res: Respo
   try {
     const parsed = previewSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid preview payload" });
+      sendError(req, res, 400, "invalid preview payload");
       return;
     }
     const workspace = await omniWorkspaceService.setPreviewUrl(
@@ -256,9 +254,9 @@ router.put("/:id/preview", workspaceRateLimiter, async (req: Request, res: Respo
       req.user!.id,
       parsed.data.url
     );
-    res.json({ success: true, workspace });
+    sendOk(req, res, { workspace });
   } catch (err) {
-    handleError(res, err, "preview URL update failed");
+    handleError(req, res, err, "preview URL update failed");
   }
 });
 
@@ -266,13 +264,12 @@ router.put("/:id/preview", workspaceRateLimiter, async (req: Request, res: Respo
 router.get("/:id/preview", async (req: Request, res: Response) => {
   try {
     const workspace = await omniWorkspaceService.getWorkspace(req.params.id!, req.user!.id);
-    res.json({
-      success: true,
+    sendOk(req, res, {
       previewUrl: workspace.previewUrl ?? null,
       lastCheck: workspace.previewLastCheck ?? null,
     });
   } catch (err) {
-    handleError(res, err, "preview lookup failed");
+    handleError(req, res, err, "preview lookup failed");
   }
 });
 
@@ -280,9 +277,9 @@ router.get("/:id/preview", async (req: Request, res: Response) => {
 router.post("/:id/preview/verify", workspaceRateLimiter, async (req: Request, res: Response) => {
   try {
     const result = await omniWorkspaceService.verifyPreview(req.params.id!, req.user!.id);
-    res.json({ success: true, ...result });
+    sendOk(req, res, { ...result });
   } catch (err) {
-    handleError(res, err, "preview verification failed");
+    handleError(req, res, err, "preview verification failed");
   }
 });
 
@@ -290,7 +287,7 @@ router.put("/:id/files", workspaceRateLimiter, async (req: Request, res: Respons
   try {
     const parsed = writeFileSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid file payload" });
+      sendError(req, res, 400, "invalid file payload");
       return;
     }
     const result = await omniWorkspaceService.writeFile(
@@ -300,9 +297,9 @@ router.put("/:id/files", workspaceRateLimiter, async (req: Request, res: Respons
       parsed.data.content,
       { mode: parsed.data.mode, expectedSha256: parsed.data.expectedSha256 }
     );
-    res.json({ success: true, file: result });
+    sendOk(req, res, { file: result });
   } catch (err) {
-    handleError(res, err, "file write failed");
+    handleError(req, res, err, "file write failed");
   }
 });
 

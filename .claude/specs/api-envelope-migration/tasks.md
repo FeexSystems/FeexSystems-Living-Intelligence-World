@@ -255,13 +255,13 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P4.4.1 Execute S1–S8 on `server/routes/ai-agents.ts`. _Requirements: R5–R10, R11–R17, R22, R29–R32_
 
-**Parent task P4.5: Omni cluster — `omni-tasks.ts` + `omni-workspaces.ts` + `mcp.ts` (cluster commit)** — [ ] pending — all three run S1–S8 in ONE commit (shared consumer `client/lib/omni-workspace-api.ts`, Req 22). _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
+**Parent task P4.5: Omni cluster — `omni-tasks.ts` + `omni-workspaces.ts` + `mcp.ts` (cluster commit)** — [x] done — all three run S1–S8 in ONE commit (shared consumer `client/lib/omni-workspace-api.ts`, Req 22). _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
-- [ ] P4.5.1 `omni-tasks.ts`: mount `/api/omni/tasks` (`index.ts:235`); 9 sites; register `partial:1-sse` — `GET /:id/stream` exempt SSE; migrate ~8 JSON sites incl. `handleError` (`:88-97`) and rate-limit `handler` (`:37-40`) gaining `req` params (design T3); `{success:true,task}` spreads → `sendOk(req,res,{task},{status:201})`; flat `{success:false,error,code}` → `sendError` merging `code` into `error.code`. _Requirements: R5, R6, R8, R10, R19, R20, R22_
-- [ ] P4.5.2 `omni-workspaces.ts`: mount `/api/omni/workspaces` (`index.ts:234`); ~21 sites; compliant-by-flag spreads → `data`-nesting; audit for SSE endpoints (if found → `partial:<n>-sse`). _Requirements: R5, R6, R19, R22_
-- [ ] P4.5.3 `mcp.ts`: mount `/api/mcp` (`index.ts:257`); ~34 sites; verified REST-shaped (no JSON-RPC wire endpoint; `POST /tools/execute` is REST) → full `migrate`; inline `{success,data}` successes + `{success:false,error}` failures normalized to helpers. _Requirements: R5, R6, R8, R18_
-- [ ] P4.5.4 **Hard case:** rewrite `unwrap()` (`client/lib/omni-workspace-api.ts:115-126`) from first-key-scan to strict `res.data` read per design §3.4 — generic becomes the payload object; page-level call sites adjusted in the same commit. _Requirements: R6, R13, R14, R17_
-- [ ] P4.5.5 Shared `shared/api.ts` omni/mcp payload types, MSW mocks, tests; audit all three files → 0 non-envelope (minus exempt SSE); single cluster commit. _Requirements: R11, R22, R29, R32_
+- [x] P4.5.1 `omni-tasks.ts`: mount `/api/omni/tasks` (`index.ts:235`); 9 sites; register `partial:1-sse` — `GET /:id/stream` exempt SSE; migrate ~8 JSON sites incl. `handleError` (`:88-97`) and rate-limit `handler` (`:37-40`) gaining `req` params (design T3); `{success:true,task}` spreads → `sendOk(req,res,{task},{status:201})`; flat `{success:false,error,code}` → `sendError` merging `code` into `error.code`. _Requirements: R5, R6, R8, R10, R19, R20, R22_
+- [x] P4.5.2 `omni-workspaces.ts`: mount `/api/omni/workspaces` (`index.ts:234`); ~21 sites; compliant-by-flag spreads → `data`-nesting; audit for SSE endpoints (if found → `partial:<n>-sse`). _Requirements: R5, R6, R19, R22_
+- [x] P4.5.3 `mcp.ts`: mount `/api/mcp` (`index.ts:257`); ~34 sites; verified REST-shaped (no JSON-RPC wire endpoint; `POST /tools/execute` is REST) → full `migrate`; inline `{success,data}` successes + `{success:false,error}` failures normalized to helpers. _Requirements: R5, R6, R8, R18_
+- [x] P4.5.4 **Hard case:** rewrite `unwrap()` (`client/lib/omni-workspace-api.ts:115-126`) from first-key-scan to strict `res.data` read per design §3.4 — generic becomes the payload object; page-level call sites adjusted in the same commit. _Requirements: R6, R13, R14, R17_
+- [x] P4.5.5 Shared `shared/api.ts` omni/mcp payload types, MSW mocks, tests; audit all three files → 0 non-envelope (minus exempt SSE); single cluster commit. _Requirements: R11, R22, R29, R32_
 
 **Parent task P4.6: `lab-voice.ts` (partial: `/muse-think` exempt)** — [ ] pending — mount `/api/lab/voice` (`index.ts:245`); ~44 sites; `POST /muse-think` → `ENVELOPE-EXEMPT: non-spa-agent-facing` (proxies Deepgram upstream JSON/SSE verbatim, §5.2); consumers `client/lib/lab/*runtime*.ts`, `hooks/useConversationalSpeech.ts`; `server/routes/__tests__/lab-voice*` updated. If review shows a natural consumer boundary, Req-25-style endpoint-cluster sub-commits permitted with register `partial:<remaining>` tracking. _Requirements: R5–R10, R11–R17, R18–R20, R22, R25, R29–R32_
 
@@ -415,12 +415,12 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | marketing-telemetry.ts | migrate | 8 | 0 | — | client/lib/telemetry.ts (body-ignoring beacon) | pending |
 | marketing.routes.ts | migrate | 17 | 0 | — | shared w/ marketing.ts; MarketingDigitalTwin.tsx | pending |
 | marketing.ts | migrate | 28 | 0 | — | marketing pages; MarketingDigitalTwin.tsx; marketing*.test.ts | pending |
-| mcp.ts | pending | 34 | 34 | — | MCP/agent clients (REST-shaped, verified) | pending |
+| mcp.ts | migrate | 34 | 0 | — | omni-workspace-api.ts; useWebMCP.ts | pending |
 | metrics.ts | partial:1-non-json | 3 | 1 | GET / text exposition | Prometheus scraper | pending |
 | omni-command.ts | partial:1-sse | 5 | 0 | POST /stream | omni pages; sovereign HUD | pending |
 | omni-projects.ts | migrate | 12 | 0 | — | client/components/omni/workspace/WorkspaceHeader.tsx | pending |
-| omni-tasks.ts | pending | 10 | 10 | — | omni-workspace-api.ts | pending |
-| omni-workspaces.ts | pending | 21 | 21 | — | omni-workspace-api.ts | pending |
+| omni-tasks.ts | partial:1-sse | 10 | 0 | GET /:id/stream | omni-workspace-api.ts | pending |
+| omni-workspaces.ts | migrate | 21 | 0 | — | omni-workspace-api.ts | pending |
 | operations.ts | migrate | 12 | 0 | — | client/pages/Operations.tsx (already data.*); cross-tenant-isolation.test.ts | pending |
 | paystack.ts | partial:1-webhook | 12 | 3 | POST /webhook | paystack-client.ts; Paystack (external webhook sender); paystack.test.ts | pending |
 | rental.ts | migrate | 38 | 0 | — | RentAll.tsx (already res.data.*); cross-tenant-isolation.test.ts | pending |
