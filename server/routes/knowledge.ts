@@ -15,6 +15,7 @@ import { askKnowledgeQuestionSchema } from '../lib/validations/knowledge';
 import { ALLOWED_DOCUMENT_MIME_TYPES, MAX_DOCUMENT_BYTES } from '../../shared/knowledge';
 
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -40,44 +41,47 @@ const ingestLimiter = rateLimit({
   message: 'Too many document uploads. Please try again later.',
 });
 
-function sendError(res: Response, error: unknown, fallbackCode: string): Response {
+function sendKnowledgeError(
+  req: Request,
+  res: Response,
+  error: unknown,
+  fallbackCode: string,
+): Response {
   if (error instanceof KnowledgeError) {
-    return res.status(error.statusCode).json({
-      success: false,
-      error: { type: 'KNOWLEDGE_ERROR', message: error.message, code: error.code, timestamp: new Date().toISOString() },
+    return sendError(req, res, error.statusCode, {
+      code: error.code,
+      message: error.message,
+      details: { type: 'KNOWLEDGE_ERROR' },
     });
   }
   console.error(`[knowledge] ${fallbackCode}`, error);
-  return res.status(500).json({
-    success: false,
-    error: { type: 'INTERNAL_SERVER_ERROR', message: 'Knowledge operation failed', code: fallbackCode, timestamp: new Date().toISOString() },
+  return sendError(req, res, 500, {
+    code: fallbackCode,
+    message: 'Knowledge operation failed',
+    details: { type: 'INTERNAL_SERVER_ERROR' },
   });
 }
 
-router.get('/health', (_req: Request, res: Response) => {
+router.get('/health', (req: Request, res: Response) => {
   // PDF native-text extraction is available via the built-in procedural
   // pipeline. OCR for scanned/image PDFs is NOT configured — those documents
   // are stored with status EXTRACTION_UNAVAILABLE rather than claimed as
   // successfully ingested.
-  res.json({
-    success: true,
-    data: {
-      service: 'knowledge',
-      authMode: 'firebase',
-      textExtraction: 'native',
-      pdfOcr: 'unavailable',
-    },
-    timestamp: new Date().toISOString(),
+  sendOk(req, res, {
+    service: 'knowledge',
+    authMode: 'firebase',
+    textExtraction: 'native',
+    pdfOcr: 'unavailable',
   });
 });
 
 router.post('/documents', ingestLimiter, upload.single('file'), async (req: Request, res: Response) => {
   const tenantId = tenantKeyOf(req);
   if (!tenantId) {
-    return res.status(401).json({ success: false, error: { type: 'AUTHENTICATION_ERROR', message: 'Authentication required', code: 'AUTHENTICATION_REQUIRED', timestamp: new Date().toISOString() } });
+    return sendError(req, res, 401, { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required', details: { type: 'AUTHENTICATION_ERROR' } });
   }
   if (!req.file) {
-    return res.status(400).json({ success: false, error: { type: 'VALIDATION_ERROR', message: 'A file is required', code: 'FILE_REQUIRED', timestamp: new Date().toISOString() } });
+    return sendError(req, res, 400, { code: 'FILE_REQUIRED', message: 'A file is required', details: { type: 'VALIDATION_ERROR' } });
   }
 
   try {
@@ -88,52 +92,52 @@ router.post('/documents', ingestLimiter, upload.single('file'), async (req: Requ
       buffer: req.file.buffer,
       actorUserId: req.user?.id,
     });
-    return res.status(201).json({ success: true, data: { document }, timestamp: new Date().toISOString() });
+    return sendOk(req, res, { document }, { status: 201 });
   } catch (error) {
-    return sendError(res, error, 'DOCUMENT_INGEST_FAILED');
+    return sendKnowledgeError(req, res, error, 'DOCUMENT_INGEST_FAILED');
   }
 });
 
 router.get('/documents', async (req: Request, res: Response) => {
   const tenantId = tenantKeyOf(req);
   if (!tenantId) {
-    return res.status(401).json({ success: false, error: { type: 'AUTHENTICATION_ERROR', message: 'Authentication required', code: 'AUTHENTICATION_REQUIRED', timestamp: new Date().toISOString() } });
+    return sendError(req, res, 401, { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required', details: { type: 'AUTHENTICATION_ERROR' } });
   }
   try {
     const documents = await knowledgeService.listDocuments(tenantId);
-    return res.json({ success: true, data: { documents }, timestamp: new Date().toISOString() });
+    return sendOk(req, res, { documents });
   } catch (error) {
-    return sendError(res, error, 'DOCUMENT_LIST_FAILED');
+    return sendKnowledgeError(req, res, error, 'DOCUMENT_LIST_FAILED');
   }
 });
 
 router.get('/documents/:id', async (req: Request, res: Response) => {
   const tenantId = tenantKeyOf(req);
   if (!tenantId) {
-    return res.status(401).json({ success: false, error: { type: 'AUTHENTICATION_ERROR', message: 'Authentication required', code: 'AUTHENTICATION_REQUIRED', timestamp: new Date().toISOString() } });
+    return sendError(req, res, 401, { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required', details: { type: 'AUTHENTICATION_ERROR' } });
   }
   try {
     const document = await knowledgeService.getDocument(tenantId, param(req, 'id'));
-    return res.json({ success: true, data: { document }, timestamp: new Date().toISOString() });
+    return sendOk(req, res, { document });
   } catch (error) {
-    return sendError(res, error, 'DOCUMENT_FETCH_FAILED');
+    return sendKnowledgeError(req, res, error, 'DOCUMENT_FETCH_FAILED');
   }
 });
 
 router.post('/ask', async (req: Request, res: Response) => {
   const tenantId = tenantKeyOf(req);
   if (!tenantId) {
-    return res.status(401).json({ success: false, error: { type: 'AUTHENTICATION_ERROR', message: 'Authentication required', code: 'AUTHENTICATION_REQUIRED', timestamp: new Date().toISOString() } });
+    return sendError(req, res, 401, { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required', details: { type: 'AUTHENTICATION_ERROR' } });
   }
   const parsed = askKnowledgeQuestionSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return res.status(400).json({ success: false, error: { type: 'VALIDATION_ERROR', message: 'Question validation failed', code: 'VALIDATION_FAILED', details: parsed.error.issues, timestamp: new Date().toISOString() } });
+    return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Question validation failed', details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues } });
   }
   try {
     const answer = await knowledgeService.ask({ teamId: tenantId, question: parsed.data.question, documentIds: parsed.data.documentIds });
-    return res.json({ success: true, data: { answer }, timestamp: new Date().toISOString() });
+    return sendOk(req, res, { answer });
   } catch (error) {
-    return sendError(res, error, 'KNOWLEDGE_ASK_FAILED');
+    return sendKnowledgeError(req, res, error, 'KNOWLEDGE_ASK_FAILED');
   }
 });
 

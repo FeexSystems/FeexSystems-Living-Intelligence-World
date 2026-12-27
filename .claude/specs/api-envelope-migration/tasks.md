@@ -168,9 +168,9 @@ Expected: register shows 6 files dispositioned; exempt wire formats provably unc
 
 - [x] P2.5.1 Execute S1–S8 on `server/routes/e2b.ts`. _Requirements: R5–R17, R22, R29–R32_
 
-**Parent task P2.6: `knowledge.ts`** — [ ] pending — mount `/api/knowledge` (`index.ts:248`); 18 sites; local `sendError` wrapper at `:43`. _Requirements: R5–R17, R22, R25, R29–R32_
+**Parent task P2.6: `knowledge.ts`** — [x] done — mount `/api/knowledge` (`index.ts:248`); 18 sites; local `sendError` wrapper at `:43`. _Requirements: R5–R17, R22, R25, R29–R32_
 
-- [ ] P2.6.1 Execute S1–S8 on `server/routes/knowledge.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
+- [x] P2.6.1 Execute S1–S8 on `server/routes/knowledge.ts`. _Requirements: R5–R17, R22, R25, R29–R32_
 
 **Parent task P2.7: `robotics.ts`** — [x] done — mount `/api/robotics` (`index.ts:242`); 8 sites (3/8 already conforming per Phase-4 audit — complete the remainder); file is `migrate` unless audit surfaces SSE endpoints → `partial:<n>-sse`. _Requirements: R5–R10, R11–R17, R19, R22, R29–R32_
 
@@ -409,7 +409,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | error-reporting.ts | migrate | 3 | 3 | — | error-handler.ts; ErrorBoundary.tsx; performance-monitor.ts (body-ignoring beacons) | pending |
 | farm.ts | pending | 37 | 27 | — | TBD at audit | pending |
 | health.ts | exempt:infra-probe:Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}; no SPA consumer | 7 | 7 | all 5 handlers | none (SPA) | pending |
-| knowledge.ts | pending | 17 | 13 | — | TBD at audit | pending |
+| knowledge.ts | migrate | 17 | 13 | — | TBD at audit | pending |
 | lab-voice.ts | pending | 46 | 46 | — | client/lib/lab/*runtime*; useConversationalSpeech.ts | pending |
 | marketing-intelligence.ts | pending | 7 | 7 | — | marketing intelligence UI | pending |
 | marketing-telemetry.ts | pending | 8 | 8 | — | telemetry beacons (body-ignoring?) | pending |
