@@ -169,16 +169,39 @@ const NAVIGATOR_RETRY_DELAYS_MS = [500, 1_000] as const;
  */
 async function playAudioStream(
   stream: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+  onPlaybackStart?: () => void,
 ): Promise<void> {
+  if (signal?.aborted) {
+    void stream.cancel().catch(() => { });
+    return;
+  }
   const ctx = new AudioContext();
+  const reader = stream.getReader();
+  let activeSource: AudioBufferSourceNode | null = null;
+  let settle: (() => void) | null = null;
+  const onAbort = () => {
+    void reader.cancel().catch(() => { });
+    if (activeSource) {
+      try {
+        activeSource.stop();
+      } catch {
+        /* already stopped */
+      }
+      activeSource = null;
+    }
+    settle?.();
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    const reader = stream.getReader();
     const chunks: Uint8Array[] = [];
     for (; ;) {
+      if (signal?.aborted) return;
       const { done, value } = await reader.read();
       if (done) break;
       if (value) chunks.push(value);
     }
+    if (signal?.aborted) return;
     const total = chunks.reduce((n, c) => n + c.length, 0);
     const bytes = new Uint8Array(total);
     let offset = 0;
@@ -187,14 +210,23 @@ async function playAudioStream(
       offset += c.length;
     }
     const audio = await ctx.decodeAudioData(bytes.buffer);
+    if (signal?.aborted) return;
     await new Promise<void>((resolve) => {
+      settle = resolve;
       const src = ctx.createBufferSource();
+      activeSource = src;
       src.buffer = audio;
       src.connect(ctx.destination);
-      src.onended = () => resolve();
+      src.onended = () => {
+        activeSource = null;
+        resolve();
+      };
+      onPlaybackStart?.();
       src.start();
     });
   } finally {
+    signal?.removeEventListener("abort", onAbort);
+    settle = null;
     void ctx.close().catch(() => { });
   }
 }
@@ -402,12 +434,16 @@ export function SorlConversationDock({
         .synthesize({ text: clean, signal: controller.signal })
         .then(async (res) => {
           if (controller.signal.aborted) return;
-          if (res.timeline) {
-            startVoiceTimeline(res.timeline, { durationMs: res.durationMs });
-          }
           if (res.audio) {
-            await playAudioStream(res.audio);
+            await playAudioStream(res.audio, controller.signal, () => {
+              if (res.timeline && !controller.signal.aborted) {
+                startVoiceTimeline(res.timeline, { durationMs: res.durationMs });
+              }
+            });
           } else {
+            if (res.timeline) {
+              startVoiceTimeline(res.timeline, { durationMs: res.durationMs });
+            }
             // Timeline-only runtime: hold for the reported duration so the
             // viseme track stays honest instead of cutting early.
             await new Promise((r) =>
@@ -1320,11 +1356,19 @@ export function SorlConversationDock({
         }
         return;
       }
+      const interactive =
+        !!t &&
+        (t.tagName === "BUTTON" ||
+          t.tagName === "A" ||
+          t.tagName === "SELECT" ||
+          !!t.closest('button, a, select, [role="button"], [role="tab"]'));
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "v" || e.key === "V") {
+        if (interactive) return;
         e.preventDefault();
         toggleVoiceRef.current();
       } else if (e.key === " ") {
+        if (interactive) return;
         e.preventDefault();
         setConsoleOpen(true);
       } else if (e.key === "Escape") {

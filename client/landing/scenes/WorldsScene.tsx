@@ -154,11 +154,12 @@ export function WorldsScene() {
           )}
 
           {/* Canonical world nodes */}
+          {!showTopology && (
           <div
             data-testid="worlds-grid"
             data-visible-count={visibleWorlds.length}
             data-total-count={totalWorlds}
-            className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3', showTopology && 'sr-only')}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             {visibleWorlds.map((world) => {
               const media = getWorldMedia(world.id);
@@ -233,6 +234,7 @@ export function WorldsScene() {
               );
             })}
           </div>
+          )}
 
           {visibleWorlds.length === 0 && (
             <p

@@ -24,10 +24,10 @@ export function SkipLink({ href, children }: SkipLinkProps) {
         left: '1rem',
         zIndex: 50,
         padding: '0.5rem 1rem',
-        backgroundColor: 'var(--primary)',
-        color: 'var(--primary-foreground)',
+        backgroundColor: 'hsl(var(--primary))',
+        color: 'hsl(var(--primary-foreground))',
         borderRadius: '0.25rem',
-        outline: '2px solid var(--primary)',
+        outline: '2px solid hsl(var(--primary))',
         outlineOffset: '2px',
       }}
       onFocus={(e) => {
