@@ -12,8 +12,9 @@
  * role labels — binding is honest, never fabricated.
  */
 
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
 export interface OmniAgentRosterEntry {
   id: string;
@@ -25,16 +26,23 @@ export interface OmniAgentRosterEntry {
 let cache: OmniAgentRosterEntry[] | null = null;
 
 function registryPath(): string {
-  // server/lib/services → repository root is three levels up.
-  return path.resolve(
-    __dirname,
-    "..",
-    "..",
-    "..",
-    ".agents",
-    "feex-command",
-    "agents.registry.json"
-  );
+  const candidates: string[] = [];
+  try {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    // Source layout: server/lib/services → repo root (3 levels up)
+    // Bundled ESM layout: dist/server → repo root (2 levels up)
+    candidates.push(
+      path.resolve(here, "..", "..", "..", ".agents", "feex-command", "agents.registry.json"),
+      path.resolve(here, "..", "..", ".agents", "feex-command", "agents.registry.json"),
+    );
+  } catch {
+    /* fall through to cwd */
+  }
+  candidates.push(path.resolve(process.cwd(), ".agents", "feex-command", "agents.registry.json"));
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[0]!;
 }
 
 export function loadAgentRoster(): OmniAgentRosterEntry[] {

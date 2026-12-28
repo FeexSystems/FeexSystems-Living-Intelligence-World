@@ -20,7 +20,7 @@ if [ ! -f "$HA_DIR/configuration.yaml" ]; then
 #   handler=wyoming, host=<satellite>, port=<port>
 frontend:
 http:
-  server_host: 0.0.0.0
+  server_host: 127.0.0.1
 EOF
   echo "wrote $HA_DIR/configuration.yaml"
 fi

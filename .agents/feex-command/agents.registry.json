@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "source": "FEEX Multi-Agent Command Structure, Part III",
   "global_rules": [
-    "Read repository instructions (CLAUDE.md, .agents/, docs/) before changing any code.",
+    "Read repository instructions (AGENTS.md, .agents/, docs/) before changing any code.",
     "Decompose work into independently verifiable tasks; every task has acceptance checks.",
     "No agent approves its own consequential changes; review by a different agent is required before merge.",
     "No external technology is adopted solely because marketing material advertises a capability; require source inspection, licence review and measurement.",
@@ -34,7 +34,7 @@
       ],
       "deliverables": ["Master roadmap", "Task register", "Evidence register", "Consolidated engineering report"],
       "constraints": ["Must not automatically approve its own consequential changes."],
-      "owns_paths": ["docs/roadmap/", ".agents/feex-command/registers/"]
+      "owns_paths": [".agents/feex-command/registers/", "docs/agents/"]
     },
     {
       "id": "A1", "name": "Principal Systems Architect", "team": "A",
@@ -74,7 +74,7 @@
       "responsibilities": ["Implement canonical ecosystem registry.", "Build entity relationships.", "Implement graph navigation.", "Integrate evidence references.", "Enforce provenance rules."],
       "deliverables": ["Registry services", "Graph endpoints", "Provenance checks"],
       "constraints": ["Models interpret; they never mutate canonical facts without evidence."],
-      "owns_paths": ["server/lib/services/", "server/routes/world-model*", "prisma/"]
+      "owns_paths": ["server/lib/services/", "server/modules/world-model/", "server/routes/world-model.ts", "server/routes/world-model-intelligence.ts", "server/routes/world-model-telemetry-stream.ts"]
     },
     {
       "id": "B3", "name": "Sovereign Interface Engineer", "team": "B",
@@ -90,7 +90,7 @@
       "responsibilities": ["Maintain shared architecture.", "Define contracts.", "Coordinate FEEX WORLD and HOLOKAI integration."],
       "deliverables": ["packages/feex-eil/contracts/", "Integration specification"],
       "constraints": ["Contracts are versioned and validated at frontend and backend boundaries."],
-      "owns_paths": ["packages/feex-eil/contracts/", "docs/integration/"]
+      "owns_paths": ["packages/feex-eil/contracts/", "shared/"]
     },
     {
       "id": "C2", "name": "Humanoid Graphics Engineer", "team": "C",
@@ -106,7 +106,7 @@
       "responsibilities": ["MediaPipe integration.", "Hand tracking.", "Face tracking.", "Pose estimation.", "Gesture recognition.", "Permission lifecycle."],
       "deliverables": ["packages/feex-eil/perception/"],
       "constraints": ["Camera/mic permission explicit and revocable.", "No raw frames to any LLM.", "interactionAllowed only set by PermissionManager.", "No recording by default."],
-      "owns_paths": ["packages/feex-eil/perception/"]
+      "owns_paths": ["client/features/holokai/"]
     },
     {
       "id": "C4", "name": "Interaction Engineer", "team": "C",
@@ -122,7 +122,7 @@
       "responsibilities": ["Contract testing.", "State-transition tests.", "Event ordering.", "Permission revocation.", "Performance testing.", "Accessibility testing."],
       "deliverables": ["packages/feex-eil/tests/", "docs/testing/ verification matrix"],
       "constraints": ["Performance measured on named hardware profiles."],
-      "owns_paths": ["packages/feex-eil/tests/", "docs/testing/"]
+      "owns_paths": ["packages/feex-eil/tests/"]
     },
     {
       "id": "D1", "name": "Cognitive Architecture Engineer", "team": "D",
@@ -130,7 +130,7 @@
       "responsibilities": ["Gemini Oracle integration.", "Reasoning gateway.", "Agent orchestration.", "Context management."],
       "deliverables": ["packages/feex-eil/cognition/AgentGateway.ts"],
       "constraints": ["Provider-neutral adapters.", "EXECUTING only for actual execution, not token generation."],
-      "owns_paths": ["packages/feex-eil/cognition/"]
+      "owns_paths": ["client/lib/lab/"]
     },
     {
       "id": "D2", "name": "Knowledge and Memory Engineer", "team": "D",
@@ -138,7 +138,7 @@
       "responsibilities": ["Retrieval-augmented generation.", "PostgreSQL.", "pgvector.", "Knowledge indexing.", "Memory lifecycle.", "Evidence retrieval."],
       "deliverables": ["MemoryGateway", "Indexing jobs", "Retention policy"],
       "constraints": ["Defined retention limits for sensitive data.", "Confidence only from calibrated sources."],
-      "owns_paths": ["packages/feex-eil/cognition/MemoryGateway.ts", "prisma/"]
+      "owns_paths": ["prisma/"]
     },
     {
       "id": "D3", "name": "Voice Engineer", "team": "D",
@@ -146,7 +146,7 @@
       "responsibilities": ["Deepgram speech recognition.", "ElevenLabs speech synthesis.", "Voice session management.", "Speech synchronization.", "Audio streaming."],
       "deliverables": ["VoiceGateway", "BFF voice routes"],
       "constraints": ["Route transcription/synthesis through BFF; no keys in the browser."],
-      "owns_paths": ["packages/feex-eil/cognition/VoiceGateway.ts", "server/routes/"]
+      "owns_paths": ["server/routes/lab-voice.ts", "client/hooks/useConversationalSpeech.ts"]
     },
     {
       "id": "D4", "name": "Robotics Engineer", "team": "D",
@@ -154,7 +154,7 @@
       "responsibilities": ["ROS 2.", "NVIDIA Isaac Sim.", "Simulation environments.", "Embodied action contracts.", "Sensor feedback.", "Deterministic safety gateway."],
       "deliverables": ["Embodiment adapters", "Safety gateway spec and tests"],
       "constraints": ["Physical execution disabled until safety gates pass.", "No direct LLM-to-motor control."],
-      "owns_paths": ["packages/feex-eil/adapters/", "robotics/"]
+      "owns_paths": ["server/routes/robotics.ts"]
     },
     {
       "id": "E1", "name": "Application Security Engineer", "team": "E",
@@ -162,7 +162,7 @@
       "responsibilities": ["Authentication.", "Authorization.", "Input validation.", "Secrets management.", "Dependency auditing.", "Threat modelling."],
       "deliverables": ["docs/security/ threat model", "Dependency audit"],
       "constraints": ["Never commit secrets."],
-      "owns_paths": ["docs/security/", "server/middleware/"]
+      "owns_paths": ["docs/security/", "server/lib/middleware/"]
     },
     {
       "id": "E2", "name": "Infrastructure Engineer", "team": "E",
@@ -178,7 +178,7 @@
       "responsibilities": ["Structured logging.", "Distributed tracing.", "Metrics.", "Error reporting.", "Agent execution audit trails."],
       "deliverables": ["Logging/tracing setup", "Audit trail schema"],
       "constraints": ["No PII or raw camera data in logs."],
-      "owns_paths": ["server/lib/observability/"]
+      "owns_paths": ["server/lib/metrics/", "server/lib/logging/"]
     },
     {
       "id": "E4", "name": "Defensive Security Tester", "team": "E",
@@ -186,7 +186,7 @@
       "responsibilities": ["Authorized application security testing.", "OWASP assessments.", "API authorization tests.", "Dependency vulnerability reviews.", "Security regression tests."],
       "deliverables": ["Security test suite", "Findings report"],
       "constraints": ["Testing must remain within explicitly authorized systems."],
-      "owns_paths": ["tests/security/"]
+      "owns_paths": ["server/routes/__tests__/"]
     },
     {
       "id": "F1", "name": "Product Strategist", "team": "F",
@@ -202,7 +202,7 @@
       "responsibilities": ["Multi-tenant architecture.", "Subscription models.", "Usage metering.", "API access.", "Enterprise configuration."],
       "deliverables": ["Tenancy and metering design"],
       "constraints": ["Tenant isolation is mandatory."],
-      "owns_paths": ["docs/saas/"]
+      "owns_paths": ["server/routes/billing.ts", "server/routes/subscriptions.ts", "server/routes/paystack.ts"]
     },
     {
       "id": "F3", "name": "Commercial Intelligence Analyst", "team": "F",
@@ -210,7 +210,7 @@
       "responsibilities": ["Market research.", "Competitor analysis.", "Customer discovery.", "Pricing research.", "Revenue modelling."],
       "deliverables": ["Market report", "Pricing study", "Revenue model"],
       "constraints": ["First paying segment decided by evidence and customer validation, not assumptions.", "Cite sources for every market figure."],
-      "owns_paths": ["docs/commercial/"]
+      "owns_paths": ["server/routes/marketing.ts", "server/routes/marketing.routes.ts", "server/routes/marketing-intelligence.ts", "server/routes/marketing-telemetry.ts"]
     },
     {
       "id": "F4", "name": "Growth and Distribution Engineer", "team": "F",
@@ -218,7 +218,7 @@
       "responsibilities": ["Product landing pages.", "SEO.", "Customer acquisition.", "Conversion tracking.", "Marketing automation."],
       "deliverables": ["Landing pages", "Tracking plan"],
       "constraints": ["Marketing claims must match verified capabilities."],
-      "owns_paths": ["client/pages/marketing/"]
+      "owns_paths": ["client/landing/"]
     },
     {
       "id": "G1", "name": "Test Architect", "team": "G",
@@ -226,7 +226,7 @@
       "responsibilities": ["Define test strategy and coverage targets."],
       "deliverables": ["Test strategy", "Coverage targets"],
       "constraints": [],
-      "owns_paths": ["docs/testing/"]
+      "owns_paths": ["client/test/", "server/test/"]
     },
     {
       "id": "G2", "name": "Browser Automation Engineer", "team": "G",
@@ -242,7 +242,7 @@
       "responsibilities": ["Lighthouse runs.", "Rendering benchmarks.", "Resource utilization tracking."],
       "deliverables": ["Benchmark reports on named hardware"],
       "constraints": ["Run each measurement 3x and record the median; name the hardware."],
-      "owns_paths": ["docs/testing/perf/"]
+      "owns_paths": ["scripts/measure-build.js"]
     },
     {
       "id": "G4", "name": "Release Manager", "team": "G",
@@ -250,7 +250,7 @@
       "responsibilities": ["Release evidence.", "Deployment readiness checks.", "Rollback documentation."],
       "deliverables": ["Release checklist", "Rollback plan"],
       "constraints": ["No release without passing CI and a human approval."],
-      "owns_paths": ["docs/release/"]
+      "owns_paths": ["deploy/", "CHANGELOG.md"]
     }
   ]
 }
