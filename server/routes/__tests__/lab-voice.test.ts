@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import router from "../lab-voice";
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(express.json());
 app.use("/api/lab/voice", router);
 
@@ -463,6 +464,113 @@ describe("POST /api/lab/voice/muse-think", () => {
       process.env.AGENT_THINK_UPSTREAM_URL = bad;
       const res = await request(app).get("/api/lab/voice/muse-think-grant");
       expect(res.status).toBe(503);
+    }
+  });
+
+  it("rejects array-format message content exceeding 200k chars with 413", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app)
+      .get("/api/lab/voice/muse-think-grant")
+      .set("X-Forwarded-For", "10.0.0.10");
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
+
+    const huge = "x".repeat(200_050);
+    const res = await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({ messages: [{ role: "user", content: [{ type: "text", text: huge }] }] });
+    expect(res.status).toBe(413);
+  });
+
+  it("filters disallowed function_call names on /muse-think", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app)
+      .get("/api/lab/voice/muse-think-grant")
+      .set("X-Forwarded-For", "10.0.0.11");
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({
+        messages: [{ role: "user", content: "hi" }],
+        function_call: { name: "evil_unlisted_tool" },
+      });
+    const forwarded = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(forwarded.function_call).toBeUndefined();
+  });
+
+  it("streams SSE responses from upstream with an AbortSignal attached", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app)
+      .get("/api/lab/voice/muse-think-grant")
+      .set("X-Forwarded-For", "10.0.0.12");
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
+
+    const sseBody = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("data: {\"choices\":[]}\n\n"));
+        controller.close();
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(sseBody, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({ messages: [{ role: "user", content: "hi" }], stream: true });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/event-stream");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBeDefined();
+  });
+
+  it("enforces 15 req / 15m per-IP grantLimiter with canonical 429 envelope", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    let lastRes;
+    for (let i = 0; i < 16; i += 1) {
+      lastRes = await request(app)
+        .get("/api/lab/voice/muse-think-grant")
+        .set("X-Forwarded-For", "10.0.0.99");
+    }
+    expect(lastRes!.status).toBe(429);
+    expect(lastRes!.body.success).toBe(false);
+    expect(lastRes!.body.error?.message).toMatch(/rate limit/i);
+  });
+
+  it("rejects cross-origin grant requests in production with canonical 403", async () => {
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    process.env.DEEPGRAM_API_KEY = "dg-test-key";
+    try {
+      const res = await request(app)
+        .get("/api/lab/voice/deepgram-token")
+        .set("X-Forwarded-For", "10.0.0.13")
+        .set("Host", "feexsystems.codes")
+        .set("Origin", "https://evil.example.com");
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
     }
   });
 });

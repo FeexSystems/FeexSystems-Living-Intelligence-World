@@ -27,7 +27,13 @@ try:
     d = json.load(sys.stdin)
 except Exception as e:
     sys.exit("grant response is not valid JSON: %s" % e)
-u = d.get("url") if isinstance(d, dict) else None
+u = None
+if isinstance(d, dict):
+    data = d.get("data")
+    if isinstance(data, dict) and isinstance(data.get("url"), str):
+        u = data.get("url")
+    elif isinstance(d.get("url"), str):
+        u = d.get("url")
 if not isinstance(u, str) or not u.startswith("https://"):
     sys.exit("grant response missing a valid https url")
 if "grant=" not in u:

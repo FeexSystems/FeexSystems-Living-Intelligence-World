@@ -104,7 +104,8 @@ def req(url, payload=None, timeout=90):
 def mint_grant():
     st, body = req(f"{BASE}/api/lab/voice/muse-think-grant")
     assert st == 200, f"grant mint failed: {st} {body[:200]}"
-    return json.loads(body)["url"]
+    parsed = json.loads(body)
+    return parsed["data"]["url"] if isinstance(parsed.get("data"), dict) else parsed["url"]
 
 
 def chat(url, messages, **kw):

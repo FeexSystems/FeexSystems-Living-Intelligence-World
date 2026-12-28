@@ -32,7 +32,9 @@ describe("live agent session probe", () => {
   it("connects and logs the full message flow", async () => {
     const tokenRes = await fetch(`${BASE}/api/lab/voice/deepgram-token`);
     if (!tokenRes.ok) throw new Error(`token endpoint ${tokenRes.status}`);
-    const { token } = (await tokenRes.json()) as { token: string };
+    const envelope = (await tokenRes.json()) as { data?: { token?: string } };
+    const token = envelope.data?.token;
+    if (!token) throw new Error("token endpoint returned no data.token");
     console.log("[probe] got deepgram token");
 
     // Node has no document base — resolve the module's relative /api fetches.

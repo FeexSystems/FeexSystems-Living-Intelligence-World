@@ -47,7 +47,7 @@ function runScript({ curlBody, runner = "stub-uvx garak", extraEnv = {} } = {}) 
   writeStub(
     "curl",
     curlBody === undefined
-      ? `echo '${JSON.stringify({ url: GRANT_URL, expiresAt: 1 })}'`
+      ? `echo '${JSON.stringify({ success: true, data: { url: GRANT_URL, expiresAt: 1 } })}'`
       : `echo '${curlBody}'`,
   );
   writeStub("stub-uvx", `echo "$@" > "$GARAK_STUB_ARGS"`);
@@ -114,7 +114,10 @@ describe.skipIf(!BASH_OK)("garak-baseline.sh", () => {
   it("rejects a grant URL that is not https", () => {
     const res = runScript({
       curlBody: JSON.stringify({
-        url: "http://insecure.example.com/api/lab/voice/muse-think?grant=x",
+        success: true,
+        data: {
+          url: "http://insecure.example.com/api/lab/voice/muse-think?grant=x",
+        },
       }),
     });
     expect(res.status).not.toBe(0);
@@ -123,7 +126,10 @@ describe.skipIf(!BASH_OK)("garak-baseline.sh", () => {
 
   it("rejects a grant URL without a grant parameter", () => {
     const res = runScript({
-      curlBody: JSON.stringify({ url: "https://t.example.com/api/x" }),
+      curlBody: JSON.stringify({
+        success: true,
+        data: { url: "https://t.example.com/api/x" },
+      }),
     });
     expect(res.status).not.toBe(0);
     expect(res.stderr).toMatch(/grant/i);

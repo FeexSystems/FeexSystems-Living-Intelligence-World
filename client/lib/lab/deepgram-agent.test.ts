@@ -19,23 +19,17 @@ describe("deepgram-agent settings", () => {
     );
   });
 
-  it("configures PR #169 canonical settings: open_ai think + think_live + flux speak", async () => {
-    // Local .env may set VITE_SORL_AGENT_THINK_PROVIDER=muse — pin the default.
+  it("defaults to Deepgram think-fast + think_live + flux speak", async () => {
+    // Local .env may set VITE_SORL_AGENT_THINK_PROVIDER — pin the default.
     vi.stubEnv("VITE_SORL_AGENT_THINK_PROVIDER", undefined as unknown as string);
     vi.resetModules();
     const mod = await import("./deepgram-agent");
     const settings = mod.buildAgentSettings() as Record<string, any>;
     expect(settings.listen?.provider?.type).toBe("deepgram");
     expect(settings.listen?.provider?.model).toBe("flux-general-en");
-    // Canonical think (PR #169): Deepgram-managed open_ai, gpt-5.4-mini.
-    expect(settings.think?.provider?.type).toBe("open_ai");
-    expect(settings.think?.provider?.model).toBe("gpt-5.4-mini");
-    expect(settings.think?.provider?.temperature).toBe(0.4);
-    // mip_opt_out is Settings-level, not agent-level — Deepgram rejects
-    // the whole Settings message if it appears inside agent (verified
-    // live: "Error parsing client message. Check the agent.mip_opt_out
-    // field"). The SDK cannot emit it at Settings level, so it must be
-    // absent here.
+    expect(settings.think?.provider?.type).toBe("deepgram");
+    expect(settings.think?.provider?.model).toBe("think-fast");
+    expect(settings.think?.provider?.temperature).toBe(0.6);
     expect(settings.mip_opt_out).toBeUndefined();
     expect(settings.language).toBe("en");
     expect(settings.think_live?.provider?.type).toBe("deepgram");
@@ -45,6 +39,16 @@ describe("deepgram-agent settings", () => {
     expect(settings.speak?.provider?.version).toBe("v2");
     expect(settings.speak?.provider?.model).toBe("flux-ramon-en");
     expect(settings.greeting).toMatch(/BushFeexer/);
+  });
+
+  it("openai provider override selects Deepgram-managed open_ai gpt-5.4-mini", async () => {
+    vi.stubEnv("VITE_SORL_AGENT_THINK_PROVIDER", "openai");
+    vi.resetModules();
+    const mod = await import("./deepgram-agent");
+    const settings = mod.buildAgentSettings() as Record<string, any>;
+    expect(settings.think?.provider?.type).toBe("open_ai");
+    expect(settings.think?.provider?.model).toBe("gpt-5.4-mini");
+    expect(settings.think?.provider?.temperature).toBe(0.4);
   });
 
   it("exposes Navigator + navigation as client-side functions", () => {

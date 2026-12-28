@@ -20,7 +20,7 @@
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/utils/async-handler";
 import { logger } from "../lib/logging";
@@ -35,8 +35,56 @@ const voiceLimiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "voice rate limit exceeded" },
+  handler: (req, res) => {
+    sendError(req, res, 429, "voice rate limit exceeded");
+  },
 });
+
+/** Stricter per-IP limit for unauthenticated guest grant endpoints. */
+const grantLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    sendError(req, res, 429, "voice grant rate limit exceeded");
+  },
+});
+
+/** In production, restrict guest voice grant minting to same-origin SPA calls. */
+function requireSameOriginInProd(req: Request, res: Response, next: NextFunction): void {
+  if (process.env.NODE_ENV !== "production") {
+    next();
+    return;
+  }
+  const sourceHeader = req.get("origin") || req.get("referer");
+  const host = req.get("host");
+  if (!sourceHeader || !host) {
+    sendError(req, res, 403, "Cross-origin voice grant request rejected");
+    return;
+  }
+  try {
+    const parsed = new URL(sourceHeader);
+    const allowedHosts = new Set<string>([host.toLowerCase()]);
+    for (const envUrl of [process.env.APP_URL, process.env.CORS_ORIGIN]) {
+      if (!envUrl) continue;
+      for (const candidate of envUrl.split(",")) {
+        try {
+          allowedHosts.add(new URL(candidate.trim()).host.toLowerCase());
+        } catch {
+          /* ignore invalid origin entry */
+        }
+      }
+    }
+    if (!allowedHosts.has(parsed.host.toLowerCase())) {
+      sendError(req, res, 403, "Cross-origin voice grant request rejected");
+      return;
+    }
+    next();
+  } catch {
+    sendError(req, res, 403, "Cross-origin voice grant request rejected");
+  }
+}
 
 const ELEVENLABS_TTS_URL = (voiceId: string) =>
   `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`;
@@ -247,7 +295,8 @@ router.post(
  *  leaves the server. */
 router.get(
   "/deepgram-token",
-  voiceLimiter,
+  requireSameOriginInProd,
+  grantLimiter,
   asyncHandler(async (req, res) => {
     const apiKey = process.env.DEEPGRAM_API_KEY;
     if (!apiKey) {
@@ -441,7 +490,8 @@ function verifyMuseGrant(
  *  (the public https base Deepgram can reach — a tunnel URL in dev). */
 router.get(
   "/muse-think-grant",
-  voiceLimiter,
+  requireSameOriginInProd,
+  grantLimiter,
   asyncHandler(async (req, res) => {
     if (!museUpstream()) {
       sendError(req, res, 503, "think upstream is not configured");
@@ -510,8 +560,17 @@ router.post(
         res.status(400).json({ error: "malformed message entry" });
         return;
       }
-      const content = typeof m.content === "string" ? m.content : "";
-      messageChars += content.length;
+      const contentLen =
+        typeof m.content === "string"
+          ? m.content.length
+          : (() => {
+              try {
+                return JSON.stringify(m.content).length;
+              } catch {
+                return Infinity;
+              }
+            })();
+      messageChars += contentLen;
       if (messageChars > 200_000) {
         res.status(413).json({ error: "message content too large" });
         return;
@@ -559,10 +618,28 @@ router.post(
         if (body.tool_choice !== undefined) forward.tool_choice = body.tool_choice;
       }
     }
-    if (body.function_call !== undefined) forward.function_call = body.function_call;
+    if (body.function_call !== undefined) {
+      if (body.function_call === "auto" || body.function_call === "none") {
+        forward.function_call = body.function_call;
+      } else if (
+        body.function_call &&
+        typeof body.function_call === "object" &&
+        typeof (body.function_call as { name?: unknown }).name === "string" &&
+        MUSE_ALLOWED_TOOLS.has((body.function_call as { name: string }).name)
+      ) {
+        forward.function_call = body.function_call;
+      }
+    }
 
     // --- Forward to Meta ----------------------------------------------
     const started = Date.now();
+    const isStream = forward.stream === true;
+    const streamAbort = isStream ? new AbortController() : null;
+    const onReqCloseBeforeStream = () => streamAbort?.abort();
+    const headerTimer = streamAbort
+      ? setTimeout(() => streamAbort.abort(), UPSTREAM_TIMEOUT_MS)
+      : null;
+    if (streamAbort) req.on("close", onReqCloseBeforeStream);
     let upstream: Response;
     try {
       upstream = await fetch(upstream_cfg.url, {
@@ -572,23 +649,25 @@ router.post(
             ? { Authorization: `Bearer ${upstream_cfg.apiKey}` }
             : {}),
           "Content-Type": "application/json",
-          Accept: forward.stream === true ? "text/event-stream" : "application/json",
+          Accept: isStream ? "text/event-stream" : "application/json",
         },
         body: JSON.stringify(forward),
         // Never follow redirects — a 3xx could re-target the request
         // (and its Authorization header) at an unexpected host.
         redirect: "manual",
-        // Streaming responses can legitimately run long; only bound the
-        // non-stream path. Client disconnect aborts via req close below.
-        signal:
-          forward.stream === true
-            ? undefined
-            : AbortSignal.timeout(MUSE_NONSTREAM_TIMEOUT_MS),
+        // Bound header wait on stream paths via streamAbort + headerTimer;
+        // non-stream paths get full body deadline.
+        signal: streamAbort
+          ? streamAbort.signal
+          : AbortSignal.timeout(MUSE_NONSTREAM_TIMEOUT_MS),
       });
     } catch {
+      if (headerTimer) clearTimeout(headerTimer);
+      if (streamAbort) req.off("close", onReqCloseBeforeStream);
       res.status(502).json({ error: "Meta Model API unreachable" });
       return;
     }
+    if (headerTimer) clearTimeout(headerTimer);
 
     // Metadata-only logging — never bodies (they contain voice transcripts).
     logger.info("[muse-think] upstream response", {
@@ -614,13 +693,14 @@ router.post(
       return;
     }
 
-    if (forward.stream === true && upstream.body) {
+    if (isStream && upstream.body) {
       res.status(200);
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
       const reader = upstream.body.getReader();
       req.on("close", () => {
+        streamAbort?.abort();
         void reader.cancel().catch(() => { });
       });
       try {
