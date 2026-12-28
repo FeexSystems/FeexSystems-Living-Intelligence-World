@@ -20,7 +20,7 @@
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type Response as ExpressResponse } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../lib/utils/async-handler";
 import { logger } from "../lib/logging";
@@ -52,7 +52,7 @@ const grantLimiter = rateLimit({
 });
 
 /** In production, restrict guest voice grant minting to same-origin SPA calls. */
-function requireSameOriginInProd(req: Request, res: Response, next: NextFunction): void {
+function requireSameOriginInProd(req: Request, res: ExpressResponse, next: NextFunction): void {
   if (process.env.NODE_ENV !== "production") {
     next();
     return;
