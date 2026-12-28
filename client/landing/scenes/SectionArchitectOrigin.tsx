@@ -25,11 +25,13 @@ export function SectionArchitectOrigin() {
       {/* The scene rail is fixed at the right edge on md+ (w-44 + right-6),
           so the content column must stop before it or the bio is covered. */}
       <div className="mx-auto w-full max-w-7xl md:pr-52">
-        <AccessibleDisplayHeading>
-          <span className="mb-2 block font-mono text-[9px] tracking-[.25em] text-white/50">PLANETARY ORIGIN // CREATOR PROVENANCE</span>
-          <span className="block text-[clamp(1.5rem,3.2vw,2.5rem)] leading-none">{EMAR_THE_SCIENTIST.alias}</span>
-          <span className="mt-2 block font-mono text-xs font-normal tracking-normal text-white/55">{EMAR_THE_SCIENTIST.role}</span>
-        </AccessibleDisplayHeading>
+        <h2>
+          <AccessibleDisplayHeading>
+            <span className="mb-2 block font-mono text-[9px] tracking-[.25em] text-white/50">PLANETARY ORIGIN // CREATOR PROVENANCE</span>
+            <span className="block text-[clamp(1.5rem,3.2vw,2.5rem)] leading-none">{EMAR_THE_SCIENTIST.alias}</span>
+            <span className="mt-2 block font-mono text-xs font-normal tracking-normal text-white/55">{EMAR_THE_SCIENTIST.role}</span>
+          </AccessibleDisplayHeading>
+        </h2>
         {/* The section is one snap viewport tall, so the composed block is capped
             to the space left under the heading — otherwise the CTAs and core
             domains fall below the fold and are clipped by `overflow-hidden`. */}

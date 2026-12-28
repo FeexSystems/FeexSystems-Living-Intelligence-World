@@ -1,5 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as THREE from "three";
+import { useMotionPaused } from "@/landing/components/useMotionPaused";
 
 interface HoloKaiRoboticCoreProps {
   isStreaming?: boolean;
@@ -18,6 +19,10 @@ export function HoloKaiRoboticCore({
   className = "h-56 w-full",
 }: HoloKaiRoboticCoreProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const motionPaused = useMotionPaused();
+  const motionPausedRef = useRef(motionPaused);
+  motionPausedRef.current = motionPaused;
   const streamingRef = useRef(isStreaming);
   const pulseRef = useRef(alertPulse);
   const onCoreClickRef = useRef(onCoreClick);
@@ -39,6 +44,7 @@ export function HoloKaiRoboticCore({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
     } catch {
+      setWebglFailed(true);
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -50,6 +56,7 @@ export function HoloKaiRoboticCore({
     const brushedSteel = new THREE.Color("#18181b");
     const silver = new THREE.Color("#d4d4d8");
     const whiteLight = new THREE.Color("#ffffff");
+    const pulseScratchColor = new THREE.Color();
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
     const trackedGeometries: THREE.BufferGeometry[] = [];
@@ -225,7 +232,7 @@ export function HoloKaiRoboticCore({
       const pulseAge = elapsed - pulseStarted;
       const pulsing = pulseAge >= 0 && pulseAge < 1.2;
       const pulseStrength = pulsing ? Math.sin((pulseAge / 1.2) * Math.PI) : 0;
-      const pulseColor = pulseStrength > 0 ? new THREE.Color().lerpColors(silver, whiteLight, pulseStrength) : primaryColor;
+      const pulseColor = pulseStrength > 0 ? pulseScratchColor.lerpColors(silver, whiteLight, pulseStrength) : primaryColor;
       irisMaterial.color.copy(pulseColor);
       bladeMaterials.forEach((material) => {
         material.emissive.copy(pulseColor);
@@ -236,7 +243,7 @@ export function HoloKaiRoboticCore({
 
     /** Start the loop only when it is both on-screen and in a visible tab. */
     const startLoop = () => {
-      if (disposed || running || reduceMotion || !onScreen || document.hidden) return;
+      if (disposed || running || reduceMotion || motionPausedRef.current || !onScreen || document.hidden) return;
       running = true;
       // Reset the clock so the first frame after a resume does not compute a
       // huge `elapsed` delta and snap every rotation to its target.
@@ -296,13 +303,20 @@ export function HoloKaiRoboticCore({
       if (document.hidden) stopLoop();
       else startLoop();
     };
+    const onMotionToggle = (event: Event) => {
+      const paused = (event as CustomEvent<{ paused?: boolean }>).detail?.paused;
+      if (paused) stopLoop();
+      else startLoop();
+    };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("feex:motion-toggle", onMotionToggle);
 
     return () => {
       disposed = true;
       stopLoop();
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("feex:motion-toggle", onMotionToggle);
       resizeObserver.disconnect();
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerdown", onPointerDown);
@@ -322,6 +336,20 @@ export function HoloKaiRoboticCore({
     }
   };
 
+  if (webglFailed) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="HoloKai robotic telemetry core unavailable (WebGL disabled). Press Enter to dispatch a diagnostic ping."
+        onClick={() => onCoreClick?.()}
+        onKeyDown={handleKeyDown}
+        className={`flex items-center justify-center border border-white/15 bg-black/70 font-mono text-[10px] uppercase tracking-widest text-white/65 ${className}`}
+      >
+        HOLOKAI CORE · STATIC FALLBACK
+      </div>
+    );
+  }
 
   return (
     <div

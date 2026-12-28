@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { ArrowRight, CheckCircle2, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useMotionPaused } from "../components/useMotionPaused";
 
 export interface SequenceStep {
   stepNumber: string;
@@ -62,7 +63,8 @@ export function SequentialCarousel({
   const [isPlaying, setIsPlaying] = useState(true);
   const [hoverPaused, setHoverPaused] = useState(false);
   const reducedMotion = useReducedMotion();
-  const playing = isPlaying && !reducedMotion && !hoverPaused;
+  const globalMotionPaused = useMotionPaused();
+  const playing = isPlaying && !reducedMotion && !globalMotionPaused && !hoverPaused;
 
   useEffect(() => {
     if (!playing) return;

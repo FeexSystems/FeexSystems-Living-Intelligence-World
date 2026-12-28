@@ -132,6 +132,12 @@ p {
   outline-color: var(--focus-on-light, #0066cc);
 }
 
+/* Landing `/` is locked to cinematic noir/dark: preserve phosphor focus ring
+   regardless of the persisted app theme for other routes. */
+:root[data-landing-noir="true"] :focus-visible {
+  outline-color: #00ff66;
+}
+
 /* Remove focus outline for mouse users */
 :focus:not(:focus-visible) {
   outline: none;
@@ -211,24 +217,4 @@ html[data-motion-paused="true"] *::after {
   animation-play-state: paused !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
-}
-
-html[data-motion-paused="true"] video,
-html[data-motion-paused="true"] canvas {
-  visibility: hidden !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto !important;
-  }
-
-  html *,
-  html *::before,
-  html *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
 }

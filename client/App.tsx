@@ -178,6 +178,16 @@ function BushfeexerWidget() {
   return <Bushfeexer />;
 }
 
+function ThemeToggleGuard() {
+  const { pathname } = useLocation();
+  if (pathname === "/") return null;
+  return (
+    <div className="fixed bottom-4 right-4 z-40 rounded-full border border-border bg-background/80 backdrop-blur-sm">
+      <ThemeToggleButton />
+    </div>
+  );
+}
+
 const App = () => (
   <ErrorBoundary
     onError={(error, errorInfo) =>
@@ -303,7 +313,7 @@ const App = () => (
               {/* Global chat widget — visible on all pages except the
                     landing, where the embodied Bushfeexer avatar lives. */}
               <BushfeexerWidget />
-              <ThemeToggleButton />
+              <ThemeToggleGuard />
             </FirebaseAuthProvider>
           </ErrorBoundary>
         </BrowserRouter>

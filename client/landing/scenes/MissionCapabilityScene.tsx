@@ -98,9 +98,9 @@ export function MissionCapabilityScene() {
                   <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
                     {mission.id}
                   </span>
-                  <h3 className="min-w-0 flex-1 font-mono text-[11px] uppercase leading-tight tracking-wider">
+                  <span className="min-w-0 flex-1 font-mono text-[11px] font-semibold uppercase leading-tight tracking-wider">
                     {mission.title}
-                  </h3>
+                  </span>
                 </div>
                 <p
                   className={`font-mono text-[10px] leading-snug ${isSelected ? 'text-black/70' : 'text-white/60'}`}

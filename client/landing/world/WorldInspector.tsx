@@ -30,9 +30,11 @@ export interface WorldInspectorProps {
 
 export function WorldInspector({ worldId, onClose, onSelectWorld }: WorldInspectorProps) {
   const panelRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!worldId) return;
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panelRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { onClose(); return; }
@@ -45,7 +47,11 @@ export function WorldInspector({ worldId, onClose, onSelectWorld }: WorldInspect
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      openerRef.current?.focus();
+      openerRef.current = null;
+    };
   }, [worldId, onClose]);
 
   if (!worldId) return null;
@@ -67,16 +73,22 @@ export function WorldInspector({ worldId, onClose, onSelectWorld }: WorldInspect
   };
 
   return (
-    <aside
-      data-testid="world-inspector"
-      data-world-id={world.id}
-      role="dialog"
-      ref={panelRef}
-      tabIndex={-1}
-      aria-modal="true"
-      aria-label={`World inspector: ${world.name}`}
-      className="fixed inset-y-0 right-0 z-90 flex w-full max-w-md flex-col overflow-y-auto border-l border-white/10 bg-[#070707]/95 backdrop-blur-xl"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 z-80 bg-black/60 backdrop-blur-xs"
+      />
+      <aside
+        data-testid="world-inspector"
+        data-world-id={world.id}
+        role="dialog"
+        ref={panelRef}
+        tabIndex={-1}
+        aria-modal="true"
+        aria-label={`World inspector: ${world.name}`}
+        className="fixed inset-y-0 right-0 z-90 flex w-full max-w-md flex-col overflow-y-auto border-l border-white/10 bg-[#070707]/95 backdrop-blur-xl"
+      >
       <header className="flex items-start justify-between gap-4 border-b border-white/[.07] px-6 py-5">
         <div className="space-y-1">
           <div className="font-mono text-[9px] uppercase tracking-[.22em] text-white/60">
@@ -91,9 +103,9 @@ export function WorldInspector({ worldId, onClose, onSelectWorld }: WorldInspect
           type="button"
           onClick={onClose}
           aria-label="Close world inspector"
-          className="text-white/50 transition hover:text-white"
+          className="inline-flex min-h-7 min-w-7 items-center justify-center rounded text-white/65 transition hover:bg-white/10 hover:text-white"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
 
@@ -226,5 +238,6 @@ export function WorldInspector({ worldId, onClose, onSelectWorld }: WorldInspect
         </section>
       </div>
     </aside>
+    </>
   );
 }

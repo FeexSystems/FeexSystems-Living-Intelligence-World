@@ -166,6 +166,7 @@ export function HumanoidHeroScene() {
     >
       {/* Pure 3D stage — conversational-first spec: no DOM chrome over the
           scene. The ambient dock overlays the bottom edge. */}
+      <h1 className="sr-only">FEEXSYSTEMS — Living Engineering Intelligence World</h1>
       <div className="relative h-full min-h-0">
         {/* 3D stage — decorative to AT; all meaning lives in the DOM overlay. */}
         <HumanoidStage

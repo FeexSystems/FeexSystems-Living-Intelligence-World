@@ -84,7 +84,7 @@ export function SceneController({
             <button
               type="button"
               onClick={handleResync}
-              className="border border-white/25 px-1.5 py-px text-[8px] tracking-[0.2em] text-white/70 transition-colors hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+              className="min-h-6 border border-white/25 px-2 py-0.5 text-[9px] tracking-[0.2em] text-white/75 transition-colors hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
               SYNC ({feex?.state.activeLabMode})
             </button>
