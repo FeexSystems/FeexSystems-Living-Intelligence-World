@@ -9,7 +9,7 @@ import * as THREE from "three";
  * dust motes. Nothing here competes with the subject — no bloom, no bright
  * particles in front of the face.
  */
-export function HumanoidLighting() {
+export function HumanoidLighting({ inLab = false }: { inLab?: boolean }) {
   return (
     <>
       {/* Key light — neutral white, defines body and face. */}
@@ -37,48 +37,54 @@ export function HumanoidLighting() {
       <hemisphereLight args={["#3d3d3a", "#050505", 0.35]} />
 
       {/* Baked studio environment — gives the metallic/obsidian PBR
-          materials something real to reflect. Static single bake. */}
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#050505"]} />
-        <Lightformer
-          intensity={2.2}
-          position={[0, 4, 3]}
-          rotation-x={Math.PI / 3}
-          scale={[5, 2.5, 1]}
-          color="#f2f2ef"
-        />
-        <Lightformer
-          intensity={1.0}
-          position={[-4, 2, 1]}
-          rotation-y={Math.PI / 3}
-          scale={[3, 1.6, 1]}
-          color="#8f8f8c"
-        />
-        <Lightformer
-          intensity={2.4}
-          position={[0, 3.5, -4]}
-          scale={[4, 2, 1]}
-          color="#d4d4d0"
-        />
-        <Lightformer
-          intensity={0.35}
-          position={[0, -1.5, 2]}
-          rotation-x={-Math.PI / 3}
-          scale={[7, 3, 1]}
-          color="#2e2a24"
-        />
-      </Environment>
+          materials something real to reflect. Skipped in lab mode where
+          LabAtmosphere owns scene.environment. */}
+      {!inLab && (
+        <Environment resolution={256} frames={1}>
+          <color attach="background" args={["#050505"]} />
+          <Lightformer
+            intensity={2.2}
+            position={[0, 4, 3]}
+            rotation-x={Math.PI / 3}
+            scale={[5, 2.5, 1]}
+            color="#f2f2ef"
+          />
+          <Lightformer
+            intensity={1.0}
+            position={[-4, 2, 1]}
+            rotation-y={Math.PI / 3}
+            scale={[3, 1.6, 1]}
+            color="#8f8f8c"
+          />
+          <Lightformer
+            intensity={2.4}
+            position={[0, 3.5, -4]}
+            scale={[4, 2, 1]}
+            color="#d4d4d0"
+          />
+          <Lightformer
+            intensity={0.35}
+            position={[0, -1.5, 2]}
+            rotation-x={-Math.PI / 3}
+            scale={[7, 3, 1]}
+            color="#2e2a24"
+          />
+        </Environment>
+      )}
 
-      {/* Grounding: soft contact shadow + faint platform ring. */}
-      <ContactShadows
-        position={[0, 0.001, 0]}
-        opacity={0.72}
-        scale={7}
-        blur={2.6}
-        far={3.2}
-        resolution={512}
-        color="#000000"
-      />
+      {/* Grounding: static single-bake contact shadow + faint platform ring. */}
+      {!inLab && (
+        <ContactShadows
+          position={[0, 0.001, 0]}
+          opacity={0.72}
+          scale={7}
+          blur={2.6}
+          far={3.2}
+          frames={1}
+          resolution={512}
+          color="#000000"
+        />
+      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
         <ringGeometry args={[1.15, 1.18, 96]} />
         <meshBasicMaterial

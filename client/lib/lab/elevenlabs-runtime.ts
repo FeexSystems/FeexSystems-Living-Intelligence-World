@@ -28,6 +28,7 @@ interface TtsProxyResponse {
     audioBase64?: string;
     mediaType?: string;
     alignment?: ElevenLabsAlignment | null;
+    durationMs?: number;
   };
   error?: { message?: string } | string;
 }
@@ -71,6 +72,9 @@ const elevenLabsRuntime: VoiceRuntime = {
     const alignment = data.alignment ?? null;
     const timeline = alignment ? alignmentToVoiceFrames(alignment) : null;
     const durationMs =
+      (typeof data.durationMs === "number" && Number.isFinite(data.durationMs) && data.durationMs > 0
+        ? data.durationMs
+        : null) ??
       alignmentDurationMs(alignment) ??
       // mp3 at ~48 kbps mono ≈ 6 KB/s — coarse floor so the safety timer
       // and timeline hold never cut a real utterance short.

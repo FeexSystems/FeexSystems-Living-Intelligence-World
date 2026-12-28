@@ -154,7 +154,7 @@ export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProp
           BUSHFEEXER // LIVE AVATAR
         </span>
         <span
-          className="font-mono text-[8px] uppercase tracking-widest text-white/45"
+          className="font-mono text-[8px] uppercase tracking-widest text-white/65"
           role="status"
           aria-live="polite"
         >

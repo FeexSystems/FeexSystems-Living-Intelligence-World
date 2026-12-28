@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { labActor } from "../../../lib/lab/actor-runtime";
@@ -44,6 +44,13 @@ export function LabPhysicalInteractionsRig() {
 
   const ringGeometry = useMemo(() => new THREE.RingGeometry(0.86, 1, 48), []);
   const discGeometry = useMemo(() => new THREE.CircleGeometry(1, 40), []);
+
+  useEffect(() => {
+    return () => {
+      ringGeometry.dispose();
+      discGeometry.dispose();
+    };
+  }, [ringGeometry, discGeometry]);
 
   useFrame(() => {
     const action = labActor.physicalAction;

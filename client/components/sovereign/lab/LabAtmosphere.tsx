@@ -24,7 +24,9 @@ export function LabAtmosphere() {
 
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const env = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
     scene.environment = env;
     // Subtle: metals pick up shape, dielectrics stay noir.
     // (environmentIntensity exists at runtime in three r163+; the pinned

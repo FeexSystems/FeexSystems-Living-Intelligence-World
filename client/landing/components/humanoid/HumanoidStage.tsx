@@ -216,7 +216,7 @@ function StageContent({
       {!lab && <CameraTarget />}
       <PointerProbe pointer={pointer} />
       <InvalidateOnReady ready={modelReady} />
-      <HumanoidLighting />
+      <HumanoidLighting inLab={Boolean(lab)} />
       {lab ? (
         <>
           <LabSceneHost

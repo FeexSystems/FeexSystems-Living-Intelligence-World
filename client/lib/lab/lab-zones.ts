@@ -32,6 +32,8 @@ export interface LabZone {
   signature: string;
   /** Compact dock label — must be unique across zones and nav nodes. */
   short: string;
+  /** Optional honesty badge when zone shell assets are not yet promoted. */
+  availability?: "ready" | "shell-pending";
 }
 
 export const LAB_SHELL = {
@@ -85,6 +87,7 @@ export const LAB_ZONES: readonly LabZone[] = [
     faceDeg: 0,
     signature: "culture_racks",
     short: "BIO-RESEARCH",
+    availability: "shell-pending",
   },
   {
     id: "engineering-workshop",

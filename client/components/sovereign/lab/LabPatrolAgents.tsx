@@ -87,7 +87,7 @@ export const labPatrolDrones = drones;
 
 const _dir = new THREE.Vector3();
 
-function pickTarget(drone: Drone): void {
+function pickTarget(drone: Drone, isActive?: () => boolean): void {
   // Alternate inspection (inside zone) and approach (edge) anchors so
   // patrols read as surveying, not commuting.
   const id = LAB_ZONE_IDS[Math.floor(Math.random() * LAB_ZONE_IDS.length)];
@@ -101,13 +101,10 @@ function pickTarget(drone: Drone): void {
   drone.pathPending = true;
   // Req 15: TTL-cached — repeat queries for the same agent+target inside
   // 500 ms share one navmesh computation instead of re-pathing.
-  void getCachedLabPath(drone.id, target, () => findLabPath(from, target)).then(
-    (path) => {
+  void getCachedLabPath(drone.id, target, () => findLabPath(from, target))
+    .then((path) => {
+      if (isActive && !isActive()) return;
       if (path.length === 0) {
-        // findLabPath fails closed ([]) on missing navmesh/blocked routes.
-        // Without a cooldown the frame loop would repick a random target
-        // every frame and spam navmesh queries — back off exponentially
-        // (capped) and reuse `dwell` as the hover pause before repicking.
         drone.failStreak += 1;
         drone.dwell =
           Math.min(1.5 * 2 ** (drone.failStreak - 1), 12) +
@@ -115,15 +112,22 @@ function pickTarget(drone: Drone): void {
       } else {
         drone.failStreak = 0;
       }
-      // Navmesh paths are ground-plane (y=0); carry the drone's own altitude
-      // so segments never read as altitude changes.
       drone.path = path.map(
         (p) => [p[0], drone.altitude, p[2]] as [number, number, number],
       );
       drone.pathIndex = 0;
       drone.pathPending = false;
-    },
-  );
+    })
+    .catch(() => {
+      if (isActive && !isActive()) return;
+      drone.failStreak += 1;
+      drone.dwell =
+        Math.min(1.5 * 2 ** (drone.failStreak - 1), 12) +
+        Math.random() * 1.5;
+      drone.path = [];
+      drone.pathIndex = 0;
+      drone.pathPending = false;
+    });
 }
 
 function angleDelta(a: number, b: number): number {
@@ -135,8 +139,11 @@ function angleDelta(a: number, b: number): number {
 
 export function LabPatrolAgents() {
   const time = useRef(0);
+  const mountedRef = useRef(false);
 
   useEffect(() => {
+    mountedRef.current = true;
+    const isActive = () => mountedRef.current;
     // (Re)initialise patrol state on every mount — covers Strict Mode
     // double-mounts and route remounts. Resetting position/dwell/path
     // here prevents a drone stalling on a pathPending flag orphaned by
@@ -154,9 +161,10 @@ export function LabPatrolAgents() {
       d.altitude = fresh.altitude;
       d.failStreak = fresh.failStreak;
       d.group = null;
-      pickTarget(d);
+      pickTarget(d, isActive);
     });
     return () => {
+      mountedRef.current = false;
       for (const d of drones) {
         d.path = [];
         d.pathPending = false;
