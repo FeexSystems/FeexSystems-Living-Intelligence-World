@@ -73,9 +73,11 @@ export function FloorTileSystem() {
   useEffect(() => {
     return () => {
       plateGeometry.dispose();
-      for (const value of Object.values(textures)) {
-        if (value && typeof value === "object" && "dispose" in value && typeof value.dispose === "function") {
-          value.dispose();
+      if (textures) {
+        for (const value of Object.values(textures)) {
+          if (value && typeof value === "object" && "dispose" in value && typeof value.dispose === "function") {
+            value.dispose();
+          }
         }
       }
     };
