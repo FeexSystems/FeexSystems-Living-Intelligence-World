@@ -37,6 +37,7 @@
     "start": "node dist/server/node-build.mjs",
     "test": "vitest --run",
     "test:unit": "vitest --run --project unit",
+    "test:unit:suite": "node scripts/run-unit-test-suite.mjs",
     "test:storybook": "vitest --run --project storybook",
     "test:all": "npm run test:unit && npm run test:storybook",
     "test:a11y": "vitest run client/test/a11y",
