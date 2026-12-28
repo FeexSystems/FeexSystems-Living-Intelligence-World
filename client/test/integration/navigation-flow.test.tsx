@@ -63,7 +63,7 @@ describe("Public Dual-Mode Navigation Flow & Design System", () => {
         if (url.includes("/api/world-model/projects")) {
           return {
             ok: true,
-            json: async () => ({ success: true, projects: [] }),
+            json: async () => ({ success: true, data: { projects: [] } }),
           };
         }
         if (url.includes("/api/world-model/navigator")) {

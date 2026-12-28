@@ -55,6 +55,7 @@ import {
   ingestRejectedTotal,
 } from "../lib/metrics/registry";
 import { asyncHandler } from "../lib/utils/async-handler";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -132,50 +133,49 @@ const navigatorBudget: import("express").RequestHandler[] = [
   },
 ];
 
-router.get("/projects", hardQueryRateLimiter, asyncHandler(async (_req, res) => {
+router.get("/projects", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projects = await getPinnedWorldModelProjects();
-  res.json({
-    success: true,
+  sendOk(req, res, {
     source: "world-model",
     projects,
     count: Array.isArray(projects) ? projects.length : 0,
   });
 }, { fallbackMessage: "World Model query failed" }));
 
-router.get("/graph", hardQueryRateLimiter, asyncHandler(async (_req, res) => {
+router.get("/graph", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const graph = await getWorldModelGraph();
-  res.json({ success: true, source: "world-model-graph", data: graph });
+  sendOk(req, res, graph);
 }, { fallbackMessage: "World Model graph query failed" }));
 
-router.get("/evidence/projects", hardQueryRateLimiter, asyncHandler(async (_req, res) => {
+router.get("/evidence/projects", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projects = await getAllProjectsEvidenceSummary();
-  res.json({ success: true, data: projects });
+  sendOk(req, res, projects);
 }, { fallbackMessage: "Evidence projects query failed" }));
 
 router.get(["/evidence/content", "/evidence/:projectId/content"], hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projectId = decodeURIComponent(String(req.query.projectId || req.params.projectId || "")).trim();
   const filePath = String(req.query.path || "").trim();
   if (!projectId || !filePath) {
-    return res.status(400).json({ success: false, error: "Project ID and file path query are required" });
+    return sendError(req, res, 400, "Project ID and file path query are required");
   }
   const result = await getArtifactContent(projectId, filePath);
-  res.json({ success: true, data: result });
+  sendOk(req, res, result);
 }, { fallbackMessage: "Artifact content fetch failed" }));
 
 router.get(["/evidence/detail", "/evidence/:projectId"], hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projectId = decodeURIComponent(String(req.query.projectId || req.params.projectId || "")).trim();
   if (!projectId) {
-    return res.status(400).json({ success: false, error: "Project ID is required" });
+    return sendError(req, res, 400, "Project ID is required");
   }
   const evidence = await getProjectEvidence(projectId);
-  res.json({ success: true, data: evidence });
+  sendOk(req, res, evidence);
 }, { fallbackMessage: "Evidence retrieval failed" }));
 
 /** Temporal reconstruction — state at commit or date */
 router.get("/temporal/:projectId", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projectId = decodeURIComponent(String(req.params.projectId || "")).trim();
   if (!projectId) {
-    return res.status(400).json({ success: false, error: "projectId is required" });
+    return sendError(req, res, 400, "projectId is required");
   }
   const snapshot = await reconstructProjectState({
     projectId,
@@ -183,29 +183,29 @@ router.get("/temporal/:projectId", hardQueryRateLimiter, asyncHandler(async (req
     commitSha: req.query.commit ? String(req.query.commit) : undefined,
     limit: req.query.limit !== undefined ? parseLimit(req.query.limit) : 50,
   });
-  res.json({ success: true, data: snapshot });
+  sendOk(req, res, snapshot);
 }, { fallbackMessage: "Temporal reconstruction failed" }));
 
 router.get("/temporal/:projectId/events", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const projectId = decodeURIComponent(String(req.params.projectId || "")).trim();
   const events = await listProjectEvents(projectId, parseLimit(req.query.limit));
-  res.json({ success: true, data: events });
+  sendOk(req, res, events);
 }, { fallbackMessage: "Event listing failed" }));
 
 router.get("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) {
-    return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
+    return sendError(req, res, 400, "Query parameter 'q' is required");
   }
   const hybrid = String(req.query.hybrid || "true") !== "false";
   const result = await handleNavigatorQuery(q, { hybrid });
-  res.json({ success: true, data: result });
+  sendOk(req, res, result);
 }, { fallbackMessage: "Navigator retrieval failed" }));
 
 router.post("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler(async (req, res) => {
   const q = String(req.body?.query || req.body?.q || "").trim();
   if (!q) {
-    return res.status(400).json({ success: false, error: "Body field 'query' is required" });
+    return sendError(req, res, 400, "Body field 'query' is required");
   }
   const history = Array.isArray(req.body?.history) ? req.body.history : undefined;
   // Scene-01 HUD context (clear-span lab, active station/zone, interact
@@ -216,7 +216,7 @@ router.post("/navigator", hardQueryRateLimiter, ...navigatorBudget, asyncHandler
     history,
     ...(context ? { context } : {}),
   });
-  res.json({ success: true, data: result });
+  sendOk(req, res, result);
 }, { fallbackMessage: "Navigator retrieval failed" }));
 
 // ── AutoResearch shadow canary (REQ-23 … REQ-27) ────────────────────────────
@@ -289,14 +289,11 @@ function loadActiveShadowConfig(): ActiveShadow | null {
 router.get("/navigator/shadow", hardQueryRateLimiter, asyncHandler(async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) {
-    return res.status(400).json({ success: false, error: "Query parameter 'q' is required" });
+    return sendError(req, res, 400, "Query parameter 'q' is required");
   }
   const active = loadActiveShadowConfig();
   if (!active) {
-    return res.status(404).json({
-      success: false,
-      error: "No active shadow retrieval config",
-    });
+    return sendError(req, res, 404, "No active shadow retrieval config");
   }
   const limit = parseLimit(req.query.limit, 12);
   const started = Date.now();
@@ -319,10 +316,7 @@ router.get("/navigator/shadow", hardQueryRateLimiter, asyncHandler(async (req, r
     latency_ms: latencyMs,
     entity_count: entityCount,
   }));
-  res.json({
-    success: true,
-    data: { ...result, shadow: { config_hash: active.configHash } },
-  });
+  sendOk(req, res, { ...result, shadow: { config_hash: active.configHash } });
 }, { fallbackMessage: "Shadow retrieval failed" }));
 
 /**
@@ -330,16 +324,16 @@ router.get("/navigator/shadow", hardQueryRateLimiter, asyncHandler(async (req, r
  * Public (no auth) — returns which LLM providers are configured.
  * Used by Bushfeexer and Omni to show honest UI warnings.
  */
-router.get("/providers/status", asyncHandler(async (_req, res) => {
+router.get("/providers/status", asyncHandler(async (req, res) => {
   const status = await getLlmProviderStatus();
-  res.json({ success: true, data: status });
+  sendOk(req, res, status);
 }, { fallbackMessage: "Provider status check failed" }));
 
 router.post(
   "/sync/github-pinned",
   hardQueryRateLimiter,
   ...requireAdmin,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const projects = await syncPinnedProjects();
     let embeddings: unknown = null;
     try {
@@ -347,8 +341,7 @@ router.post(
     } catch {
       embeddings = { skipped: true };
     }
-    res.json({
-      success: true,
+    sendOk(req, res, {
       source: "github-profile-pinned",
       synchronizedAt: new Date().toISOString(),
       projects,
@@ -362,10 +355,10 @@ router.post(
   "/embeddings/reindex",
   hardQueryRateLimiter,
   ...requireAdmin,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await ensureEmbeddingTables();
     const result = await reindexWorldModelEmbeddings();
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { fallbackMessage: "Embedding reindex failed" })
 );
 
@@ -377,8 +370,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const pinnedOnly = req.body?.pinnedOnly !== false;
     const result = await provisionWebhooksForWorldModel({ pinnedOnly });
-    res.json({
-      success: true,
+    sendOk(req, res, {
       callbackUrl: getConfiguredWebhookUrl(),
       data: result,
     });
@@ -392,7 +384,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const fullName = `${req.params.owner}/${req.params.repo}`;
     const result = await createOrUpdateWorldModelWebhook(fullName);
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { fallbackMessage: "Webhook provisioning failed" })
 );
 
@@ -402,7 +394,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const fullName = `${req.params.owner}/${req.params.repo}`;
     const hooks = await listRepoWebhooks(fullName);
-    res.json({ success: true, data: hooks });
+    sendOk(req, res, hooks);
   }, { fallbackMessage: "List webhooks failed" })
 );
 
@@ -421,10 +413,10 @@ router.post(
     const repository = String(req.body?.repository || "").trim();
     const commitSha = String(req.body?.commitSha || "").trim();
     if (!repository || !commitSha) {
-      return res.status(400).json({ success: false, error: "repository and commitSha are required" });
+      return sendError(req, res, 400, "repository and commitSha are required");
     }
     const result = await verifyRepositoryCommit(repository, commitSha);
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { status: 400, fallbackMessage: "Commit verification failed" })
 );
 
@@ -440,20 +432,18 @@ router.post(
         ? Number(req.body.eventRetentionDays)
         : undefined,
     });
-    res.json({ success: true, data: report });
+    sendOk(req, res, report);
   }, { fallbackMessage: "Maintenance failed" })
 );
 
-router.get("/maintenance/status", async (_req: Request, res: Response) => {
-  res.json({
-    success: true,
-    data: {
-      running: isMaintenanceRunning(),
-      lastRun: getLastMaintenanceReport(),
-    },
+router.get("/maintenance/status", async (req: Request, res: Response) => {
+  sendOk(req, res, {
+    running: isMaintenanceRunning(),
+    lastRun: getLastMaintenanceReport(),
   });
 });
 
+// ENVELOPE-EXEMPT: webhook-receiver — GitHub HMAC webhook ack contract
 router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
   const raw = req.rawBody?.toString("utf8") || JSON.stringify(req.body);
   if (!verifyGitHubSignature(raw, req.header("x-hub-signature-256"))) {
@@ -494,6 +484,7 @@ router.post("/webhook", hardQueryRateLimiter, asyncHandler(async (req: RawReques
  * `x-feex-evidence-signature` using WORLD_MODEL_EVIDENCE_SECRET — CI holds
  * the secret, no user JWT required. Disabled (503) when the secret is unset.
  */
+// ENVELOPE-EXEMPT: webhook-receiver — Dagger CI HMAC-signed build attestation ingest
 router.post("/evidence/build-attestation", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
   const auth = verifyEvidenceSignature(req);
   if (auth === "not_configured") {
@@ -547,6 +538,7 @@ router.post("/evidence/build-attestation", hardQueryRateLimiter, asyncHandler(as
  * max 100 events per request. Always responds 202 once queued — ingestion
  * is fire-and-forget (R14).
  */
+// ENVELOPE-EXEMPT: webhook-receiver — HMAC-signed runtime observability event ingest
 router.post("/evidence/runtime-event", hardQueryRateLimiter, asyncHandler(async (req: RawRequest, res) => {
   const auth = verifyEvidenceSignature(req);
   if (auth === "not_configured") {
@@ -628,8 +620,7 @@ router.get(
               WHERE worldCategory IS NOT NULL GROUP BY 1,2,3,4,5`
     )) as any[];
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       source: "world-model",
       projects,
       count: projects.length,
@@ -661,10 +652,9 @@ router.get(
       },
     });
     if (!project) {
-      return res.status(404).json({ success: false, error: "World not found" });
+      return sendError(req, res, 404, "World not found");
     }
-    res.json({
-      success: true,
+    sendOk(req, res, {
       source: "world-model",
       project,
       count: 1,
@@ -747,8 +737,7 @@ router.get(
       return row;
     });
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       source: "world-model",
       projects,
       comparison: { rows: comparisonRows, matrix },
@@ -772,7 +761,7 @@ router.post(
       where: { id: req.params.worldId },
     });
     if (!project) {
-      return res.status(404).json({ success: false, error: "World not found" });
+      return sendError(req, res, 404, "World not found");
     }
     const result = await prisma.worldModelProject.update({
       where: { id: req.params.worldId },
@@ -782,7 +771,7 @@ router.post(
         verificationLastSeen: new Date(),
       },
     });
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { fallbackMessage: "Verification update failed" })
 );
 
@@ -796,7 +785,7 @@ router.post(
       where: { id: req.params.worldId },
     });
     if (!project) {
-      return res.status(404).json({ success: false, error: "World not found" });
+      return sendError(req, res, 404, "World not found");
     }
     // Scalar facet fields: only keys actually present in the body are
     // written (Prisma ignores `undefined`, matching prior behavior).
@@ -839,7 +828,7 @@ router.post(
         where: { id: req.params.worldId },
       })) ?? project;
     }
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { fallbackMessage: "Metadata update failed" })
 );
 
@@ -853,7 +842,7 @@ router.post(
       where: { id: req.params.worldId },
     });
     if (!project) {
-      return res.status(404).json({ success: false, error: "World not found" });
+      return sendError(req, res, 404, "World not found");
     }
     const result = await prisma.worldModelProject.update({
       where: { id: req.params.worldId },
@@ -861,7 +850,7 @@ router.post(
         lastObservedAt: lastObservedAt ? new Date(lastObservedAt) : new Date(),
       },
     });
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }, { fallbackMessage: "Sync timestamp update failed" })
 );
 

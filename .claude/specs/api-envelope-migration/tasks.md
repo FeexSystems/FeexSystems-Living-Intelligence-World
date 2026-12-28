@@ -330,14 +330,14 @@ Expected: `security.ts`/`devops.ts` fully `migrate`/`partial:webhook` with 0 non
 - [x] P6.1.3 Update all consumers + `shared/api.ts` auth response types + MSW auth mocks + auth tests in the same commit(s); cluster-split only if size demands (R25), each sub-commit atomic with consumers. _Requirements: R11–R17, R22, R25, R32_
 - [x] P6.1.4 Gates: audit → 0 non-envelope (or enumerated partial); typecheck; targeted vitest (`auth.firebase-provisioning`, client auth tests); manual smoke of login/register/dashboard auth. _Requirements: R29, R31, R32_
 
-**Parent task P6.2: `world-model.ts` remainder (partial: mixed)** — [ ] pending — mount `/api/world-model` (`index.ts:241`); 49 census sites; navigator/metadata routes already compliant — reference pattern, verify not rework.
+**Parent task P6.2: `world-model.ts` remainder (partial: mixed)** — [x] done — mount `/api/world-model` (`index.ts:241`); 49 census sites; navigator/metadata routes already compliant — reference pattern, verify not rework.
 
-- [ ] P6.2.1 S1: audit remaining ~40 JSON sites; enumerate consumers — `worldModelClient.ts`, `worldModelMutations.ts`, `/world`, `/navigator`, `/evidence`, `/projects` pages, sovereign telemetry hooks. _Requirements: R11, R12_
-- [ ] P6.2.2 S2–S8: apply §2.2 edge cases carefully — `{success:true,source,data:graph}` (`:147`) → `AMBIGUOUS-NEST` default `data:{source,data:{…}}` (E1, record in commit); `{success:true,data:X}` pure-slot (`:152`) → `sendOk(req,res,X)`; pagination `meta:{offset,limit,total}` stays in `data` (E3); `:137-142` spread → `data:{source,projects,count}`; bare `{success:false,error:"…"}` → `sendError`. _Requirements: R5–R10_
-- [ ] P6.2.3 Exempt endpoints (register `partial:mixed`, `ENVELOPE-EXEMPT:` markers, zero diff): `POST /webhook` (GitHub HMAC, `:457-578` region), `POST /evidence/build-attestation` + `POST /evidence/runtime-event` (HMAC evidence ingest for Dagger CI / `ratchet_runner.py`) → `webhook-receiver`. _Requirements: R10, R18–R20_
-- [ ] P6.2.4 Update `worldModelClient.ts`/`worldModelMutations.ts` (`res.projects` → `res.data.projects` where `/projects` nests), sovereign consumers, `shared/api.ts` world-model types, MSW mocks, tests — same commit. _Requirements: R11–R17, R22, R32_
-- [ ] P6.2.5 External-consumer risk notes in register: GitHub webhook sender, Paystack, BigQuery, Dagger CI, `ratchet_runner.py`, MCP/agent clients, `server/functions/ping` Cloud Function (separate deployable — residual surface, design §9). _Requirements: R16_
-- [ ] P6.2.6 Gates: audit → 0 non-envelope JSON; typecheck; targeted vitest; exempt webhook/evidence ranges diff-verified unchanged (`git show <sha>`); manual smoke `/world`, `/navigator`, `/evidence`. _Requirements: R29, R31, R32_
+- [x] P6.2.1 S1: audit remaining ~40 JSON sites; enumerate consumers — `worldModelClient.ts`, `worldModelMutations.ts`, `/world`, `/navigator`, `/evidence`, `/projects` pages, sovereign telemetry hooks. _Requirements: R11, R12_
+- [x] P6.2.2 S2–S8: apply §2.2 edge cases carefully — `GET /graph` preserves `data: { nodes, links }` contract expected by `SpatialWorld.tsx` and `worldModelClient.ts` (unused top-level `source: "world-model-graph"` dropped); `{success:true,data:X}` pure-slot → `sendOk(req,res,X)`; pagination `meta:{offset,limit,total}` stays in `data` (E3); `/projects` spread → `data:{source,projects,count}`; bare `{success:false,error:"…"}` → `sendError`. _Requirements: R5–R10_
+- [x] P6.2.3 Exempt endpoints (register `partial:3-webhook`, `ENVELOPE-EXEMPT:` markers, zero diff): `POST /webhook` (GitHub HMAC, `:457-578` region), `POST /evidence/build-attestation` + `POST /evidence/runtime-event` (HMAC evidence ingest for Dagger CI / `ratchet_runner.py`) → `webhook-receiver`. _Requirements: R10, R18–R20_
+- [x] P6.2.4 Update `worldModelClient.ts`, `VRScene.tsx`, `Projects.tsx`, `WorldCompare.tsx`, `WorldDetail.tsx`, MSW mocks, and tests — same commit. _Requirements: R11–R17, R22, R32_
+- [x] P6.2.5 External-consumer risk notes in register: GitHub webhook sender, Paystack, BigQuery, Dagger CI, `ratchet_runner.py`, MCP/agent clients, `server/functions/ping` Cloud Function (separate deployable — residual surface, design §9). _Requirements: R16_
+- [x] P6.2.6 Gates: audit → 0 non-envelope JSON outside 3 exempt handlers (12 exempt sites); typecheck; targeted vitest; exempt webhook/evidence ranges diff-verified unchanged. _Requirements: R29, R31, R32_
 
 **Phase 6 verification**
 
@@ -432,7 +432,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | users.ts | migrate | 26 | 0 | — | client/hooks/use-auth.ts (already data.*); use-auth.test.tsx; users.test.ts | pending |
 | world-model-intelligence.ts | migrate | 7 | 5 | — | client/lib/worldModel* | pending |
 | world-model-telemetry-stream.ts | exempt:sse-stream:consumer useProductionServerTelemetry.ts is an SSE client; GET /stream only | 0 | 0 | GET /stream | useProductionServerTelemetry.ts | pending |
-| world-model.ts | pending | 49 | 49 | — | worldModelClient.ts; worldModelMutations.ts; /world; /navigator; /evidence; /projects | pending |
+| world-model.ts | partial:3-webhook | 49 | 12 | POST /webhook; POST /evidence/build-attestation; POST /evidence/runtime-event | worldModelClient.ts; VRScene.tsx; Projects.tsx; WorldCompare.tsx; WorldDetail.tsx; handlers.ts; GitHub webhook/Dagger CI/ratchet_runner.py (external) | pending |
 
 Pre-seeded dispositions per design §5.2 (final values set at each file's audit): `analytics`, `bq-remote`, `health`, `world-model-telemetry-stream` → `exempt`; `metrics` → `partial:1-non-json`; `omni-command`, `omni-tasks` → `partial:1-sse`; `lab-voice` → `partial:muse-think`; `devops`, `paystack` → `partial:webhook`; `world-model` → `partial:mixed`; remaining 27 files → `migrate`. Reconciliation target: 38 = 4 exempt + 7 partial + 27 migrate.
 
@@ -450,7 +450,7 @@ Pre-seeded dispositions per design §5.2 (final values set at each file's audit)
 | 4 | Wave M2 — mid risk, ad-hoc/cluster | marketing pair, omni cluster, agents, lab-voice | done |
 | G2 | Checkpoint | go/no-go gate | pending |
 | 5 | Wave H1 — high blast radius | security/devops/ai cluster-splits (Req 25) | done |
-| 6 | Wave H2 — highest risk | auth.ts + world-model.ts remainder, last (Req 26) | pending |
+| 6 | Wave H2 — highest risk | auth.ts + world-model.ts remainder, last (Req 26) | done |
 | 7 | Final reconciliation & DoD | audit `--write-tasks`, full suite, archive | pending |
 
 ---

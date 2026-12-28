@@ -208,45 +208,53 @@ export const handlers = [
   // World Model endpoints - Task 1.2.1
   http.get('/api/world-model/projects', () => {
     return HttpResponse.json({
-      projects: [
-        {
-          id: 'proj-1',
-          name: 'FEEX Core',
-          description: 'Core platform infrastructure'
-        },
-        {
-          id: 'proj-2',
-          name: 'World Model Service',
-          description: 'Graph topology and evidence fabric'
-        }
-      ]
+      success: true,
+      data: {
+        source: 'world-model',
+        projects: [
+          {
+            id: 'proj-1',
+            name: 'FEEX Core',
+            description: 'Core platform infrastructure'
+          },
+          {
+            id: 'proj-2',
+            name: 'World Model Service',
+            description: 'Graph topology and evidence fabric'
+          }
+        ],
+        count: 2
+      }
     });
   }),
 
   http.get('/api/world-model/graph', () => {
     return HttpResponse.json({
-      nodes: [
-        {
-          id: 'n1',
-          label: 'FEEX Core',
-          type: 'project',
-          data: { name: 'FEEX Core' }
-        },
-        {
-          id: 'n2',
-          label: 'World Model Service',
-          type: 'service',
-          data: { name: 'World Model Service' }
-        }
-      ],
-      edges: [
-        {
-          id: 'e1',
-          source: 'n1',
-          target: 'n2',
-          type: 'depends_on'
-        }
-      ]
+      success: true,
+      data: {
+        nodes: [
+          {
+            id: 'n1',
+            label: 'FEEX Core',
+            type: 'project',
+            data: { name: 'FEEX Core' }
+          },
+          {
+            id: 'n2',
+            label: 'World Model Service',
+            type: 'service',
+            data: { name: 'World Model Service' }
+          }
+        ],
+        edges: [
+          {
+            id: 'e1',
+            source: 'n1',
+            target: 'n2',
+            type: 'depends_on'
+          }
+        ]
+      }
     });
   }),
 ];

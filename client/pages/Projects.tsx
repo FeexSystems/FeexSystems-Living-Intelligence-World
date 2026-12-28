@@ -41,8 +41,8 @@ export default function Projects() {
       setError("");
       const r = await fetch("/api/world-model/projects");
       const d = await r.json();
-      if (!r.ok || !d.success) throw new Error(d.error || "World Model unavailable");
-      setProjects(d.projects || []);
+      if (!r.ok || !d.success) throw new Error(d.error?.message || "World Model unavailable");
+      setProjects(d.data?.projects || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "World Model unavailable");
     } finally {

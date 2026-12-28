@@ -151,7 +151,7 @@ export function VRScene({ onVRReady }: VRSceneProps) {
         const response = await fetch("/api/world-model/projects");
         if (!response.ok) throw new Error(`World Model responded ${response.status}`);
         const json = await response.json();
-        const projects: any[] = json.projects || [];
+        const projects: any[] = json.data?.projects || [];
         const capabilitiesPanel = panels.find(
           (p) => p.userData.id === "capabilities-panel",
         );
