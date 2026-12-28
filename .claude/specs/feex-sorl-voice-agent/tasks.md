@@ -1,7 +1,7 @@
 # Tasks Document — FEEX-SORL Bushfeexer Deepgram Voice Agent
 
 **Status:** in-progress  
-**Updated:** 2026-12-18  
+**Updated:** 2026-12-28  
 **Design Reference:** `.claude/specs/feex-sorl-voice-agent/design.md`
 
 ---
@@ -71,8 +71,12 @@
     stray EnterpriseDB httpd.exe); press `V` / mic in Scene 01.
     SettingsApplied, greeting audio, barge-in, and a
     `query_world_model` round-trip through Navigator.
-  - [x] T6.2: Think provider switched to owner-supplied `think-fast` +
-    `think_live` config (verified entitled + function-calling works);
-    speak voice `flux-ramon-en`. `VITE_SORL_AGENT_*` overrides retained.
-  - [ ] T6.3: Decide commit/PR packaging (main is protected; PR #167
-    still open) — spec-gate advisory noted (>5 files).
+  - [x] T6.2: Default think provider restored to Deepgram `think-fast` +
+    `think_live` config (verified via `deepgram-agent.test.ts`; `"openai"`
+    `gpt-5.4-mini` and `"muse"` retained as env-gated overrides via
+    `VITE_SORL_AGENT_THINK_PROVIDER`). Input audio contract is 48 kHz mono
+    `linear16` (output 24 kHz); speak voice `flux-ramon-en`. Account-level
+    MIP opt-out required in Deepgram Console (`@deepgram/agents@0.2.0`
+    cannot emit top-level `mip_opt_out`); Caddy `Permissions-Policy`
+    updated to `microphone=(self)`.
+  - [ ] T6.3: Decide commit/PR packaging (branch `feat/api-envelope-migration`).

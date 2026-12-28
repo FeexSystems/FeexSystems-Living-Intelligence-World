@@ -53,7 +53,7 @@ FeexSystems-Living-Intelligence-World/
 │   ├── pages/               # Route components (Index, Projects, Navigator, SpatialWorld, dashboard, admin)
 │   ├── landing/             # Cinematic landing boundary
 │   │   ├── components/      # CinematicScene, WorldsProjection, ScrollytellingManager, NavigationOverlay
-│   │   ├── scenes/          # Seven-scene landing composition
+│   │   ├── scenes/          # Nine-scene landing composition (+ Pipeline & FAQ)
 │   │   └── cinematic/       # Cinematic primitives (video, carousels, backgrounds)
 │   ├── world-model/         # Canonical PLANETARY_ECOSYSTEMS registry & types
 │   ├── components/sovereign/# Sovereign `/world` runtime (independent surface)

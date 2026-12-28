@@ -394,8 +394,16 @@ export function SorlConversationDock({
     },
   });
 
+  const actorSnapshotRef = useRef("");
   useEffect(() => {
-    const id = window.setInterval(() => setActorTick((t) => t + 1), 250);
+    const id = window.setInterval(() => {
+      const ix = getActiveInteractionSession();
+      const snap = `${labActor.isMoving}|${labActor.pathPending}|${labActor.mode}|${labActor.isSpeaking}|${labActor.arrivalCount}|${labActor.navErrorCount}|${ix?.phase ?? ""}`;
+      if (snap !== actorSnapshotRef.current) {
+        actorSnapshotRef.current = snap;
+        setActorTick((t) => t + 1);
+      }
+    }, 250);
     return () => window.clearInterval(id);
   }, []);
 

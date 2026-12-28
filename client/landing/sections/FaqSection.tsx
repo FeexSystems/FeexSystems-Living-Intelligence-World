@@ -46,7 +46,7 @@ export function FaqSection() {
       id="faq"
       data-testid="landing-section-faq"
       aria-label="Frequently asked questions"
-      className="relative w-full snap-start bg-[#0a0a0a] px-5 py-24 text-white sm:px-8 lg:px-12"
+      className="relative w-full bg-[#0a0a0a] px-5 py-24 text-white sm:px-8 lg:px-12"
     >
       <div className="mx-auto w-full max-w-[1500px]">
         <p className="font-mono text-[10px] uppercase tracking-[.3em] text-white/50">

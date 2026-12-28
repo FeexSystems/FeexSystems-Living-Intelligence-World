@@ -47,6 +47,7 @@
   "exclude": [
     "node_modules",
     "dist",
+    ".agent-mining",
     "server/archive/**",
     "client/vite.config.ts",
     "client/components/devops/**",

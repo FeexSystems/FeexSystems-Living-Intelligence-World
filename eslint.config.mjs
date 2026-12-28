@@ -30,6 +30,7 @@ export default tseslint.config(
       "coverage/**",
       ".temp/**",
       ".build-metrics/**",
+      ".agent-mining/**",
       "playwright-report/**",
       "test-results/**",
       "**/*.min.js",

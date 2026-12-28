@@ -24,8 +24,9 @@ transcripts, the system prompt, and tool results. It never receives audio.
 
 | Provider | Selection | Where inference runs | Data exposure |
 |----------|-----------|---------------------|---------------|
-| `deepgram` (default) | unset / `VITE_SORL_AGENT_THINK_PROVIDER=deepgram` | Deepgram `think-fast`, hosted by Deepgram | Early Access + **MIP**: transcripts/prompts may be stored for training unless `mip_opt_out` applies |
-| `muse` | `VITE_SORL_AGENT_THINK_PROVIDER=muse` | `POST /api/lab/voice/muse-think` proxy → upstream | Depends on upstream (see below) |
+| `deepgram` (default) | unset / `VITE_SORL_AGENT_THINK_PROVIDER=deepgram` | Deepgram `think-fast`, hosted by Deepgram | Early Access + **MIP**: transcripts/prompts may be stored for training unless account-level MIP opt-out is enabled |
+| `openai` (override) | `VITE_SORL_AGENT_THINK_PROVIDER=openai` | Deepgram-managed `open_ai` (`gpt-5.4-mini`) | Managed third-party inference via Deepgram (PR #169 canonical settings) |
+| `muse` (override) | `VITE_SORL_AGENT_THINK_PROVIDER=muse` | `POST /api/lab/voice/muse-think` proxy → upstream | Depends on upstream (see below) |
 
 ## Muse think path (proxy)
 
@@ -35,14 +36,19 @@ cloud**, so the browser cannot hold the upstream credential and
 solves this:
 
 ```text
-Browser ──GET /api/lab/voice/muse-think-grant──► { url }   (HMAC grant, 30 min TTL)
+Browser ──GET /api/lab/voice/muse-think-grant──► { success: true, data: { url, expiresAt } }   (HMAC grant, 30 min TTL)
 Deepgram cloud ──POST <url>?grant=…──► proxy verifies grant,
-     whitelists body fields, forces model, strips non-allowlisted tools,
-     injects upstream auth ──► upstream chat-completions
+     whitelists body fields, forces model, strips non-allowlisted tools/function_call,
+     bounds array/string message content (<=200k chars), injects upstream auth
+     ──► upstream chat-completions (raw JSON / SSE, ENVELOPE-EXEMPT)
 ```
 
+- Grant endpoints (`/deepgram-token`, `/muse-think-grant`) are rate-limited at
+  `15 req / 15 min` per IP and enforce same-origin `Origin`/`Referer` checks in
+  production (`403` cross-origin). Production microphone capture requires
+  `Permissions-Policy: microphone=(self)` in `deploy/caddy/Caddyfile`.
 - Grant is HMAC-signed (`AGENT_THINK_GRANT_SECRET`, falling back to
-  `MODEL_API_KEY`); grants die on key rotation. Rate limit: 30 req/min per grant.
+  `MODEL_API_KEY`); grants die on key rotation. Think proxy rate limit: 30 req/min per grant.
 - Only `{query_world_model, navigate_to_lab_zone}` tools may pass through —
   the World Model stays the brain; the think model interprets, it does not
   become canonical state.
@@ -68,8 +74,11 @@ Deepgram cloud ──POST <url>?grant=…──► proxy verifies grant,
 
 Moving think off `think-fast` removes the Deepgram MIP training-retention
 exposure for the transcript/prompt content of think turns. STT and TTS audio
-still flow through Deepgram under its terms; `mip_opt_out: true` is set on
-the agent settings and TTS calls where supported.
+still flow through Deepgram under its terms; REST TTS requests pass
+`mip_opt_out=true`, while `@deepgram/agents@0.2.0` cannot emit top-level
+`mip_opt_out` on the agent WebSocket Settings message — enable **account-level
+MIP opt-out** in the Deepgram Console for full agent WS coverage. Input audio
+contract is 48 kHz mono `linear16` (output 24 kHz).
 
 ## References
 

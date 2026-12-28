@@ -1,7 +1,7 @@
 # Tasks Document — FEEX-SORL Bushfeexer Muse-Powered Voice Agent
 
 **Status:** in-progress
-**Updated:** 2026-12-21
+**Updated:** 2026-12-28  
 **Spec:** `.claude/specs/feex-muse-voice-agent/`
 **Depends on:** `.claude/specs/feex-sorl-voice-agent/` (working Deepgram
 agent pipeline — T1–T5 done, T6.1 browser mic test open)
@@ -63,8 +63,13 @@ agent pipeline — T1–T5 done, T6.1 browser mic test open)
       seam if T1.3 shows divergence.
 - [x] T2.5 Guards: per-grant rate limit, timeout, sanitized errors,
       metadata-only logging.
-- [x] T2.6 Unit tests: auth rejection, allowlist, bounds, rate limit,
-      normalization fixtures.
+- [x] T2.6 Unit tests: auth rejection, allowlist, bounds (incl. array
+      `m.content` 413), `function_call` filtering, SSE streaming pass-through
+      with `AbortSignal`, grant `15/15m` 429 rate limit, and production
+      same-origin 403 rejection.
+      *(Note: T2.1 uses custom HMAC `v1.<exp>.<nonce>.<sig>` via `?grant=`;
+      grant endpoint returns canonical `{ success, data: { url, expiresAt } }`;
+      `POST /muse-think` stays `ENVELOPE-EXEMPT`.)*
 
 ## T3 — Client think-provider switch
 
@@ -73,7 +78,8 @@ agent pipeline — T1–T5 done, T6.1 browser mic test open)
       context_length) in `buildAgentSettings()`.
 - [x] T3.2 `VITE_SORL_AGENT_THINK_ENDPOINT` validation at connect
       (https-only, no localhost) with labeled `onError`.
-- [x] T3.3 Env docs in `.env.example`; defaults preserve think-fast.
+- [x] T3.3 Env docs in `.env.example`; default restored to `deepgram`
+      (`think-fast`), with `"openai"` and `"muse"` as env-gated overrides.
 - [x] T3.4 Unit tests: settings shape per provider; gate defaults.
 
 ## T4 — Live verification (environment-bound)
@@ -105,9 +111,10 @@ agent pipeline — T1–T5 done, T6.1 browser mic test open)
 
 ## T5 — Docs & governance
 
-- [x] T5.1 `docs/VOICE_THINK_PROVIDERS.md` — think-provider data-flow
-      note (think-fast MIP retention vs Meta Model API / local upstream,
-      proxy grant flow, env surface).
+- [x] T5.1 `docs/VOICE_THINK_PROVIDERS.md` — synced to `think-fast`
+      default, `"openai"`/`"muse"` overrides, canonical envelope on grant
+      endpoint, `15/15m` + prod same-origin guards, 48 kHz audio, and
+      Deepgram Console account-level MIP posture.
 - [x] T5.2 CHANGELOG entry for the new env-gated capability.
 - [x] T5.3 Spec tasks.md status sync in same commit as implementation.
 
