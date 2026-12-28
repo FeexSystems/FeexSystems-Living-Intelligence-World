@@ -26,7 +26,9 @@ import { scanRouteFile, countByKind, nonconformingSites } from "./lib/envelope-s
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROUTES_DIR = path.join(ROOT, "server", "routes");
-const TASKS_MD = path.join(ROOT, ".claude", "specs", "api-envelope-migration", "tasks.md");
+const ACTIVE_TASKS_MD = path.join(ROOT, ".claude", "specs", "api-envelope-migration", "tasks.md");
+const ARCHIVED_TASKS_MD = path.join(ROOT, ".claude", "specs", "archive", "api-envelope-migration", "tasks.md");
+const TASKS_MD = existsSync(ACTIVE_TASKS_MD) ? ACTIVE_TASKS_MD : ARCHIVED_TASKS_MD;
 const CONSUMER_DIRS = ["client", "e2e", "scripts", "workers", "shared"];
 
 const args = process.argv.slice(2);

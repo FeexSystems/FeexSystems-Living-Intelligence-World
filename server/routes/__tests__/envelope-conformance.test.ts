@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-expect-error — plain .mjs module, no type declarations
@@ -21,7 +21,9 @@ import { scanRouteFile, nonconformingSites } from "../../../scripts/lib/envelope
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES_DIR = path.resolve(HERE, "..");
 const ROOT = path.resolve(ROUTES_DIR, "..", "..");
-const TASKS_MD = path.join(ROOT, ".claude", "specs", "api-envelope-migration", "tasks.md");
+const ACTIVE_TASKS_MD = path.join(ROOT, ".claude", "specs", "api-envelope-migration", "tasks.md");
+const ARCHIVED_TASKS_MD = path.join(ROOT, ".claude", "specs", "archive", "api-envelope-migration", "tasks.md");
+const TASKS_MD = existsSync(ACTIVE_TASKS_MD) ? ACTIVE_TASKS_MD : ARCHIVED_TASKS_MD;
 
 function routeFiles(): string[] {
   return readdirSync(ROUTES_DIR)
