@@ -323,12 +323,12 @@ Expected: `security.ts`/`devops.ts` fully `migrate`/`partial:webhook` with 0 non
 
 **Goal:** `auth.ts` (login/session blast radius, Req 21) and the `world-model.ts` remainder (mixed file, ~40 JSON sites + 3 exempt endpoints) — migrated last so all lower-risk surfaces are proven stable. _Requirements: R5–R21, R22–R25, R29–R34_
 
-**Parent task P6.1: `auth.ts` — per-endpoint dispositions** — [ ] pending — mount `/api/auth` (`index.ts:213`); 11 census sites across 4 routers.
+**Parent task P6.1: `auth.ts` — per-endpoint dispositions** — [x] done — mount `/api/auth` (`index.ts:213`); 11 census sites across 4 routers.
 
-- [ ] P6.1.1 S1: audit; enumerate consumers — `client/lib/firebase-auth.tsx`, `client/lib/auth-state.ts`, `client/hooks/use-auth.ts`, Login/Register pages, dashboard auth flows, MSW auth mocks; record call-site list. _Requirements: R11, R12, R21_
-- [ ] P6.1.2 S2–S8: convert `authErrorResponse` + validators to `(req,res,status,error)=>sendError(…)` with `req` threading (§2.6); `error:{type,message,code,timestamp}` → `code`/`message` + `type` under `details`, `timestamp` → `meta`; `{success:true,data:{user},timestamp}` → `sendOk(req,res,{user})` (E1/E2 — `data` was already the payload slot, `timestamp` dropped). **No blanket exemption (R21):** every endpoint gets explicit disposition at audit; Firebase token/session endpoints dispositioned individually — any that cannot take the envelope become `partial:<n>-<kind>` with named contract justification; `/health` at `:253` is a public auth-subsystem probe but JSON — migrate unless audit shows an orchestrator contract (§5.2). _Requirements: R3, R5–R10, R18–R21_
-- [ ] P6.1.3 Update all consumers + `shared/api.ts` auth response types + MSW auth mocks + auth tests in the same commit(s); cluster-split only if size demands (R25), each sub-commit atomic with consumers. _Requirements: R11–R17, R22, R25, R32_
-- [ ] P6.1.4 Gates: audit → 0 non-envelope (or enumerated partial); typecheck; targeted vitest (`auth.firebase-provisioning`, client auth tests); manual smoke of login/register/dashboard auth. _Requirements: R29, R31, R32_
+- [x] P6.1.1 S1: audit; enumerate consumers — `client/lib/firebase-auth.tsx`, `client/lib/auth-state.ts`, `client/hooks/use-auth.ts`, Login/Register pages, dashboard auth flows, MSW auth mocks; record call-site list. _Requirements: R11, R12, R21_
+- [x] P6.1.2 S2–S8: convert `authErrorResponse` + validators to `(req,res,status,error)=>sendError(…)` with `req` threading (§2.6); `error:{type,message,code,timestamp}` → `code`/`message` + `type` under `details`, `timestamp` → `meta`; `{success:true,data:{user},timestamp}` → `sendOk(req,res,{user})` (E1/E2 — `data` was already the payload slot, `timestamp` dropped). **No blanket exemption (R21):** every endpoint gets explicit disposition at audit; Firebase token/session endpoints dispositioned individually — any that cannot take the envelope become `partial:<n>-<kind>` with named contract justification; `/health` at `:253` is a public auth-subsystem probe but JSON — migrate unless audit shows an orchestrator contract (§5.2). _Requirements: R3, R5–R10, R18–R21_
+- [x] P6.1.3 Update all consumers + `shared/api.ts` auth response types + MSW auth mocks + auth tests in the same commit(s); cluster-split only if size demands (R25), each sub-commit atomic with consumers. _Requirements: R11–R17, R22, R25, R32_
+- [x] P6.1.4 Gates: audit → 0 non-envelope (or enumerated partial); typecheck; targeted vitest (`auth.firebase-provisioning`, client auth tests); manual smoke of login/register/dashboard auth. _Requirements: R29, R31, R32_
 
 **Parent task P6.2: `world-model.ts` remainder (partial: mixed)** — [ ] pending — mount `/api/world-model` (`index.ts:241`); 49 census sites; navigator/metadata routes already compliant — reference pattern, verify not rework.
 
@@ -399,7 +399,7 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | ai-agents.ts | partial:1-sse | 29 | 0 | POST /kfc/stream | ai-agents dashboard; ai-observability dashboard; KFCPipelineCockpit.tsx (SSE); ai-agents-create.test.ts | pending |
 | ai.ts | migrate | 46 | 0 | — | ai-services dashboard (already data.*); ai.test.ts; integration-guard.test.ts | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
-| auth.ts | pending | 11 | 11 | — | firebase-auth.tsx; auth-state.ts; use-auth.ts; Login/Register; MSW auth mocks | pending |
+| auth.ts | migrate | 11 | 0 | — | firebase-auth.tsx; auth-state.ts; auth.firebase-provisioning.test.ts | pending |
 | billing.ts | migrate | 20 | 0 | — | none (SPA) — audited via git grep; cross-tenant-isolation.test.ts & billing.test.ts | pending |
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |
 | chat.ts | migrate | 3 | 3 | — | client/ chat/Sorl components TBD | pending |

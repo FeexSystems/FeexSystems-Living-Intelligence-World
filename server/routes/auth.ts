@@ -21,32 +21,25 @@ import { authMiddleware as authenticate } from '../lib/middleware/auth.middlewar
 import { authRateLimiter } from '../lib/middleware/production-security';
 import { syncUserSchema, googleProfileSchema, SyncUserInput } from '../lib/validations/user';
 import { AuthError } from '../lib/auth';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = Router();
 const authService = new AuthService(prisma);
 const userService = new UserService(prisma);
 
-function authErrorResponse(res: Response, error: unknown, fallbackMessage: string, fallbackCode: string) {
+function authErrorResponse(req: Request, res: Response, error: unknown, fallbackMessage: string, fallbackCode: string) {
   if (error instanceof AuthError) {
-    return res.status(error.statusCode).json({
-      success: false,
-      error: {
-        type: 'AUTHENTICATION_ERROR',
-        message: error.message,
-        code: error.code,
-        timestamp: new Date().toISOString(),
-      },
+    return sendError(req, res, error.statusCode, {
+      code: error.code,
+      message: error.message,
+      details: { type: 'AUTHENTICATION_ERROR' },
     });
   }
   console.error(fallbackMessage, error);
-  return res.status(500).json({
-    success: false,
-    error: {
-      type: 'INTERNAL_SERVER_ERROR',
-      message: fallbackMessage,
-      code: fallbackCode,
-      timestamp: new Date().toISOString(),
-    },
+  return sendError(req, res, 500, {
+    code: fallbackCode,
+    message: fallbackMessage,
+    details: { type: 'INTERNAL_SERVER_ERROR' },
   });
 }
 
@@ -56,15 +49,10 @@ function authErrorResponse(res: Response, error: unknown, fallbackMessage: strin
 function validateSyncUser(req: Request, res: Response, next: NextFunction): void {
   const parsed = syncUserSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    res.status(400).json({
-      success: false,
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: 'Request validation failed',
-        code: 'VALIDATION_FAILED',
-        details: parsed.error.issues,
-        timestamp: new Date().toISOString(),
-      },
+    sendError(req, res, 400, {
+      code: 'VALIDATION_FAILED',
+      message: 'Request validation failed',
+      details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
     });
     return;
   }
@@ -83,15 +71,10 @@ function validateSyncUser(req: Request, res: Response, next: NextFunction): void
 function validateGoogleProfile(req: Request, res: Response, next: NextFunction): void {
   const parsed = googleProfileSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    res.status(400).json({
-      success: false,
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: 'Request validation failed',
-        code: 'VALIDATION_FAILED',
-        details: parsed.error.issues,
-        timestamp: new Date().toISOString(),
-      },
+    sendError(req, res, 400, {
+      code: 'VALIDATION_FAILED',
+      message: 'Request validation failed',
+      details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
     });
     return;
   }
@@ -107,14 +90,10 @@ function validateGoogleProfile(req: Request, res: Response, next: NextFunction):
 router.get('/me', authenticate, async (req: Request, res: Response) => {
   try {
     if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Authentication required',
-          code: 'AUTHENTICATION_REQUIRED',
-          timestamp: new Date().toISOString(),
-        },
+      return sendError(req, res, 401, {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Authentication required',
+        details: { type: 'AUTHENTICATION_ERROR' },
       });
     }
 
@@ -126,13 +105,9 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
       emailVerified: req.user.emailVerified,
     });
 
-    res.json({
-      success: true,
-      data: { user },
-      timestamp: new Date().toISOString(),
-    });
+    return sendOk(req, res, { user });
   } catch (error) {
-    return authErrorResponse(res, error, 'Failed to get user profile', 'GET_PROFILE_FAILED');
+    return authErrorResponse(req, res, error, 'Failed to get user profile', 'GET_PROFILE_FAILED');
   }
 });
 
@@ -150,14 +125,10 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          error: {
-            type: 'AUTHENTICATION_ERROR',
-            message: 'Authentication required',
-            code: 'AUTHENTICATION_REQUIRED',
-            timestamp: new Date().toISOString(),
-          },
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+          details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
 
@@ -181,14 +152,9 @@ router.post(
 
       const { passwordHash: _passwordHash, ...publicUser } = updatedUser as any;
 
-      res.json({
-        success: true,
-        message: 'User synced successfully',
-        data: { user: publicUser },
-        timestamp: new Date().toISOString(),
-      });
+      return sendOk(req, res, { user: publicUser });
     } catch (error) {
-      return authErrorResponse(res, error, 'User sync failed', 'SYNC_USER_FAILED');
+      return authErrorResponse(req, res, error, 'User sync failed', 'SYNC_USER_FAILED');
     }
   }
 );
@@ -201,14 +167,10 @@ router.post(
 router.post('/google', authenticate, validateGoogleProfile, async (req: Request, res: Response) => {
   try {
     if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Authentication required',
-          code: 'AUTHENTICATION_REQUIRED',
-          timestamp: new Date().toISOString(),
-        },
+      return sendError(req, res, 401, {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Authentication required',
+        details: { type: 'AUTHENTICATION_ERROR' },
       });
     }
 
@@ -234,14 +196,9 @@ router.post('/google', authenticate, validateGoogleProfile, async (req: Request,
       updateExistingProfile: true,
     });
 
-    res.json({
-      success: true,
-      message: 'Google sign-in synced',
-      data: { user },
-      timestamp: new Date().toISOString(),
-    });
+    return sendOk(req, res, { user });
   } catch (error) {
-    return authErrorResponse(res, error, 'Google sign-in sync failed', 'GOOGLE_SYNC_FAILED');
+    return authErrorResponse(req, res, error, 'Google sign-in sync failed', 'GOOGLE_SYNC_FAILED');
   }
 });
 
@@ -250,7 +207,7 @@ router.post('/google', authenticate, validateGoogleProfile, async (req: Request,
  * @desc Auth subsystem health.
  * @access Public
  */
-router.get('/health', async (_req: Request, res: Response) => {
+router.get('/health', async (req: Request, res: Response) => {
   let db = false;
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -259,12 +216,7 @@ router.get('/health', async (_req: Request, res: Response) => {
     db = false;
   }
 
-  res.json({
-    success: true,
-    authMode: 'firebase',
-    database: db,
-    timestamp: new Date().toISOString(),
-  });
+  return sendOk(req, res, { authMode: 'firebase', database: db });
 });
 
 export default router;
