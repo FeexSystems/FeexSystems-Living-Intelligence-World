@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { CANONICAL_MISSIONS } from "@/features/holokai/data/canonicalRegistry";
 import { useHoloKai } from "@/features/holokai/context/HoloKaiContext";
 import { HoloKaiRoboticCore } from "@/features/holokai/components/holokai/HoloKaiRoboticCore";
@@ -26,6 +26,21 @@ export function Section03CoreArchitecture() {
   const { openUplink, isStreaming, alertPulse } = useHoloKai();
   const mission = CANONICAL_MISSIONS[selectedIndex];
 
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const count = CANONICAL_MISSIONS.length;
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (selectedIndex + 1) % count;
+    else if (e.key === "ArrowLeft") nextIndex = (selectedIndex - 1 + count) % count;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = count - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedIndex(nextIndex);
+    const nextId = `architecture-pillar-${CANONICAL_MISSIONS[nextIndex].id}`;
+    document.getElementById(nextId)?.focus();
+  };
+
   return (
     <CinematicScene
       id="systems"
@@ -39,20 +54,6 @@ export function Section03CoreArchitecture() {
           role="tablist"
           aria-label="AI Core Architecture Pillars"
           className="grid grid-cols-2 gap-2 sm:grid-cols-5"
-          onKeyDown={(e) => {
-            const count = CANONICAL_MISSIONS.length;
-            let nextIndex: number | null = null;
-            if (e.key === "ArrowRight") nextIndex = (selectedIndex + 1) % count;
-            else if (e.key === "ArrowLeft") nextIndex = (selectedIndex - 1 + count) % count;
-            else if (e.key === "Home") nextIndex = 0;
-            else if (e.key === "End") nextIndex = count - 1;
-            if (nextIndex === null) return;
-            e.preventDefault();
-            e.stopPropagation();
-            setSelectedIndex(nextIndex);
-            const nextId = `architecture-pillar-${CANONICAL_MISSIONS[nextIndex].id}`;
-            document.getElementById(nextId)?.focus();
-          }}
         >
           {CANONICAL_MISSIONS.map((item, index) => (
             <button
@@ -64,6 +65,7 @@ export function Section03CoreArchitecture() {
               aria-controls="architecture-pillar-detail"
               tabIndex={selectedIndex === index ? 0 : -1}
               onClick={() => setSelectedIndex(index)}
+              onKeyDown={handleTabKeyDown}
               className={`min-w-0 border px-3 py-3 text-left font-mono transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${selectedIndex === index ? "border-white bg-white text-black font-bold" : "border-white/10 bg-black/50 text-white/55 hover:border-white/35 hover:text-white"}`}
             >
               <span className={`block text-[9px] tracking-widest ${selectedIndex === index ? "text-black/70" : "text-white/70"}`}>{item.id} · {item.title.toUpperCase()}</span>
