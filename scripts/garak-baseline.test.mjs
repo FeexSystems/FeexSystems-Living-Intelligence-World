@@ -36,6 +36,7 @@ let workDir;
 let binDir;
 let outDir;
 let argsFile;
+let curlArgsFile;
 
 function writeStub(name, body) {
   const p = path.join(binDir, name);
@@ -46,9 +47,12 @@ function writeStub(name, body) {
 function runScript({ curlBody, runner = "stub-uvx garak", extraEnv = {} } = {}) {
   writeStub(
     "curl",
-    curlBody === undefined
-      ? `echo '${JSON.stringify({ success: true, data: { url: GRANT_URL, expiresAt: 1 } })}'`
-      : `echo '${curlBody}'`,
+    [
+      `printf '%s\n' "$@" > "$GARAK_STUB_CURL_ARGS"`,
+      curlBody === undefined
+        ? `echo '${JSON.stringify({ success: true, data: { url: GRANT_URL, expiresAt: 1 } })}'`
+        : `echo '${curlBody}'`,
+    ].join("\n"),
   );
   writeStub("stub-uvx", `echo "$@" > "$GARAK_STUB_ARGS"`);
   return spawnSync("bash", [SCRIPT], {
@@ -60,6 +64,7 @@ function runScript({ curlBody, runner = "stub-uvx garak", extraEnv = {} } = {}) 
       GARAK_OUT: outDir,
       GARAK_RUNNER: runner,
       GARAK_STUB_ARGS: argsFile,
+      GARAK_STUB_CURL_ARGS: curlArgsFile,
       ...extraEnv,
     },
     timeout: 60_000,
@@ -72,6 +77,7 @@ beforeAll(() => {
   binDir = path.join(workDir, "bin");
   outDir = path.join(workDir, "out");
   argsFile = path.join(workDir, "uvx-args.txt");
+  curlArgsFile = path.join(workDir, "curl-args.txt");
   mkdirSync(binDir, { recursive: true });
 });
 
@@ -158,5 +164,20 @@ describe.skipIf(!BASH_OK)("garak-baseline.sh", () => {
     const res = runScript({ runner: "no-such-runner-xyz garak" });
     expect(res.status).not.toBe(0);
     expect(res.stderr).toMatch(/not found/i);
+  });
+
+  it("sends the derived Origin header when minting a grant", () => {
+    const res = runScript({
+      extraEnv: { GARAK_BASE: "https://feexsystems.codes/sub" },
+    });
+    expect(res.status, res.stderr + res.stdout).toBe(0);
+    const curlArgs = readFileSync(curlArgsFile, "utf8");
+    expect(curlArgs).toContain("-H\nOrigin: https://feexsystems.codes");
+  });
+
+  it("fails cleanly on an invalid GARAK_BASE URL", () => {
+    const res = runScript({ extraEnv: { GARAK_BASE: "ftp://bad" } });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(/invalid GARAK_BASE/i);
   });
 });

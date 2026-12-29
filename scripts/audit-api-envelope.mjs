@@ -60,15 +60,16 @@ function scanAll() {
 
 const DISPOSITION_RE = /^(pending|migrate|exempt:[a-z-]+:.+|partial:\d+-[a-z-]+)$/;
 
-function parseRegister() {
-  const md = readFileSync(TASKS_MD, "utf-8");
+export function parseRegisterText(md) {
   const rows = new Map(); // file -> { disposition, jsonSites, nonenvelope, exemptEndpoints, consumers, commit, lineIdx }
+  const counts = new Map(); // file -> total occurrences before deduplication
   const lines = md.split("\n");
   lines.forEach((line, i) => {
     const m = line.match(/^\|\s*([\w./-]+\.ts)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|/);
     if (!m) return;
     const [, file, disposition, jsonSites, nonenvelope, exemptEndpoints, consumers, commit] = m;
     const key = path.basename(file.trim());
+    counts.set(key, (counts.get(key) || 0) + 1);
     if (!rows.has(key)) {
       rows.set(key, {
         file: key,
@@ -82,7 +83,11 @@ function parseRegister() {
       });
     }
   });
-  return { rows, lines };
+  return { rows, counts, lines };
+}
+
+function parseRegister() {
+  return parseRegisterText(readFileSync(TASKS_MD, "utf-8"));
 }
 
 // ── Modes ───────────────────────────────────────────────────────────────────
@@ -117,17 +122,15 @@ function modeScan() {
 }
 
 function modeCheck() {
-  const { rows } = parseRegister();
+  const { rows, counts } = parseRegister();
   const files = routeFiles();
   const errors = [];
 
   // 1. Every route file appears exactly once.
-  const seen = new Map();
-  for (const [file, row] of rows) seen.set(file, (seen.get(file) || 0) + 1);
   for (const f of files) {
     if (!rows.has(f)) errors.push(`MISSING register row: ${f}`);
   }
-  for (const [file, n] of seen) {
+  for (const [file, n] of counts) {
     if (n > 1) errors.push(`DUPLICATE register row: ${file} (${n}x)`);
     if (!files.includes(file)) errors.push(`STALE register row (no such route file): ${file}`);
   }
@@ -228,7 +231,12 @@ function modeConsumers() {
   console.log(`(${hits.size} file(s))`);
 }
 
-if (mode === "check") modeCheck();
-else if (mode === "write-tasks") modeWriteTasks();
-else if (mode === "consumers") modeConsumers();
-else modeScan();
+const isMain =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  if (mode === "check") modeCheck();
+  else if (mode === "write-tasks") modeWriteTasks();
+  else if (mode === "consumers") modeConsumers();
+  else modeScan();
+}
