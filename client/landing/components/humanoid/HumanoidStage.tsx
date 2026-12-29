@@ -24,6 +24,7 @@ import type { LabNavigation } from "@/hooks/lab/useLabNavigation";
 import type { LabHotspot } from "@/lib/lab/lab-contracts";
 import type { LabZoneId } from "@/lib/lab/lab-zones";
 import { useHumanoidDpr } from "./humanoid-dpr";
+import { useMotionPaused } from "../useMotionPaused";
 
 /**
  * HumanoidStage
@@ -215,7 +216,7 @@ function StageContent({
       {!lab && <CameraTarget />}
       <PointerProbe pointer={pointer} />
       <InvalidateOnReady ready={modelReady} />
-      <HumanoidLighting />
+      <HumanoidLighting inLab={Boolean(lab)} />
       {lab ? (
         <>
           <LabSceneHost
@@ -263,6 +264,7 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
   // actually obtainable; otherwise degrade to the labeled fallback.
   const [webglOk, setWebglOk] = useState<boolean | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const motionPaused = useMotionPaused();
   // Req 12: adaptive DPR — 1.5 cap below 768 px, 2 above; never >2.
   const dpr = useHumanoidDpr();
 
@@ -291,9 +293,9 @@ export const HumanoidStage = memo(function HumanoidStage(props: HumanoidStagePro
   // allowed. Every other case pins frameloop to 'never' and relies on
   // InvalidateOnReady for the single static frame.
   const frameloop = useMemo(() => {
-    if (failed || reducedMotion || !visible) return "never" as const;
+    if (failed || reducedMotion || motionPaused || !visible) return "never" as const;
     return "always" as const;
-  }, [failed, reducedMotion, visible]);
+  }, [failed, reducedMotion, motionPaused, visible]);
 
   if (failed) {
     return <HumanoidFallback reason={failed} />;

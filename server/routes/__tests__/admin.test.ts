@@ -129,10 +129,10 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.metrics).toBeDefined();
-      expect(response.body.metrics.systemHealth).toBeDefined();
-      expect(response.body.metrics.userMetrics).toBeDefined();
-      expect(response.body.timestamp).toBeDefined();
+      expect(response.body.data.metrics).toBeDefined();
+      expect(response.body.data.metrics.systemHealth).toBeDefined();
+      expect(response.body.data.metrics.userMetrics).toBeDefined();
+      expect(response.body.meta.timestamp).toBeDefined();
     });
   });
 
@@ -143,9 +143,9 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.users).toBeDefined();
-      expect(response.body.pagination).toBeDefined();
-      expect(response.body.analytics).toBeDefined();
+      expect(response.body.data.users).toBeDefined();
+      expect(response.body.data.pagination).toBeDefined();
+      expect(response.body.data.analytics).toBeDefined();
     });
 
     it('should validate query parameters', async () => {
@@ -154,7 +154,7 @@ describe('Admin API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -166,7 +166,7 @@ describe('Admin API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
 
     it('should update user role successfully', async () => {
@@ -176,7 +176,7 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.user).toBeDefined();
+      expect(response.body.data.user).toBeDefined();
     });
   });
 
@@ -187,9 +187,9 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.report).toBeDefined();
-      expect(response.body.report.overview).toBeDefined();
-      expect(response.body.report.vulnerabilities).toBeDefined();
+      expect(response.body.data.report).toBeDefined();
+      expect(response.body.data.report.overview).toBeDefined();
+      expect(response.body.data.report.vulnerabilities).toBeDefined();
     });
   });
 
@@ -200,8 +200,8 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.logs).toBeDefined();
-      expect(response.body.pagination).toBeDefined();
+      expect(response.body.data.logs).toBeDefined();
+      expect(response.body.data.pagination).toBeDefined();
     });
 
     it('should validate query parameters', async () => {
@@ -210,7 +210,7 @@ describe('Admin API', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -221,8 +221,8 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.permissions).toBeDefined();
-      expect(response.body.role).toBeDefined();
+      expect(response.body.data.permissions).toBeDefined();
+      expect(response.body.data.role).toBeDefined();
     });
   });
 
@@ -251,7 +251,7 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.evidence.id).toBe('ev-1');
+      expect(response.body.data.evidence.id).toBe('ev-1');
       expect(strictAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'evidence.cross_tenant_read',
@@ -281,7 +281,7 @@ describe('Admin API', () => {
         .expect(500);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.evidence).toBeUndefined();
+      expect(response.body.data?.evidence).toBeUndefined();
       expect(strictAudit).toHaveBeenCalled();
     });
 
@@ -302,8 +302,8 @@ describe('Admin API', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.systemHealth).toBeDefined();
-      expect(response.body.systemHealth.status).toBeDefined();
+      expect(response.body.data.systemHealth).toBeDefined();
+      expect(response.body.data.systemHealth.status).toBeDefined();
     });
   });
 });

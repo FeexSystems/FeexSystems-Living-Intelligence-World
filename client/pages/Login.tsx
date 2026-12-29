@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AuthFormSkeleton } from '@/components/LoadingSkeletons';
-import { Loader2, Chrome } from 'lucide-react';
+import { Chrome } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AmbientLivingBackground } from '@/landing/cinematic';
 import { AuthNav } from '@/components/navigation';
@@ -157,18 +157,10 @@ export default function Login() {
               type="submit"
               className="w-full"
               data-testid="login-button"
-              disabled={isLoading}
-              aria-busy={isLoading}
+              isLoading={isLoading}
               aria-label={isLoading ? 'Signing in, please wait' : 'Sign in to your account'}
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  Signing in...
-                </>
-              ) : (
-                'Sign In'
-              )}
+              {isLoading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
 
@@ -186,7 +178,7 @@ export default function Login() {
           <Button
             type="button"
             variant="outline"
-            className="w-full border border-white/20 bg-white/5 hover:bg-white/10 backdrop-blur-xl mb-4 text-white hover:text-white shadow-[0_4px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all hover:border-white/40 active:scale-[0.98] font-mono tracking-wide"
+            className="w-full mb-4"
             onClick={async () => {
               try {
                 await loginWithGoogle(from);
@@ -194,13 +186,9 @@ export default function Login() {
                 // Handled in useAuth toast
               }
             }}
-            disabled={isLoading}
+            isLoading={isLoading}
+            leftIcon={<Chrome className="h-4 w-4" aria-hidden="true" />}
           >
-            {isLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Chrome className="mr-2 h-4 w-4" />
-            )}
             Sign in with Google
           </Button>
 

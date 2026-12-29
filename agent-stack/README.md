@@ -65,7 +65,7 @@ cp configs/env.example .env          # fill model paths / ports
 # Stage 1 — VAD
 python scripts/01_vad.py --wav tests/sample.wav
 # Stage 4 — TTS via wyoming-piper (needs piper binary + voice model)
-python scripts/04_tts.py --text "hello" --out out.wav
+python scripts/04_tts.py --text "hello" --voice en_US-hifi_tts_92-medium --out out.wav
 # Full stack
 docker compose -f docker/compose.full.yml up
 ```

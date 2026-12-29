@@ -60,4 +60,8 @@ describe('deploy/caddy/Caddyfile security config', () => {
     expect(navigatorZone).not.toContain('telemetry');
     expect(omniZone).not.toContain('telemetry');
   });
+
+  it('permits same-origin microphone access for live voice agent and ASR', () => {
+    expect(CADDYFILE).toContain('Permissions-Policy "camera=(), microphone=(self), geolocation=()"');
+  });
 });

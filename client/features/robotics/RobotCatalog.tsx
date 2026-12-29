@@ -48,7 +48,7 @@ export function RobotCatalog() {
         ]);
         if (!cancelled) {
           setRobots(
-            listRes.data.map((r) => ({
+            listRes.items.map((r) => ({
               id: r.id,
               name: r.name || r.repository,
               slug: r.slug || r.repository.replace(/[^a-z0-9]+/gi, "-").toLowerCase(),
@@ -62,7 +62,7 @@ export function RobotCatalog() {
               worldModelProjectId: r.id,
             })),
           );
-          setStatus(statusRes.data);
+          setStatus(statusRes);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load robots");

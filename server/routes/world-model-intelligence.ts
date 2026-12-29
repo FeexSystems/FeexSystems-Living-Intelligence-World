@@ -15,33 +15,31 @@ import {
 import { interpretWorldRequestSchema } from '../lib/validations/world-intelligence';
 
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from '../lib/api-response';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
 const router = express.Router();
 router.use(authMiddleware);
 router.use(resolveTenantKey);
 
-function sendError(res: Response, error: unknown, fallbackCode: string): Response {
+function sendIntelligenceError(
+  req: Request,
+  res: Response,
+  error: unknown,
+  fallbackCode: string,
+): Response {
   if (error instanceof WorldIntelligenceError) {
-    return res.status(error.statusCode).json({
-      success: false,
-      error: {
-        type: 'WORLD_INTELLIGENCE_ERROR',
-        message: error.message,
-        code: error.code,
-        timestamp: new Date().toISOString(),
-      },
+    return sendError(req, res, error.statusCode, {
+      code: error.code,
+      message: error.message,
+      details: { type: 'WORLD_INTELLIGENCE_ERROR' },
     });
   }
   console.error(`[world-intelligence] ${fallbackCode}`, error);
-  return res.status(500).json({
-    success: false,
-    error: {
-      type: 'INTERNAL_SERVER_ERROR',
-      message: 'The interpretation request could not be completed.',
-      code: fallbackCode,
-      timestamp: new Date().toISOString(),
-    },
+  return sendError(req, res, 500, {
+    code: fallbackCode,
+    message: 'The interpretation request could not be completed.',
+    details: { type: 'INTERNAL_SERVER_ERROR' },
   });
 }
 
@@ -52,15 +50,10 @@ function sendError(res: Response, error: unknown, fallbackCode: string): Respons
 router.post('/', hardQueryRateLimiter, async (req: Request, res: Response) => {
   const parsed = interpretWorldRequestSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        type: 'VALIDATION_ERROR',
-        message: 'Interpretation request validation failed',
-        code: 'VALIDATION_FAILED',
-        details: parsed.error.issues,
-        timestamp: new Date().toISOString(),
-      },
+    return sendError(req, res, 400, {
+      code: 'VALIDATION_FAILED',
+      message: 'Interpretation request validation failed',
+      details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
     });
   }
 
@@ -71,14 +64,12 @@ router.post('/', hardQueryRateLimiter, async (req: Request, res: Response) => {
       actorId: req.user?.id,
     });
 
-    return res.json({
-      success: true,
+    return sendOk(req, res, {
       message: 'Interpretation generated. Canonical records were not modified.',
-      data: { interpretation },
-      timestamp: new Date().toISOString(),
+      interpretation,
     });
   } catch (error) {
-    return sendError(res, error, 'INTERPRETATION_FAILED');
+    return sendIntelligenceError(req, res, error, 'INTERPRETATION_FAILED');
   }
 });
 
@@ -94,13 +85,12 @@ router.get('/:projectId', async (req: Request, res: Response) => {
       Number.isFinite(limit) ? limit : 20
     );
 
-    return res.json({
-      success: true,
-      data: { interpretations, total: interpretations.length },
-      timestamp: new Date().toISOString(),
+    return sendOk(req, res, {
+      interpretations,
+      total: interpretations.length,
     });
   } catch (error) {
-    return sendError(res, error, 'INTERPRETATION_LIST_FAILED');
+    return sendIntelligenceError(req, res, error, 'INTERPRETATION_LIST_FAILED');
   }
 });
 

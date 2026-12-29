@@ -82,7 +82,7 @@ describe('Route-level integration guards', () => {
         .expect(403);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.error).toBe('Admin access required');
+      expect(res.body.error.message).toBe('Admin access required');
     });
 
     it('allows an admin user with 200', async () => {
@@ -154,8 +154,8 @@ describe('Route-level integration guards', () => {
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.team.id).toBe(teamId);
-      expect(res.body.team.ownerId).toBe(owner.id);
+      expect(res.body.data.team.id).toBe(teamId);
+      expect(res.body.data.team.ownerId).toBe(owner.id);
     });
 
     it('denies a different tenant access to the same team (403)', async () => {
@@ -196,7 +196,7 @@ describe('Route-level integration guards', () => {
         .expect(403);
 
       expect(res.body.success).toBe(false);
-      expect(res.body.error.type).toBe('AUTHORIZATION_ERROR');
+      expect(res.body.error.details.type).toBe('AUTHORIZATION_ERROR');
       expect(res.body.error.code).toBe('ACCESS_DENIED');
     });
   });

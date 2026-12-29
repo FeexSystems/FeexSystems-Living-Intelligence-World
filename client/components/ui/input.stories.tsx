@@ -53,12 +53,12 @@ export const WithHelperText: Story = {
 // ─── Icons (rendered via render fn to avoid JSX-in-args parse error) ─────────
 
 export const WithLeftIcon: Story = {
-  render: (args: any) => <Input {...args} leftIcon={<Search className="h-4 w-4" />} />,
+  render: (args: any) => <Input {...args} leftIcon={<Search className="h-4 w-4" aria-hidden="true" />} />,
   args: { placeholder: 'Search projects…', type: 'search' },
 };
 
 export const WithRightIcon: Story = {
-  render: (args: any) => <Input {...args} rightIcon={<Eye className="h-4 w-4" />} />,
+  render: (args: any) => <Input {...args} rightIcon={<Eye className="h-4 w-4" aria-hidden="true" />} />,
   args: { placeholder: 'Password', type: 'password' },
 };
 
@@ -66,8 +66,8 @@ export const WithBothIcons: Story = {
   render: (args: any) => (
     <Input
       {...args}
-      leftIcon={<Search className="h-4 w-4" />}
-      rightIcon={<Eye className="h-4 w-4" />}
+      leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+      rightIcon={<Eye className="h-4 w-4" aria-hidden="true" />}
     />
   ),
   args: { placeholder: 'Search…' },
@@ -75,6 +75,6 @@ export const WithBothIcons: Story = {
 
 export const ErrorWithIcon: Story = {
   name: 'Error + Left Icon',
-  render: (args: any) => <Input {...args} leftIcon={<Search className="h-4 w-4" />} />,
+  render: (args: any) => <Input {...args} leftIcon={<Search className="h-4 w-4" aria-hidden="true" />} />,
   args: { error: 'No results found for that query.', placeholder: 'Search…' },
 };

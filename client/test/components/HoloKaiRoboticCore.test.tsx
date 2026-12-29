@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, screen } from "@testing-library/react";
+import * as THREE from "three";
 import { HoloKaiRoboticCore } from "@/features/holokai/components/holokai/HoloKaiRoboticCore";
+
+const { probeWebGLMock } = vi.hoisted(() => ({
+  probeWebGLMock: vi.fn(() => true),
+}));
+
+vi.mock("@/landing/effects/capabilities", () => ({
+  probeWebGL: probeWebGLMock,
+}));
 
 // `vi.mock` is hoisted above the imports, so the Three.js stub must be
 // registered at module scope — a `vi.doMock` inside beforeEach would run after
@@ -127,6 +136,8 @@ function setHidden(hidden: boolean) {
 }
 
 beforeEach(() => {
+  probeWebGLMock.mockReturnValue(true);
+  vi.mocked(THREE.WebGLRenderer).mockClear();
   observers.length = 0;
   rafCallbacks = new Map();
   rafId = 0;
@@ -283,5 +294,29 @@ describe("HoloKaiRoboticCore render gating", () => {
 
     expect(cancelSpy).toHaveBeenCalled();
     expect(observer.disconnected).toBe(true);
+  });
+
+  it("skips WebGLRenderer and shows an accessible static fallback when WebGL is unavailable", () => {
+    probeWebGLMock.mockReturnValueOnce(false);
+    render(<HoloKaiRoboticCore />);
+
+    expect(THREE.WebGLRenderer).not.toHaveBeenCalled();
+    const fallback = screen.getByRole("button", { name: /HOLOKAI CORE · STATIC FALLBACK/i });
+    expect(fallback).toBeInTheDocument();
+  });
+
+  it("pauses on feex:motion-toggle and resumes immediately without waiting for rerender", async () => {
+    render(<HoloKaiRoboticCore />);
+    await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+
+    flushFrames(1);
+    window.dispatchEvent(new CustomEvent("feex:motion-toggle", { detail: { paused: true } }));
+    const callsWhilePaused = rafSpy.mock.calls.length;
+    flushFrames(3);
+    expect(rafSpy.mock.calls.length).toBe(callsWhilePaused);
+
+    window.dispatchEvent(new CustomEvent("feex:motion-toggle", { detail: { paused: false } }));
+    flushFrames(1);
+    expect(rafSpy.mock.calls.length).toBeGreaterThan(callsWhilePaused);
   });
 });

@@ -28,5 +28,5 @@ export const EMAR_THE_SCIENTIST: ArchitectProfile = {
     'Cryptographic Evidence & Provenance Ledgers',
     'Spatial WebGL & Cognitive Robotics (HoloKai)',
   ],
-  authoredWorldsCount: 9,
+  authoredWorldsCount: 10,
 };

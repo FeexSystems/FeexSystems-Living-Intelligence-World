@@ -73,7 +73,7 @@ ${t.acceptanceChecks.map((c, i) => `${i + 1}. ${c.description}\n   \`${c.command
 ## Reply format (TaskReport JSON)
 {"taskId":"${t.taskId}","agent":"${t.assignee}","status":"NEEDS_REVIEW|BLOCKED|DONE",
  "changedFiles":[],"checkResults":[{"command":"","exitCode":0}],"evidenceIds":[],"openRisks":[]}
-Every claim needs an evidence entry (registers/evidence.schema.json). Do not merge.
+Every claim needs an evidence entry (registers-schemas/evidence.schema.json). Do not merge.
 
 ---
 ## Your system prompt

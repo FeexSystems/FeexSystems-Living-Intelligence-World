@@ -38,14 +38,15 @@ export interface WorldModelGraphMetrics {
 
 interface WorldModelProjectsResponse {
   success: boolean;
-  source: string;
-  projects: WorldModelProject[];
-  count: number;
+  data?: {
+    source: string;
+    projects: WorldModelProject[];
+    count: number;
+  };
 }
 
 interface WorldModelGraphResponse {
   success: boolean;
-  source: string;
   data: {
     nodes: Array<{ id: string; name: string; domain?: string; artifactCount?: number }>;
     links: Array<{ source: string; target: string }>;
@@ -87,8 +88,8 @@ export async function fetchWorldProjects(): Promise<WorldModelProject[]> {
   }
   try {
     const res = await apiClient.get<WorldModelProjectsResponse>("/world-model/projects");
-    if (res && res.projects && Array.isArray(res.projects)) {
-      return res.projects;
+    if (res && res.data?.projects && Array.isArray(res.data.projects)) {
+      return res.data.projects;
     }
     return [];
   } catch (err) {

@@ -89,10 +89,10 @@ export default function WorldDetail() {
     fetch(`/api/world-model/${worldId}`)
       .then((res) => res.json())
       .then((json) => {
-        if (json.success && json.project) {
-          setProject(json.project);
+        if (json.success && json.data?.project) {
+          setProject(json.data.project);
         } else {
-          setError(json.error || "Failed to load world");
+          setError(json.error?.message || "Failed to load world");
         }
       })
       .catch(() => setError("Network error connecting to backend"))

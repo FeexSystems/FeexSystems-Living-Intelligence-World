@@ -37,9 +37,11 @@ describe('worldModelClient', () => {
 
     vi.mocked(apiClient.get).mockResolvedValueOnce({
       success: true,
-      source: 'canonical',
-      projects: mockProjects,
-      count: 1,
+      data: {
+        source: 'canonical',
+        projects: mockProjects,
+        count: 1,
+      },
     });
 
     const result = await fetchWorldProjects();

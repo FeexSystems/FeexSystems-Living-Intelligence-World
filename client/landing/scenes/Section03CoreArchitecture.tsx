@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { CANONICAL_MISSIONS } from "@/features/holokai/data/canonicalRegistry";
 import { useHoloKai } from "@/features/holokai/context/HoloKaiContext";
 import { HoloKaiRoboticCore } from "@/features/holokai/components/holokai/HoloKaiRoboticCore";
@@ -26,6 +26,21 @@ export function Section03CoreArchitecture() {
   const { openUplink, isStreaming, alertPulse } = useHoloKai();
   const mission = CANONICAL_MISSIONS[selectedIndex];
 
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const count = CANONICAL_MISSIONS.length;
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (selectedIndex + 1) % count;
+    else if (e.key === "ArrowLeft") nextIndex = (selectedIndex - 1 + count) % count;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = count - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedIndex(nextIndex);
+    const nextId = `architecture-pillar-${CANONICAL_MISSIONS[nextIndex].id}`;
+    document.getElementById(nextId)?.focus();
+  };
+
   return (
     <CinematicScene
       id="systems"
@@ -35,7 +50,11 @@ export function Section03CoreArchitecture() {
       titleNode={<AccessibleDisplayHeading>CORE ARCHITECTURE</AccessibleDisplayHeading>}
     >
       <div className="mt-8 w-full space-y-5" data-testid="core-systems-scene" data-section="03">
-        <div role="tablist" aria-label="AI Core Architecture Pillars" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div
+          role="tablist"
+          aria-label="AI Core Architecture Pillars"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+        >
           {CANONICAL_MISSIONS.map((item, index) => (
             <button
               key={item.id}
@@ -46,9 +65,10 @@ export function Section03CoreArchitecture() {
               aria-controls="architecture-pillar-detail"
               tabIndex={selectedIndex === index ? 0 : -1}
               onClick={() => setSelectedIndex(index)}
+              onKeyDown={handleTabKeyDown}
               className={`min-w-0 border px-3 py-3 text-left font-mono transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${selectedIndex === index ? "border-white bg-white text-black font-bold" : "border-white/10 bg-black/50 text-white/55 hover:border-white/35 hover:text-white"}`}
             >
-              <span className="block text-[9px] tracking-widest text-white/70">{item.id} · {item.title.toUpperCase()}</span>
+              <span className={`block text-[9px] tracking-widest ${selectedIndex === index ? "text-black/70" : "text-white/70"}`}>{item.id} · {item.title.toUpperCase()}</span>
               <span className="mt-1 block text-[10px] font-semibold leading-snug">{PILLAR_NAMES[index]}</span>
             </button>
           ))}
@@ -60,14 +80,14 @@ export function Section03CoreArchitecture() {
               <p className="font-mono text-[9px] uppercase tracking-[.24em] text-white/60">MISSION {mission.id} // {mission.title}</p>
               <h3 className="mt-3 font-mono text-xl font-semibold leading-tight tracking-wide text-white sm:text-2xl">{PILLAR_NAMES[selectedIndex]}</h3>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/70">{PILLAR_COPY[selectedIndex]}</p>
-              <div className="mt-5 flex-wrap gap-2" aria-label="Architecture verification badges">
+              <div className="mt-5 flex flex-wrap gap-2" aria-label="Architecture verification badges">
                 <span className="rounded-sm border-white/40 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-wider text-white/80">Verified · Tenant Isolation (RBAC)</span>
                 <span className="rounded-sm border-white/40 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-wider text-white/80">Verified · AI Core Launch</span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4 font-mono text-[9px] uppercase tracking-widest">
-              <button type="button" onClick={() => openUplink(`Inspect Mission ${mission.id} ${mission.title} using canonical evidence.`)} className="border border border-white bg-white px-3 py-2.5 font-bold text-black hover:bg-zinc-200">[QUERY HOLOKAI]</button>
-              <a href="#05-missions" className="border border-white/20 px-3 py-2.5 text-white/75 hover:bg-white/10">[INSPECT TRACE IN 05]</a>
+              <button type="button" onClick={() => openUplink(`Inspect Mission ${mission.id} ${mission.title} using canonical evidence.`)} className="border border-white bg-white px-3 py-2.5 font-bold text-black hover:bg-zinc-200">[QUERY HOLOKAI]</button>
+              <a href="#missions" className="border border-white/20 px-3 py-2.5 text-white/75 hover:bg-white/10">[INSPECT TRACE IN 05]</a>
             </div>
           </div>
 

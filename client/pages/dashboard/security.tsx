@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Plus, Shield, AlertTriangle, CheckCircle, Clock, Activity, BarChart3, ShieldCheck } from 'lucide-react';
 import { ScanInitiationForm } from '@/components/security/ScanInitiationForm';
 import { VulnerabilityDashboard } from '@/components/security/VulnerabilityDashboard';
@@ -206,9 +207,11 @@ export default function SecurityPage() {
                   ) : dashboardError ? (
                     <div className="p-8 text-center text-sm text-amber-200/80">Scan data unavailable.</div>
                   ) : !hasScanData ? (
-                    <div className="p-8 text-center text-sm text-muted-foreground">
-                      No vulnerabilities recorded in completed scans. Run a security scan to populate this view.
-                    </div>
+                    <EmptyState
+                      className="border-0 bg-transparent p-8"
+                      title="No vulnerabilities recorded in completed scans."
+                      description="Run a security scan to populate this view."
+                    />
                   ) : (
                     <div className="space-y-4">
                       {(dashboard?.recentVulnerabilities ?? []).slice(0, 5).map((vuln) => (

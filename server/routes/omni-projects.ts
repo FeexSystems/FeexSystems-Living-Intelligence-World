@@ -25,6 +25,7 @@ import {
   ProjectPolicyError,
 } from "../lib/services/omni-project-policy.service";
 import { WORKSPACE_RUN_PROFILES } from "../lib/services/omni-workspace-execution";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -36,8 +37,8 @@ const projectRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false },
-  handler: (_req, res) => {
-    res.status(429).json({ success: false, error: "project rate limit exceeded" });
+  handler: (req, res) => {
+    sendError(req, res, 429, "project rate limit exceeded");
   },
 });
 
@@ -101,8 +102,7 @@ router.get("/", projectRateLimiter, async (req: Request, res: Response) => {
       }),
     ]);
     const boundByProject = new Map(workspaces.map((w) => [w.projectId, w]));
-    res.json({
-      success: true,
+    sendOk(req, res, {
       projects: projects.map((p) => {
         const ws = boundByProject.get(p.id);
         return {
@@ -113,7 +113,7 @@ router.get("/", projectRateLimiter, async (req: Request, res: Response) => {
     });
   } catch (err) {
     console.error("[omni-projects] list failed:", err);
-    res.status(500).json({ success: false, error: "project listing failed" });
+    sendError(req, res, 500, "project listing failed");
   }
 });
 
@@ -127,7 +127,7 @@ router.get("/by-repo/:repository/dependencies", projectRateLimiter, async (req: 
       select: PROJECT_SUMMARY_SELECT,
     });
     if (!project) {
-      res.status(404).json({ success: false, error: "project not found" });
+      sendError(req, res, 404, "project not found");
       return;
     }
 
@@ -162,15 +162,14 @@ router.get("/by-repo/:repository/dependencies", projectRateLimiter, async (req: 
       })
       .filter((e) => e.project.id !== project.id);
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       project,
       dependencyCount: edges.length,
       dependencies: edges,
     });
   } catch (err) {
     console.error("[omni-projects] dependencies failed:", err);
-    res.status(500).json({ success: false, error: "dependency lookup failed" });
+    sendError(req, res, 500, "dependency lookup failed");
   }
 });
 
@@ -178,10 +177,10 @@ router.get("/by-repo/:repository/dependencies", projectRateLimiter, async (req: 
 router.get("/:projectId/policy", projectRateLimiter, async (req: Request, res: Response) => {
   try {
     const policy = await omniProjectPolicyService.getPolicy(req.user!.id, req.params.projectId!);
-    res.json({ success: true, projectId: req.params.projectId, policy });
+    sendOk(req, res, { projectId: req.params.projectId, policy });
   } catch (err) {
     console.error("[omni-projects] policy read failed:", err);
-    res.status(500).json({ success: false, error: "policy read failed" });
+    sendError(req, res, 500, "policy read failed");
   }
 });
 
@@ -190,7 +189,7 @@ router.put("/:projectId/policy", projectRateLimiter, async (req: Request, res: R
   try {
     const parsed = policySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid policy payload" });
+      sendError(req, res, 400, "invalid policy payload");
       return;
     }
     const policy = await omniProjectPolicyService.upsertPolicy(
@@ -198,14 +197,14 @@ router.put("/:projectId/policy", projectRateLimiter, async (req: Request, res: R
       req.params.projectId!,
       parsed.data
     );
-    res.json({ success: true, projectId: req.params.projectId, policy });
+    sendOk(req, res, { projectId: req.params.projectId, policy });
   } catch (err) {
     if (err instanceof ProjectPolicyError) {
-      res.status(policyErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      sendError(req, res, policyErrorStatus(err), { code: err.code, message: err.message });
       return;
     }
     console.error("[omni-projects] policy write failed:", err);
-    res.status(500).json({ success: false, error: "policy write failed" });
+    sendError(req, res, 500, "policy write failed");
   }
 });
 

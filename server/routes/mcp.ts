@@ -6,6 +6,7 @@ import { mcpToolRegistry } from "../lib/services/mcp-tool-registry.service";
 import { a2aMesh } from "../lib/services/a2a-mesh.service";
 import { writeAuditLog } from "../lib/services/audit-log.service";
 import type { PluginDefinition, ConnectorDefinition, PluginConnectorRequest } from "../../shared/mcp-tools";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = express.Router();
 
@@ -24,10 +25,10 @@ function ownerOf(req: express.Request): { userId: string; tenantId?: string } {
 router.get("/plugins", async (req, res) => {
   try {
     const plugins = await mcpToolRegistry.listPlugins(ownerOf(req).userId);
-    res.json({ success: true, data: { plugins, count: plugins.length } });
+    sendOk(req, res, { plugins, count: plugins.length });
   } catch (error) {
     console.error("[MCP Routes] List plugins failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list plugins" });
+    sendError(req, res, 500, "Failed to list plugins");
   }
 });
 
@@ -36,12 +37,12 @@ router.get("/plugins/:name", async (req, res) => {
   try {
     const plugin = await mcpToolRegistry.getPlugin(req.params.name, ownerOf(req).userId);
     if (!plugin) {
-      return res.status(404).json({ success: false, error: `Plugin ${req.params.name} not found` });
+      return sendError(req, res, 404, `Plugin ${req.params.name} not found`);
     }
-    res.json({ success: true, data: plugin });
+    sendOk(req, res, plugin);
   } catch (error) {
     console.error("[MCP Routes] Get plugin failed:", error);
-    res.status(500).json({ success: false, error: "Failed to get plugin" });
+    sendError(req, res, 500, "Failed to get plugin");
   }
 });
 
@@ -63,7 +64,7 @@ router.post("/plugins", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.registerPlugin(body as PluginDefinition, owner);
 
     if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -75,10 +76,10 @@ router.post("/plugins", hardQueryRateLimiter, async (req, res) => {
       metadata: { version: body.version, capabilities: body.capabilities.length },
     });
 
-    res.status(201).json({ success: true, data: { name: body.name, executable: false } });
+    sendOk(req, res, { name: body.name, executable: false }, { status: 201 });
   } catch (error) {
     console.error("[MCP Routes] Register plugin failed:", error);
-    res.status(500).json({ success: false, error: "Failed to register plugin" });
+    sendError(req, res, 500, "Failed to register plugin");
   }
 });
 
@@ -89,7 +90,7 @@ router.delete("/plugins/:name", async (req, res) => {
     const result = await mcpToolRegistry.unregisterPlugin(req.params.name, owner.userId);
 
     if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -100,10 +101,10 @@ router.delete("/plugins/:name", async (req, res) => {
       action: "unregistered",
     });
 
-    res.json({ success: true, data: { name: req.params.name } });
+    sendOk(req, res, { name: req.params.name });
   } catch (error) {
     console.error("[MCP Routes] Unregister plugin failed:", error);
-    res.status(500).json({ success: false, error: "Failed to unregister plugin" });
+    sendError(req, res, 500, "Failed to unregister plugin");
   }
 });
 
@@ -113,10 +114,10 @@ router.delete("/plugins/:name", async (req, res) => {
 router.get("/connectors", async (req, res) => {
   try {
     const connectors = await mcpToolRegistry.listConnectors(ownerOf(req).userId);
-    res.json({ success: true, data: { connectors, count: connectors.length } });
+    sendOk(req, res, { connectors, count: connectors.length });
   } catch (error) {
     console.error("[MCP Routes] List connectors failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list connectors" });
+    sendError(req, res, 500, "Failed to list connectors");
   }
 });
 
@@ -125,12 +126,12 @@ router.get("/connectors/:name", async (req, res) => {
   try {
     const connector = await mcpToolRegistry.getConnector(req.params.name, ownerOf(req).userId);
     if (!connector) {
-      return res.status(404).json({ success: false, error: `Connector ${req.params.name} not found` });
+      return sendError(req, res, 404, `Connector ${req.params.name} not found`);
     }
-    res.json({ success: true, data: connector });
+    sendOk(req, res, connector);
   } catch (error) {
     console.error("[MCP Routes] Get connector failed:", error);
-    res.status(500).json({ success: false, error: "Failed to get connector" });
+    sendError(req, res, 500, "Failed to get connector");
   }
 });
 
@@ -155,7 +156,7 @@ router.post("/connectors", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.registerConnector(body as ConnectorDefinition, owner);
 
     if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -167,10 +168,10 @@ router.post("/connectors", hardQueryRateLimiter, async (req, res) => {
       metadata: { type: body.type, endpoint: body.endpoint },
     });
 
-    res.status(201).json({ success: true, data: { name: body.name, executable: false } });
+    sendOk(req, res, { name: body.name, executable: false }, { status: 201 });
   } catch (error) {
     console.error("[MCP Routes] Register connector failed:", error);
-    res.status(500).json({ success: false, error: "Failed to register connector" });
+    sendError(req, res, 500, "Failed to register connector");
   }
 });
 
@@ -181,7 +182,7 @@ router.delete("/connectors/:name", async (req, res) => {
     const result = await mcpToolRegistry.unregisterConnector(req.params.name, owner.userId);
 
     if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
     await writeAuditLog({
@@ -192,10 +193,10 @@ router.delete("/connectors/:name", async (req, res) => {
       action: "unregistered",
     });
 
-    res.json({ success: true, data: { name: req.params.name } });
+    sendOk(req, res, { name: req.params.name });
   } catch (error) {
     console.error("[MCP Routes] Unregister connector failed:", error);
-    res.status(500).json({ success: false, error: "Failed to unregister connector" });
+    sendError(req, res, 500, "Failed to unregister connector");
   }
 });
 
@@ -205,21 +206,21 @@ router.delete("/connectors/:name", async (req, res) => {
 router.get("/catalog", async (req, res) => {
   try {
     const catalog = await mcpToolRegistry.catalog(ownerOf(req).userId);
-    res.json({ success: true, data: catalog });
+    sendOk(req, res, catalog);
   } catch (error) {
     console.error("[MCP Routes] Catalog failed:", error);
-    res.status(500).json({ success: false, error: "Failed to load catalog" });
+    sendError(req, res, 500, "Failed to load catalog");
   }
 });
 
 /** GET /mcp/tools - List all available tools (built-in + plugin + connector) */
-router.get("/tools", async (_req, res) => {
+router.get("/tools", async (req, res) => {
   try {
     const tools = mcpToolRegistry.listTools();
-    res.json({ success: true, data: { tools, count: tools.length } });
+    sendOk(req, res, { tools, count: tools.length });
   } catch (error) {
     console.error("[MCP Routes] List tools failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list tools" });
+    sendError(req, res, 500, "Failed to list tools");
   }
 });
 
@@ -228,12 +229,12 @@ router.get("/tools/:name", async (req, res) => {
   try {
     const tool = mcpToolRegistry.getTool(req.params.name);
     if (!tool) {
-      return res.status(404).json({ success: false, error: `Tool ${req.params.name} not found` });
+      return sendError(req, res, 404, `Tool ${req.params.name} not found`);
     }
-    res.json({ success: true, data: tool });
+    sendOk(req, res, tool);
   } catch (error) {
     console.error("[MCP Routes] Get tool failed:", error);
-    res.status(500).json({ success: false, error: "Failed to get tool" });
+    sendError(req, res, 500, "Failed to get tool");
   }
 });
 
@@ -259,13 +260,13 @@ router.post("/tools/execute", hardQueryRateLimiter, async (req, res) => {
     const result = await mcpToolRegistry.invokeTool(request);
 
     if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+      return sendError(req, res, 400, result.error ?? "Request failed");
     }
 
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   } catch (error) {
     console.error("[MCP Routes] Execute tool failed:", error);
-    res.status(500).json({ success: false, error: "Failed to execute tool" });
+    sendError(req, res, 500, "Failed to execute tool");
   }
 });
 
@@ -275,10 +276,10 @@ router.post("/tools/execute", hardQueryRateLimiter, async (req, res) => {
 router.get("/agents", async (req, res) => {
   try {
     const discovery = await a2aMesh.discoverAgents(ownerOf(req).userId);
-    res.json({ success: true, data: discovery });
+    sendOk(req, res, discovery);
   } catch (error) {
     console.error("[MCP Routes] Discover agents failed:", error);
-    res.status(500).json({ success: false, error: "Failed to discover agents" });
+    sendError(req, res, 500, "Failed to discover agents");
   }
 });
 

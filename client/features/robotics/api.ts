@@ -1,7 +1,13 @@
 /**
  * Robotics API client — calls /api/robotics/* endpoints.
  * Mirrors the world-model API client pattern.
+ *
+ * api-envelope-migration: endpoints emit the canonical
+ * `{ success, data, meta }` envelope; `json()` unwraps `data` (or throws
+ * with `error.message`) so callers consume payload types directly.
  */
+
+import type { ApiEnvelope } from "@shared/api";
 
 export interface RoboticsListParams {
   robotClass?: string;
@@ -27,22 +33,40 @@ export interface RoboticsStatus {
   status: string;
 }
 
+interface RoboticsListPayload {
+  items: any[];
+  count: number;
+  facet: { category: string };
+}
+
+function envelopeErrorMessage(body: unknown, status: number): string {
+  const env = body as { error?: unknown } | null;
+  const err = env?.error;
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object" && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  return `HTTP ${status}`;
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
     ...init,
   });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Robotics API ${res.status}: ${text}`);
+  const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
+  if (!res.ok || !body || body.success !== true) {
+    throw new Error(
+      `Robotics API ${res.status}: ${envelopeErrorMessage(body, res.status)}`,
+    );
   }
-  return (await res.json()) as T;
+  return body.data as T;
 }
 
 /** List robotics worlds with optional facet filters. */
 export async function listRobotics(
   params: RoboticsListParams = {},
-): Promise<{ success: boolean; data: any[]; count: number; facet: { category: string } }> {
+): Promise<RoboticsListPayload> {
   const qs = new URLSearchParams();
   if (params.robotClass) qs.set("robotClass", params.robotClass);
   if (params.domain) qs.set("domain", params.domain);
@@ -52,31 +76,22 @@ export async function listRobotics(
   if (params.q) qs.set("q", params.q);
   if (params.limit) qs.set("limit", String(params.limit));
 
-  return json<{
-    success: boolean;
-    data: any[];
-    count: number;
-    facet: { category: string };
-  }>(`/api/robotics?${qs.toString()}`);
+  return json<RoboticsListPayload>(`/api/robotics?${qs.toString()}`);
 }
 
 /** Get a single robotics world detail. */
-export async function getRoboticsDetail(
-  robotId: string,
-): Promise<{ success: boolean; data: any }> {
-  return json<{ success: boolean; data: any }>(`/api/robotics/${encodeURIComponent(robotId)}`);
+export async function getRoboticsDetail(robotId: string): Promise<any> {
+  return json<any>(`/api/robotics/${encodeURIComponent(robotId)}`);
 }
 
 /** Get robotics facet option values for filtering UI. */
-export async function getRoboticsFacets(): Promise<{ success: boolean; data: RoboticsFacets }> {
-  return json<{ success: boolean; data: RoboticsFacets }>("/api/robotics/facets");
+export async function getRoboticsFacets(): Promise<RoboticsFacets> {
+  return json<RoboticsFacets>("/api/robotics/facets");
 }
 
 /** Create or update robotics world metadata (admin). */
-export async function upsertRobotics(
-  body: Record<string, unknown>,
-): Promise<{ success: boolean; data: any }> {
-  return json<{ success: boolean; data: any }>("/api/robotics", {
+export async function upsertRobotics(body: Record<string, unknown>): Promise<any> {
+  return json<any>("/api/robotics", {
     method: "POST",
     body: JSON.stringify(body),
   });
@@ -86,14 +101,14 @@ export async function upsertRobotics(
 export async function updateRoboticsMetadata(
   robotId: string,
   body: Record<string, unknown>,
-): Promise<{ success: boolean; data: any }> {
-  return json<{ success: boolean; data: any }>(
+): Promise<any> {
+  return json<any>(
     `/api/robotics/${encodeURIComponent(robotId)}/metadata`,
     { method: "POST", body: JSON.stringify(body) },
   );
 }
 
 /** Robotics service health check. */
-export async function getRoboticsStatus(): Promise<{ success: boolean; data: RoboticsStatus }> {
-  return json<{ success: boolean; data: RoboticsStatus }>("/api/robotics/status");
+export async function getRoboticsStatus(): Promise<RoboticsStatus> {
+  return json<RoboticsStatus>("/api/robotics/status");
 }

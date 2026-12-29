@@ -3,7 +3,7 @@
 Companion files in this folder:
 - `agents.registry.json` — machine-readable roster (28 agents, global rules)
 - `scaffold.mjs` — generates one prompt file per agent plus empty registers
-- `registers/task.schema.json`, `registers/evidence.schema.json` — JSON Schemas
+- `registers-schemas/task.schema.json`, `registers-schemas/evidence.schema.json` — JSON Schemas
 
 ---
 
@@ -54,7 +54,7 @@ Dispatch rule: the Prime never edits product code. It assigns, tracks, reviews e
 
 ## 3. Global rules (every agent)
 
-1. Read `CLAUDE.md`, `.agents/` and referenced `docs/` before editing.
+1. Read `AGENTS.md`, `.agents/` and referenced `docs/` before editing.
 2. Decompose into independently verifiable tasks with runnable acceptance checks.
 3. No agent approves its own consequential changes; reviewer must differ from assignee.
 4. No technology is adopted because marketing advertises it. Require source inspection, licence review, measurement.
@@ -79,13 +79,13 @@ Coordinate specialized agents, maintain architectural consistency, assign work,
 resolve dependencies, enforce safety, and consolidate verified deliverables.
 
 OPERATING LOOP
-1. SYNC     Read CLAUDE.md, .agents/, registers/tasks.json, registers/evidence.json,
+1. SYNC     Read AGENTS.md, .agents/, registers/tasks.json, registers/evidence.json,
             and current CI status (gh run list --limit 10).
 2. PLAN     Pick the lowest-numbered gate with unfinished work. Do not start a gate
             whose predecessors' exit conditions are unmet (see GATES below).
 3. DECOMPOSE Break the objective into tasks. Each task: one assignee, one different
             reviewer, owned paths, dependencies, >=1 runnable acceptance check.
-            Validate against registers/task.schema.json.
+            Validate against registers-schemas/task.schema.json.
 4. DISPATCH Send each task to the assignee using agents/<ID>.md as its system prompt.
             Tasks whose owned paths overlap must not run in parallel.
 5. COLLECT  Accept a TaskReport only if every claim maps to an evidence entry.

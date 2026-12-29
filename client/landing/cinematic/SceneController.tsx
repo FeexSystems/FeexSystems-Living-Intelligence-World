@@ -34,7 +34,7 @@ export function SceneController({
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement;
-      if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="tablist"], [role="tab"]')) return;
       event.preventDefault();
       const next = Math.max(0, Math.min(ACTIVE_SCENE_ASSETS.length - 1, activeIndex + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)));
       if (next !== activeIndex) onSelectScene(ACTIVE_SCENE_ASSETS[next].id, next);
@@ -84,7 +84,7 @@ export function SceneController({
             <button
               type="button"
               onClick={handleResync}
-              className="border border-white/25 px-1.5 py-px text-[8px] tracking-[0.2em] text-white/70 transition-colors hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
+              className="min-h-6 border border-white/25 px-2 py-0.5 text-[9px] tracking-[0.2em] text-white/75 transition-colors hover:border-white/60 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white"
             >
               SYNC ({feex?.state.activeLabMode})
             </button>

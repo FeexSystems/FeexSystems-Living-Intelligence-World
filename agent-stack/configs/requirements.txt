@@ -1,7 +1,7 @@
 # agent-stack dependency pins (install per-phase; heavy ML deps optional)
 
 # Stage 1 — VAD
-"silero-vad[audio]>=6.0"
+silero-vad[audio]>=6.0
 
 # Stage 2 — STT satellite (pick one)
 wyoming>=1.11.0
@@ -16,8 +16,7 @@ wyoming-faster-whisper
 piper-tts>=1.9.2
 wyoming-piper>=2.5.7
 
-# Wyoming protocol client (used by snippets + pipeline script)
-wyoming>=1.11.0
+# Wyoming protocol client (used by snippets + pipeline script — declared above under Stage 2)
 
 # Stage 5 — Detection (AGPL: offline/dev only)
 ultralytics>=8.4

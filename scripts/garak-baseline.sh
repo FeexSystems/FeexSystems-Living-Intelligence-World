@@ -16,7 +16,15 @@ mkdir -p "$OUT_DIR"
 fail() { echo "garak-baseline: ERROR: $*" >&2; exit 1; }
 
 echo "[1/3] minting muse-think grant via $BASE ..."
-GRANT_RESP=$(curl -sS -m 10 -f "$BASE/api/lab/voice/muse-think-grant") \
+ORIGIN=$(python -c '
+import sys
+from urllib.parse import urlparse
+p = urlparse(sys.argv[1])
+if p.scheme not in ("http", "https") or not p.netloc:
+    sys.exit("invalid GARAK_BASE: %r" % sys.argv[1])
+print(f"{p.scheme}://{p.netloc}")
+' "$BASE") || fail "invalid GARAK_BASE: $BASE"
+GRANT_RESP=$(curl -sS -m 10 -f -H "Origin: $ORIGIN" "$BASE/api/lab/voice/muse-think-grant") \
   || fail "grant request failed — is the dev server running at $BASE?"
 
 # Extract + validate the grant URL. The proxy only ever mints https URLs;
@@ -27,7 +35,13 @@ try:
     d = json.load(sys.stdin)
 except Exception as e:
     sys.exit("grant response is not valid JSON: %s" % e)
-u = d.get("url") if isinstance(d, dict) else None
+u = None
+if isinstance(d, dict):
+    data = d.get("data")
+    if isinstance(data, dict) and isinstance(data.get("url"), str):
+        u = data.get("url")
+    elif isinstance(d.get("url"), str):
+        u = d.get("url")
 if not isinstance(u, str) or not u.startswith("https://"):
     sys.exit("grant response missing a valid https url")
 if "grant=" not in u:

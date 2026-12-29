@@ -1,4 +1,5 @@
 import { RequestHandler } from "express";
+import { sendOk, sendError } from "../lib/api-response";
 
 interface ChatRequest {
   message: string;
@@ -16,21 +17,23 @@ export const handleChat: RequestHandler = async (req, res) => {
     const { message } = req.body as ChatRequest;
 
     if (!message || typeof message !== "string") {
-      return res.status(400).json({ error: "Invalid message format" });
+      return sendError(req, res, 400, "Invalid message format");
     }
 
     // Simulate Grok 4's thinking process and response generation
     const response = await generateGrokResponse(message);
 
-    res.json(response);
+    sendOk(req, res, response);
   } catch (error) {
     console.error("Chat API error:", error);
-    res.status(500).json({
-      error: "Internal server error",
-      reply:
-        "I apologize, but I'm experiencing technical difficulties. Our systems are being updated to better serve you.",
-      citations: ["Error Handler"],
-      timestamp: new Date().toISOString(),
+    sendError(req, res, 500, {
+      code: "CHAT_INTERNAL_ERROR",
+      message: "Internal server error",
+      details: {
+        reply:
+          "I apologize, but I'm experiencing technical difficulties. Our systems are being updated to better serve you.",
+        citations: ["Error Handler"],
+      },
     });
   }
 };

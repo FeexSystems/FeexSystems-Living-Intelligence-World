@@ -161,7 +161,8 @@ describe('Subscription Routes', () => {
         })
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('VALIDATION_FAILED');
     });
 
@@ -184,7 +185,8 @@ describe('Subscription Routes', () => {
         })
         .expect(409);
 
-      expect(response.body.error.type).toBe('SUBSCRIPTION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('SUBSCRIPTION_ERROR');
       expect(response.body.error.code).toBe('SUBSCRIPTION_EXISTS');
     });
 

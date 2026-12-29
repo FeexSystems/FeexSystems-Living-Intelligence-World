@@ -53,8 +53,8 @@ export function WorkspaceHeader() {
         const res = await fetch("/api/omni/projects");
         const json = await res.json();
         if (cancelled) return;
-        if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
-        const list: WorldModelProjectRef[] = (json.projects ?? [])
+        if (!res.ok || !json?.success) throw new Error(json?.error?.message || `HTTP ${res.status}`);
+        const list: WorldModelProjectRef[] = (json.data?.projects ?? [])
           .filter((p: ProjectRecord) => p?.id && p?.name)
           .map((p: ProjectRecord & { workspace?: { id: string } | null }) => ({
             id: String(p.id),

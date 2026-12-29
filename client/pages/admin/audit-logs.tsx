@@ -114,13 +114,13 @@ export default function AdminAuditLogsPage() {
       const logsData = await logsRes.json();
       const statsData = await statsRes.json();
 
-      if (logsData.success) {
-        setAuditLogs(logsData.logs);
-        setTotalPages(logsData.pagination.totalPages || 1);
+      if (logsData.success && logsData.data) {
+        setAuditLogs(logsData.data.logs);
+        setTotalPages(logsData.data.pagination.totalPages || 1);
       }
 
-      if (statsData.success) {
-        setStats(statsData.stats);
+      if (statsData.success && statsData.data) {
+        setStats(statsData.data.stats);
       }
     } catch (error) {
       console.error('Error fetching audit logs:', error);

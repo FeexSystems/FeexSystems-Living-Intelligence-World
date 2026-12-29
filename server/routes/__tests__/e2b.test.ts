@@ -85,7 +85,7 @@ describe('/api/e2b', () => {
 
   it('health reports config without touching the sandbox factory', async () => {
     const res = await request(app).get('/api/e2b/health').set(AUTH).expect(200);
-    expect(res.body).toMatchObject({ configured: true, profiles: ['sandbox-smoke'] });
+    expect(res.body.data).toMatchObject({ configured: true, profiles: ['sandbox-smoke'] });
     expect(runProfile).not.toHaveBeenCalled();
   });
 
@@ -95,7 +95,7 @@ describe('/api/e2b', () => {
       .set(AUTH)
       .send({ profile: 'curl-evil.sh' })
       .expect(400);
-    expect(res.body.allowed).toContain('sandbox-smoke');
+    expect(res.body.error.details.allowed).toContain('sandbox-smoke');
     expect(runProfile).not.toHaveBeenCalled();
   });
 
@@ -113,8 +113,8 @@ describe('/api/e2b', () => {
       .send({ profile: 'sandbox-smoke' })
       .expect(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.status).toBe('succeeded');
-    expect(res.body.sandboxId).toBe('sbx-1');
+    expect(res.body.data.status).toBe('succeeded');
+    expect(res.body.data.sandboxId).toBe('sbx-1');
     expect(runProfile).toHaveBeenCalledWith('sandbox-smoke', { params: {} });
   });
 
@@ -125,8 +125,9 @@ describe('/api/e2b', () => {
       .set(AUTH)
       .send({ profile: 'sandbox-smoke' })
       .expect(200);
-    expect(res.body.status).toBe('failed');
     expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('E2B_RUN_FAILED');
+    expect(res.body.error.details.result.status).toBe('failed');
   });
 
   it('maps provider_error to 502', async () => {
@@ -136,7 +137,8 @@ describe('/api/e2b', () => {
       .set(AUTH)
       .send({ profile: 'sandbox-smoke' })
       .expect(502);
-    expect(res.body.status).toBe('provider_error');
+    expect(res.body.error.code).toBe('E2B_RUN_PROVIDER_ERROR');
+    expect(res.body.error.details.result.status).toBe('provider_error');
   });
 
   it('returns 503 when E2B_API_KEY is missing', async () => {
@@ -163,7 +165,7 @@ describe('/api/e2b', () => {
       .set(AUTH)
       .send({ profile: 'repo-read', params: REPO_PARAMS })
       .expect(200);
-    expect(res.body.status).toBe('succeeded');
+    expect(res.body.data.status).toBe('succeeded');
     expect(runProfile).toHaveBeenCalledWith('repo-read', { params: REPO_PARAMS });
   });
 
@@ -222,7 +224,7 @@ describe('/api/e2b/jobs', () => {
       .set(AUTH)
       .send({ profile: 'sandbox-smoke', idempotencyKey: 'k-1' })
       .expect(202);
-    expect(res.body.job.id).toBe('job-1');
+    expect(res.body.data.job.id).toBe('job-1');
     expect(submitJob).toHaveBeenCalledWith({
       userId: 'test-user-id',
       profile: 'sandbox-smoke',
@@ -247,20 +249,20 @@ describe('/api/e2b/jobs', () => {
 
     submitJob.mockRejectedValueOnce(new E2BJobError('busy', 'CONCURRENCY_LIMIT'));
     const res = await request(app).post('/api/e2b/jobs').set(AUTH).send({ profile: 'x' }).expect(409);
-    expect(res.body.code).toBe('CONCURRENCY_LIMIT');
+    expect(res.body.error.code).toBe('CONCURRENCY_LIMIT');
   });
 
   it('lists jobs for the authenticated user', async () => {
     listJobs.mockResolvedValue([jobRow]);
     const res = await request(app).get('/api/e2b/jobs?limit=10').set(AUTH).expect(200);
-    expect(res.body.jobs).toHaveLength(1);
+    expect(res.body.data.jobs).toHaveLength(1);
     expect(listJobs).toHaveBeenCalledWith('test-user-id', 10);
   });
 
   it('returns a job by id, 404 when absent', async () => {
     getJob.mockResolvedValueOnce(jobRow);
     const res = await request(app).get('/api/e2b/jobs/job-1').set(AUTH).expect(200);
-    expect(res.body.job.id).toBe('job-1');
+    expect(res.body.data.job.id).toBe('job-1');
     expect(getJob).toHaveBeenCalledWith('job-1', 'test-user-id');
 
     getJob.mockResolvedValueOnce(null);
@@ -270,7 +272,7 @@ describe('/api/e2b/jobs', () => {
   it('cancels a job and maps terminal-state conflicts', async () => {
     cancelJob.mockResolvedValueOnce({ ...jobRow, status: 'CANCELLED' });
     const res = await request(app).post('/api/e2b/jobs/job-1/cancel').set(AUTH).expect(200);
-    expect(res.body.job.status).toBe('CANCELLED');
+    expect(res.body.data.job.status).toBe('CANCELLED');
     expect(cancelJob).toHaveBeenCalledWith('job-1', 'test-user-id');
 
     const { E2BJobError } = await import('../../lib/services/e2b-job.service');

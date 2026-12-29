@@ -112,21 +112,20 @@ export interface OmniPatchArtifact {
   createdAt: string;
 }
 
-interface Envelope {
-  success: boolean;
-  error?: string;
-  [key: string]: unknown;
-}
+import type { ApiEnvelope } from "@shared/api";
 
-async function unwrap<T>(p: Promise<Envelope>): Promise<T> {
+async function unwrap<T>(p: Promise<ApiEnvelope<T>>): Promise<T> {
   const res = await p;
-  if (!res.success) throw new Error(res.error || "request failed");
-  const key = Object.keys(res).find((k) => k !== "success" && k !== "error");
-  return (key ? res[key] : res) as T;
+  if (!res.success) {
+    const msg = typeof res.error === "string" ? res.error : res.error?.message;
+    throw new Error(msg || "request failed");
+  }
+  return res.data;
 }
 
 export const omniWorkspaceApi = {
-  listWorkspaces: () => unwrap<OmniWorkspaceRecord[]>(apiClient.get("/omni/workspaces")),
+  listWorkspaces: () =>
+    unwrap<{ workspaces: OmniWorkspaceRecord[] }>(apiClient.get("/omni/workspaces")).then((d) => d.workspaces),
 
   createWorkspace: (input: {
     repoFullName: string;
@@ -134,15 +133,17 @@ export const omniWorkspaceApi = {
     branch?: string;
     projectId?: string;
     idempotencyKey?: string;
-  }) => unwrap<OmniWorkspaceRecord>(apiClient.post("/omni/workspaces", input)),
+  }) =>
+    unwrap<{ workspace: OmniWorkspaceRecord }>(apiClient.post("/omni/workspaces", input)).then((d) => d.workspace),
 
-  getWorkspace: (id: string) => unwrap<OmniWorkspaceRecord>(apiClient.get(`/omni/workspaces/${id}`)),
+  getWorkspace: (id: string) =>
+    unwrap<{ workspace: OmniWorkspaceRecord }>(apiClient.get(`/omni/workspaces/${id}`)).then((d) => d.workspace),
 
   stopWorkspace: (id: string) =>
-    unwrap<OmniWorkspaceRecord>(apiClient.post(`/omni/workspaces/${id}/stop`, {})),
+    unwrap<{ workspace: OmniWorkspaceRecord }>(apiClient.post(`/omni/workspaces/${id}/stop`, {})).then((d) => d.workspace),
 
   setPreviewUrl: (id: string, url: string | null) =>
-    unwrap<OmniWorkspaceRecord>(apiClient.put(`/omni/workspaces/${id}/preview`, { url })),
+    unwrap<{ workspace: OmniWorkspaceRecord }>(apiClient.put(`/omni/workspaces/${id}/preview`, { url })).then((d) => d.workspace),
 
   verifyPreview: (id: string) =>
     unwrap<{ workspace: OmniWorkspaceRecord; lastCheck: OmniWorkspaceRecord["previewLastCheck"] }>(
@@ -187,7 +188,7 @@ export const omniMcpApi = {
 export const omniTaskApi = {
   listTasks: (workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return unwrap<OmniTaskRecord[]>(apiClient.get(`/omni/tasks${qs}`));
+    return unwrap<{ tasks: OmniTaskRecord[] }>(apiClient.get(`/omni/tasks${qs}`)).then((d) => d.tasks);
   },
 
   createTask: (input: {
@@ -195,25 +196,25 @@ export const omniTaskApi = {
     goal: string;
     idempotencyKey?: string;
     dependsOnTaskIds?: string[];
-  }) => unwrap<OmniTaskRecord>(apiClient.post("/omni/tasks", input)),
+  }) => unwrap<{ task: OmniTaskRecord }>(apiClient.post("/omni/tasks", input)).then((d) => d.task),
 
-  getTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.get(`/omni/tasks/${id}`)),
+  getTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.get(`/omni/tasks/${id}`)).then((d) => d.task),
 
   listEvents: (id: string, after = 0) =>
-    unwrap<OmniTaskEvent[]>(apiClient.get(`/omni/tasks/${id}/events?after=${after}`)),
+    unwrap<{ events: OmniTaskEvent[] }>(apiClient.get(`/omni/tasks/${id}/events?after=${after}`)).then((d) => d.events),
 
   listPatches: (id: string) =>
-    unwrap<OmniPatchArtifact[]>(apiClient.get(`/omni/tasks/${id}/patches`)),
+    unwrap<{ patches: OmniPatchArtifact[] }>(apiClient.get(`/omni/tasks/${id}/patches`)).then((d) => d.patches),
 
-  approveTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/approve`, {})),
+  approveTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/approve`, {})).then((d) => d.task),
 
-  rejectTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/reject`, {})),
+  rejectTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/reject`, {})).then((d) => d.task),
 
-  acceptTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/accept`, {})),
+  acceptTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/accept`, {})).then((d) => d.task),
 
-  cancelTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/cancel`, {})),
+  cancelTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/cancel`, {})).then((d) => d.task),
 
-  retryTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/retry`, {})),
+  retryTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/retry`, {})).then((d) => d.task),
 
-  publishTask: (id: string) => unwrap<OmniTaskRecord>(apiClient.post(`/omni/tasks/${id}/publish`, {})),
+  publishTask: (id: string) => unwrap<{ task: OmniTaskRecord }>(apiClient.post(`/omni/tasks/${id}/publish`, {})).then((d) => d.task),
 };

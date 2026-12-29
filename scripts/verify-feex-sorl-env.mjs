@@ -859,9 +859,17 @@ async function main() {
     // candidate runs are staging evidence, not canonical).
     if (!candidatePath) {
       const reportPath = join(ROOT, BOUNDS_REPORT);
-      mkdirSync(dirname(reportPath), { recursive: true });
-      writeFileSync(reportPath, reportJson(res.report) + "\n");
-      note(`env-bounds-report.json written (${res.report.assets.length} assets checked, dormant=${res.report.dormant})`);
+      const nextContent = (reportJson(res.report) + "\n").replace(/\r\n/g, "\n");
+      const prevContent = existsSync(reportPath)
+        ? readFileSync(reportPath, "utf8").replace(/\r\n/g, "\n")
+        : null;
+      if (prevContent === nextContent) {
+        note(`env-bounds-report.json unchanged (${res.report.assets.length} assets checked, dormant=${res.report.dormant})`);
+      } else {
+        mkdirSync(dirname(reportPath), { recursive: true });
+        writeFileSync(reportPath, nextContent);
+        note(`env-bounds-report.json written (${res.report.assets.length} assets checked, dormant=${res.report.dormant})`);
+      }
     }
   }
 

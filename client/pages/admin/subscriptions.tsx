@@ -120,16 +120,16 @@ export default function AdminSubscriptionsPage() {
       const subscriptionsData = await subscriptionsRes.json();
       const revenueDataJson = await revenueRes.json();
 
-      if (metricsData.success) {
-        setMetrics(metricsData.metrics);
+      if (metricsData.success && metricsData.data) {
+        setMetrics(metricsData.data.metrics);
       }
       
-      if (subscriptionsData.success) {
-        setSubscriptions(subscriptionsData.subscriptions);
+      if (subscriptionsData.success && subscriptionsData.data) {
+        setSubscriptions(subscriptionsData.data.subscriptions);
       }
       
-      if (revenueDataJson.success) {
-        setRevenueData(revenueDataJson.revenueData);
+      if (revenueDataJson.success && revenueDataJson.data) {
+        setRevenueData(revenueDataJson.data.revenueData);
       }
     } catch (error) {
       console.error('Error fetching subscription data:', error);

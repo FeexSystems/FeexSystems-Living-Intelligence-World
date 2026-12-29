@@ -6,6 +6,7 @@ import { getGpuTierState, getLastScalerReplicaCount, type GpuTierState } from '.
 import { getFanoutStatus, isFanoutEnabled } from '../lib/world-model/world-model-event-bus';
 import { getMeteringFailureCount } from '../lib/services/usage-metering.service';
 
+// ENVELOPE-EXEMPT: infra-probe — Nomad/Caddy/orchestrator probes expect bare {status,timestamp,services}.
 export async function handleHealthCheck(_req: Request, res: Response) {
   try {
     const [dbHealth, redisHealth] = await Promise.all([
@@ -139,6 +140,7 @@ export function resetReadinessStateForTests(): void {
   redisFirstFailureAt = null;
 }
 
+// ENVELOPE-EXEMPT: infra-probe — readiness probe contract.
 export async function handleReadinessCheck(req: Request, res: Response) {
   try {
     const strict = req.query.strict === '1';
@@ -191,6 +193,7 @@ export async function handleReadinessCheck(req: Request, res: Response) {
   }
 }
 
+// ENVELOPE-EXEMPT: infra-probe — liveness probe contract.
 export async function handleLivenessCheck(_req: Request, res: Response) {
   res.status(200).json({
     status: 'alive',
@@ -269,6 +272,7 @@ function refreshGpustackProbe(): void {
     .finally(() => { capsCache.gpustackInflight = false; });
 }
 
+// ENVELOPE-EXEMPT: infra-probe — capability probe consumed by ops tooling.
 export function handleCapabilitiesCheck(_req: Request, res: Response) {
   const isServerless =
     Boolean(process.env.FUNCTION_TARGET) ||
@@ -348,6 +352,7 @@ export function handleCapabilitiesCheck(_req: Request, res: Response) {
  * probes can reach it, but is mounted at /health/metrics (not /api/admin)
  * and returns no user data.
  */
+// ENVELOPE-EXEMPT: infra-probe — process-health probe for admin dashboards (see file header).
 export async function handleMetrics(_req: Request, res: Response) {
   const mem = process.memoryUsage();
   const cpuUsage = process.cpuUsage();

@@ -1,6 +1,8 @@
 import React, { useRef, useState, MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useMotionPaused } from "../components/useMotionPaused";
 
 export interface MagneticGlowButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   to?: string;
@@ -25,12 +27,15 @@ export function MagneticGlowButton({
   ...props
 }: MagneticGlowButtonProps) {
   const buttonRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null);
+  const reducedMotion = useReducedMotion();
+  const motionPaused = useMotionPaused();
+  const disableMotion = reducedMotion || motionPaused;
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [glowPos, setGlowPos] = useState({ x: -100, y: -100 });
   const [isHovered, setIsHovered] = useState(false);
 
   const handleMouseMove = (e: MouseEvent) => {
-    if (!buttonRef.current) return;
+    if (disableMotion || !buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
@@ -92,9 +97,11 @@ export function MagneticGlowButton({
     className
   );
 
-  const style = {
-    transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-  };
+  const style = disableMotion
+    ? undefined
+    : {
+        transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+      };
 
   if (to) {
     return (

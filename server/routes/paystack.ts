@@ -2,6 +2,7 @@
 import { paystackService } from "../lib/services/paystack.service";
 import { prisma } from "../lib/database";
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from "../lib/api-response";
 import "../lib/middleware/auth.middleware";
 
 const router = express.Router();
@@ -10,44 +11,41 @@ const router = express.Router();
  * GET /api/paystack/config
  * Returns public configuration and supported plans
  */
-router.get("/config", (_req: Request, res: Response) => {
-  res.json({
-    success: true,
-    data: {
-      publicKey: paystackService.getPublicKey(),
-      isLive: true,
-      supportedCurrencies: ["USD", "NGN", "GHS", "ZAR"],
-      plans: [
-        {
-          id: "community",
-          name: "Community Explorer",
-          price: 0,
-          currency: "USD",
-          interval: "month",
-        },
-        {
-          id: "engineer_pro_monthly",
-          name: "Engineer Pro (Monthly)",
-          price: 29,
-          currency: "USD",
-          interval: "month",
-        },
-        {
-          id: "engineer_pro_annual",
-          name: "Engineer Pro (Annual)",
-          price: 240,
-          currency: "USD",
-          interval: "year",
-        },
-        {
-          id: "enterprise_sovereign",
-          name: "Enterprise Sovereign",
-          price: 290,
-          currency: "USD",
-          interval: "month",
-        },
-      ],
-    },
+router.get("/config", (req: Request, res: Response) => {
+  sendOk(req, res, {
+    publicKey: paystackService.getPublicKey(),
+    isLive: true,
+    supportedCurrencies: ["USD", "NGN", "GHS", "ZAR"],
+    plans: [
+      {
+        id: "community",
+        name: "Community Explorer",
+        price: 0,
+        currency: "USD",
+        interval: "month",
+      },
+      {
+        id: "engineer_pro_monthly",
+        name: "Engineer Pro (Monthly)",
+        price: 29,
+        currency: "USD",
+        interval: "month",
+      },
+      {
+        id: "engineer_pro_annual",
+        name: "Engineer Pro (Annual)",
+        price: 240,
+        currency: "USD",
+        interval: "year",
+      },
+      {
+        id: "enterprise_sovereign",
+        name: "Enterprise Sovereign",
+        price: 290,
+        currency: "USD",
+        interval: "month",
+      },
+    ],
   });
 });
 
@@ -70,12 +68,9 @@ router.post("/initialize", async (req: Request, res: Response) => {
     const targetEmail = email || user?.email;
 
     if (!targetEmail) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: "EMAIL_REQUIRED",
-          message: "Email is required to initialize Paystack checkout",
-        },
+      return sendError(req, res, 400, {
+        code: "EMAIL_REQUIRED",
+        message: "Email is required to initialize Paystack checkout",
       });
     }
 
@@ -121,24 +116,18 @@ router.post("/initialize", async (req: Request, res: Response) => {
     } else if (LEGACY_AMOUNTS[planId] !== undefined) {
       amountInCents = LEGACY_AMOUNTS[planId]!;
     } else {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: "PLAN_NOT_FOUND",
-          message: `Unknown plan '${planId}' — subscription plans are listed at GET /api/subscriptions/plans`,
-        },
+      return sendError(req, res, 400, {
+        code: "PLAN_NOT_FOUND",
+        message: `Unknown plan '${planId}' — subscription plans are listed at GET /api/subscriptions/plans`,
       });
     }
 
     if (amountInCents === 0) {
-      return res.json({
-        success: true,
-        data: {
-          authorizationUrl: callbackUrl || "/dashboard/billing?status=success&tier=community",
-          accessCode: "FREE_TIER",
-          reference: `free_${Date.now()}`,
-          publicKey: paystackService.getPublicKey(),
-        },
+      return sendOk(req, res, {
+        authorizationUrl: callbackUrl || "/dashboard/billing?status=success&tier=community",
+        accessCode: "FREE_TIER",
+        reference: `free_${Date.now()}`,
+        publicKey: paystackService.getPublicKey(),
       });
     }
 
@@ -160,21 +149,15 @@ router.post("/initialize", async (req: Request, res: Response) => {
       },
     });
 
-    res.json({
-      success: true,
-      data: {
-        ...result,
-        publicKey: paystackService.getPublicKey(),
-      },
+    sendOk(req, res, {
+      ...result,
+      publicKey: paystackService.getPublicKey(),
     });
   } catch (error) {
     console.error("Paystack initialization error:", error);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: "PAYSTACK_INIT_FAILED",
-        message: error instanceof Error ? error.message : "Failed to initialize payment",
-      },
+    sendError(req, res, 500, {
+      code: "PAYSTACK_INIT_FAILED",
+      message: error instanceof Error ? error.message : "Failed to initialize payment",
     });
   }
 });
@@ -188,12 +171,9 @@ router.get("/verify/:reference", async (req: Request, res: Response) => {
     const reference = param(req, 'reference');
 
     if (!reference) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: "REFERENCE_REQUIRED",
-          message: "Transaction reference is required",
-        },
+      return sendError(req, res, 400, {
+        code: "REFERENCE_REQUIRED",
+        message: "Transaction reference is required",
       });
     }
 
@@ -215,18 +195,12 @@ router.get("/verify/:reference", async (req: Request, res: Response) => {
       }
     }
 
-    res.json({
-      success: true,
-      data: result,
-    });
+    sendOk(req, res, result);
   } catch (error) {
     console.error("Paystack verification error:", error);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: "PAYSTACK_VERIFY_FAILED",
-        message: error instanceof Error ? error.message : "Failed to verify transaction",
-      },
+    sendError(req, res, 500, {
+      code: "PAYSTACK_VERIFY_FAILED",
+      message: error instanceof Error ? error.message : "Failed to verify transaction",
     });
   }
 });
@@ -235,6 +209,7 @@ router.get("/verify/:reference", async (req: Request, res: Response) => {
  * POST /api/paystack/webhook
  * Paystack Webhook Receiver with HMAC-SHA512 Verification
  */
+// ENVELOPE-EXEMPT: webhook-receiver — Paystack HMAC-SHA512 webhook ack contract; external consumer is Paystack.
 router.post("/webhook", async (req: Request, res: Response) => {
   const signature = req.headers["x-paystack-signature"] as string;
   const rawBody = (req as any).rawBody || JSON.stringify(req.body);

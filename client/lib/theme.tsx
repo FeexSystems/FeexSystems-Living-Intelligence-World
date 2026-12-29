@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+﻿import { createContext, useContext, useState, useEffect, useLayoutEffect, type ReactNode } from "react";
 
 type Theme = "light" | "dark" | "high-contrast";
 
@@ -7,8 +7,8 @@ const ThemeContext = createContext<{ theme: Theme; setTheme: (t: Theme) => void 
 export const useTheme = (): { theme: Theme; setTheme: (t: Theme) => void } => {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
-    // fallback when used outside provider â€“ default to light
-    return { theme: "light", setTheme: () => {} };
+    // fallback when used outside provider â€“ default to dark (dark-first tokens)
+    return { theme: "dark", setTheme: () => { } };
   }
   return ctx;
 };
@@ -28,14 +28,17 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       return q;
     }
 
-    // 3) default
-    return "light";
+    // 3) default — dark-first: :root tokens are the dark palette
+    return "dark";
   });
 
-  // sync the data-attribute on <html>
-  useEffect(() => {
+  // sync the data-attribute on <html> and the `.dark` class that drives
+  // Tailwind `dark:` variants + the `.dark` token block (global-body-p0.css).
+  // useLayoutEffect so the class is applied before first paint — no flash.
+  useLayoutEffect(() => {
     const html = document.documentElement;
     html.dataset.theme = theme;
+    html.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
   // persist change to localStorage

@@ -41,7 +41,7 @@ export default function WorldCompare() {
     fetch(`/api/world-model/comparison?q=${encodeURIComponent(query)}&limit=30`)
       .then((res) => res.json())
       .then((json) => {
-        if (json.success) setData(json);
+        if (json.success && json.data) setData(json.data);
         else setData(null);
       })
       .finally(() => setLoading(false));

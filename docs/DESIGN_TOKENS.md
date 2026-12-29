@@ -105,6 +105,19 @@ This document documents all design tokens used in the FeexSystems application, i
    - Weights: 400, 500, 600
    - Usage: Accent text, logos
 
+**Role mapping (tailwind.config.ts ↔ CSS, ui-ux-design-refinement P2.2):**
+
+| Role | Tailwind stack | CSS usage |
+| --- | --- | --- |
+| Body / UI chrome (`font-sans`) | Google Sans → Space Grotesk → system-ui | default text, buttons, form controls |
+| Display / marketing (`font-display`) | Space Grotesk → Google Sans → system-ui | landing headings, accent display |
+| HUD labels / titles | Rajdhani (CSS-scoped: `.panel-header`, `.hud-panel-header`, `.btn-dossier`, `.hud-hero-metric`) | uppercase letter-spaced HUD chrome only — not a Tailwind stack |
+| HUD monospace / data (`font-mono`) | JetBrains Mono → ui-monospace → Menlo | code, `.nav-tab`, `.data-value`, `.hud-data-value`, `.hud-sensor-strip`, `.log-console` |
+
+Only families actually loaded in `index.html` belong in these stacks —
+Geist Mono, Inter and Plus Jakarta Sans are NOT loaded and were removed
+from the config (they silently fell through to system-ui).
+
 ### Font Sizes
 
 **CSS Classes:**

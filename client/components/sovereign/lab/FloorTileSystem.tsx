@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { labActor } from "../../../lib/lab/actor-runtime";
@@ -70,6 +70,19 @@ export function FloorTileSystem() {
     return g;
   }, []);
 
+  useEffect(() => {
+    return () => {
+      plateGeometry.dispose();
+      if (textures) {
+        for (const value of Object.values(textures)) {
+          if (value && typeof value === "object" && "dispose" in value && typeof value.dispose === "function") {
+            value.dispose();
+          }
+        }
+      }
+    };
+  }, [plateGeometry, textures]);
+
   // Static instance transforms — plates never move in XZ, only Y.
   useLayoutEffect(() => {
     const plate = plateRef.current;
@@ -125,6 +138,12 @@ export function FloorTileSystem() {
           : Math.max(goal, a.drop - step);
       if (next !== a.drop) {
         a.drop = next;
+        const [x, z] = tileCenter(idx);
+        _dummy.position.set(x, PLATE_TOP - 0.05 - next * PLATE_DROP, z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        plate.setMatrixAt(idx, _dummy.matrix);
         matricesDirty = true;
       }
       const lit = a.drop > 0.5;
@@ -141,18 +160,6 @@ export function FloorTileSystem() {
     if (!matricesDirty && !colorsDirty) return;
 
     if (matricesDirty) {
-      for (let idx = 0; idx < count; idx++) {
-        const [x, z] = tileCenter(idx);
-        _dummy.position.set(
-          x,
-          PLATE_TOP - 0.05 - list[idx].drop * PLATE_DROP,
-          z,
-        );
-        _dummy.rotation.set(0, 0, 0);
-        _dummy.scale.set(1, 1, 1);
-        _dummy.updateMatrix();
-        plate.setMatrixAt(idx, _dummy.matrix);
-      }
       plate.instanceMatrix.needsUpdate = true;
     }
     if (colorsDirty && tray.instanceColor) {

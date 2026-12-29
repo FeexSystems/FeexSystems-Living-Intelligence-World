@@ -124,17 +124,40 @@ function getSharedDracoLoader(): DRACOLoader {
   return sharedDracoLoader;
 }
 
+function disposeObject3D(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const value of Object.values(mat)) {
+        if (value && typeof value === "object" && "isTexture" in value && (value as THREE.Texture).isTexture) {
+          (value as THREE.Texture).dispose();
+        }
+      }
+      mat.dispose();
+    }
+  });
+}
+
 function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => void) {
   const [gltf, setGltf] = useState<LoadedGltf | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let loadedScene: THREE.Group | null = null;
     const loader = new GLTFLoader();
     loader.setDRACOLoader(getSharedDracoLoader());
     loader.load(
       HUMANOID_MODEL.src,
       (result) => {
-        if (cancelled) return;
+        if (cancelled) {
+          disposeObject3D(result.scene);
+          return;
+        }
+        loadedScene = result.scene;
         setGltf({ scene: result.scene, animations: result.animations });
         onLoaded?.();
       },
@@ -145,6 +168,10 @@ function useGltfImperative(onLoaded?: () => void, onError?: (reason: string) => 
     );
     return () => {
       cancelled = true;
+      if (loadedScene) {
+        disposeObject3D(loadedScene);
+        loadedScene = null;
+      }
     };
     // Load once per mount; the parent keeps callbacks stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps

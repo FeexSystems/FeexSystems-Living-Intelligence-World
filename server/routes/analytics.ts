@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { logger } from '../lib/logging';
+import { sendOk, sendError } from '../lib/api-response';
 
 /**
  * Handle performance metrics from web-vitals library
@@ -11,7 +12,7 @@ export async function handlePerformanceMetrics(req: Request, res: Response) {
 
     // Validate payload structure
     if (!payload || !payload.metrics) {
-      return res.status(400).json({ error: 'Invalid payload' });
+      return sendError(req, res, 400, 'Invalid payload');
     }
 
     // Log metrics (in production, store in database or analytics service)
@@ -23,9 +24,9 @@ export async function handlePerformanceMetrics(req: Request, res: Response) {
 
     // In production, store metrics in database or send to analytics service
     // For now, just acknowledge receipt
-    res.status(200).json({ success: true });
+    sendOk(req, res, { received: true });
   } catch (error) {
     logger.error('[Performance Metrics] Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error');
   }
 }

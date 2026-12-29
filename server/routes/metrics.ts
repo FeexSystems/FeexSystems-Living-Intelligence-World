@@ -19,29 +19,33 @@ import { timingSafeEqual } from "node:crypto";
 import { Request, Response, Router } from "express";
 import { registry } from "../lib/metrics/registry";
 import { config } from "../lib/config/app-config";
+import { sendError } from "../lib/api-response";
 
 const router = Router();
 
-router.get("/", async (_req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response) => {
   const token = config.observability.metricsBearerToken;
   if (!token) {
-    return res.status(503).json({
-      success: false,
-      error: "metrics_not_configured",
+    return sendError(req, res, 503, {
+      code: "METRICS_NOT_CONFIGURED",
       message: "METRICS_BEARER_TOKEN is not set",
     });
   }
 
-  const auth = _req.header("authorization") || "";
+  const auth = req.header("authorization") || "";
   const expected = `Bearer ${token}`;
   const a = Buffer.from(auth, "utf8");
   const b = Buffer.from(expected, "utf8");
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return res.status(401).json({ success: false, error: "invalid_metrics_token" });
+    return sendError(req, res, 401, {
+      code: "INVALID_METRICS_TOKEN",
+      message: "invalid_metrics_token",
+    });
   }
 
   const body = await registry.metrics();
   res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+  // ENVELOPE-EXEMPT: non-json — Prometheus text exposition format, not JSON.
   res.status(200).send(body);
 });
 

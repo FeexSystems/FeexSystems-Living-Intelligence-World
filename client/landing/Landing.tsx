@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { NavigationOverlay } from "./components/NavigationOverlay";
 import { SoundscapeController } from "./components/SoundscapeController";
@@ -48,6 +48,15 @@ import { FeexLabProvider } from "./feex-lab/FeexLabContext";
 
 export function Landing() {
   const [introDone, setIntroDone] = useState(false);
+
+  // Lock `/` to cinematic noir/dark focus styling regardless of app route theme.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.dataset.landingNoir = "true";
+    return () => {
+      delete html.dataset.landingNoir;
+    };
+  }, []);
 
   // Safety net: GSAP's lagSmoothing can stretch the intro on heavily-loaded
   // or low-fps clients, so never let the loader trap the landing. The intro

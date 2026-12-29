@@ -69,7 +69,7 @@ export default defineConfig({
         maxWorkers: 2,
         setupFiles: ['./client/test/setup.ts', './client/test/canvas-polyfill.ts', './server/test/prisma-mock.ts'],
         include: ['client/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'server/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-        exclude: ['node_modules', 'dist', '.git', '.cache',
+        exclude: ['node_modules', 'dist', '.git', '.cache', '.agent-mining',
           // Guard against compiled test artifacts. A stale build previously emitted
           // `.test.js` copies alongside the `.test.ts` sources; Vitest collected
           // BOTH, so every suite ran (and failed) twice. Test sources are TypeScript
@@ -119,7 +119,7 @@ export default defineConfig({
         // Authoring-pipeline unit tests (scripts/authoring/**). Node env —
         // no jsdom/prisma setup; these exercise FBX/GLB conversion helpers.
         include: ['scripts/**/*.test.{js,mjs,cjs,ts,mts,cts}'],
-        exclude: ['node_modules', 'dist', '.git', '.cache'],
+        exclude: ['node_modules', 'dist', '.git', '.cache', '.agent-mining'],
       },
       cacheDir: path.resolve(dirname, 'node_modules/.vite-authoring')
     }, {

@@ -7,6 +7,7 @@ import { apiClient } from "@/lib/api-client";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
 import "lucide-react";
 import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
+import { Breadcrumbs } from "@/components/navigation";
 
 async function omniHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
@@ -39,7 +40,11 @@ async function streamOmniCommand(
       body: JSON.stringify({ query, context }),
     });
     const json = await fallback.json();
-    if (!fallback.ok || !json.success) throw new Error(json.error || "Omni-Command failed");
+    if (!fallback.ok || !json.success) {
+      const err = json.error;
+      const msg = typeof err === "string" ? err : err?.message;
+      throw new Error(msg || "Omni-Command failed");
+    }
     return json.data as OmniCommandResponse;
   }
 
@@ -208,6 +213,9 @@ export default function OmniCommandPage() {
       <FullWidthNav />
 
       <div className="flex-1 relative w-full h-full pt-20 pb-40 flex flex-col min-h-0">
+        <div className="px-4">
+          <Breadcrumbs ariaLabel="Omni Command breadcrumb" />
+        </div>
         <OmniWorkspaceShell payload={payload} isProcessing={isProcessing} trace={displayTrace} />
       </div>
 

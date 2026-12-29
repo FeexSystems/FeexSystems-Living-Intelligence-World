@@ -16,6 +16,14 @@ BASE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") \
 THINK = f"{BASE}/api/lab/voice/muse-think"
 
 
+def origin_for(base):
+    """Return the http(s) Origin header value for a target base URL."""
+    parts = urlparse(base)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError(f"invalid base URL (need http(s)://host): {base!r}")
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def local_grant_url(grant_url, base):
     """Rebuild a minted grant URL against `base`, preserving base's scheme.
 
@@ -79,6 +87,32 @@ def self_test():
         "not-a-url",
         "http://localhost:8080",
     )
+
+    def expect_origin(name, want, base):
+        nonlocal ok
+        try:
+            got = origin_for(base)
+        except ValueError as e:
+            got = f"ValueError: {e}"
+        passed = got == want
+        ok &= passed
+        print(f"[{'PASS' if passed else 'FAIL'}] {name}: {got}")
+
+    expect_origin(
+        "https base with path yields origin",
+        "https://feexsystems.codes",
+        "https://feexsystems.codes/some/path",
+    )
+    expect_origin(
+        "localhost http yields origin with port",
+        "http://localhost:8080",
+        "http://localhost:8080",
+    )
+    expect_origin(
+        "invalid origin scheme rejected",
+        "ValueError: invalid base URL (need http(s)://host): 'ftp://x'",
+        "ftp://x",
+    )
     sys.exit(0 if ok else 1)
 
 
@@ -86,11 +120,14 @@ if "--self-test" in sys.argv:
     self_test()
 
 
-def req(url, payload=None, timeout=90):
+def req(url, payload=None, timeout=90, extra_headers=None):
     data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Content-Type": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
     r = urllib.request.Request(
         url, data=data,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:
@@ -102,9 +139,13 @@ def req(url, payload=None, timeout=90):
 
 
 def mint_grant():
-    st, body = req(f"{BASE}/api/lab/voice/muse-think-grant")
+    st, body = req(
+        f"{BASE}/api/lab/voice/muse-think-grant",
+        extra_headers={"Origin": origin_for(BASE)},
+    )
     assert st == 200, f"grant mint failed: {st} {body[:200]}"
-    return json.loads(body)["url"]
+    parsed = json.loads(body)
+    return parsed["data"]["url"] if isinstance(parsed.get("data"), dict) else parsed["url"]
 
 
 def chat(url, messages, **kw):

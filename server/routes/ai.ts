@@ -11,6 +11,8 @@ import { aiRequestSchema } from '../lib/validations/ai';
 import { rateLimitMiddleware } from '../lib/middleware/rate-limit.middleware';
 import { resolveTenantKey } from '../lib/middleware/tenant-key.middleware';
 
+import { sendOk, sendError } from '../lib/api-response';
+
 const router = express.Router();
 
 // Apply authentication to all AI routes
@@ -21,7 +23,7 @@ router.use(resolveTenantKey);
  * GET /api/ai/services
  * Get all available AI services
  */
-router.get('/services', async (_req, res) => {
+router.get('/services', async (req, res) => {
   try {
     const services = await cacheService.getOrSet(
       CacheService.keys.aiService('all'),
@@ -29,19 +31,13 @@ router.get('/services', async (_req, res) => {
       600
     );
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         services,
         total: services.length
-      }
-    });
+      });
   } catch (error) {
     console.error('Error fetching AI services:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch AI services'
-    });
+    sendError(req, res, 500, 'Failed to fetch AI services');
   }
 });
 
@@ -56,10 +52,7 @@ router.get('/services/:category', async (req, res) => {
     // Validate category
     const validCategories = ['chat', 'analysis', 'generation', 'processing'];
     if (!validCategories.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid category. Must be one of: ' + validCategories.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid category. Must be one of: ' + validCategories.join(', '));
     }
 
     const services = await cacheService.getOrSet(
@@ -68,20 +61,14 @@ router.get('/services/:category', async (req, res) => {
       600
     );
     
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         services,
         category,
         total: services.length
-      }
-    });
+      });
   } catch (error) {
     console.error('Error fetching AI services by category:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch AI services'
-    });
+    sendError(req, res, 500, 'Failed to fetch AI services');
   }
 });
 
@@ -97,11 +84,7 @@ router.post('/request',
       // Validate request body
       const validation = aiRequestSchema.safeParse(req.body);
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid request data',
-          details: validation.error.issues
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { issues: validation.error.issues } });
       }
 
       const { serviceId, input, parameters, priority } = validation.data;
@@ -117,27 +100,18 @@ router.post('/request',
       });
 
       if (!result.success) {
-        return res.status(400).json({
-          success: false,
-          error: result.error
-        });
+        return sendError(req, res, 400, result.error ?? 'Request failed');
       }
 
-      res.status(201).json({
-        success: true,
-        data: {
+      sendOk(req, res, {
           requestId: result.requestId,
           status: 'pending',
           message: 'Request submitted successfully'
-        }
-      });
+        }, { status: 201 });
 
     } catch (error) {
       console.error('Error submitting AI request:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to submit AI request'
-      });
+      sendError(req, res, 500, 'Failed to submit AI request');
     }
   }
 );
@@ -154,34 +128,22 @@ router.get('/request/:id', async (req, res) => {
     const result = await aiService.getRequestStatus(id);
 
     if (result.error) {
-      return res.status(404).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, 404, result.error);
     }
 
     // Check if request belongs to user
     if (result.request?.userId !== userId) {
-      return res.status(403).json({
-        success: false,
-        error: 'Unauthorized access to request'
-      });
+      return sendError(req, res, 403, 'Unauthorized access to request');
     }
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         request: result.request,
         queueStatus: result.queueStatus
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching AI request:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch AI request'
-    });
+    sendError(req, res, 500, 'Failed to fetch AI request');
   }
 });
 
@@ -197,23 +159,14 @@ router.delete('/request/:id', async (req, res) => {
     const result = await aiService.cancelRequest(id, userId);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: result.error
-      });
+      return sendError(req, res, 400, result.error ?? 'Request failed');
     }
 
-    res.json({
-      success: true,
-      message: 'Request cancelled successfully'
-    });
+    sendOk(req, res, { message: 'Request cancelled successfully' });
 
   } catch (error) {
     console.error('Error cancelling AI request:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to cancel AI request'
-    });
+    sendError(req, res, 500, 'Failed to cancel AI request');
   }
 });
 
@@ -238,9 +191,7 @@ router.get('/requests', async (req, res) => {
       serviceId
     });
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         requests: result.requests,
         pagination: {
           total: result.total,
@@ -248,15 +199,11 @@ router.get('/requests', async (req, res) => {
           offset,
           hasMore: offset + limit < result.total
         }
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching user AI requests:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch AI requests'
-    });
+    sendError(req, res, 500, 'Failed to fetch AI requests');
   }
 });
 
@@ -272,28 +219,19 @@ router.get('/stats', async (req, res) => {
     // Validate period
     const validPeriods = ['hour', 'day', 'week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const stats = await aiService.getUserStats(userId, period as any);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         stats,
         period
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error fetching AI stats:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch AI statistics'
-    });
+    sendError(req, res, 500, 'Failed to fetch AI statistics');
   }
 });
 
@@ -307,21 +245,15 @@ router.get('/service/:id/test', rateLimitMiddleware({ action: 'ai_request' }), a
 
     const result = await aiService.testService(id);
 
-    res.json({
-      success: true,
-      data: {
+    sendOk(req, res, {
         serviceId: id,
         available: result.success,
         error: result.error
-      }
-    });
+      });
 
   } catch (error) {
     console.error('Error testing AI service:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to test AI service'
-    });
+    sendError(req, res, 500, 'Failed to test AI service');
   }
 });
 
@@ -338,25 +270,16 @@ router.get('/analytics/usage', async (req, res) => {
     // Validate period
     const validPeriods = ['hour', 'day', 'week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const metrics = await aiAnalyticsService.getUserUsageMetrics(userId, period as any);
 
-    res.json({
-      success: true,
-      data: { metrics }
-    });
+    sendOk(req, res, { metrics });
 
   } catch (error) {
     console.error('Error fetching usage analytics:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch usage analytics'
-    });
+    sendError(req, res, 500, 'Failed to fetch usage analytics');
   }
 });
 
@@ -372,25 +295,16 @@ router.get('/analytics/cost', async (req, res) => {
     // Validate period
     const validPeriods = ['week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const analysis = await aiAnalyticsService.getCostAnalysis(userId, period as any);
 
-    res.json({
-      success: true,
-      data: { analysis }
-    });
+    sendOk(req, res, { analysis });
 
   } catch (error) {
     console.error('Error fetching cost analysis:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch cost analysis'
-    });
+    sendError(req, res, 500, 'Failed to fetch cost analysis');
   }
 });
 
@@ -406,25 +320,16 @@ router.get('/analytics/performance', async (req, res) => {
     // Validate period
     const validPeriods = ['day', 'week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const metrics = await aiAnalyticsService.getPerformanceMetrics(userId, period as any);
 
-    res.json({
-      success: true,
-      data: { metrics }
-    });
+    sendOk(req, res, { metrics });
 
   } catch (error) {
     console.error('Error fetching performance metrics:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch performance metrics'
-    });
+    sendError(req, res, 500, 'Failed to fetch performance metrics');
   }
 });
 
@@ -439,25 +344,16 @@ router.post('/analytics/budget-alert', async (req, res) => {
 
     // Validate input
     if (!budgetLimit || !alertThreshold || !period) {
-      return res.status(400).json({
-        success: false,
-        error: 'Budget limit, alert threshold, and period are required'
-      });
+      return sendError(req, res, 400, 'Budget limit, alert threshold, and period are required');
     }
 
     if (budgetLimit <= 0 || alertThreshold <= 0 || alertThreshold > 100) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid budget limit or alert threshold'
-      });
+      return sendError(req, res, 400, 'Invalid budget limit or alert threshold');
     }
 
     const validPeriods = ['daily', 'weekly', 'monthly'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const alert = await aiAnalyticsService.createBudgetAlert({
@@ -467,17 +363,11 @@ router.post('/analytics/budget-alert', async (req, res) => {
       period
     });
 
-    res.status(201).json({
-      success: true,
-      data: { alert }
-    });
+    sendOk(req, res, { alert }, { status: 201 });
 
   } catch (error) {
     console.error('Error creating budget alert:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to create budget alert'
-    });
+    sendError(req, res, 500, 'Failed to create budget alert');
   }
 });
 
@@ -491,17 +381,11 @@ router.get('/analytics/budget-alerts', async (req, res) => {
 
     const alerts = await aiAnalyticsService.checkBudgetAlerts(userId);
 
-    res.json({
-      success: true,
-      data: { alerts }
-    });
+    sendOk(req, res, { alerts });
 
   } catch (error) {
     console.error('Error fetching budget alerts:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch budget alerts'
-    });
+    sendError(req, res, 500, 'Failed to fetch budget alerts');
   }
 });
 
@@ -514,25 +398,16 @@ router.get('/admin/queue/stats', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const stats = await aiService.getQueueStats();
 
-    res.json({
-      success: true,
-      data: { stats }
-    });
+    sendOk(req, res, { stats });
 
   } catch (error) {
     console.error('Error fetching queue stats:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch queue statistics'
-    });
+    sendError(req, res, 500, 'Failed to fetch queue statistics');
   }
 });
 
@@ -544,10 +419,7 @@ router.get('/admin/analytics/system', async (req, res) => {
   try {
     // Check if user is admin
     if (req.user!.role !== 'ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        error: 'Admin access required'
-      });
+      return sendError(req, res, 403, 'Admin access required');
     }
 
     const period = (req.query.period as string) || 'day';
@@ -555,25 +427,16 @@ router.get('/admin/analytics/system', async (req, res) => {
     // Validate period
     const validPeriods = ['day', 'week', 'month'];
     if (!validPeriods.includes(period)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid period. Must be one of: ' + validPeriods.join(', ')
-      });
+      return sendError(req, res, 400, 'Invalid period. Must be one of: ' + validPeriods.join(', '));
     }
 
     const analytics = await aiAnalyticsService.getSystemAnalytics(period as any);
 
-    res.json({
-      success: true,
-      data: { analytics }
-    });
+    sendOk(req, res, { analytics });
 
   } catch (error) {
     console.error('Error fetching system analytics:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to fetch system analytics'
-    });
+    sendError(req, res, 500, 'Failed to fetch system analytics');
   }
 });
 

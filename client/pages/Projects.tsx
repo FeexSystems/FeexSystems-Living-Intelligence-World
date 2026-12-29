@@ -8,6 +8,7 @@ import { LinkPreviewCard } from "@/components/media/LinkPreviewCard";
 import { InfiniteMarqueeTicker } from "@/components/carousel/InfiniteMarqueeTicker";
 import { useGitHubAuthGuard } from "@/components/GitHubAuthGuard";
 import { FullWidthNav, AppleDock, BtcMonoBadge, MagneticGlowButton, SkeletonLoader, AmbientLivingBackground } from "@/landing/cinematic";
+import { Button } from "@/components/ui/button";
 
 // Lazy-load Drei 3D Topology Hero for maximum initial bundle performance
 const DreiProjectsHero = lazy(() => import("@/components/webgl/DreiProjectsHero"));
@@ -40,8 +41,8 @@ export default function Projects() {
       setError("");
       const r = await fetch("/api/world-model/projects");
       const d = await r.json();
-      if (!r.ok || !d.success) throw new Error(d.error || "World Model unavailable");
-      setProjects(d.projects || []);
+      if (!r.ok || !d.success) throw new Error(d.error?.message || "World Model unavailable");
+      setProjects(d.data?.projects || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "World Model unavailable");
     } finally {
@@ -67,14 +68,14 @@ export default function Projects() {
     return projects.length
       ? projects
       : feexProjects.map((p) => ({
-          id: p.id,
-          repository: `FeexSystems/${p.repository}`,
-          name: p.name,
-          description: p.description,
-          url: `https://github.com/FeexSystems/${p.repository}`,
-          image: p.image,
-          metadata: { language: p.technologies[0], topics: p.technologies },
-        }));
+        id: p.id,
+        repository: `FeexSystems/${p.repository}`,
+        name: p.name,
+        description: p.description,
+        url: `https://github.com/FeexSystems/${p.repository}`,
+        image: p.image,
+        metadata: { language: p.technologies[0], topics: p.technologies },
+      }));
   }, [projects]);
 
   const visible = useMemo(() => {
@@ -91,9 +92,9 @@ export default function Projects() {
       if (activeDomain === "ALL") return matchesText;
       const desc = (p.description || "").toLowerCase();
       const repo = p.repository.toLowerCase();
-      const domainMatch = desc.includes(activeDomain.toLowerCase()) || 
-                          repo.includes(activeDomain.toLowerCase()) ||
-                          (p.metadata?.topics || []).some(t => t.toLowerCase().includes(activeDomain.toLowerCase()));
+      const domainMatch = desc.includes(activeDomain.toLowerCase()) ||
+        repo.includes(activeDomain.toLowerCase()) ||
+        (p.metadata?.topics || []).some(t => t.toLowerCase().includes(activeDomain.toLowerCase()));
       return matchesText && domainMatch;
     });
   }, [fallback, query, activeDomain]);
@@ -238,11 +239,10 @@ export default function Projects() {
               <button
                 key={d}
                 onClick={() => setActiveDomain(d)}
-                className={`px-3 py-1.5 rounded-[10px] text-xs font-mono tracking-wider transition-all border ${
-                  activeDomain === d
-                    ? "bg-white text-black font-bold border-white shadow-xs"
-                    : "bg-white/5 text-white/60 hover:text-white border-white/10 hover:border-white/25"
-                }`}
+                className={`px-3 py-1.5 rounded-[10px] text-xs font-mono tracking-wider transition-all border ${activeDomain === d
+                  ? "bg-white text-black font-bold border-white shadow-xs"
+                  : "bg-white/5 text-white/60 hover:text-white border-white/10 hover:border-white/25"
+                  }`}
               >
                 {d}
               </button>
@@ -253,7 +253,7 @@ export default function Projects() {
         {error && (
           <div className="mt-4 p-4 rounded-[10px] bg-red-950/40 border border-red-800/60 text-xs font-mono text-red-300 flex items-center justify-between">
             <span>World Model sync notice: {error}. Showing fallback registry.</span>
-            <button onClick={load} className="underline hover:text-white">Retry</button>
+            <Button variant="link" size="sm" onClick={load} className="h-auto px-0 text-xs">Retry</Button>
           </div>
         )}
       </section>

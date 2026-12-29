@@ -1,7 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import express from "express";
 import cors from "cors";
-import cookieParser from "cookie-parser";
 import compression from "compression";
 import dotenv from "dotenv";
 import path from "path";
@@ -13,6 +12,7 @@ import { validateEnv, requireValidEnv } from "./lib/config/validate-env";
 import { applyProductionSecurity } from "./lib/middleware/production-security";
 import { requestContext, requestLogger } from "./lib/middleware/request-context";
 import { errorHandler, notFoundHandler } from "./lib/middleware/error.middleware";
+import { sendOk, sendError } from "./lib/api-response";
 import { logger } from "./lib/logging";
 import { handleDemo } from "./routes/demo";
 import { handleChat } from "./routes/chat";
@@ -163,7 +163,6 @@ export function createServer(): express.Application {
     })
   );
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-  app.use(cookieParser());
   app.use(requestContext);
   // R20: HTTP request metrics — in-memory only, never blocks (R26).
   app.use(httpMetricsMiddleware);
@@ -268,8 +267,8 @@ export function createServer(): express.Application {
     setupSentryErrorHandler(app);
   }
 
-  app.get("/api/ping", (_req, res) =>
-    res.json({
+  app.get("/api/ping", (req, res) =>
+    sendOk(req, res, {
       message: "Hello from FeexSystems Living Intelligence Platform!",
       timestamp: new Date().toISOString(),
       version: "2.0.0",
@@ -286,15 +285,11 @@ export function createServer(): express.Application {
     });
   }
 
-  app.use("/api", (_req, res) =>
-    res.status(404).json({
-      success: false,
-      error: {
-        type: "NOT_FOUND_ERROR",
-        message: "API endpoint not found",
-        code: "API_ENDPOINT_NOT_FOUND",
-        timestamp: new Date().toISOString(),
-      },
+  app.use("/api", (req, res) =>
+    sendError(req, res, 404, {
+      code: "API_ENDPOINT_NOT_FOUND",
+      message: "API endpoint not found",
+      details: { type: "NOT_FOUND_ERROR" },
     })
   );
 

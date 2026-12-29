@@ -14,6 +14,7 @@ import { prisma } from "../lib/database";
 import { kfcAgentService } from "../lib/services/kfcAgentService";
 import { rateLimitMiddleware } from "../lib/middleware/rate-limit.middleware";
 import type { KFCExecutionRequest, KFCStreamEvent } from "../../shared/kfc-contracts";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = express.Router();
 
@@ -21,14 +22,14 @@ router.use(authMiddleware);
 
 // ─── Agent CRUD ────────────────────────────────────────────────────
 
-router.get("/agents", async (_req, res) => {
+router.get("/agents", async (req, res) => {
   try {
-    const tier = (_req.query.tier as string) || undefined;
+    const tier = (req.query.tier as string) || undefined;
     const agents = await analyticsAgentService.listAgents(tier as any);
-    res.json({ success: true, data: { agents, count: agents.length } });
+    sendOk(req, res, { agents, count: agents.length });
   } catch (error) {
     console.error("[ai-agents] List agents failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list agents" });
+    sendError(req, res, 500, "Failed to list agents");
   }
 });
 
@@ -36,12 +37,12 @@ router.get("/agents/:id", async (req, res) => {
   try {
     const agent = await analyticsAgentService.getAgentById(req.params.id);
     if (!agent) {
-      return res.status(404).json({ success: false, error: "Agent not found" });
+      return sendError(req, res, 404, "Agent not found");
     }
-    res.json({ success: true, data: agent });
+    sendOk(req, res, agent);
   } catch (error) {
     console.error("[ai-agents] Get agent failed:", error);
-    res.status(500).json({ success: false, error: "Failed to get agent" });
+    sendError(req, res, 500, "Failed to get agent");
   }
 });
 
@@ -59,10 +60,10 @@ router.post("/agents", async (req, res) => {
       .parse(req.body);
 
     const agent = await prisma.analytics_agents.create({ data: body as any });
-    res.status(201).json({ success: true, data: agent });
+    sendOk(req, res, agent, { status: 201 });
   } catch (error) {
     console.error("[ai-agents] Create agent failed:", error);
-    res.status(500).json({ success: false, error: "Failed to create agent" });
+    sendError(req, res, 500, "Failed to create agent");
   }
 });
 
@@ -113,10 +114,10 @@ router.post("/agents/query", hardQueryRateLimiter, rateLimitMiddleware({ action:
       mcpToolsCalled: [],
     });
 
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   } catch (error) {
     console.error("[ai-agents] Query failed:", error);
-    res.status(500).json({ success: false, error: "Query execution failed" });
+    sendError(req, res, 500, "Query execution failed");
   }
 });
 
@@ -157,10 +158,10 @@ router.post("/observability/log", async (req, res) => {
       mcpToolsCalled: body.mcpToolsCalled || [],
     });
 
-    res.status(201).json({ success: true, data: { logged: true } });
+    sendOk(req, res, { logged: true }, { status: 201 });
   } catch (error) {
     console.error("[ai-agents] Observability log failed:", error);
-    res.status(500).json({ success: false, error: "Failed to log interaction" });
+    sendError(req, res, 500, "Failed to log interaction");
   }
 });
 
@@ -196,10 +197,10 @@ router.post("/observability/evaluate", rateLimitMiddleware({ action: "ai_request
       /* DB write failed, continue */
     }
 
-    res.status(201).json({ success: true, data: { evaluated: true } });
+    sendOk(req, res, { evaluated: true }, { status: 201 });
   } catch (error) {
     console.error("[ai-agents] Evaluation failed:", error);
-    res.status(500).json({ success: false, error: "Failed to evaluate" });
+    sendError(req, res, 500, "Failed to evaluate");
   }
 });
 
@@ -209,23 +210,23 @@ router.get("/observability/dashboard", async (req, res) => {
     const limit = parseInt((req.query.limit as string) || "100");
 
     const data = await agentObservabilityService.getDashboardData(agentId, limit);
-    res.json({ success: true, data });
+    sendOk(req, res, data);
   } catch (error) {
     console.error("[ai-agents] Dashboard failed:", error);
-    res.status(500).json({ success: false, error: "Failed to load dashboard data" });
+    sendError(req, res, 500, "Failed to load dashboard data");
   }
 });
 
 // ─── Tier 2: Metrics CRUD ──────────────────────────────
 
-router.get("/t2/metrics", async (_req, res) => {
+router.get("/t2/metrics", async (req, res) => {
   try {
-    const agentId = (_req.query.agentId as string) || undefined;
+    const agentId = (req.query.agentId as string) || undefined;
     const metrics = await analyticsConfigService.listMetrics(agentId);
-    res.json({ success: true, data: { metrics, count: metrics.length } });
+    sendOk(req, res, { metrics, count: metrics.length });
   } catch (error) {
     console.error("[ai-agents] List metrics failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list metrics" });
+    sendError(req, res, 500, "Failed to list metrics");
   }
 });
 
@@ -244,10 +245,10 @@ router.post("/t2/metrics", async (req, res) => {
       .parse(req.body);
 
     const metric = await analyticsConfigService.createMetric(body as any);
-    res.status(201).json({ success: true, data: metric });
+    sendOk(req, res, metric, { status: 201 });
   } catch (error) {
     console.error("[ai-agents] Create metric failed:", error);
-    res.status(500).json({ success: false, error: "Failed to create metric" });
+    sendError(req, res, 500, "Failed to create metric");
   }
 });
 
@@ -255,12 +256,12 @@ router.get("/t2/metrics/:id", async (req, res) => {
   try {
     const metric = await analyticsConfigService.getMetric(req.params.id);
     if (!metric) {
-      return res.status(404).json({ success: false, error: "Metric not found" });
+      return sendError(req, res, 404, "Metric not found");
     }
-    res.json({ success: true, data: metric });
+    sendOk(req, res, metric);
   } catch (error) {
     console.error("[ai-agents] Get metric failed:", error);
-    res.status(500).json({ success: false, error: "Failed to get metric" });
+    sendError(req, res, 500, "Failed to get metric");
   }
 });
 
@@ -279,21 +280,21 @@ router.post("/t2/dashboards", async (req, res) => {
       .parse(req.body);
 
     const dashboard = await analyticsConfigService.createDashboard(body as any);
-    res.status(201).json({ success: true, data: dashboard });
+    sendOk(req, res, dashboard, { status: 201 });
   } catch (error) {
     console.error("[ai-agents] Create dashboard failed:", error);
-    res.status(500).json({ success: false, error: "Failed to create dashboard" });
+    sendError(req, res, 500, "Failed to create dashboard");
   }
 });
 
-router.get("/t2/dashboards", async (_req, res) => {
+router.get("/t2/dashboards", async (req, res) => {
   try {
-    const agentId = (_req.query.agentId as string) || undefined;
+    const agentId = (req.query.agentId as string) || undefined;
     const dashboards = await analyticsConfigService.listDashboards(agentId);
-    res.json({ success: true, data: { dashboards, count: dashboards.length } });
+    sendOk(req, res, { dashboards, count: dashboards.length });
   } catch (error) {
     console.error("[ai-agents] List dashboards failed:", error);
-    res.status(500).json({ success: false, error: "Failed to list dashboards" });
+    sendError(req, res, 500, "Failed to list dashboards");
   }
 });
 
@@ -301,17 +302,18 @@ router.post("/t2/dashboards/:id/render", async (req, res) => {
   try {
     const result = await metricExecutorService.renderDashboard(req.params.id);
     if (!result) {
-      return res.status(404).json({ success: false, error: "Dashboard not found" });
+      return sendError(req, res, 404, "Dashboard not found");
     }
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   } catch (error) {
     console.error("[ai-agents] Render dashboard failed:", error);
-    res.status(500).json({ success: false, error: "Failed to render dashboard" });
+    sendError(req, res, 500, "Failed to render dashboard");
   }
 });
 
 // ─── KFC Autonomous Agent Spec Pipeline ────────────────────────────
 
+// ENVELOPE-EXEMPT: sse-stream — POST /kfc/stream emits text/event-stream KFC pipeline frames for KFCPipelineCockpit.tsx.
 router.post("/kfc/stream", rateLimitMiddleware({ action: "ai_request" }), async (req, res) => {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",

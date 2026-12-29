@@ -26,6 +26,7 @@ import {
   parseProfileParams,
 } from "../lib/services/e2b-execution.service";
 import { e2bJobService, E2BJobError } from "../lib/services/e2b-job.service";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -38,8 +39,8 @@ const e2bRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false },
-  handler: (_req, res) => {
-    res.status(429).json({ error: "e2b rate limit exceeded" });
+  handler: (req, res) => {
+    sendError(req, res, 429, "e2b rate limit exceeded");
   },
 });
 
@@ -61,50 +62,57 @@ const submitJobSchema = z
 /** Per-user in-flight guard: one sandbox task at a time (Phase 1 PoC scope). */
 const inFlight = new Set<string>();
 
-router.get("/health", (_req, res) => {
-  res.json({ success: true, ...e2bExecutionService.getConfigStatus() });
+router.get("/health", (req, res) => {
+  sendOk(req, res, e2bExecutionService.getConfigStatus());
 });
 
 router.post("/run", e2bRateLimiter, async (req: Request, res: Response) => {
   const parsed = runSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ success: false, error: "body must be { profile: string }" });
+    sendError(req, res, 400, "body must be { profile: string }");
     return;
   }
   const { profile } = parsed.data;
   if (!E2B_COMMAND_PROFILES[profile]) {
-    res.status(400).json({
-      success: false,
-      error: `unknown command profile '${profile}'`,
-      allowed: Object.keys(E2B_COMMAND_PROFILES),
+    sendError(req, res, 400, {
+      code: "UNKNOWN_COMMAND_PROFILE",
+      message: `unknown command profile '${profile}'`,
+      details: { allowed: Object.keys(E2B_COMMAND_PROFILES) },
     });
     return;
   }
   const params = parseProfileParams(profile, parsed.data.params);
   if (params === null) {
-    res.status(400).json({ success: false, error: `invalid params for profile '${profile}'` });
+    sendError(req, res, 400, { code: "INVALID_PROFILE_PARAMS", message: `invalid params for profile '${profile}'` });
     return;
   }
 
   const userId = req.user?.id ?? "anonymous";
   if (inFlight.has(userId)) {
-    res.status(409).json({ success: false, error: "a sandbox task is already in flight for this user" });
+    sendError(req, res, 409, { code: "E2B_TASK_IN_FLIGHT", message: "a sandbox task is already in flight for this user" });
     return;
   }
   inFlight.add(userId);
   try {
     const result = await e2bExecutionService.runProfile(profile, { params });
-    const httpStatus =
-      result.status === "provider_error" ? 502 : 200;
-    res.status(httpStatus).json({ success: result.status === "succeeded", ...result });
+    const httpStatus = result.status === "provider_error" ? 502 : 200;
+    if (result.status === "succeeded") {
+      sendOk(req, res, result);
+    } else {
+      sendError(req, res, httpStatus, {
+        code: `E2B_RUN_${result.status.toUpperCase()}`,
+        message: result.error ?? `Sandbox task ended with status '${result.status}'`,
+        details: { result },
+      });
+    }
   } catch (err) {
     if (err instanceof E2BNotConfiguredError) {
-      res.status(503).json({ success: false, error: err.message });
+      sendError(req, res, 503, err.message);
       return;
     }
-    res.status(500).json({
-      success: false,
-      error: err instanceof Error ? err.message.slice(0, 300) : "e2b execution failed",
+    sendError(req, res, 500, {
+      code: "E2B_EXECUTION_FAILED",
+      message: err instanceof Error ? err.message.slice(0, 300) : "e2b execution failed",
     });
   } finally {
     inFlight.delete(userId);
@@ -130,7 +138,7 @@ function jobErrorStatus(err: E2BJobError): number {
 router.post("/jobs", e2bRateLimiter, async (req: Request, res: Response) => {
   const parsed = submitJobSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ success: false, error: "body must be { profile, idempotencyKey? }" });
+    sendError(req, res, 400, "body must be { profile, idempotencyKey? }");
     return;
   }
   try {
@@ -140,41 +148,41 @@ router.post("/jobs", e2bRateLimiter, async (req: Request, res: Response) => {
       idempotencyKey: parsed.data.idempotencyKey,
       params: parsed.data.params,
     });
-    res.status(202).json({ success: true, job });
+    sendOk(req, res, { job }, { status: 202 });
   } catch (err) {
     if (err instanceof E2BJobError) {
-      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      sendError(req, res, jobErrorStatus(err), { code: err.code, message: err.message });
       return;
     }
-    res.status(500).json({ success: false, error: "job submission failed" });
+    sendError(req, res, 500, { code: "JOB_SUBMIT_FAILED", message: "job submission failed" });
   }
 });
 
 router.get("/jobs", async (req: Request, res: Response) => {
   const limit = Math.min(parseInt(String(req.query.limit ?? "20"), 10) || 20, 50);
   const jobs = await e2bJobService.listJobs(req.user!.id, limit);
-  res.json({ success: true, jobs });
+  sendOk(req, res, { jobs });
 });
 
 router.get("/jobs/:id", async (req: Request, res: Response) => {
   const job = await e2bJobService.getJob(req.params.id!, req.user!.id);
   if (!job) {
-    res.status(404).json({ success: false, error: "job not found" });
+    sendError(req, res, 404, "job not found");
     return;
   }
-  res.json({ success: true, job });
+  sendOk(req, res, { job });
 });
 
 router.post("/jobs/:id/cancel", async (req: Request, res: Response) => {
   try {
     const job = await e2bJobService.cancelJob(req.params.id!, req.user!.id);
-    res.json({ success: true, job });
+    sendOk(req, res, { job });
   } catch (err) {
     if (err instanceof E2BJobError) {
-      res.status(jobErrorStatus(err)).json({ success: false, error: err.message, code: err.code });
+      sendError(req, res, jobErrorStatus(err), { code: err.code, message: err.message });
       return;
     }
-    res.status(500).json({ success: false, error: "cancel failed" });
+    sendError(req, res, 500, { code: "JOB_CANCEL_FAILED", message: "cancel failed" });
   }
 });
 

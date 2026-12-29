@@ -6,6 +6,7 @@ import { syndicationService } from "../lib/marketing/syndication.service";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { authorize } from "../lib/middleware/auth.middleware";
 import { param } from "../lib/utils/route-params";
+import { sendOk, sendError } from "../lib/api-response";
 
 export function createMarketingRoutes(prisma: PrismaClient) {
   const router = Router();
@@ -15,23 +16,23 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   const requireMarketingAdmin = authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN);
 
   // 1. GET /api/marketing/claims/orphans - List claims with zero evidence
-  router.get("/claims/orphans", async (_req, res, next) => {
+  router.get("/claims/orphans", async (req, res, next) => {
     try {
       const orphans = await claimGraphService.getOrphanClaims();
-      res.json({ orphans });
+      sendOk(req, res, { orphans });
     } catch (error) {
       next(error);
     }
   });
 
   // 2. POST /api/marketing/claims/integrity-check - 409 if orphans exist
-  router.post("/claims/integrity-check", async (_req, res, next) => {
+  router.post("/claims/integrity-check", async (req, res, next) => {
     try {
       await claimGraphService.assertIntegrity();
-      res.status(200).json({ status: "ok" });
+      sendOk(req, res, { status: "ok" });
     } catch (error: any) {
       if (error.message && error.message.includes("integrity violation")) {
-        res.status(409).json({ error: error.message });
+        sendError(req, res, 409, error.message);
       } else {
         next(error);
       }
@@ -42,10 +43,10 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   router.get("/claims/:id/graph", async (req, res, next) => {
     try {
       const graph = await claimGraphService.getClaimNeighborhood(req.params.id);
-      res.json({ graph });
+      sendOk(req, res, { graph });
     } catch (error: any) {
       if (error.message && error.message.includes("not found")) {
-        res.status(404).json({ error: error.message });
+        sendError(req, res, 404, error.message);
       } else {
         next(error);
       }
@@ -56,8 +57,8 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   router.get("/products/:id/claim-graph", async (req, res, next) => {
     try {
       const graph = await claimGraphService.getProductClaimGraph(req.params.id);
-      if (!graph) return res.status(404).json({ error: "Product not found" });
-      res.json({ graph });
+      if (!graph) return sendError(req, res, 404, "Product not found");
+      sendOk(req, res, { graph });
     } catch (error) {
       next(error);
     }
@@ -71,7 +72,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
         worldModelEvidenceId: worldModelEvidenceId as string,
         marketingEvidenceId: marketingEvidenceId as string,
       });
-      res.json({ dependencies });
+      sendOk(req, res, { dependencies });
     } catch (error) {
       next(error);
     }
@@ -86,7 +87,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
         marketingEvidenceId,
         actorId,
       });
-      res.json(result);
+      sendOk(req, res, result);
     } catch (error) {
       next(error);
     }
@@ -97,7 +98,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
     try {
       const { featureId, technologyId } = req.body;
       const result = await claimGraphService.linkClaimAbout(param(req, "id"), { featureId, technologyId });
-      res.status(201).json({ result });
+      sendOk(req, res, { result }, { status: 201 });
     } catch (error) {
       next(error);
     }
@@ -111,7 +112,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
         worldModelEvidenceId: worldModelEvidenceId as string,
         marketingEvidenceId: marketingEvidenceId as string,
       });
-      res.json({ traverseResult });
+      sendOk(req, res, { traverseResult });
     } catch (error) {
       next(error);
     }
@@ -121,7 +122,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   router.get("/products/:id/neighborhood", async (req, res, next) => {
     try {
       const graph = await marketingGraphService.getProductNeighborhood(req.params.id);
-      res.json({ graph });
+      sendOk(req, res, { graph });
     } catch (error) {
       next(error);
     }
@@ -131,7 +132,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   router.get("/campaigns/:id/neighborhood", async (req, res, next) => {
     try {
       const graph = await marketingGraphService.getCampaignNeighborhood(req.params.id);
-      res.json({ graph });
+      sendOk(req, res, { graph });
     } catch (error) {
       next(error);
     }
@@ -141,17 +142,17 @@ export function createMarketingRoutes(prisma: PrismaClient) {
   router.get("/audiences/:id/neighborhood", async (req, res, next) => {
     try {
       const graph = await marketingGraphService.getAudienceNeighborhood(req.params.id);
-      res.json({ graph });
+      sendOk(req, res, { graph });
     } catch (error) {
       next(error);
     }
   });
 
   // 12. GET /api/marketing/twin/snapshot - Digital Twin topology + telemetry
-  router.get("/twin/snapshot", async (_req, res, next) => {
+  router.get("/twin/snapshot", async (req, res, next) => {
     try {
       const snapshot = await digitalTwinService.getSnapshot();
-      res.json(snapshot);
+      sendOk(req, res, snapshot);
     } catch (error) {
       next(error);
     }
@@ -166,7 +167,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
         platform,
         scheduledFor: scheduledFor ? new Date(scheduledFor) : undefined,
       });
-      res.status(202).json(result);
+      sendOk(req, res, result, { status: 202 });
     } catch (error) {
       next(error);
     }
@@ -183,7 +184,7 @@ export function createMarketingRoutes(prisma: PrismaClient) {
         },
         orderBy: { occurredAt: "desc" },
       });
-      res.json({ events });
+      sendOk(req, res, { events });
     } catch (error) {
       next(error);
     }

@@ -6,6 +6,7 @@ import { prisma } from '../lib/database';
 import { TeamService } from '../lib/services/team.service';
 import { TeamRole, ResourceType } from '../../shared/api';
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from '../lib/api-response';
 
 
 const router = express.Router();
@@ -77,34 +78,18 @@ router.post('/',
     try {
       const validation = createTeamSchema.safeParse(req.body);
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const userId = req.user!.id;
       const team = await teamService.createTeam(userId, validation.data as any);
 
-      res.status(201).json({
-        success: true,
+      sendOk(req, res, {
         team
-      });
+      }, { status: 201 });
     } catch (error) {
       console.error('Error creating team:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to create team',
-          code: 'TEAM_CREATION_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'TEAM_CREATION_FAILED', message: 'Failed to create team', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -118,20 +103,12 @@ router.get('/', async (req, res) => {
     const userId = req.user!.id;
     const teams = await teamService.getUserTeams(userId);
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       teams
     });
   } catch (error) {
     console.error('Error fetching teams:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch teams',
-        code: 'TEAMS_FETCH_FAILED'
-      }
-    });
+    sendError(req, res, 500, { code: 'TEAMS_FETCH_FAILED', message: 'Failed to fetch teams', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -151,42 +128,20 @@ router.get('/:id', async (req, res) => {
     // the membership gate always has a live team row. Retained as a defensive
     // guard so a future schema change degrades to 404 rather than a 500.
     if (!team) {
-      return res.status(404).json({
-        success: false,
-        error: {
-          type: 'NOT_FOUND_ERROR',
-          message: 'Team not found',
-          code: 'TEAM_NOT_FOUND'
-        }
-      });
+      return sendError(req, res, 404, { code: 'TEAM_NOT_FOUND', message: 'Team not found', details: { type: 'NOT_FOUND_ERROR' } });
     }
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       team
     });
   } catch (error) {
     console.error('Error fetching team:', error);
 
     if (error instanceof Error && error.message.includes('Access denied')) {
-      return res.status(403).json({
-        success: false,
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: error.message,
-          code: 'ACCESS_DENIED'
-        }
-      });
+      return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
     }
 
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch team',
-        code: 'TEAM_FETCH_FAILED'
-      }
-    });
+    sendError(req, res, 500, { code: 'TEAM_FETCH_FAILED', message: 'Failed to fetch team', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -203,45 +158,22 @@ router.put('/:id',
       const validation = updateTeamSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const team = await teamService.updateTeam(id, userId, validation.data);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         team
       });
     } catch (error) {
       console.error('Error updating team:', error);
 
       if (error instanceof Error && error.message.includes('Access denied')) {
-        return res.status(403).json({
-          success: false,
-          error: {
-            type: 'AUTHORIZATION_ERROR',
-            message: error.message,
-            code: 'ACCESS_DENIED'
-          }
-        });
+        return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update team',
-          code: 'TEAM_UPDATE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'TEAM_UPDATE_FAILED', message: 'Failed to update team', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -259,32 +191,17 @@ router.delete('/:id',
 
       await teamService.deleteTeam(id, userId);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         message: 'Team deleted successfully'
       });
     } catch (error) {
       console.error('Error deleting team:', error);
 
       if (error instanceof Error && error.message.includes('Access denied')) {
-        return res.status(403).json({
-          success: false,
-          error: {
-            type: 'AUTHORIZATION_ERROR',
-            message: error.message,
-            code: 'ACCESS_DENIED'
-          }
-        });
+        return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to delete team',
-          code: 'TEAM_DELETE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'TEAM_DELETE_FAILED', message: 'Failed to delete team', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -302,58 +219,28 @@ router.post('/:id/invite',
       const validation = inviteMemberSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const invitation = await teamService.inviteTeamMember(id, userId, validation.data as any);
 
-      res.status(201).json({
-        success: true,
+      sendOk(req, res, {
         invitation
-      });
+      }, { status: 201 });
     } catch (error) {
       console.error('Error inviting member:', error);
 
       if (error instanceof Error) {
         if (error.message.includes('Access denied')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('already a member') || error.message.includes('already sent')) {
-          return res.status(400).json({
-            success: false,
-            error: {
-              type: 'VALIDATION_ERROR',
-              message: error.message,
-              code: 'DUPLICATE_INVITATION'
-            }
-          });
+          return sendError(req, res, 400, { code: 'DUPLICATE_INVITATION', message: error.message, details: { type: 'VALIDATION_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to invite member',
-          code: 'INVITATION_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'INVITATION_FAILED', message: 'Failed to invite member', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -370,21 +257,12 @@ router.post('/accept-invitation',
       const validation = acceptInvitationSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const result = await teamService.acceptInvitation(validation.data.token, userId);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         teamMember: result.teamMember,
         team: result.team
       });
@@ -395,25 +273,11 @@ router.post('/accept-invitation',
         if (error.message.includes('Invalid invitation') ||
           error.message.includes('expired') ||
           error.message.includes('processed')) {
-          return res.status(400).json({
-            success: false,
-            error: {
-              type: 'VALIDATION_ERROR',
-              message: error.message,
-              code: 'INVALID_INVITATION'
-            }
-          });
+          return sendError(req, res, 400, { code: 'INVALID_INVITATION', message: error.message, details: { type: 'VALIDATION_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to accept invitation',
-          code: 'INVITATION_ACCEPT_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'INVITATION_ACCEPT_FAILED', message: 'Failed to accept invitation', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -431,21 +295,12 @@ router.put('/:id/members/:memberId',
       const validation = updateMemberRoleSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const member = await teamService.updateMemberRole(teamId, memberId, userId, validation.data as any);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         member
       });
     } catch (error) {
@@ -454,36 +309,15 @@ router.put('/:id/members/:memberId',
       if (error instanceof Error) {
         if (error.message.includes('Access denied') ||
           error.message.includes('Cannot change')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'MEMBER_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'MEMBER_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update member role',
-          code: 'MEMBER_UPDATE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'MEMBER_UPDATE_FAILED', message: 'Failed to update member role', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -501,8 +335,7 @@ router.delete('/:id/members/:memberId',
 
       await teamService.removeMember(teamId, memberId, userId);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         message: 'Member removed successfully'
       });
     } catch (error) {
@@ -511,36 +344,15 @@ router.delete('/:id/members/:memberId',
       if (error instanceof Error) {
         if (error.message.includes('Access denied') ||
           error.message.includes('Cannot remove')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'MEMBER_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'MEMBER_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to remove member',
-          code: 'MEMBER_REMOVE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'MEMBER_REMOVE_FAILED', message: 'Failed to remove member', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -556,32 +368,17 @@ router.get('/:id/workspaces', async (req, res) => {
 
     const workspaces = await teamService.getTeamWorkspaces(teamId, userId);
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       workspaces
     });
   } catch (error) {
     console.error('Error fetching workspaces:', error);
 
     if (error instanceof Error && error.message.includes('not a member')) {
-      return res.status(403).json({
-        success: false,
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: error.message,
-          code: 'ACCESS_DENIED'
-        }
-      });
+      return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
     }
 
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch workspaces',
-        code: 'WORKSPACES_FETCH_FAILED'
-      }
-    });
+    sendError(req, res, 500, { code: 'WORKSPACES_FETCH_FAILED', message: 'Failed to fetch workspaces', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -598,45 +395,22 @@ router.post('/:id/workspaces',
       const validation = createWorkspaceSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const workspace = await teamService.createWorkspace(teamId, userId, validation.data as any);
 
-      res.status(201).json({
-        success: true,
+      sendOk(req, res, {
         workspace
-      });
+      }, { status: 201 });
     } catch (error) {
       console.error('Error creating workspace:', error);
 
       if (error instanceof Error && error.message.includes('Access denied')) {
-        return res.status(403).json({
-          success: false,
-          error: {
-            type: 'AUTHORIZATION_ERROR',
-            message: error.message,
-            code: 'ACCESS_DENIED'
-          }
-        });
+        return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to create workspace',
-          code: 'WORKSPACE_CREATE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'WORKSPACE_CREATE_FAILED', message: 'Failed to create workspace', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -654,21 +428,12 @@ router.put('/workspaces/:workspaceId',
       const validation = createWorkspaceSchema.partial().safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const workspace = await teamService.updateWorkspace(workspaceId, userId, validation.data as any);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         workspace
       });
     } catch (error) {
@@ -676,36 +441,15 @@ router.put('/workspaces/:workspaceId',
 
       if (error instanceof Error) {
         if (error.message.includes('Access denied')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'WORKSPACE_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'WORKSPACE_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update workspace',
-          code: 'WORKSPACE_UPDATE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'WORKSPACE_UPDATE_FAILED', message: 'Failed to update workspace', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -723,8 +467,7 @@ router.delete('/workspaces/:workspaceId',
 
       await teamService.deleteWorkspace(workspaceId, userId);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         message: 'Workspace deleted successfully'
       });
     } catch (error) {
@@ -732,36 +475,15 @@ router.delete('/workspaces/:workspaceId',
 
       if (error instanceof Error) {
         if (error.message.includes('Access denied')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'WORKSPACE_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'WORKSPACE_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to delete workspace',
-          code: 'WORKSPACE_DELETE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'WORKSPACE_DELETE_FAILED', message: 'Failed to delete workspace', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -779,58 +501,28 @@ router.post('/:id/resources',
       const validation = shareResourceSchema.safeParse(req.body);
 
       if (!validation.success) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid request data',
-            code: 'VALIDATION_FAILED',
-            details: validation.error.issues
-          }
-        });
+        return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid request data', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
       }
 
       const resourceShare = await teamService.shareResource(teamId, userId, validation.data as any);
 
-      res.status(201).json({
-        success: true,
+      sendOk(req, res, {
         resourceShare
-      });
+      }, { status: 201 });
     } catch (error) {
       console.error('Error sharing resource:', error);
 
       if (error instanceof Error) {
         if (error.message.includes('Access denied')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found') || error.message.includes('does not belong')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'RESOURCE_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'RESOURCE_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to share resource',
-          code: 'RESOURCE_SHARE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'RESOURCE_SHARE_FAILED', message: 'Failed to share resource', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -851,32 +543,17 @@ router.get('/:id/resources', async (req, res) => {
       workspaceId as string | undefined
     );
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       resources
     });
   } catch (error) {
     console.error('Error fetching team resources:', error);
 
     if (error instanceof Error && error.message.includes('not a member')) {
-      return res.status(403).json({
-        success: false,
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: error.message,
-          code: 'ACCESS_DENIED'
-        }
-      });
+      return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
     }
 
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch team resources',
-        code: 'RESOURCES_FETCH_FAILED'
-      }
-    });
+    sendError(req, res, 500, { code: 'RESOURCES_FETCH_FAILED', message: 'Failed to fetch team resources', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 
@@ -893,20 +570,12 @@ router.delete('/:id/resources/:resourceType/:resourceId',
 
       // Validate resourceType
       if (!Object.values(ResourceType).includes(resourceType as ResourceType)) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            type: 'VALIDATION_ERROR',
-            message: 'Invalid resource type',
-            code: 'INVALID_RESOURCE_TYPE'
-          }
-        });
+        return sendError(req, res, 400, { code: 'INVALID_RESOURCE_TYPE', message: 'Invalid resource type', details: { type: 'VALIDATION_ERROR' } });
       }
 
       await teamService.unshareResource(teamId, resourceType as ResourceType, resourceId, userId);
 
-      res.json({
-        success: true,
+      sendOk(req, res, {
         message: 'Resource unshared successfully'
       });
     } catch (error) {
@@ -914,36 +583,15 @@ router.delete('/:id/resources/:resourceType/:resourceId',
 
       if (error instanceof Error) {
         if (error.message.includes('Access denied')) {
-          return res.status(403).json({
-            success: false,
-            error: {
-              type: 'AUTHORIZATION_ERROR',
-              message: error.message,
-              code: 'ACCESS_DENIED'
-            }
-          });
+          return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
         }
 
         if (error.message.includes('not found')) {
-          return res.status(404).json({
-            success: false,
-            error: {
-              type: 'NOT_FOUND_ERROR',
-              message: error.message,
-              code: 'RESOURCE_SHARE_NOT_FOUND'
-            }
-          });
+          return sendError(req, res, 404, { code: 'RESOURCE_SHARE_NOT_FOUND', message: error.message, details: { type: 'NOT_FOUND_ERROR' } });
         }
       }
 
-      res.status(500).json({
-        success: false,
-        error: {
-          type: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to unshare resource',
-          code: 'RESOURCE_UNSHARE_FAILED'
-        }
-      });
+      sendError(req, res, 500, { code: 'RESOURCE_UNSHARE_FAILED', message: 'Failed to unshare resource', details: { type: 'INTERNAL_SERVER_ERROR' } });
     }
   }
 );
@@ -959,22 +607,13 @@ router.get('/:id/activity', async (req, res) => {
     const validation = activityQuerySchema.safeParse(req.query);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          type: 'VALIDATION_ERROR',
-          message: 'Invalid query parameters',
-          code: 'VALIDATION_FAILED',
-          details: validation.error.issues
-        }
-      });
+      return sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Invalid query parameters', details: { type: 'VALIDATION_ERROR', issues: validation.error.issues } });
     }
 
     const { page, limit } = validation.data;
     const result = await teamService.getTeamActivity(teamId, userId, page, limit);
 
-    res.json({
-      success: true,
+    sendOk(req, res, {
       activities: result.activities,
       pagination: {
         page,
@@ -987,24 +626,10 @@ router.get('/:id/activity', async (req, res) => {
     console.error('Error fetching team activity:', error);
 
     if (error instanceof Error && error.message.includes('Access denied')) {
-      return res.status(403).json({
-        success: false,
-        error: {
-          type: 'AUTHORIZATION_ERROR',
-          message: error.message,
-          code: 'ACCESS_DENIED'
-        }
-      });
+      return sendError(req, res, 403, { code: 'ACCESS_DENIED', message: error.message, details: { type: 'AUTHORIZATION_ERROR' } });
     }
 
-    res.status(500).json({
-      success: false,
-      error: {
-        type: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to fetch team activity',
-        code: 'ACTIVITY_FETCH_FAILED'
-      }
-    });
+    sendError(req, res, 500, { code: 'ACTIVITY_FETCH_FAILED', message: 'Failed to fetch team activity', details: { type: 'INTERNAL_SERVER_ERROR' } });
   }
 });
 

@@ -22,6 +22,7 @@ import {
 } from '../lib/validations/operations';
 
 import { param } from '../lib/utils/route-params';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = express.Router();
 
@@ -30,39 +31,32 @@ router.use(authMiddleware);
 // Resolve the tenant key (Team-scoped once migrated; legacy uid until then).
 router.use(resolveTenantKey);
 
-function sendError(res: Response, error: unknown, fallbackCode: string): Response {
+function sendOperationsError(
+  req: Request,
+  res: Response,
+  error: unknown,
+  fallbackCode: string,
+): Response {
   if (error instanceof OperationsError) {
-    return res.status(error.statusCode).json({
-      success: false,
-      error: {
-        type: 'OPERATIONS_ERROR',
-        message: error.message,
-        code: error.code,
-        timestamp: new Date().toISOString(),
-      },
+    return sendError(req, res, error.statusCode, {
+      code: error.code,
+      message: error.message,
+      details: { type: 'OPERATIONS_ERROR' },
     });
   }
   console.error(`[operations] ${fallbackCode}`, error);
-  return res.status(500).json({
-    success: false,
-    error: {
-      type: 'INTERNAL_SERVER_ERROR',
-      message: 'Operations request failed',
-      code: fallbackCode,
-      timestamp: new Date().toISOString(),
-    },
+  return sendError(req, res, 500, {
+    code: fallbackCode,
+    message: 'Operations request failed',
+    details: { type: 'INTERNAL_SERVER_ERROR' },
   });
 }
 
-router.get('/health', (_req: Request, res: Response) => {
+router.get('/health', (req: Request, res: Response) => {
   const aiConfigured = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
-  res.json({
-    success: true,
-    data: {
-      authMode: 'firebase',
-      ai: aiConfigured ? 'configured' : 'deterministic-fallback',
-    },
-    timestamp: new Date().toISOString(),
+  sendOk(req, res, {
+    authMode: 'firebase',
+    ai: aiConfigured ? 'configured' : 'deterministic-fallback',
   });
 });
 
@@ -73,17 +67,15 @@ router.get('/health', (_req: Request, res: Response) => {
 router.post('/enquiries', async (req: Request, res: Response) => {
   const parsed = createOperationsEnquirySchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
+    return sendError(req, res, 400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid enquiry payload',
+      details: {
         type: 'VALIDATION_ERROR',
-        message: 'Invalid enquiry payload',
-        code: 'VALIDATION_ERROR',
-        details: parsed.error.issues.map((issue) => ({
+        issues: parsed.error.issues.map((issue) => ({
           path: issue.path.join('.'),
           message: issue.message,
         })),
-        timestamp: new Date().toISOString(),
       },
     });
   }
@@ -94,14 +86,9 @@ router.post('/enquiries', async (req: Request, res: Response) => {
       parsed.data,
       req.user?.id
     );
-    return res.status(result.created ? 201 : 200).json({
-      success: true,
-      data: result.enquiry,
-      meta: { created: result.created },
-      timestamp: new Date().toISOString(),
-    });
+    return sendOk(req, res, result.enquiry, { status: result.created ? 201 : 200 });
   } catch (error) {
-    return sendError(res, error, 'ENQUIRY_CREATE_FAILED');
+    return sendOperationsError(req, res, error, 'ENQUIRY_CREATE_FAILED');
   }
 });
 
@@ -112,17 +99,15 @@ router.post('/enquiries', async (req: Request, res: Response) => {
 router.get('/enquiries', async (req: Request, res: Response) => {
   const parsed = listOperationsEnquiriesQuerySchema.safeParse(req.query);
   if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
+    return sendError(req, res, 400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid query parameters',
+      details: {
         type: 'VALIDATION_ERROR',
-        message: 'Invalid query parameters',
-        code: 'VALIDATION_ERROR',
-        details: parsed.error.issues.map((issue) => ({
+        issues: parsed.error.issues.map((issue) => ({
           path: issue.path.join('.'),
           message: issue.message,
         })),
-        timestamp: new Date().toISOString(),
       },
     });
   }
@@ -132,13 +117,9 @@ router.get('/enquiries', async (req: Request, res: Response) => {
       tenantKeyOf(req),
       parsed.data
     );
-    return res.json({
-      success: true,
-      data: { enquiries, total },
-      timestamp: new Date().toISOString(),
-    });
+    return sendOk(req, res, { enquiries, total });
   } catch (error) {
-    return sendError(res, error, 'ENQUIRY_LIST_FAILED');
+    return sendOperationsError(req, res, error, 'ENQUIRY_LIST_FAILED');
   }
 });
 
@@ -150,9 +131,9 @@ router.get('/enquiries', async (req: Request, res: Response) => {
 router.get('/enquiries/:id', async (req: Request, res: Response) => {
   try {
     const enquiry = await operationsService.getEnquiry(tenantKeyOf(req), param(req, 'id'));
-    return res.json({ success: true, data: enquiry, timestamp: new Date().toISOString() });
+    return sendOk(req, res, enquiry);
   } catch (error) {
-    return sendError(res, error, 'ENQUIRY_GET_FAILED');
+    return sendOperationsError(req, res, error, 'ENQUIRY_GET_FAILED');
   }
 });
 
@@ -163,17 +144,15 @@ router.get('/enquiries/:id', async (req: Request, res: Response) => {
 router.post('/enquiries/:id/approve', async (req: Request, res: Response) => {
   const parsed = reviewOperationsEnquirySchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
+    return sendError(req, res, 400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid review payload',
+      details: {
         type: 'VALIDATION_ERROR',
-        message: 'Invalid review payload',
-        code: 'VALIDATION_ERROR',
-        details: parsed.error.issues.map((issue) => ({
+        issues: parsed.error.issues.map((issue) => ({
           path: issue.path.join('.'),
           message: issue.message,
         })),
-        timestamp: new Date().toISOString(),
       },
     });
   }
@@ -186,9 +165,9 @@ router.post('/enquiries/:id/approve', async (req: Request, res: Response) => {
       actorId,
       parsed.data.note
     );
-    return res.json({ success: true, data: enquiry, timestamp: new Date().toISOString() });
+    return sendOk(req, res, enquiry);
   } catch (error) {
-    return sendError(res, error, 'ENQUIRY_APPROVE_FAILED');
+    return sendOperationsError(req, res, error, 'ENQUIRY_APPROVE_FAILED');
   }
 });
 
@@ -199,17 +178,15 @@ router.post('/enquiries/:id/approve', async (req: Request, res: Response) => {
 router.post('/enquiries/:id/reject', async (req: Request, res: Response) => {
   const parsed = reviewOperationsEnquirySchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
+    return sendError(req, res, 400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid review payload',
+      details: {
         type: 'VALIDATION_ERROR',
-        message: 'Invalid review payload',
-        code: 'VALIDATION_ERROR',
-        details: parsed.error.issues.map((issue) => ({
+        issues: parsed.error.issues.map((issue) => ({
           path: issue.path.join('.'),
           message: issue.message,
         })),
-        timestamp: new Date().toISOString(),
       },
     });
   }
@@ -222,9 +199,9 @@ router.post('/enquiries/:id/reject', async (req: Request, res: Response) => {
       actorId,
       parsed.data.note
     );
-    return res.json({ success: true, data: enquiry, timestamp: new Date().toISOString() });
+    return sendOk(req, res, enquiry);
   } catch (error) {
-    return sendError(res, error, 'ENQUIRY_REJECT_FAILED');
+    return sendOperationsError(req, res, error, 'ENQUIRY_REJECT_FAILED');
   }
 });
 

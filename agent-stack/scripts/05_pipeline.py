@@ -19,11 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "snippets"))
 
 async def transcribe(stt_uri: str, pcm: bytes, rate: int = 16000) -> str:
     """Wyoming ASR: transcribe event -> transcript event."""
-    from wyoming.asr import Transcribe
-    from wyoming.audio import AudioChunk, AudioStart
+    from wyoming.asr import Transcribe, Transcript
+    from wyoming.audio import AudioChunk, AudioStart, AudioStop
     from wyoming.client import AsyncClient
     from wyoming.error import Error
-    from wyoming.info import Transcript
 
     async with AsyncClient.from_uri(stt_uri) as client:
         await client.write_event(Transcribe(language="en").event())
@@ -38,6 +37,7 @@ async def transcribe(stt_uri: str, pcm: bytes, rate: int = 16000) -> str:
                     audio=pcm[i:i + 4096],
                 ).event()
             )
+        await client.write_event(AudioStop().event())
         while True:
             event = await client.read_event()
             if Transcript.is_type(event.type):
@@ -50,7 +50,7 @@ async def synthesize(tts_uri: str, text: str, out: str) -> None:
     from wyoming.audio import AudioChunk, AudioStart, AudioStop
     from wyoming.client import AsyncClient
     from wyoming.error import Error
-    from wyoming.piper import Synthesize
+    from wyoming.tts import Synthesize
 
     async with AsyncClient.from_uri(tts_uri) as client:
         await client.write_event(Synthesize(text=text).event())

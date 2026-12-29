@@ -77,7 +77,7 @@ export default function RobotDetail() {
         }
         const res = await getRoboticsDetail(robotId);
         if (!cancelled) {
-          if (res.success && res.data) setRobot(res.data);
+          if (res) setRobot(res);
           else setError("Failed to load robot");
         }
       } catch (err) {
@@ -102,7 +102,7 @@ export default function RobotDetail() {
       await updateRoboticsMetadata(robotId, body);
       // Refresh
       const res = await getRoboticsDetail(robotId);
-      if (res.success && res.data) setRobot(res.data);
+      if (res) setRobot(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {

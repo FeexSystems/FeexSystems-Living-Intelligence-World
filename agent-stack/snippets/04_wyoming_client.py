@@ -16,7 +16,7 @@ import asyncio
 import sys
 
 from wyoming.client import AsyncClient
-from wyoming.piper import Synthesize
+from wyoming.tts import Synthesize
 from wyoming.info import Describe, Info
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.error import Error

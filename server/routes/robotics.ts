@@ -4,6 +4,7 @@ import { hardQueryRateLimiter } from "../lib/middleware/production-security";
 import { authMiddleware, authorize } from "../lib/middleware/auth.middleware";
 import { UserRole } from "@prisma/client";
 import { prisma } from "../lib/database";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -74,9 +75,8 @@ router.get(
         (p.metadata as Record<string, unknown>).holokaiIntegrated === true,
     }));
 
-    res.json({
-      success: true,
-      data,
+    sendOk(req, res, {
+      items: data,
       count: data.length,
       facet: { category: ROBOTICS_WORLD_CATEGORY },
     });
@@ -98,10 +98,10 @@ router.get(
     });
 
     if (!project) {
-      return res.status(404).json({ success: false, error: "Robotics world not found" });
+      return sendError(req, res, 404, "Robotics world not found");
     }
 
-    res.json({ success: true, data: project });
+    sendOk(req, res, project);
   }),
 );
 
@@ -109,7 +109,7 @@ router.get(
 router.get(
   "/facets",
   hardQueryRateLimiter,
-  asyncHandler(async (_req: Request, res: Response) => {
+  asyncHandler(async (req: Request, res: Response) => {
     const projects = await prisma.worldModelProject.findMany({
       where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
       select: {
@@ -138,30 +138,27 @@ router.get(
       inc(orgCounts, p.worldOwnerOrg);
     }
 
-    res.json({
-      success: true,
-      data: {
-        modalities: Array.from(modalityCounts.entries()).map(([value, count]) => ({
-          value,
-          label: value,
-          count,
-        })),
-        statuses: Array.from(statusCounts.entries()).map(([value, count]) => ({
-          value,
-          label: value,
-          count,
-        })),
-        lifecycles: Array.from(lifecycleCounts.entries()).map(([value, count]) => ({
-          value,
-          label: value,
-          count,
-        })),
-        organizations: Array.from(orgCounts.entries()).map(([value, count]) => ({
-          value,
-          label: value,
-          count,
-        })),
-      },
+    sendOk(req, res, {
+      modalities: Array.from(modalityCounts.entries()).map(([value, count]) => ({
+        value,
+        label: value,
+        count,
+      })),
+      statuses: Array.from(statusCounts.entries()).map(([value, count]) => ({
+        value,
+        label: value,
+        count,
+      })),
+      lifecycles: Array.from(lifecycleCounts.entries()).map(([value, count]) => ({
+        value,
+        label: value,
+        count,
+      })),
+      organizations: Array.from(orgCounts.entries()).map(([value, count]) => ({
+        value,
+        label: value,
+        count,
+      })),
     });
   }),
 );
@@ -226,7 +223,7 @@ router.post(
       },
     });
 
-    res.json({ success: true, data: project });
+    sendOk(req, res, project);
   }),
 );
 
@@ -253,7 +250,7 @@ router.post(
     });
 
     if (!project) {
-      return res.status(404).json({ success: false, error: "Robotics world not found" });
+      return sendError(req, res, 404, "Robotics world not found");
     }
 
     const result = await prisma.worldModelProject.update({
@@ -273,7 +270,7 @@ router.post(
       },
     });
 
-    res.json({ success: true, data: result });
+    sendOk(req, res, result);
   }),
 );
 
@@ -281,19 +278,16 @@ router.post(
 router.get(
   "/status",
   hardQueryRateLimiter,
-  asyncHandler(async (_req: Request, res: Response) => {
+  asyncHandler(async (req: Request, res: Response) => {
     const count = await prisma.worldModelProject.count({
       where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
     });
 
-    res.json({
-      success: true,
-      data: {
-        service: "robotics",
-        holokaiIntegration: true,
-        roboticsWorldCount: count,
-        status: "operational",
-      },
+    sendOk(req, res, {
+      service: "robotics",
+      holokaiIntegration: true,
+      roboticsWorldCount: count,
+      status: "operational",
     });
   }),
 );

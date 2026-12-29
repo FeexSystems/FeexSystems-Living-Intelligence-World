@@ -197,9 +197,12 @@ export default {
         "176": "44rem",
       },
       fontFamily: {
-        sans: ["'Geist Mono'", "Plus Jakarta Sans", "Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ["'Geist Mono'", "Space Grotesk", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["'Geist Mono'", "JetBrains Mono", "monospace"],
+        // Body/UI sans — loaded faces only (index.html). Geist Mono/Inter/
+        // Plus Jakarta Sans were never loaded; see docs/DESIGN_TOKENS.md.
+        sans: ["'Google Sans'", "'Space Grotesk'", "system-ui", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        display: ["'Space Grotesk'", "'Google Sans'", "system-ui", "-apple-system", "sans-serif"],
+        // Rajdhani stays HUD-scoped in CSS; JetBrains Mono is the loaded mono.
+        mono: ["'JetBrains Mono'", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       transitionTimingFunction: {
         "custom-out": "cubic-bezier(0.215, 0.61, 0.355, 1)",

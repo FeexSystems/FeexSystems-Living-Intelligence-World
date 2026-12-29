@@ -12,8 +12,8 @@ describe('API Client', () => {
     it('should make successful request', async () => {
       const response = await apiClient.get('/world-model/projects');
       expect(response).toBeDefined();
-      expect((response as any).projects).toBeDefined();
-      expect(Array.isArray((response as any).projects)).toBe(true);
+      expect((response as any).data?.projects).toBeDefined();
+      expect(Array.isArray((response as any).data?.projects)).toBe(true);
     });
 
     it('should handle successful POST request', async () => {
@@ -26,10 +26,10 @@ describe('API Client', () => {
 
     it('should return correct response structure', async () => {
       const response = await apiClient.get('/world-model/graph');
-      expect((response as any).nodes).toBeDefined();
-      expect((response as any).edges).toBeDefined();
-      expect(Array.isArray((response as any).nodes)).toBe(true);
-      expect(Array.isArray((response as any).edges)).toBe(true);
+      expect((response as any).data?.nodes).toBeDefined();
+      expect((response as any).data?.edges).toBeDefined();
+      expect(Array.isArray((response as any).data?.nodes)).toBe(true);
+      expect(Array.isArray((response as any).data?.edges)).toBe(true);
     });
   });
 

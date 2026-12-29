@@ -132,6 +132,7 @@ function ensureBusSubscription(): void {
   });
 }
 
+// ENVELOPE-EXEMPT: sse-stream — GET /stream emits text/event-stream for the Sovereign HUD (useProductionServerTelemetry.ts).
 router.get("/stream", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");

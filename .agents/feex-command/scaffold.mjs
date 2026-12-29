@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Usage: node scaffold.mjs <registry.json> <output-dir>
+// Usage: node scaffold.mjs <registry.json> <output-dir> [--force]
 // Generates per-agent prompt files, ROSTER.md, and empty task/evidence registers.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const [, , registryPath, outDir] = process.argv;
+const args = process.argv.slice(2);
+const force = args.includes("--force");
+const positional = args.filter((a) => !a.startsWith("--"));
+const [registryPath, outDir] = positional;
 if (!registryPath || !outDir) {
-  console.error("Usage: node scaffold.mjs <registry.json> <output-dir>");
+  console.error("Usage: node scaffold.mjs <registry.json> <output-dir> [--force]");
   process.exit(2);
 }
 
@@ -48,11 +51,11 @@ ${list(a.owns_paths)}
 ${list(reg.global_rules)}
 
 ## Task protocol
-1. Receive a TaskAssignment from FEEX ORCHESTRATOR PRIME (see registers/task.schema.json).
-2. Read CLAUDE.md, .agents/ and any docs/ the task references before editing.
+1. Receive a TaskAssignment from FEEX ORCHESTRATOR PRIME (see registers-schemas/task.schema.json).
+2. Read AGENTS.md, .agents/ and any docs/ the task references before editing.
 3. Work on a branch named agent/${a.id.toLowerCase()}/<task-id>. Do not touch paths owned by other agents.
 4. Run the task's acceptance checks and capture the real output.
-5. Append evidence entries (registers/evidence.schema.json) for every claim in your report.
+5. Append evidence entries (registers-schemas/evidence.schema.json) for every claim in your report.
 6. Reply with a TaskReport: status (DONE | BLOCKED | NEEDS_REVIEW), changed files, check results, evidence ids, open risks.
 7. Never merge your own work. Request review by a different agent via the orchestrator.
 `;
@@ -75,7 +78,15 @@ const roster = [
 ].join("\n");
 writeFileSync(join(outDir, "ROSTER.md"), roster);
 
-writeFileSync(join(outDir, "registers", "tasks.json"), JSON.stringify({ tasks: [] }, null, 2) + "\n");
-writeFileSync(join(outDir, "registers", "evidence.json"), JSON.stringify({ evidence: [] }, null, 2) + "\n");
+const tasksOut = join(outDir, "registers", "tasks.json");
+const evidenceOut = join(outDir, "registers", "evidence.json");
+if (!force && (existsSync(tasksOut) || existsSync(evidenceOut))) {
+  console.log(
+    `Preserved existing registers in ${join(outDir, "registers")} (pass --force to reset to empty).`,
+  );
+} else {
+  writeFileSync(tasksOut, JSON.stringify({ tasks: [] }, null, 2) + "\n");
+  writeFileSync(evidenceOut, JSON.stringify({ evidence: [] }, null, 2) + "\n");
+}
 
 console.log(`Generated ${reg.agents.length} agent prompts in ${outDir}`);

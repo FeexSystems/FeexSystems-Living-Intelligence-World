@@ -59,3 +59,8 @@ if [ "$SPEC" -eq 0 ] && { [ "$COUNT" -gt 5 ] || [ -n "$CROSS" ]; }; then
   echo "  artifact staged. See docs/ENGINEERING-PROCESS-GATES.md."
   echo "  This is a reminder only; the commit is allowed."
 fi
+
+# --- Advisory: feex-command register schema validation (non-blocking) ---
+if printf '%s\n' "$STAGED" | grep -q '^\.agents/feex-command/registers/'; then
+  node .agents/feex-command/validate-registers.mjs || echo "pre-commit: advisory — feex-command registers validation reported issues (commit allowed)."
+fi

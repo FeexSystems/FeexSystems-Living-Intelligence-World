@@ -23,6 +23,7 @@ import { z } from "zod";
 import { authMiddleware } from "../lib/middleware/auth.middleware";
 import { omniTaskService, TaskError } from "../lib/services/omni-task.service";
 import { WorkspaceError } from "../lib/services/omni-workspace.service";
+import { sendOk, sendError } from "../lib/api-response";
 
 const router = Router();
 
@@ -34,8 +35,8 @@ const taskRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false },
-  handler: (_req, res) => {
-    res.status(429).json({ success: false, error: "task rate limit exceeded" });
+  handler: (req, res) => {
+    sendError(req, res, 429, "task rate limit exceeded");
   },
 });
 
@@ -85,22 +86,20 @@ function errorStatus(err: TaskError | WorkspaceError): number {
   }
 }
 
-function handleError(res: Response, err: unknown, fallback: string) {
+function handleError(req: Request, res: Response, err: unknown, fallback: string) {
   if (err instanceof TaskError || err instanceof WorkspaceError) {
-    res
-      .status(errorStatus(err))
-      .json({ success: false, error: err.message, code: err.code });
+    sendError(req, res, errorStatus(err), { code: err.code, message: err.message });
     return;
   }
   console.error(`[omni-tasks] ${fallback}:`, err);
-  res.status(500).json({ success: false, error: fallback });
+  sendError(req, res, 500, fallback);
 }
 
 router.post("/", taskRateLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: "invalid task payload" });
+      sendError(req, res, 400, "invalid task payload");
       return;
     }
     const task = await omniTaskService.createTask({
@@ -108,9 +107,9 @@ router.post("/", taskRateLimiter, async (req: Request, res: Response) => {
       tenantId: (req.user as { tenantId?: string }).tenantId,
       ...parsed.data,
     });
-    res.status(201).json({ success: true, task });
+    sendOk(req, res, { task }, { status: 201 });
   } catch (err) {
-    handleError(res, err, "task creation failed");
+    handleError(req, res, err, "task creation failed");
   }
 });
 
@@ -118,27 +117,27 @@ router.get("/", async (req: Request, res: Response) => {
   try {
     const workspaceId = typeof req.query.workspaceId === "string" ? req.query.workspaceId : undefined;
     const tasks = await omniTaskService.listTasks(req.user!.id, workspaceId);
-    res.json({ success: true, tasks });
+    sendOk(req, res, { tasks });
   } catch (err) {
-    handleError(res, err, "task listing failed");
+    handleError(req, res, err, "task listing failed");
   }
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
   try {
     const task = await omniTaskService.getTask(req.params.id!, req.user!.id);
-    res.json({ success: true, task });
+    sendOk(req, res, { task });
   } catch (err) {
-    handleError(res, err, "task lookup failed");
+    handleError(req, res, err, "task lookup failed");
   }
 });
 
 router.get("/:id/patches", async (req: Request, res: Response) => {
   try {
     const patches = await omniTaskService.listPatches(req.params.id!, req.user!.id);
-    res.json({ success: true, patches });
+    sendOk(req, res, { patches });
   } catch (err) {
-    handleError(res, err, "patch listing failed");
+    handleError(req, res, err, "patch listing failed");
   }
 });
 
@@ -146,9 +145,9 @@ router.get("/:id/events", async (req: Request, res: Response) => {
   try {
     const after = Math.max(0, parseInt(String(req.query.after ?? "0"), 10) || 0);
     const events = await omniTaskService.listEvents(req.params.id!, req.user!.id, after);
-    res.json({ success: true, events });
+    sendOk(req, res, { events });
   } catch (err) {
-    handleError(res, err, "event listing failed");
+    handleError(req, res, err, "event listing failed");
   }
 });
 
@@ -162,12 +161,13 @@ const TERMINAL_STATUSES = new Set(["ACCEPTED", "REJECTED", "FAILED", "CANCELLED"
  * the source of truth — the stream only publishes what was already durably
  * written, so reconnects replay exactly-once via `after` / Last-Event-ID.
  */
+// ENVELOPE-EXEMPT: sse-stream — GET /:id/stream emits text/event-stream replay + live tail frames.
 router.get("/:id/stream", async (req: Request, res: Response) => {
   try {
     // Owner check up front; 404 for non-owners (IDOR-safe).
     await omniTaskService.getTask(req.params.id!, req.user!.id);
   } catch (err) {
-    handleError(res, err, "task stream failed");
+    handleError(req, res, err, "task stream failed");
     return;
   }
 
@@ -251,9 +251,9 @@ for (const action of ["approve", "reject", "accept", "cancel", "retry", "publish
                   ? omniTaskService.publishTask
                   : omniTaskService.cancelTask;
       const task = await fn(req.params.id!, req.user!.id);
-      res.json({ success: true, task });
+      sendOk(req, res, { task });
     } catch (err) {
-      handleError(res, err, `task ${action} failed`);
+      handleError(req, res, err, `task ${action} failed`);
     }
   });
 }

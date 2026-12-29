@@ -5,6 +5,7 @@ import { authMiddleware } from '../lib/middleware/auth.middleware';
 import { param } from '../lib/utils/route-params';
 import { MarketingTelemetryService, MarketingEventSchema } from '../lib/marketing/telemetry.service';
 import { prisma } from '../lib/database';
+import { sendOk, sendError } from '../lib/api-response';
 
 const router = express.Router();
 const telemetryService = new MarketingTelemetryService(prisma);
@@ -23,16 +24,13 @@ router.post('/events', hardQueryRateLimiter, async (req, res) => {
     const data = MarketingEventSchema.parse(req.body);
     const event = await telemetryService.ingestEvent(data);
 
-    res.status(201).json({
-      success: true,
-      data: event
-    });
+    sendOk(req, res, event, { status: 201 });
   } catch (error) {
     console.error('Failed to ingest marketing event:', error);
     if (error instanceof z.ZodError) {
-      res.status(400).json({ success: false, errors: error.issues });
+      sendError(req, res, 400, { code: 'VALIDATION_FAILED', message: 'Validation failed', details: { issues: error.issues } });
     } else {
-      res.status(500).json({ success: false, error: 'Internal server error' });
+      sendError(req, res, 500, 'Internal server error');
     }
   }
 });
@@ -47,7 +45,7 @@ router.get('/events/entity/:entityType/:entityId', authMiddleware, async (req, r
 
     // Validate entityType
     if (!['product', 'asset', 'campaign', 'channel', 'worldModelProject'].includes(entityType)) {
-      return res.status(400).json({ success: false, error: 'Invalid entity type' });
+      return sendError(req, res, 400, 'Invalid entity type');
     }
 
     const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
@@ -58,13 +56,10 @@ router.get('/events/entity/:entityType/:entityId', authMiddleware, async (req, r
       limit
     );
 
-    res.json({
-      success: true,
-      data: events
-    });
+    sendOk(req, res, events);
   } catch (error) {
     console.error('Failed to fetch entity events:', error);
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error');
   }
 });
 
@@ -82,13 +77,10 @@ router.get('/stats', authMiddleware, async (req, res) => {
 
     const stats = await telemetryService.getEventCounts(startDate, endDate);
 
-    res.json({
-      success: true,
-      data: stats
-    });
+    sendOk(req, res, stats);
   } catch (error) {
     console.error('Failed to fetch event stats:', error);
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error');
   }
 });
 

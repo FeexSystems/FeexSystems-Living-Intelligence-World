@@ -29,6 +29,12 @@ function renderWorldsScene() {
   );
 }
 
+async function switchToList() {
+  await act(async () => {
+    screen.getByRole("button", { name: /show list/i }).click();
+  });
+}
+
 describe("landing/world projection layer", () => {
   it("exposes every canonical world and nothing else", () => {
     const layout = getTopologyLayout();
@@ -90,17 +96,24 @@ describe("landing/world projection layer", () => {
 });
 
 describe("WorldsScene", () => {
-  it("renders every canonical world by default", () => {
+  it("renders every canonical world by default", async () => {
     renderWorldsScene();
-    const nodes = screen.getAllByTestId("world-node");
-    expect(nodes).toHaveLength(PLANETARY_ECOSYSTEMS.length);
+    const graphNodes = screen.getAllByTestId("graph-node");
+    expect(graphNodes).toHaveLength(PLANETARY_ECOSYSTEMS.length);
     for (const world of PLANETARY_ECOSYSTEMS) {
       expect(screen.getAllByText(world.name).length).toBeGreaterThan(0);
     }
+
+    // List view renders the same canonical set without keeping sr-only duplicates mounted.
+    expect(screen.queryAllByTestId("world-node")).toHaveLength(0);
+    await switchToList();
+    const nodes = screen.getAllByTestId("world-node");
+    expect(nodes).toHaveLength(PLANETARY_ECOSYSTEMS.length);
   });
 
   it("narrows the grid when a domain filter is applied", async () => {
     renderWorldsScene();
+    await switchToList();
 
     const domain = getWorldDomain(PLANETARY_ECOSYSTEMS[0]);
     const expected = filterWorlds({ domain });
@@ -126,6 +139,7 @@ describe("WorldsScene", () => {
 
   it("opens the inspector via INSPECT WORLD and closes it", async () => {
     renderWorldsScene();
+    await switchToList();
 
     expect(screen.queryByTestId("world-inspector")).not.toBeInTheDocument();
 
@@ -145,6 +159,7 @@ describe("WorldsScene", () => {
 
   it("renders the evidence fabric with the canonical provenance class", async () => {
     renderWorldsScene();
+    await switchToList();
 
     const world = PLANETARY_ECOSYSTEMS[0];
     const firstInspect = screen.getAllByRole("button", { name: /inspect world/i })[0];

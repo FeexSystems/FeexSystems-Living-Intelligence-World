@@ -206,4 +206,28 @@ describe("SorlConversationDock navigator resilience", () => {
     fireEvent.click(screen.getByLabelText("Stop Bushfeexer speech and movement"));
     expect(captured!.aborted).toBe(true);
   });
+
+  it("labels grounded NavigatorResult payloads as RETRIEVED using actual contract fields", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: {
+          explanation: "Grounded answer from World Model.",
+          groundedEvidenceCount: 1,
+          projects: [{ name: "FeexWorld" }],
+          artifacts: [{ path: "server/routes/world-model.ts", sha: "abc123" }],
+          llm: { provider: "gemini", usedFallback: false },
+        },
+      }),
+    } as unknown as Response);
+
+    render(<SorlConversationDock />);
+    openAndAsk("world model evidence");
+    await act(async () => { });
+
+    expect(screen.getByText("Grounded answer from World Model.")).toBeInTheDocument();
+    expect(screen.getByText(/RETRIEVED/)).toBeInTheDocument();
+  });
 });

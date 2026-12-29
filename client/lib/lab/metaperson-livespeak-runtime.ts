@@ -24,8 +24,9 @@ export const metapersonLiveSpeakRuntime: VoiceRuntime = {
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => null);
+      const errMsg = typeof detail?.error === "string" ? detail.error : detail?.error?.message;
       throw new Error(
-        `Deepgram LiveSpeak TTS proxy ${response.status}${detail?.error ? `: ${detail.error}` : ""}`,
+        `Deepgram LiveSpeak TTS proxy ${response.status}${errMsg ? `: ${errMsg}` : ""}`,
       );
     }
 

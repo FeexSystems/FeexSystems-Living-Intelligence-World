@@ -94,7 +94,8 @@ export function useConversationalSpeech(options: UseSpeechNavigationOptions = {}
     try {
       const tokenRes = await fetch("/api/lab/voice/deepgram-token");
       if (!tokenRes.ok) throw new Error(`token ${tokenRes.status}`);
-      const { token } = (await tokenRes.json()) as { token?: string };
+      const envelope = (await tokenRes.json()) as { data?: { token?: string } };
+      const token = envelope.data?.token;
       if (!token) throw new Error("no token");
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -141,10 +142,10 @@ export function useConversationalSpeech(options: UseSpeechNavigationOptions = {}
           return;
         }
         if (msg.type === "Results" && msg.channel?.alternatives?.[0]) {
-          optsRef.current.onSpeechDetected?.();
           const alt = msg.channel.alternatives[0];
           const text = String(alt.transcript ?? "").trim();
           if (!text) return;
+          optsRef.current.onSpeechDetected?.();
           if (msg.is_final) {
             session.finalTranscript = (
               session.finalTranscript + " " + text
@@ -159,6 +160,7 @@ export function useConversationalSpeech(options: UseSpeechNavigationOptions = {}
         } else if (msg.type === "UtteranceEnd" || msg.speech_final) {
           const text = session.finalTranscript.trim();
           if (text) {
+            session.finalTranscript = "";
             setDgStatus("processing");
             optsRef.current.onFinalTranscript?.(text);
           }
@@ -183,6 +185,7 @@ export function useConversationalSpeech(options: UseSpeechNavigationOptions = {}
   const stopDeepgram = useCallback(() => {
     const s = sessionRef.current;
     const text = s?.finalTranscript.trim() ?? "";
+    if (s) s.finalTranscript = "";
     teardownDeepgram();
     setDgStatus("idle");
     if (text) {

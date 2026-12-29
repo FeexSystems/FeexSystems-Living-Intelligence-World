@@ -88,11 +88,11 @@ export function WorldsScene() {
         }
       >
         <div className="mt-8 w-full space-y-6" data-testid="worlds-scene">
-          {/* Scope line — disambiguates the Canonical Nine (world-model
+          {/* Scope line — disambiguates the Canonical Ten (world-model
               domains) from the 9 LAB modes in Scene 01 (embodied lab
               viewpoints), and states where deeper interaction lives. */}
-          <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/50">
-            The Canonical Nine are world-model domains — distinct from the
+          <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.2em] text-white/60">
+            The Canonical Ten are world-model domains — distinct from the
             nine LAB modes in Scene 01, which are embodied lab viewpoints.
             Filter and inspect here; the full interactive graph lives at /world.
           </p>
@@ -154,11 +154,12 @@ export function WorldsScene() {
           )}
 
           {/* Canonical world nodes */}
+          {!showTopology && (
           <div
             data-testid="worlds-grid"
             data-visible-count={visibleWorlds.length}
             data-total-count={totalWorlds}
-            className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3', showTopology && 'sr-only')}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             {visibleWorlds.map((world) => {
               const media = getWorldMedia(world.id);
@@ -189,7 +190,7 @@ export function WorldsScene() {
                         setCutawayWorlds((prev) => ({ ...prev, [world.id]: !showCutaway }))
                       }
                       aria-pressed={showCutaway}
-                      className="absolute right-2 top-2 border border-white/40 bg-black/80 px-2 py-1 font-mono text-[9px] uppercase tracking-widest text-white backdrop-blur-md transition hover:bg-white hover:text-black"
+                      className="absolute right-2 top-2 min-h-6 border border-white/40 bg-black/80 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-white backdrop-blur-md transition hover:bg-white hover:text-black"
                     >
                       {showCutaway ? 'Exterior' : (media.secondaryLabel ?? 'Cutaway')}
                     </button>
@@ -233,6 +234,7 @@ export function WorldsScene() {
               );
             })}
           </div>
+          )}
 
           {visibleWorlds.length === 0 && (
             <p

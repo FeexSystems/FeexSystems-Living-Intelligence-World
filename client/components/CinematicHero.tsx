@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useMotionPaused } from "@/landing/components/useMotionPaused";
 import { useVideoAutoplay } from "@/hooks/useVideoAutoplay";
 import { useIntersectionPlay } from "@/hooks/useIntersectionPlay";
 import { MotionToggle, DEFAULT_CONTROLS_LABEL } from "./heroTypes";
@@ -27,28 +28,30 @@ export function CinematicHero({
   controlsLabel = DEFAULT_CONTROLS_LABEL,
 }: CinematicHeroProps) {
   const reduced = useReducedMotion();
+  const globalMotionPaused = useMotionPaused();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [userPaused, setUserPaused] = useState(false);
+  const effectivelyPaused = userPaused || globalMotionPaused;
   const userPausedRef = useRef(false);
   const [hasError, setHasError] = useState(false);
 
   // Hook into video visibility autoplay and rejection. This hook cannot observe
   // the element, so it does not enforce the 0.25 visibility ratio — the
   // intersection hook below does.
-  const { hasFailed } = useVideoAutoplay(videoRef, reduced || userPaused);
+  const { hasFailed } = useVideoAutoplay(videoRef, reduced || effectivelyPaused);
 
   // Synchronize pausedRef
   useEffect(() => {
-    userPausedRef.current = userPaused;
+    userPausedRef.current = effectivelyPaused;
     const el = videoRef.current;
     if (el) {
-      if (userPaused) {
+      if (effectivelyPaused) {
         el.pause();
       } else if (!reduced && !hasError && !hasFailed) {
         el.play().catch(() => setHasError(true));
       }
     }
-  }, [userPaused, reduced, hasError, hasFailed]);
+  }, [effectivelyPaused, reduced, hasError, hasFailed]);
 
   // Guards for the intersection hook; memoised so the ref object identity is
   // stable across renders and the observer is not torn down every frame.

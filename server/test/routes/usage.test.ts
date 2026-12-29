@@ -53,7 +53,7 @@ describe('Usage Routes', () => {
         .get('/api/usage/current')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           usage: {
@@ -62,6 +62,7 @@ describe('Usage Routes', () => {
             bandwidthUsed: mockUsage.bandwidthUsed.toString(),
           },
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(usageService.getUserUsage).toHaveBeenCalledWith('user-1', undefined);
@@ -94,7 +95,8 @@ describe('Usage Routes', () => {
         .get('/api/usage/current')
         .expect(500);
 
-      expect(response.body.error.type).toBe('INTERNAL_SERVER_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('INTERNAL_SERVER_ERROR');
       expect(response.body.error.code).toBe('USAGE_RETRIEVAL_FAILED');
     });
   });
@@ -136,7 +138,7 @@ describe('Usage Routes', () => {
         .get('/api/usage/report')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           report: {
@@ -148,6 +150,7 @@ describe('Usage Routes', () => {
             },
           },
         },
+        meta: { timestamp: expect.any(String) },
       });
     });
   });
@@ -181,7 +184,7 @@ describe('Usage Routes', () => {
         .get('/api/usage/history?months=6')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           history: mockHistory.map(h => ({
@@ -191,6 +194,7 @@ describe('Usage Routes', () => {
           })),
           months: 6,
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(usageService.getUserUsageHistory).toHaveBeenCalledWith('user-1', 6);
@@ -201,7 +205,8 @@ describe('Usage Routes', () => {
         .get('/api/usage/history?months=25')
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('INVALID_MONTHS_PARAMETER');
     });
 
@@ -230,9 +235,10 @@ describe('Usage Routes', () => {
         .get('/api/usage/check/ai_request')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: mockResult,
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(usageService.canPerformAction).toHaveBeenCalledWith('user-1', 'ai_request', undefined);
@@ -243,7 +249,8 @@ describe('Usage Routes', () => {
         .get('/api/usage/check/invalid_action')
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('INVALID_ACTION_TYPE');
     });
 
@@ -296,7 +303,7 @@ describe('Usage Routes', () => {
         })
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           usage: {
@@ -307,6 +314,7 @@ describe('Usage Routes', () => {
             updatedAt: mockResult.updatedAt.toISOString(),
           },
         },
+        meta: { timestamp: expect.any(String) },
       });
 
       expect(usageService.incrementUsage).toHaveBeenCalledWith({
@@ -335,7 +343,8 @@ describe('Usage Routes', () => {
         })
         .expect(403);
 
-      expect(response.body.error.type).toBe('AUTHORIZATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('AUTHORIZATION_ERROR');
       expect(response.body.error.code).toBe('ADMIN_ACCESS_REQUIRED');
     });
 
@@ -347,7 +356,8 @@ describe('Usage Routes', () => {
         })
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('MISSING_REQUIRED_FIELDS');
     });
 
@@ -360,7 +370,8 @@ describe('Usage Routes', () => {
         })
         .expect(400);
 
-      expect(response.body.error.type).toBe('VALIDATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('VALIDATION_ERROR');
       expect(response.body.error.code).toBe('INVALID_USAGE_TYPE');
     });
   });
@@ -395,7 +406,7 @@ describe('Usage Routes', () => {
         .get('/api/usage/admin/aggregated')
         .expect(200);
 
-      expect(response.body).toEqual({
+      expect(response.body).toMatchObject({
         success: true,
         data: {
           aggregated: {
@@ -405,6 +416,7 @@ describe('Usage Routes', () => {
           },
           period: expect.any(String),
         },
+        meta: { timestamp: expect.any(String) },
       });
     });
 
@@ -419,7 +431,8 @@ describe('Usage Routes', () => {
         .get('/api/usage/admin/aggregated')
         .expect(403);
 
-      expect(response.body.error.type).toBe('AUTHORIZATION_ERROR');
+      expect(response.body.success).toBe(false);
+      expect(response.body.error.details.type).toBe('AUTHORIZATION_ERROR');
       expect(response.body.error.code).toBe('ADMIN_ACCESS_REQUIRED');
     });
 

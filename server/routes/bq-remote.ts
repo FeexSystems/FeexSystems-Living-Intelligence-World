@@ -110,6 +110,7 @@ function requireRemoteKey(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+// ENVELOPE-EXEMPT: non-spa-agent-facing — BigQuery remote-function contract {calls}→{replies}/{errorMessage}; consumer is GCP BigQuery.
 async function handleBatch(req: Request, res: Response, fixedFn?: string) {
   const calls = (req.body as { calls?: unknown })?.calls;
   if (!Array.isArray(calls)) {
@@ -151,6 +152,7 @@ async function handleBatch(req: Request, res: Response, fixedFn?: string) {
 
 router.post(["/", "/:key"], remoteFnRateLimiter, requireRemoteKey, (req, res) => handleBatch(req, res));
 
+// ENVELOPE-EXEMPT: non-spa-agent-facing — BigQuery remote-function contract.
 router.post("/:fn/:key", remoteFnRateLimiter, requireRemoteKey, (req, res) => {
   const fn = req.params.fn as string;
   if (!registry[fn]) {

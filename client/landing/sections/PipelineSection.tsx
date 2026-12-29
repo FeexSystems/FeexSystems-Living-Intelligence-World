@@ -87,7 +87,7 @@ export function PipelineSection() {
       id="pipeline"
       data-testid="landing-section-pipeline"
       aria-label="Pipeline: evidence to intelligence to world"
-      className="relative w-full snap-start bg-black px-5 py-24 text-white sm:px-8 lg:px-12"
+      className="relative w-full bg-black px-5 py-24 text-white sm:px-8 lg:px-12"
     >
       <div className="mx-auto w-full max-w-[1500px]">
         <p className="font-mono text-[10px] uppercase tracking-[.3em] text-white/50">

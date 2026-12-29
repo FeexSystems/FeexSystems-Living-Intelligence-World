@@ -10,27 +10,28 @@
 
 services:
   tts-piper:
-    image: rustypilot/pipecat-piper:latest  # or build from piper1-gpl docker/
-    # Fallback: use the upstream piper1-gpl Dockerfile:
-    #   build: ../.agent-mining/piper1-gpl/docker   # see research/piper1-gpl.md
+    # Pin image digest/tag before use; avoid unpinned :latest.
+    image: rustypilot/pipecat-piper:0.1.0  # local-dev only (GPL-3.0); keep localhost-bound
+    # Fallback: build from the upstream piper1-gpl Dockerfile:
+    #   build: ../../.agent-mining/piper1-gpl/docker   # see research/piper1-gpl.md
     command: >-
       --voice en_US-hifi_tts_92-medium
       --uri tcp://0.0.0.0:10200
       --data-dir /data --download-dir /data
     ports:
-      - "10200:10200"
+      - "127.0.0.1:10200:10200"
     volumes:
       - piper-voices:/data
     restart: unless-stopped
 
   stt-whisper:
-    image: rhasspy/wyoming-faster-whisper:latest
+    image: rhasspy/wyoming-faster-whisper:2.4.0  # pin verified release tag
     command: >-
       --uri tcp://0.0.0.0:10300
       --model base
       --language en
     ports:
-      - "10300:10300"
+      - "127.0.0.1:10300:10300"
     volumes:
       - whisper-models:/data
     restart: unless-stopped

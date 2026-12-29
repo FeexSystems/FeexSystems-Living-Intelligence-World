@@ -11,7 +11,7 @@
  *
  * Env gates (all optional):
  *   VITE_SORL_VOICE_AGENT=deepgram        — enable the agent mic path
- *   VITE_SORL_AGENT_THINK_PROVIDER=muse   — think-fast (default) | muse
+ *   VITE_SORL_AGENT_THINK_PROVIDER=muse   — deepgram/think-fast (default) | openai | muse
  *   VITE_SORL_AGENT_THINK_REASONING=low   — muse reasoning effort
  *   VITE_SORL_AGENT_SPEAK_MODEL=<id>      — Deepgram speak model (default flux-ramon-en)
  *
@@ -39,14 +39,13 @@ export const AGENT_VOICE_ENABLED =
 const THINK_MODEL =
   (import.meta.env?.VITE_SORL_AGENT_THINK_MODEL as string | undefined) ||
   "think-fast";
-// Think provider selection (spec: .claude/specs/feex-muse-voice-agent/):
-//   "openai"   → Deepgram-managed open_ai provider, gpt-5.4-mini
-//                (PR #169 canonical settings — production-oriented, MIP-safe)
-//   "deepgram" → Deepgram think-fast (Early Access, MIP-bound)
-//   "muse"     → Muse Wonder via the server think proxy (local or Meta)
+// Think provider selection (spec: .claude/specs/feex-sorl-voice-agent/ & feex-muse-voice-agent/):
+//   "deepgram" → Deepgram think-fast (default; matches spec)
+//   "openai"   → Deepgram-managed open_ai provider, gpt-5.4-mini (env-gated)
+//   "muse"     → Muse Wonder via the server think proxy (local or Meta, env-gated)
 const THINK_PROVIDER =
   (import.meta.env?.VITE_SORL_AGENT_THINK_PROVIDER as string | undefined) ||
-  "openai";
+  "deepgram";
 const OPENAI_THINK_MODEL = "gpt-5.4-mini";
 const MUSE_THINK_MODEL = "muse-wonder-1.0";
 const THINK_REASONING =
@@ -332,46 +331,61 @@ export class BushfeexerAgentSession {
         `muse think grant ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`,
       );
     }
-    const data = (await res.json()) as { url?: string };
-    if (!data.url || !data.url.startsWith("https://")) {
+    const envelope = (await res.json()) as { data?: { url?: string } };
+    const url = envelope.data?.url;
+    if (!url || !url.startsWith("https://")) {
       throw new Error("muse think grant returned no https endpoint url");
     }
-    return data.url;
+    return url;
   }
 
   async connect(): Promise<void> {
+    this.intentionalClose = false;
     const tokenFactory = async (): Promise<string> => {
       const res = await fetch("/api/lab/voice/deepgram-token");
       if (!res.ok) throw new Error(`agent token ${res.status}`);
-      const data = (await res.json()) as { token?: string };
-      if (!data.token) throw new Error("agent token missing");
-      return data.token;
+      const envelope = (await res.json()) as { data?: { token?: string } };
+      const token = envelope.data?.token;
+      if (!token) throw new Error("agent token missing");
+      return token;
     };
 
-    const museThinkUrl =
-      THINK_PROVIDER === "muse" ? await this.fetchMuseThinkUrl() : undefined;
+    try {
+      const museThinkUrl =
+        THINK_PROVIDER === "muse" ? await this.fetchMuseThinkUrl() : undefined;
+      if (this.intentionalClose) return;
 
-    const session = new AgentSession({
-      auth: { tokenFactory },
-      agent: buildAgentSettings(museThinkUrl),
-      audio: {
-        // PR #169 audio contract: 48 kHz linear16 input (declared rate
-        // must match the PCM the mic actually sends).
-        input: { encoding: "linear16", sampleRate: 48000 },
-        output: { encoding: "linear16", sampleRate: 24000 },
-      },
-      reconnect: { enabled: true, maxAttempts: 5 },
-      tags: ["feex-sorl-bushfeexer"],
-    });
-    this.session = session;
-    this.intentionalClose = false;
-    this.bindEvents(session);
+      const session = new AgentSession({
+        auth: { tokenFactory },
+        agent: buildAgentSettings(museThinkUrl),
+        audio: {
+          // PR #169 audio contract: 48 kHz linear16 input (declared rate
+          // must match the PCM the mic actually sends).
+          input: { encoding: "linear16", sampleRate: 48000 },
+          output: { encoding: "linear16", sampleRate: 24000 },
+        },
+        reconnect: { enabled: true, maxAttempts: 5 },
+        tags: ["feex-sorl-bushfeexer"],
+      });
+      this.session = session;
+      this.bindEvents(session);
 
-    await session.connect();
-    this.mic = new AgentMicrophone((data) => session.sendAudio(data), {
-      sampleRate: 48000,
-    });
-    await this.mic.start();
+      await session.connect();
+      if (this.intentionalClose) {
+        this.disconnect();
+        return;
+      }
+      this.mic = new AgentMicrophone((data) => session.sendAudio(data), {
+        sampleRate: 48000,
+      });
+      await this.mic.start();
+      if (this.intentionalClose) {
+        this.disconnect();
+      }
+    } catch (err) {
+      this.disconnect();
+      throw err;
+    }
   }
 
   disconnect(): void {

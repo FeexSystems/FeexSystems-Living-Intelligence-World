@@ -7,9 +7,12 @@ import {
 } from "@/lib/lab/metaperson-livespeak-bridge";
 
 interface MetaPersonTokenResponse {
-  accessToken?: string;
-  expiresIn?: number;
-  error?: string;
+  success?: boolean;
+  data?: {
+    accessToken?: string;
+    expiresIn?: number;
+  };
+  error?: { message?: string } | string;
 }
 
 interface LiveSpeakAvatarProps {
@@ -88,10 +91,12 @@ export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProp
             headers: { Accept: "application/json" },
           });
           const payload = (await response.json()) as MetaPersonTokenResponse;
-          if (!response.ok || !payload.accessToken) {
-            throw new Error(payload.error || `MetaPerson token request failed (${response.status}).`);
+          const accessToken = payload.data?.accessToken;
+          if (!response.ok || !accessToken) {
+            const errMsg = typeof payload.error === "string" ? payload.error : payload.error?.message;
+            throw new Error(errMsg || `MetaPerson token request failed (${response.status}).`);
           }
-          send({ eventName: "authenticate", accessToken: payload.accessToken });
+          send({ eventName: "authenticate", accessToken });
         } catch (cause) {
           const message =
             cause instanceof Error ? cause.message : "MetaPerson authentication failed.";
@@ -149,7 +154,7 @@ export function LiveSpeakAvatar({ placement = "top-right" }: LiveSpeakAvatarProp
           BUSHFEEXER // LIVE AVATAR
         </span>
         <span
-          className="font-mono text-[8px] uppercase tracking-widest text-white/45"
+          className="font-mono text-[8px] uppercase tracking-widest text-white/65"
           role="status"
           aria-live="polite"
         >
