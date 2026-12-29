@@ -162,7 +162,8 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
       {/* Foreground Scene Content */}
       {/* tabIndex=0: scrollable scene content must be keyboard-focusable (axe scrollable-region-focusable). */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe requires scrollable regions to be focusable; a plain scroll container is the correct element here */}
-      <div tabIndex={0} className="relative z-10 flex w-full max-w-[1500px] px-5 pb-28 pt-24 text-white flex-col justify-end h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-8 lg:pr-56">
+      <div tabIndex={0} className="relative z-10 flex w-full max-w-[1500px] px-5 pb-28 pt-24 text-white flex-col h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-8 lg:pr-56">
+        <div className="mt-auto flex w-full flex-col">
         <span className="mb-4 font-mono text-[10px] tracking-[.24em] text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">WORLD MODEL / {String(ACTIVE_SCENE_ASSETS.findIndex((scene) => scene.id === id) + 1).padStart(2, '0')}</span>
         {titleNode ? (
           <div role="heading" aria-level={2} aria-label={title} className="text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-none tracking-tight mb-4 uppercase">
@@ -179,6 +180,7 @@ export function CinematicScene({ id, videoSrc, posterSrc, title, subtitle, child
           <p className={cn("font-mono text-sm tracking-widest text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]", id === 'hero' ? "max-w-3xl text-left normal-case leading-relaxed tracking-normal sm:text-base" : "uppercase")}>{subtitle}</p>
         )}
         {children}
+        </div>
       </div>
       </SceneVisibilityContext.Provider>
     </section>

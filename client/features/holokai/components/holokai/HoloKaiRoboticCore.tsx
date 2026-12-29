@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as THREE from "three";
 import { useMotionPaused } from "@/landing/components/useMotionPaused";
+import { probeWebGL } from "@/landing/effects/capabilities";
 
 interface HoloKaiRoboticCoreProps {
   isStreaming?: boolean;
@@ -33,6 +34,11 @@ export function HoloKaiRoboticCore({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    if (!probeWebGL()) {
+      setWebglFailed(true);
+      return;
+    }
 
     const scene = new THREE.Scene();
     const width = Math.max(container.clientWidth, 1);
@@ -341,7 +347,7 @@ export function HoloKaiRoboticCore({
       <div
         role="button"
         tabIndex={0}
-        aria-label="HoloKai robotic telemetry core unavailable (WebGL disabled). Press Enter to dispatch a diagnostic ping."
+        aria-label="HOLOKAI CORE · STATIC FALLBACK — WebGL unavailable; press Enter to dispatch a diagnostic ping."
         onClick={() => onCoreClick?.()}
         onKeyDown={handleKeyDown}
         className={`flex items-center justify-center border border-white/15 bg-black/70 font-mono text-[10px] uppercase tracking-widest text-white/65 ${className}`}

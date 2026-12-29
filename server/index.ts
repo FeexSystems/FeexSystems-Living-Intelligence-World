@@ -1,7 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import express from "express";
 import cors from "cors";
-import cookieParser from "cookie-parser";
 import compression from "compression";
 import dotenv from "dotenv";
 import path from "path";
@@ -164,7 +163,6 @@ export function createServer(): express.Application {
     })
   );
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-  app.use(cookieParser());
   app.use(requestContext);
   // R20: HTTP request metrics — in-memory only, never blocks (R26).
   app.use(httpMetricsMiddleware);

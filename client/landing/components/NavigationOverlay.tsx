@@ -19,7 +19,7 @@ export function NavigationOverlay({ activeIndex = 0 }: { activeIndex?: number })
   };
   return (
     <div className="fixed inset-0 pointer-events-none z-50 flex flex-col justify-between">
-      <header className="pointer-events-auto bg-linear-to-b from-black/80 via-black/45 to-transparent px-6 pt-6 pb-8 sm:px-8 sm:pt-8">
+      <div className="pointer-events-auto bg-linear-to-b from-black/80 via-black/45 to-transparent px-6 pt-6 pb-8 sm:px-8 sm:pt-8">
         <div className="flex justify-between items-center gap-3">
           <Link to="/" aria-label="FEEXSYSTEMS Home" className="flex min-h-6 items-center transition-transform hover:scale-105">
             <FeexHorizontalLockup markSize={28} showSubtitle={false} />
@@ -104,7 +104,7 @@ export function NavigationOverlay({ activeIndex = 0 }: { activeIndex?: number })
             </a>
           </nav>
         )}
-      </header>
+      </div>
     </div>
   );
 }

@@ -1138,12 +1138,20 @@ export function SorlConversationDock({
             ? (llmRaw as Record<string, unknown>)
             : {};
         const usedFallback = llm.usedFallback === true || llm.provider === "none";
+        const groundedCount =
+          typeof data.groundedEvidenceCount === "number" ? data.groundedEvidenceCount : 0;
+        const projectsArr = Array.isArray(data.projects) ? data.projects : [];
+        const artifactsArr = Array.isArray(data.artifacts) ? data.artifacts : [];
         const evidenceArr = Array.isArray(data.evidence)
           ? data.evidence
           : Array.isArray(data.results)
             ? data.results
             : [];
-        const hasProvenance = evidenceArr.length > 0;
+        const hasProvenance =
+          groundedCount > 0 ||
+          artifactsArr.length > 0 ||
+          projectsArr.length > 0 ||
+          evidenceArr.length > 0;
         // Req 37: five-state label — LIVE/RETRIEVED/SIMULATED/FALLBACK/UNAVAILABLE
         const sourceLabel: SorlSourceState = mapToSourceState({
           provider: typeof llm.provider === "string" ? llm.provider : undefined,
