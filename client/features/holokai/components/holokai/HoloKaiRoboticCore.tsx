@@ -310,7 +310,8 @@ export function HoloKaiRoboticCore({
       else startLoop();
     };
     const onMotionToggle = (event: Event) => {
-      const paused = (event as CustomEvent<{ paused?: boolean }>).detail?.paused;
+      const paused = Boolean((event as CustomEvent<{ paused?: boolean }>).detail?.paused);
+      motionPausedRef.current = paused;
       if (paused) stopLoop();
       else startLoop();
     };

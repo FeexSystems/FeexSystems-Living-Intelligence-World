@@ -304,4 +304,19 @@ describe("HoloKaiRoboticCore render gating", () => {
     const fallback = screen.getByRole("button", { name: /HOLOKAI CORE · STATIC FALLBACK/i });
     expect(fallback).toBeInTheDocument();
   });
+
+  it("pauses on feex:motion-toggle and resumes immediately without waiting for rerender", async () => {
+    render(<HoloKaiRoboticCore />);
+    await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+
+    flushFrames(1);
+    window.dispatchEvent(new CustomEvent("feex:motion-toggle", { detail: { paused: true } }));
+    const callsWhilePaused = rafSpy.mock.calls.length;
+    flushFrames(3);
+    expect(rafSpy.mock.calls.length).toBe(callsWhilePaused);
+
+    window.dispatchEvent(new CustomEvent("feex:motion-toggle", { detail: { paused: false } }));
+    flushFrames(1);
+    expect(rafSpy.mock.calls.length).toBeGreaterThan(callsWhilePaused);
+  });
 });

@@ -541,6 +541,52 @@ describe("POST /api/lab/voice/muse-think", () => {
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBeDefined();
   });
 
+  it("does not abort delayed streaming SSE requests when req finishes reading body", async () => {
+    process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
+    process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";
+    process.env.AGENT_THINK_PROXY_PUBLIC_URL = "https://staging.example.com";
+
+    const grantRes = await request(app)
+      .get("/api/lab/voice/muse-think-grant")
+      .set("X-Forwarded-For", "10.0.0.14");
+    const grant = new URL(grantRes.body.data.url).searchParams.get("grant") as string;
+
+    let observedSignal: AbortSignal | null | undefined;
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+      observedSignal = init?.signal;
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, 35);
+        init?.signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            reject(new DOMException("aborted", "AbortError"));
+          },
+          { once: true },
+        );
+      });
+      const sseBody = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("data: {\"ok\":true}\n\n"));
+          controller.close();
+        },
+      });
+      return new Response(sseBody, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(app)
+      .post(`/api/lab/voice/muse-think?grant=${grant}`)
+      .send({ messages: [{ role: "user", content: "hi" }], stream: true });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/event-stream");
+    expect(res.text).toContain("{\"ok\":true}");
+    expect(observedSignal?.aborted).toBe(false);
+  });
+
   it("enforces 15 req / 15m per-IP grantLimiter with canonical 429 envelope", async () => {
     process.env.AGENT_THINK_GRANT_SECRET = "grant-secret";
     process.env.AGENT_THINK_UPSTREAM_URL = "http://localhost:12434/v1/chat/completions";

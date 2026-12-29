@@ -635,89 +635,97 @@ router.post(
     const started = Date.now();
     const isStream = forward.stream === true;
     const streamAbort = isStream ? new AbortController() : null;
-    const onReqCloseBeforeStream = () => streamAbort?.abort();
-    const headerTimer = streamAbort
+    let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    const onResClose = () => {
+      if (res.writableEnded) return;
+      streamAbort?.abort();
+      if (activeReader) void activeReader.cancel().catch(() => { });
+    };
+    let headerTimer: ReturnType<typeof setTimeout> | null = streamAbort
       ? setTimeout(() => streamAbort.abort(), UPSTREAM_TIMEOUT_MS)
       : null;
-    if (streamAbort) req.on("close", onReqCloseBeforeStream);
-    let upstream: Response;
+    if (streamAbort) res.on("close", onResClose);
     try {
-      upstream = await fetch(upstream_cfg.url, {
-        method: "POST",
-        headers: {
-          ...(upstream_cfg.apiKey
-            ? { Authorization: `Bearer ${upstream_cfg.apiKey}` }
-            : {}),
-          "Content-Type": "application/json",
-          Accept: isStream ? "text/event-stream" : "application/json",
-        },
-        body: JSON.stringify(forward),
-        // Never follow redirects — a 3xx could re-target the request
-        // (and its Authorization header) at an unexpected host.
-        redirect: "manual",
-        // Bound header wait on stream paths via streamAbort + headerTimer;
-        // non-stream paths get full body deadline.
-        signal: streamAbort
-          ? streamAbort.signal
-          : AbortSignal.timeout(MUSE_NONSTREAM_TIMEOUT_MS),
-      });
-    } catch {
-      if (headerTimer) clearTimeout(headerTimer);
-      if (streamAbort) req.off("close", onReqCloseBeforeStream);
-      res.status(502).json({ error: "Meta Model API unreachable" });
-      return;
-    }
-    if (headerTimer) clearTimeout(headerTimer);
-
-    // Metadata-only logging — never bodies (they contain voice transcripts).
-    logger.info("[muse-think] upstream response", {
-      status: upstream.status,
-      latencyMs: Date.now() - started,
-      stream: forward.stream === true,
-    });
-
-    if (!upstream.ok) {
-      // Pass through Meta's error shape but sanitize to status+code.
-      let detail = "";
+      let upstream: Response;
       try {
-        const errBody = (await upstream.json()) as {
-          error?: { code?: string; message?: string };
-        };
-        detail = errBody.error?.code || errBody.error?.message || "";
+        upstream = await fetch(upstream_cfg.url, {
+          method: "POST",
+          headers: {
+            ...(upstream_cfg.apiKey
+              ? { Authorization: `Bearer ${upstream_cfg.apiKey}` }
+              : {}),
+            "Content-Type": "application/json",
+            Accept: isStream ? "text/event-stream" : "application/json",
+          },
+          body: JSON.stringify(forward),
+          // Never follow redirects — a 3xx could re-target the request
+          // (and its Authorization header) at an unexpected host.
+          redirect: "manual",
+          // Bound header wait on stream paths via streamAbort + headerTimer;
+          // non-stream paths get full body deadline.
+          signal: streamAbort
+            ? streamAbort.signal
+            : AbortSignal.timeout(MUSE_NONSTREAM_TIMEOUT_MS),
+        });
       } catch {
-        /* non-json error body */
-      }
-      res.status(502).json({
-        error: `Meta Model API error ${upstream.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`,
-      });
-      return;
-    }
-
-    if (isStream && upstream.body) {
-      res.status(200);
-      res.setHeader("Content-Type", "text/event-stream");
-      res.setHeader("Cache-Control", "no-cache");
-      res.setHeader("Connection", "keep-alive");
-      const reader = upstream.body.getReader();
-      req.on("close", () => {
-        streamAbort?.abort();
-        void reader.cancel().catch(() => { });
-      });
-      try {
-        for (; ;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          res.write(Buffer.from(value));
+        res.status(502).json({ error: "Meta Model API unreachable" });
+        return;
+      } finally {
+        if (headerTimer) {
+          clearTimeout(headerTimer);
+          headerTimer = null;
         }
-      } catch {
-        /* upstream aborted mid-stream */
       }
-      res.end();
-      return;
-    }
 
-    const data = await upstream.json();
-    res.status(200).json(data);
+      // Metadata-only logging — never bodies (they contain voice transcripts).
+      logger.info("[muse-think] upstream response", {
+        status: upstream.status,
+        latencyMs: Date.now() - started,
+        stream: forward.stream === true,
+      });
+
+      if (!upstream.ok) {
+        // Pass through Meta's error shape but sanitize to status+code.
+        let detail = "";
+        try {
+          const errBody = (await upstream.json()) as {
+            error?: { code?: string; message?: string };
+          };
+          detail = errBody.error?.code || errBody.error?.message || "";
+        } catch {
+          /* non-json error body */
+        }
+        res.status(502).json({
+          error: `Meta Model API error ${upstream.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`,
+        });
+        return;
+      }
+
+      if (isStream && upstream.body) {
+        res.status(200);
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        activeReader = upstream.body.getReader();
+        try {
+          for (; ;) {
+            const { done, value } = await activeReader.read();
+            if (done) break;
+            res.write(Buffer.from(value));
+          }
+        } catch {
+          /* upstream aborted mid-stream */
+        }
+        res.end();
+        return;
+      }
+
+      const data = await upstream.json();
+      res.status(200).json(data);
+    } finally {
+      if (headerTimer) clearTimeout(headerTimer);
+      if (streamAbort) res.off("close", onResClose);
+    }
   }),
 );
 
