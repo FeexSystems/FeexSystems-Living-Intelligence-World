@@ -18,7 +18,7 @@ function lineCount(text: string) {
 /**
  * Accessible code editor surface. No editor package is installed in the repo
  * yet (Gate 1.4 requires package/license review before adding one), so this
- * is a textarea-based editor with a synced line-number gutter â€” fully
+ * is a textarea-based editor with a synced line-number gutter — fully
  * keyboard accessible and honest about its persistence boundary: saves land
  * in the local Zustand buffer only until the Gate 2 workspace API exists.
  */
@@ -31,7 +31,7 @@ function CodeEditor({ path }: { path: string }) {
   if (!buf) {
     return (
       <div className="flex-1 flex items-center justify-center text-white/50 text-xs font-mono">
-        Loading bufferâ€¦
+        Loading buffer…
       </div>
     );
   }
@@ -44,13 +44,13 @@ function CodeEditor({ path }: { path: string }) {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-zinc-950">
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/10 text-[10px] font-mono text-white/50">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#000000]">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/[0.08] bg-[#080808] text-[10px] font-mono text-white/50">
         <span className="truncate text-white/70">{path}</span>
         <span className="flex items-center gap-3 shrink-0">
           <span className="uppercase tracking-wider">{buf.language}</span>
           <span className="text-white/50">{buf.readOnly ? "READ-ONLY" : "EDIT"}</span>
-          {dirty && <span className="text-amber-300">â— UNSAVED</span>}
+          {dirty && <span className="text-amber-300">● UNSAVED</span>}
         </span>
       </div>
 
@@ -78,7 +78,7 @@ function CodeEditor({ path }: { path: string }) {
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-white/10 text-[10px] font-mono">
         <span className="text-white/50 flex items-center gap-1.5">
           <FileWarning size={10} className="text-amber-300/70" />
-          SIMULATED file â€” saves stay in the local buffer; workspace persistence lands in Gate 2.
+          SIMULATED file — saves stay in the local buffer; workspace persistence lands in Gate 2.
         </span>
         <span className="flex items-center gap-2">
           {saveNote && <span className="text-emerald-300/80">{saveNote}</span>}
@@ -112,7 +112,7 @@ function CodeEditor({ path }: { path: string }) {
 }
 
 /**
- * Editor canvas â€” persistent tab strip combining the existing Stage
+ * Editor canvas — persistent tab strip combining the existing Stage
  * visualizers ("STAGE") with workspace file tabs. Buffers and panel state
  * live in the store, so switching tabs or commands never loses work.
  */
@@ -152,13 +152,13 @@ export function EditorSurface({ payload }: { payload: OmniCommandResponse | null
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0">
-      <div className="flex items-center border-b border-white/10 bg-[#0d0d0d] overflow-x-auto" role="tablist" aria-label="Editor tabs">
+      <div className="flex items-center border-b border-white/[0.08] bg-[#0a0a0a] overflow-x-auto shrink-0" role="tablist" aria-label="Editor tabs">
         {tabs.map((t) => {
           const selected = activeIsStage ? t.id === "stage" : t.id === activeTab;
           return (
             <div
               key={t.id}
-              className={`group flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider border-r border-white/5 cursor-pointer select-none ${selected ? "bg-black/60 text-white border-t-2 border-t-white/60" : "text-white/45 hover:text-white/80"
+              className={`group flex items-center gap-1.5 px-3 py-2 text-[10px] font-mono uppercase tracking-wider border-r border-white/[0.06] cursor-pointer select-none transition-colors ${selected ? "bg-[#000000] text-white border-t-2 border-t-white" : "text-white/45 hover:text-white/80 hover:bg-white/[0.03]"
                 }`}
               onClick={() => setActiveTab(t.id)}
               onKeyDown={(e) => {

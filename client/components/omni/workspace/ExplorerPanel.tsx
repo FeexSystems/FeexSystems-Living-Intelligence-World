@@ -65,7 +65,7 @@ function TreeNode({ node, depth }: { node: WorkspaceFileNode; depth: number }) {
 }
 
 /**
- * Explorer rail â€” file tree over the workspace adapter, file search, and a
+ * Explorer rail — file tree over the workspace adapter, file search, and a
  * source-control outline. Git state is unavailable until Gate 2 binds a
  * real workspace; that is stated explicitly rather than simulated.
  */
@@ -78,28 +78,35 @@ export function ExplorerPanel() {
 
   return (
     <aside
-      className="w-60 shrink-0 border-r border-white/10 bg-[#0d0d0d] flex flex-col min-h-0"
+      className="w-60 shrink-0 border-r border-white/[0.08] bg-[#0a0a0a] flex flex-col min-h-0"
       aria-label="Workspace explorer"
     >
-      <div className="p-2 border-b border-white/10">
-        <div className="flex items-center gap-1.5 bg-black/50 border border-white/10 rounded-[8px] px-2 py-1.5">
-          <Search size={12} className="text-white/50" />
+      <div className="px-3 py-2 border-b border-white/[0.08] flex items-center justify-between">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
+          Explorer
+        </span>
+      </div>
+      <div className="p-2 border-b border-white/[0.06]">
+        <div className="flex items-center gap-1.5 bg-[#111111] border border-white/[0.12] focus-within:border-white/30 rounded-[5px] px-2 py-1.5">
+          <Search size={12} className="text-white/45 shrink-0" />
           <input
+            id="omni-explorer-search"
+            name="omniExplorerSearch"
             value={query}
             onChange={(e) => {
               setLocalQuery(e.target.value);
               setExplorerQuery(e.target.value);
             }}
-            placeholder="Search filesâ€¦"
+            placeholder="Search files…"
             aria-label="Search workspace files"
-            className="bg-transparent text-xs text-white/90 placeholder:text-white/50 outline-none w-full"
+            className="bg-transparent text-xs text-white/90 placeholder:text-white/45 outline-none w-full"
           />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5">
+      <div className="flex-1 noir-scroll p-1.5">
         {tree.length === 0 ? (
-          <p className="text-[11px] text-white/50 px-2 py-3">No files match â€œ{query}â€.</p>
+          <p className="text-[11px] text-white/50 px-2 py-3">No files match “{query}”.</p>
         ) : (
           tree.map((n) => <TreeNode key={n.path} node={n} depth={0} />)
         )}
@@ -107,13 +114,13 @@ export function ExplorerPanel() {
 
       {/* Open editors */}
       {openTabs.length > 0 && (
-        <div className="border-t border-white/10 p-2">
-          <div className="text-[9px] uppercase tracking-widest text-white/50 px-1 mb-1">
+        <div className="border-t border-white/[0.08] p-2">
+          <div className="text-[9px] font-mono uppercase tracking-widest text-white/45 px-1 mb-1">
             Open editors
           </div>
           <ul className="space-y-0.5">
             {openTabs.map((t) => (
-              <li key={t} className="text-[10px] text-white/50 truncate px-1" title={t}>
+              <li key={t} className="text-[10px] font-mono text-white/55 truncate px-1" title={t}>
                 {t.split("/").pop()}
               </li>
             ))}
@@ -121,19 +128,19 @@ export function ExplorerPanel() {
         </div>
       )}
 
-      {/* Source control outline â€” honest empty state until Gate 2 */}
-      <div className="border-t border-white/10 p-2">
-        <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-widest text-white/50 px-1 mb-1">
+      {/* Source control outline — honest empty state until Gate 2 */}
+      <div className="border-t border-white/[0.08] p-2.5">
+        <div className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-white/45 px-0.5 mb-1">
           <GitBranch size={10} /> Source control
         </div>
-        <p className="text-[10px] text-white/50 px-1 leading-relaxed">
-          No workspace bound â€” Git status, diffs and staging arrive with the Gate 2 workspace API.
+        <p className="text-[10px] text-white/45 px-0.5 leading-relaxed">
+          No workspace bound — Git status, diffs and staging arrive with the Gate 2 workspace API.
         </p>
       </div>
 
-      <div className="border-t border-white/10 p-2">
-        <p className="text-[9px] text-white/50 px-1 flex items-center gap-1">
-          <FileWarning size={9} /> SIMULATED workspace preview â€” not real repository files.
+      <div className="border-t border-white/[0.06] px-2.5 py-2 bg-[#070707]">
+        <p className="text-[9px] font-mono text-white/45 flex items-center gap-1">
+          <FileWarning size={9} className="shrink-0" /> Simulated preview — not real repository files.
         </p>
       </div>
     </aside>
