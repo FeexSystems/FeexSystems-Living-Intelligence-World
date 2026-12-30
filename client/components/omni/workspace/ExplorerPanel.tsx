@@ -88,7 +88,7 @@ export function ExplorerPanel() {
       </div>
       <div className="p-2 border-b border-white/[0.06]">
         <div className="flex items-center gap-1.5 bg-[#111111] border border-white/[0.12] focus-within:border-white/30 rounded-[5px] px-2 py-1.5">
-          <Search size={12} className="text-white/45 shrink-0" />
+          <Search size={12} className="text-white/55 shrink-0" />
           <input
             id="omni-explorer-search"
             name="omniExplorerSearch"
@@ -99,7 +99,7 @@ export function ExplorerPanel() {
             }}
             placeholder="Search files…"
             aria-label="Search workspace files"
-            className="bg-transparent text-xs text-white/90 placeholder:text-white/45 outline-none w-full"
+            className="bg-transparent text-xs text-white/90 placeholder:text-white/55 outline-none w-full"
           />
         </div>
       </div>
@@ -115,7 +115,7 @@ export function ExplorerPanel() {
       {/* Open editors */}
       {openTabs.length > 0 && (
         <div className="border-t border-white/[0.08] p-2">
-          <div className="text-[9px] font-mono uppercase tracking-widest text-white/45 px-1 mb-1">
+          <div className="text-[9px] font-mono uppercase tracking-widest text-white/60 px-1 mb-1">
             Open editors
           </div>
           <ul className="space-y-0.5">
@@ -130,16 +130,16 @@ export function ExplorerPanel() {
 
       {/* Source control outline — honest empty state until Gate 2 */}
       <div className="border-t border-white/[0.08] p-2.5">
-        <div className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-white/45 px-0.5 mb-1">
+        <div className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-white/60 px-0.5 mb-1">
           <GitBranch size={10} /> Source control
         </div>
-        <p className="text-[10px] text-white/45 px-0.5 leading-relaxed">
+        <p className="text-[10px] text-white/60 px-0.5 leading-relaxed">
           No workspace bound — Git status, diffs and staging arrive with the Gate 2 workspace API.
         </p>
       </div>
 
       <div className="border-t border-white/[0.06] px-2.5 py-2 bg-[#070707]">
-        <p className="text-[9px] font-mono text-white/45 flex items-center gap-1">
+        <p className="text-[9px] font-mono text-white/60 flex items-center gap-1">
           <FileWarning size={9} className="shrink-0" /> Simulated preview — not real repository files.
         </p>
       </div>

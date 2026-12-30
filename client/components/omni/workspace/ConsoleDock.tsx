@@ -29,35 +29,36 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
 
   return (
     <div className="shrink-0 border-t border-white/[0.08] bg-[#0a0a0a] flex flex-col min-h-0">
-      <div className="flex items-center gap-0.5 px-2 h-8 noir-scroll-x-hidden min-w-0" role="tablist" aria-label="Console panels">
-        {TABS.map((t) => {
-          const selected = consoleTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setConsoleTab(t.id)}
-              className={`h-full px-2.5 sm:px-3 text-[10px] font-mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
-                selected
-                  ? "border-b-white text-white"
-                  : "border-b-transparent text-white/60 hover:text-white/90"
-              }`}
-            >
-              {t.label}
-              {t.id === "problems" && dirtyCount > 0 && (
-                <span className="ml-1.5 text-amber-300">{dirtyCount}</span>
-              )}
-            </button>
-          );
-        })}
-        <div className="flex-1" />
+      <div className="flex items-center gap-1 px-2 h-8 min-w-0">
+        <div className="flex items-center gap-0.5 h-full noir-scroll-x-hidden min-w-0 flex-1" role="tablist" aria-label="Console panels">
+          {TABS.map((t) => {
+            const selected = consoleTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setConsoleTab(t.id)}
+                className={`h-full px-2.5 sm:px-3 text-[10px] font-mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
+                  selected
+                    ? "border-b-white text-white"
+                    : "border-b-transparent text-white/60 hover:text-white/90"
+                }`}
+              >
+                {t.label}
+                {t.id === "problems" && dirtyCount > 0 && (
+                  <span className="ml-1.5 text-amber-300">{dirtyCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
         <button
           type="button"
           onClick={() => setConsoleOpen(!consoleOpen)}
           aria-label={consoleOpen ? "Collapse console" : "Expand console"}
-          className="p-1.5 rounded-[4px] text-white/50 hover:text-white hover:bg-white/[0.05]"
+          className="shrink-0 p-1.5 rounded-[4px] text-white/60 hover:text-white hover:bg-white/[0.05]"
         >
           {consoleOpen ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
         </button>

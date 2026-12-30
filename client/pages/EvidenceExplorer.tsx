@@ -529,7 +529,7 @@ export default function EvidenceExplorer() {
                 ) : artifactContent.unavailable ? (
                   <div className="p-12 text-center text-white/50">
                     <ShieldAlert className="h-8 w-8 mx-auto mb-3 text-white/50" />
-                    <h3 className="font-semibold text-white font-mono">Artifact content unavailable</h3>
+                    <h2 className="font-semibold text-white font-mono">Artifact content unavailable</h2>
                     <p className="text-xs mt-1 text-white/50 max-w-md mx-auto">
                       The evidence service could not fetch this file's bytes
                       {artifactContent.unavailableReason ? ` (${artifactContent.unavailableReason})` : ""},
@@ -565,7 +565,7 @@ export default function EvidenceExplorer() {
           ) : (
             <div className="p-16 text-center text-white/60 rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a]">
               <FileCode className="h-10 w-10 mx-auto mb-3 text-white/60" />
-              <h3 className="font-semibold text-white font-mono">No artifact selected</h3>
+              <h2 className="font-semibold text-white font-mono">No artifact selected</h2>
               <p className="text-xs mt-1 text-white/60">Select an artifact file from the left hierarchy to inspect.</p>
             </div>
           )}
@@ -578,10 +578,10 @@ export default function EvidenceExplorer() {
         >
           {/* Discovery Evidence */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-1.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-white/80" />
               <span>// Evidence Ledger</span>
-            </h3>
+            </h2>
             <div className="space-y-2.5">
               {projectDetails?.evidence?.length ? (
                 projectDetails.evidence.slice(0, 5).map((ev) => (
@@ -611,10 +611,10 @@ export default function EvidenceExplorer() {
 
           {/* Temporal Event Timeline */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-1.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-white/80" />
               <span>// Temporal Event Log</span>
-            </h3>
+            </h2>
             <div className="space-y-2.5">
               {projectDetails?.events?.length ? (
                 projectDetails.events.slice(0, 6).map((ev) => (
@@ -659,10 +659,10 @@ export default function EvidenceExplorer() {
           {/* Connected Technologies */}
           {projectDetails?.technologies && projectDetails.technologies.length > 0 && (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-1.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-1.5">
                 <Layers className="h-4 w-4 text-white/80" />
                 <span>// Connected Technologies</span>
-              </h3>
+              </h2>
               <div className="flex flex-wrap gap-1.5">
                 {projectDetails.technologies.map((t: any) => (
                   <span key={t.id || t.name} className="rounded-[10px] border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-mono text-white/70">
