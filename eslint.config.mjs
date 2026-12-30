@@ -31,7 +31,9 @@ export default tseslint.config(
       ".temp/**",
       ".build-metrics/**",
       ".agent-mining/**",
+      ".agents/worktrees/**",
       "playwright-report/**",
+      "playwright-report-*/**",
       "test-results/**",
       "**/*.min.js",
       // Native / vendored demo bundles
@@ -42,6 +44,7 @@ export default tseslint.config(
       "public/draco/**",
       // Vendored WebMCP polyfill is a third-party browser bundle shipped verbatim.
       "public/vendor/webmcp/**",
+      "client/public/vendor/**",
       // Generated / compiled artifacts
       "**/*.test.js",
       "**/*.spec.js",
