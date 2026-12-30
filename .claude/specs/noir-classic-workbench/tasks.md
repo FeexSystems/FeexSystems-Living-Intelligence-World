@@ -1,0 +1,36 @@
+# Noir Classic Workbench — Tasks
+
+**Status:** in-progress  
+**Updated:** 2026-12-30  
+
+## Wave 0 — Branch & Spec
+- [x] Branch `feat/noir-classic-workbench` created from `origin/main`
+- [x] Create `.claude/specs/noir-classic-workbench/{requirements,design,tasks}.md`
+
+## Wave 1 — Noir Design Tokens & Shared Shell
+- [x] Add `client/styles/noir-classic.css` and import it in `client/global.css`
+- [x] Build `client/components/noir/{NoirTopbar,NoirStatusBar,NoirAppShell,index}.ts(x)`
+
+## Wave 2 — `/omni` Full-Bleed Noir IDE Workbench
+- [x] Update `client/pages/OmniCommand.tsx` to use `NoirAppShell` (`fullHeight`) + docked `OmniCommandBar`
+- [x] Add `inline` mode to `client/components/omni/workspace/WorkspaceHeader.tsx` and fix mojibake
+- [x] Add `44px` left Activity Rail and remove `pb-24` hack in `client/components/omni/workspace/OmniWorkspaceShell.tsx`
+- [x] Restyle `ExplorerPanel.tsx`, `EditorSurface.tsx`, `ConsoleDock.tsx`, and `AgentCockpit.tsx` in pure `#000000` hairlines + fix mojibake + add input `id`/`name`
+- [x] Add `variant="docked"` to `client/components/omni/OmniCommandBar.tsx`
+
+## Wave 3 — Sibling Public Surfaces (`/projects`, `/navigator`, `/evidence`)
+- [x] Redesign `client/pages/Projects.tsx` on `NoirAppShell` (drop ambient/dock/3D hero/marquee)
+- [x] Redesign `client/pages/Navigator.tsx` on `NoirAppShell` (drop ambient/dock/3D hero/cursor trail)
+- [x] Redesign `client/pages/EvidenceExplorer.tsx` on `NoirAppShell` (preserve all F01 integrity strings)
+
+## Wave 4 — Verification, Docs & Commit
+- [x] Update `CHANGELOG.md` and sync this checklist
+- [x] Run `npx eslint` on created/modified files (`0` errors)
+- [x] Run `npm run typecheck` (`0` errors)
+- [x] Run targeted Vitest (`OmniCommandPage`, `OmniCommandBar`, `OmniWorkspace`, `evidence-explorer-integrity`, `navigation`, `RouteMatrix`)
+- [x] Run `npm run build` (exit `0`)
+- [x] Commit cleanly on `feat/noir-classic-workbench`
+
+## Phase 2 (Deferred — Separate Spec/PR)
+- [ ] Migrate `/dashboard/*` and `/admin/*` onto `NoirAppShell` / monochrome tokens
+- [ ] Migrate `/login`, `/register`, and auth recovery routes
