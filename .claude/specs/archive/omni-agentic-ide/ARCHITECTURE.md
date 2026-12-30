@@ -1,7 +1,7 @@
 # OMNI Agentic IDE — Technical Architecture
 
-**Status:** draft  
-**Updated:** 2026-12-10  
+**Status:** done  
+**Updated:** 2026-12-30  
 
 ## 1. Repository baseline (observed)
 

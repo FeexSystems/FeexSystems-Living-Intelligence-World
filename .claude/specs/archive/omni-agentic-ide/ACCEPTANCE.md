@@ -1,7 +1,7 @@
 # OMNI Agentic IDE — Acceptance and Verification Plan
 
-**Status:** draft  
-**Updated:** 2026-12-10  
+**Status:** done  
+**Updated:** 2026-12-30  
 
 ## 1. Acceptance matrix
 
