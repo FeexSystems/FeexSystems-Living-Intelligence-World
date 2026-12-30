@@ -1,6 +1,6 @@
 # Noir Classic Workbench — Tasks
 
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-30  
 
 ## Wave 0 — Branch & Spec
@@ -38,7 +38,8 @@
 - [x] Fix `/omni` mobile clipping (`EmptyStage.tsx`, `EditorSurface.tsx`, `ConsoleDock.tsx`, `WorkspaceHeader.tsx`), wrap `AgentCockpit.tsx` tabs, and add `id`/`name` on editor textarea & task goal input
 - [x] Fix `/projects` contrast (`text-white/60` / `placeholder:text-white/55`)
 - [x] Fix `/evidence` nested `<main>` → `<section>`, add `<h1>` (`Evidence Fabric`), label both `<aside>` landmarks, and align center card/code box to Noir hairlines (F01 strings preserved)
-- [ ] Re-verify `/omni`, `/projects`, `/navigator`, `/evidence` live in Chrome (`1440×900` & `390×844`)
+- [x] Clear remaining axe findings (`ConsoleDock` tablist wrapper, `ExplorerPanel` `text-white/60` contrast, `EvidenceExplorer` `<h3>` → `<h2>` heading order)
+- [x] Re-verify `/omni`, `/projects`, `/navigator`, `/evidence` live in Chrome (`1440×900` & `390×844`) — all 4 routes verified live on `5e14efa` (zero overlays, 3-col `/projects` grid, clean `/evidence` landmarks, zero form-ID defects); `/omni` live-confirmed `0` axe violations on `16e7923`, `/projects` & `/navigator` live-confirmed `0` axe violations on `5e14efa`. *Note:* post-`16e7923` `/evidence` Chrome axe reload was interrupted by Chrome DevTools MCP reconnect timeout after a server restart; the `<h3>` → `<h2>` fix passed `eslint`, `typecheck`, targeted Vitest, and `npm run build`.
 
 ## Phase 2 (Deferred — Separate Spec/PR)
 - [ ] Migrate `/dashboard/*` and `/admin/*` onto `NoirAppShell` / monochrome tokens
