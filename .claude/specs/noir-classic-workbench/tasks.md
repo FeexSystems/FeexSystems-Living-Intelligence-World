@@ -39,7 +39,7 @@
 - [x] Fix `/projects` contrast (`text-white/60` / `placeholder:text-white/55`)
 - [x] Fix `/evidence` nested `<main>` → `<section>`, add `<h1>` (`Evidence Fabric`), label both `<aside>` landmarks, and align center card/code box to Noir hairlines (F01 strings preserved)
 - [x] Clear remaining axe findings (`ConsoleDock` tablist wrapper, `ExplorerPanel` `text-white/60` contrast, `EvidenceExplorer` `<h3>` → `<h2>` heading order)
-- [x] Re-verify `/omni`, `/projects`, `/navigator`, `/evidence` live in Chrome (`1440×900` & `390×844`) — all 4 routes verified live on `5e14efa` (zero overlays, 3-col `/projects` grid, clean `/evidence` landmarks, zero form-ID defects); `/omni` live-confirmed `0` axe violations on `16e7923`, `/projects` & `/navigator` live-confirmed `0` axe violations on `5e14efa`. *Note:* post-`16e7923` `/evidence` Chrome axe reload was interrupted by Chrome DevTools MCP reconnect timeout after a server restart; the `<h3>` → `<h2>` fix passed `eslint`, `typecheck`, targeted Vitest, and `npm run build`.
+- [x] Re-verify `/omni`, `/projects`, `/navigator`, `/evidence` live in Chrome (`1440×900` & `390×844`) — all 4 routes verified live (zero overlays, 3-col `/projects` grid, clean `/evidence` landmarks, zero form-ID defects) with **`0` axe violations across all 4 routes** (`/omni` and `/evidence` live-confirmed on `16e7923`; `/projects` and `/navigator` live-confirmed on `5e14efa`).
 
 ## Phase 2 (Deferred — Separate Spec/PR)
 - [ ] Migrate `/dashboard/*` and `/admin/*` onto `NoirAppShell` / monochrome tokens
