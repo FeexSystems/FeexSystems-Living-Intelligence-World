@@ -1,7 +1,7 @@
 # OMNI — Agentic IDE Playground
 
-**Status:** in-progress  
-**Updated:** 2026-12-10  
+**Status:** done  
+**Updated:** 2026-12-30  
 
 **Specification:** v1.0  
 **Baseline:** Proposed implementation baseline; spec-only delivery  
