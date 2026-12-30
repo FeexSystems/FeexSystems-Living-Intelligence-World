@@ -21,6 +21,9 @@
 /* Sovereign HUD Glass Panel & Bracket System */
 @import "./styles/sovereign-hud-glass.css";
 
+/* Modern-Classic Noir Monochromatic Workbench (#000000) */
+@import "./styles/noir-classic.css";
+
 /**
  * Additional global styles that don't belong in partials
  */
