@@ -38,22 +38,50 @@
   scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
 }
 
+.noir-scroll-both {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
+}
+
+.noir-workbench :is(textarea, pre) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
+}
+
+.noir-scroll-x-hidden {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.noir-scroll-x-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 @supports not (scrollbar-color: auto) {
-  .noir-scroll {
+  .noir-scroll,
+  .noir-scroll-both {
     scrollbar-width: auto;
   }
 
-  .noir-scroll::-webkit-scrollbar {
+  .noir-scroll::-webkit-scrollbar,
+  .noir-scroll-both::-webkit-scrollbar,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
-  .noir-scroll::-webkit-scrollbar-thumb {
+  .noir-scroll::-webkit-scrollbar-thumb,
+  .noir-scroll-both::-webkit-scrollbar-thumb,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar-thumb {
     background: var(--noir-scrollbar-thumb, #666666);
     border-radius: 4px;
   }
 
-  .noir-scroll::-webkit-scrollbar-track {
+  .noir-scroll::-webkit-scrollbar-track,
+  .noir-scroll-both::-webkit-scrollbar-track,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar-track {
     background: var(--noir-scrollbar-track, #050505);
   }
 }

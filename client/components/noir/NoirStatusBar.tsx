@@ -21,7 +21,7 @@ export function NoirStatusBar({ left, right, tone = "ok" }: NoirStatusBarProps) 
     <div
       role="status"
       aria-live="polite"
-      className="h-6 shrink-0 flex items-center justify-between gap-4 px-3 bg-[#050505] border-t border-white/[0.08] font-mono text-[10px] text-white/55 select-none overflow-hidden"
+      className="h-6 shrink-0 flex items-center justify-between gap-4 px-3 bg-[#050505] border-t border-white/[0.08] font-mono text-[10px] text-white/60 select-none overflow-hidden"
     >
       <div className="flex items-center gap-2 min-w-0 truncate">
         <span className={`size-1.5 rounded-full shrink-0 ${DOT_CLASS[tone]}`} aria-hidden="true" />
@@ -30,9 +30,9 @@ export function NoirStatusBar({ left, right, tone = "ok" }: NoirStatusBarProps) 
         </span>
       </div>
       {right ? (
-        <div className="flex items-center gap-3 shrink-0 text-white/50">{right}</div>
+        <div className="flex items-center gap-3 shrink-0 text-white/60">{right}</div>
       ) : (
-        <span className="hidden sm:inline shrink-0 text-white/45">MONOCHROME NOIR</span>
+        <span className="hidden sm:inline shrink-0 text-white/60">MONOCHROME NOIR</span>
       )}
     </div>
   );

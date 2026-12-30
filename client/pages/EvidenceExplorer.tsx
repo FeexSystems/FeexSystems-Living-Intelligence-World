@@ -257,10 +257,18 @@ export default function EvidenceExplorer() {
       {/* 3-column monochrome IDE workbench */}
       <div className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-[280px_1fr_300px] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-[#000000]">
         {/* Left Column: Project Selector & File Tree */}
-        <aside className="p-4 flex flex-col gap-3.5 bg-[#0a0a0a] noir-scroll lg:min-h-0">
+        <aside
+          aria-label="Target world and artifact explorer"
+          className="p-4 flex flex-col gap-3.5 bg-[#0a0a0a] noir-scroll lg:min-h-0"
+        >
+          <div className="pb-2.5 border-b border-white/[0.08]">
+            <h1 className="text-sm font-semibold tracking-tight text-white">Evidence Fabric</h1>
+            <p className="mt-0.5 font-mono text-[10px] text-white/60">SHA-256 Artifact Ledger</p>
+          </div>
+
           {/* Project Selector Dropdown */}
           <div>
-            <label htmlFor="target-world-select" className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/50 font-semibold block mb-1.5">
+            <label htmlFor="target-world-select" className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/60 font-semibold block mb-1.5">
               Target World
             </label>
             <div className="relative">
@@ -311,7 +319,7 @@ export default function EvidenceExplorer() {
 
           {/* Search File Filter */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/45" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/55" />
             <input
               id="evidence-file-search"
               name="evidenceFileSearch"
@@ -320,7 +328,7 @@ export default function EvidenceExplorer() {
               onChange={(e) => setFileSearchQuery(e.target.value)}
               placeholder="Filter artifact files…"
               aria-label="Filter artifact files"
-              className="w-full h-9 pl-8 pr-3 rounded-[5px] border border-white/[0.12] bg-[#111111] text-xs font-mono text-white placeholder:text-white/45 focus:outline-hidden focus:border-white/35"
+              className="w-full h-9 pl-8 pr-3 rounded-[5px] border border-white/[0.12] bg-[#111111] text-xs font-mono text-white placeholder:text-white/55 focus:outline-hidden focus:border-white/35"
             />
           </div>
 
@@ -434,15 +442,15 @@ export default function EvidenceExplorer() {
         </aside>
 
         {/* Center Column: Code & Integrity Inspector */}
-        <main className="p-6 flex flex-col gap-4 bg-[#000000]/60 backdrop-blur-md overflow-y-auto max-h-[calc(100vh-65px)]">
+        <section aria-label="Artifact integrity inspector" className="p-5 flex flex-col gap-4 bg-[#000000] noir-scroll lg:min-h-0">
           {projectDetails?.catalogDegraded && (
-            <div className="rounded-[10px] border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200/90 font-mono">
+            <div className="rounded-[5px] border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs text-amber-200/90 font-mono">
               // Static catalog mode — World Model records are unavailable. Entries below are unverified catalog placeholders, not evidence records.
             </div>
           )}
           {/* Cryptographic SHA Integrity Header */}
           {artifactContent ? (
-            <div className="rounded-[20px] border border-white/10 bg-[#121212] p-6 space-y-4 shadow-2xl">
+            <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-white/10">
                 <div>
                   <div className="flex items-center gap-2">
@@ -512,7 +520,7 @@ export default function EvidenceExplorer() {
               </div>
 
               {/* Code Content Window with Line Numbers */}
-              <div className="relative rounded-[20px] border border-white/10 bg-black font-mono text-xs overflow-x-auto">
+              <div className="relative rounded-[6px] border border-white/[0.08] bg-[#050505] font-mono text-xs noir-scroll-both">
                 {loadingContent ? (
                   <div className="p-12 text-center text-white/50">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-white/60" />
@@ -555,16 +563,19 @@ export default function EvidenceExplorer() {
               </div>
             </div>
           ) : (
-            <div className="p-16 text-center text-white/50 rounded-[20px] border border-dashed border-white/10 bg-[#121212]/40">
-              <FileCode className="h-10 w-10 mx-auto mb-3 text-white/50" />
+            <div className="p-16 text-center text-white/60 rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a]">
+              <FileCode className="h-10 w-10 mx-auto mb-3 text-white/60" />
               <h3 className="font-semibold text-white font-mono">No artifact selected</h3>
-              <p className="text-xs mt-1 text-white/50">Select an artifact file from the left hierarchy to inspect.</p>
+              <p className="text-xs mt-1 text-white/60">Select an artifact file from the left hierarchy to inspect.</p>
             </div>
           )}
-        </main>
+        </section>
 
         {/* Right Column: Evidence Ledger & Event Timeline */}
-        <aside className="p-5 flex flex-col gap-6 bg-[#000000]/75 backdrop-blur-md overflow-y-auto max-h-[calc(100vh-65px)]">
+        <aside
+          aria-label="Evidence ledger and temporal event log"
+          className="p-5 flex flex-col gap-6 bg-[#0a0a0a] noir-scroll lg:min-h-0"
+        >
           {/* Discovery Evidence */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-1.5">

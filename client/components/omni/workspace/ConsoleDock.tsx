@@ -29,7 +29,7 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
 
   return (
     <div className="shrink-0 border-t border-white/[0.08] bg-[#0a0a0a] flex flex-col min-h-0">
-      <div className="flex items-center gap-0.5 px-2 h-8 overflow-x-auto" role="tablist" aria-label="Console panels">
+      <div className="flex items-center gap-0.5 px-2 h-8 noir-scroll-x-hidden min-w-0" role="tablist" aria-label="Console panels">
         {TABS.map((t) => {
           const selected = consoleTab === t.id;
           return (
@@ -39,10 +39,10 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
               role="tab"
               aria-selected={selected}
               onClick={() => setConsoleTab(t.id)}
-              className={`h-full px-3 text-[10px] font-mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
+              className={`h-full px-2.5 sm:px-3 text-[10px] font-mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
                 selected
                   ? "border-b-white text-white"
-                  : "border-b-transparent text-white/50 hover:text-white/80"
+                  : "border-b-transparent text-white/60 hover:text-white/90"
               }`}
             >
               {t.label}
@@ -64,7 +64,7 @@ export function ConsoleDock({ trace }: { trace: ReasoningStep[] }) {
       </div>
 
       {consoleOpen && (
-        <div className="h-36 noir-scroll px-3 py-2.5 border-t border-white/[0.08] bg-[#050505]">
+        <div className="h-28 sm:h-36 noir-scroll px-3 py-2.5 border-t border-white/[0.08] bg-[#050505]">
           {consoleTab === "terminal" && (
             <PanelNote>
               <span className="flex items-center gap-1.5"><TerminalSquare size={11} /> No executor bound.</span>{" "}

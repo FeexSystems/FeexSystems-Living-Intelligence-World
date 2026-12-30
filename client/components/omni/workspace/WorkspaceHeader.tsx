@@ -255,12 +255,12 @@ export function WorkspaceHeader({ inline = false }: { inline?: boolean } = {}) {
         </span>
       )}
       {projectsError && (
-        <span className="text-[10px] font-mono text-red-300/80 truncate max-w-[160px]" title={projectsError}>
+        <span className="hidden sm:inline text-[10px] font-mono text-red-300/80 truncate max-w-[160px]" title={projectsError}>
           {projectsError}
         </span>
       )}
       {tasksError && (
-        <span className="text-[10px] font-mono text-red-300/80 truncate max-w-[160px]" title={tasksError}>
+        <span className="hidden sm:inline text-[10px] font-mono text-red-300/80 truncate max-w-[160px]" title={tasksError}>
           {tasksError}
         </span>
       )}

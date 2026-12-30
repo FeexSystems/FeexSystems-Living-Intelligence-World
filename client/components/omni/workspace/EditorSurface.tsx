@@ -65,13 +65,15 @@ function CodeEditor({ path }: { path: string }) {
           ))}
         </div>
         <textarea
+          id="omni-code-editor"
+          name="omniCodeEditor"
           aria-label={`Editor for ${path}`}
           value={buf.content}
           readOnly={buf.readOnly}
           onChange={(e) => updateBuffer(path, e.target.value)}
           onScroll={(e) => syncScroll(e.currentTarget)}
           spellCheck={false}
-          className="flex-1 bg-transparent text-[12px] leading-5 font-mono text-zinc-200 p-3 outline-none resize-none overflow-auto whitespace-pre"
+          className="flex-1 bg-transparent text-[12px] leading-5 font-mono text-zinc-200 p-3 outline-none resize-none noir-scroll-both whitespace-pre"
         />
       </div>
 
@@ -152,7 +154,7 @@ export function EditorSurface({ payload }: { payload: OmniCommandResponse | null
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0">
-      <div className="flex items-center border-b border-white/[0.08] bg-[#0a0a0a] overflow-x-auto shrink-0" role="tablist" aria-label="Editor tabs">
+      <div className="flex items-center border-b border-white/[0.08] bg-[#0a0a0a] noir-scroll-x-hidden shrink-0" role="tablist" aria-label="Editor tabs">
         {tabs.map((t) => {
           const selected = activeIsStage ? t.id === "stage" : t.id === activeTab;
           return (
@@ -191,7 +193,7 @@ export function EditorSurface({ payload }: { payload: OmniCommandResponse | null
         })}
       </div>
 
-      <div className="flex-1 min-h-0">
+      <div className={activeIsStage ? "flex-1 min-h-0 overflow-y-auto noir-scroll" : "flex-1 min-h-0 flex flex-col"}>
         {activeIsStage ? (
           <Stage payload={payload} />
         ) : (

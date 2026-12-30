@@ -133,7 +133,7 @@ describe("Public Dual-Mode Navigation Flow & Design System", () => {
 
     const omniLinks = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/omni");
     expect(omniLinks.length).toBeGreaterThan(0);
-    expect(omniLinks[0].textContent).toContain("Omni Command");
+    expect(omniLinks[0].textContent).toMatch(/Omni/i);
   });
 
   it("renders deep-link action to Omni-Command on project items", async () => {
@@ -205,7 +205,7 @@ describe("Public Dual-Mode Navigation Flow & Design System", () => {
       );
     });
 
-    expect(screen.getAllByText(/\/\/ EVIDENCE FABRIC/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Evidence Fabric/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/\/\/ Evidence Ledger/i)).toBeInTheDocument();
   });
 });

@@ -146,7 +146,7 @@ export default function Projects() {
               {projects.length || feexProjects.length}{" "}
               <span className="text-xs text-white/50 font-normal">Active</span>
             </div>
-            <div className="mt-1 text-[11px] text-white/45">Tracked across GitHub organization</div>
+            <div className="mt-1 text-[11px] text-white/60">Tracked across GitHub organization</div>
           </div>
 
           <div className="p-5 flex flex-col justify-between">
@@ -157,7 +157,7 @@ export default function Projects() {
             <div className="mt-2.5 font-mono text-2xl text-white font-semibold">
               HMAC <span className="text-xs text-white/50 font-normal">SHA-256</span>
             </div>
-            <div className="mt-1 text-[11px] text-white/45">Cryptographically verified provenance</div>
+            <div className="mt-1 text-[11px] text-white/60">Cryptographically verified provenance</div>
           </div>
 
           <div className="p-5 flex flex-col justify-between">
@@ -168,7 +168,7 @@ export default function Projects() {
             <div className="mt-2.5 font-mono text-2xl text-white font-semibold">
               100% <span className="text-xs text-white/50 font-normal">Grounded</span>
             </div>
-            <div className="mt-1 text-[11px] text-white/45">Evidence-backed retrieval layer</div>
+            <div className="mt-1 text-[11px] text-white/60">Evidence-backed retrieval layer</div>
           </div>
         </div>
       </section>
@@ -177,7 +177,7 @@ export default function Projects() {
       <section className="mx-auto w-full max-w-7xl px-5 md:px-8 py-3">
         <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Terminal className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-white/45 pointer-events-none" />
+            <Terminal className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-white/55 pointer-events-none" />
             <input
               id="projects-search"
               name="projectsSearch"
@@ -186,7 +186,7 @@ export default function Projects() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by repository, technology, or language…"
               aria-label="Search repositories by tech or language"
-              className="w-full h-9 pl-9 pr-14 bg-[#111111] border border-white/[0.12] rounded-[5px] text-xs font-mono text-white placeholder:text-white/45 focus:outline-hidden focus:border-white/35 transition-colors"
+              className="w-full h-9 pl-9 pr-14 bg-[#111111] border border-white/[0.12] rounded-[5px] text-xs font-mono text-white placeholder:text-white/55 focus:outline-hidden focus:border-white/35 transition-colors"
             />
             {query && (
               <button
@@ -251,7 +251,7 @@ export default function Projects() {
                         <span className="size-1.5 rounded-full bg-white/75" aria-hidden="true" />
                         <span className="text-white/85">{language}</span>
                       </div>
-                      <span className="text-[10px] text-white/40">{String(idx + 1).padStart(2, "0")}</span>
+                      <span className="text-[10px] text-white/60">{String(idx + 1).padStart(2, "0")}</span>
                     </div>
 
                     {p.image && (
@@ -275,7 +275,7 @@ export default function Projects() {
                       </h2>
                     </LinkPreviewCard>
 
-                    <div className="mt-1 font-mono text-[11px] text-white/45 truncate">
+                    <div className="mt-1 font-mono text-[11px] text-white/60 truncate">
                       feexsystems/{shortRepo}
                     </div>
 

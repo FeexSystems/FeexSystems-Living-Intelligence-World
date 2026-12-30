@@ -196,6 +196,9 @@ function NewTaskForm() {
       <div className="text-[9px] uppercase tracking-widest text-white/50">New coding task</div>
       <div className="flex gap-1.5">
         <input
+          id="omni-new-task-goal"
+          name="omniNewTaskGoal"
+          aria-label="Describe the coding task"
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
           onKeyDown={(e) => {
@@ -294,7 +297,7 @@ export function AgentCockpit({
           {isProcessing ? "Running" : "Ready"}
         </span>
       </div>
-      <div className="flex border-b border-white/[0.08] bg-[#070707] overflow-x-auto shrink-0" role="tablist" aria-label="Cockpit sections">
+      <div className="flex flex-wrap border-b border-white/[0.08] bg-[#070707] shrink-0" role="tablist" aria-label="Cockpit sections">
         {TABS.map((t) => {
           const Icon = t.icon;
           const selected = cockpitTab === t.id;
@@ -305,9 +308,9 @@ export function AgentCockpit({
               role="tab"
               aria-selected={selected}
               onClick={() => setCockpitTab(t.id)}
-              className={`flex items-center gap-1 px-2.5 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 transition-colors ${selected
+              className={`flex items-center gap-1 px-2 py-1.5 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 transition-colors ${selected
                 ? "border-white text-white bg-white/[0.03]"
-                : "border-transparent text-white/50 hover:text-white/80"
+                : "border-transparent text-white/60 hover:text-white/90"
                 }`}
             >
               <Icon size={10} />

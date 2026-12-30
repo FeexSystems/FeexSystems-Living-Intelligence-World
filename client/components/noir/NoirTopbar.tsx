@@ -40,9 +40,9 @@ export function NoirTopbar({ surface, centerSlot }: NoirTopbarProps) {
       aria-label="Workspace navigation bar"
       className="relative z-40 shrink-0 bg-[#050505] border-b border-white/[0.08]"
     >
-      <div className="flex h-11 items-center gap-3 px-3 sm:px-4">
+      <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-3 px-3 sm:px-4">
         {/* Left: brand + surface label */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex h-11 items-center gap-2.5 shrink-0 order-1">
           <Link
             to="/"
             aria-label="FEEXSYSTEMS Home"
@@ -60,17 +60,17 @@ export function NoirTopbar({ surface, centerSlot }: NoirTopbarProps) {
           )}
         </div>
 
-        {/* Center slot: workspace controls on desktop */}
+        {/* Center slot: single mount shared across mobile & desktop */}
         {centerSlot ? (
-          <div className="hidden lg:flex flex-1 min-w-0 items-center justify-start px-2 overflow-hidden">
+          <div className="order-3 lg:order-2 basis-full lg:basis-auto lg:flex-1 flex min-w-0 items-center justify-start gap-2 border-t border-white/[0.06] lg:border-t-0 py-1.5 lg:py-0 lg:px-2 -mx-3 sm:-mx-4 lg:mx-0 px-3 sm:px-4 bg-[#070707] lg:bg-transparent noir-scroll-x-hidden">
             {centerSlot}
           </div>
         ) : (
-          <div className="flex-1" />
+          <div className="hidden lg:block lg:flex-1 order-2" />
         )}
 
         {/* Right: primary navigation links + account entry */}
-        <div className="ml-auto flex items-center gap-2 shrink-0">
+        <div className="ml-auto flex h-11 items-center gap-2 shrink-0 order-2 lg:order-3">
           <nav aria-label="Primary surfaces" className="hidden md:flex items-center gap-1">
             {PRIMARY_LINKS.map((link) => {
               const active = isActive(link.href);
@@ -118,13 +118,6 @@ export function NoirTopbar({ surface, centerSlot }: NoirTopbarProps) {
           </button>
         </div>
       </div>
-
-      {/* Compact secondary row for centerSlot controls on < lg viewports */}
-      {centerSlot && (
-        <div className="flex lg:hidden items-center gap-2 border-t border-white/[0.06] px-3 py-1.5 overflow-x-auto bg-[#070707]">
-          {centerSlot}
-        </div>
-      )}
 
       {/* Mobile navigation drawer */}
       {mobileOpen && (
