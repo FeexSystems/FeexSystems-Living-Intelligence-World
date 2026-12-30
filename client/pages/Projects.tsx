@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useState, Suspense, lazy } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Boxes, Compass, ExternalLink, FileCode, GitBranch, Globe, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 import { feexProjects } from "@/lib/feex-ecosystem";
-import "@/components/FeexLogo";
-import "@/components/motion/CursorSpotlightCard";
 import { LinkPreviewCard } from "@/components/media/LinkPreviewCard";
-import { InfiniteMarqueeTicker } from "@/components/carousel/InfiniteMarqueeTicker";
 import { useGitHubAuthGuard } from "@/components/GitHubAuthGuard";
-import { FullWidthNav, AppleDock, BtcMonoBadge, MagneticGlowButton, SkeletonLoader, AmbientLivingBackground } from "@/landing/cinematic";
+import { SkeletonLoader } from "@/landing/cinematic";
+import { NoirAppShell } from "@/components/noir";
 import { Button } from "@/components/ui/button";
-
-// Lazy-load Drei 3D Topology Hero for maximum initial bundle performance
-const DreiProjectsHero = lazy(() => import("@/components/webgl/DreiProjectsHero"));
-const ProjectMini3DCard = lazy(() => import("@/components/webgl/ProjectMini3DCard"));
 
 type WorldProject = {
   id: string;
@@ -100,149 +94,123 @@ export default function Projects() {
   }, [fallback, query, activeDomain]);
 
   return (
-    <main className="min-h-screen bg-[#000000] text-white antialiased font-mono selection:bg-white selection:text-black relative pb-28">
-      {/* 0. AMBIENT LIVING INTELLIGENCE BACKGROUND */}
-      <AmbientLivingBackground fixed={true} opacity={32} linesOpacity={16} />
-
-      {/* 1. TECHNICAL CANONICAL NAVIGATION */}
-      <FullWidthNav />
-
-      {/* 2. DREI 3D TOPOLOGY HERO */}
-      <div className="pt-20">
-        <Suspense
-          fallback={
-            <div className="h-52 w-full bg-black flex items-center justify-center font-mono text-xs text-white/50">
-              Initializing 3D Topology Scene...
-            </div>
-          }
-        >
-          <DreiProjectsHero />
-        </Suspense>
-      </div>
-
-      {/* 3. HERO TITLES & INDUSTRIAL CONTROL STATS */}
-      <section className="container mx-auto max-w-7xl px-5 md:px-8 pt-10 pb-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/10 pb-8">
+    <NoirAppShell
+      surface="PROJECTS"
+      statusLeft={`${visible.length} of ${fallback.length} canonical repositories`}
+      statusRight={<span>HMAC SHA-256 · Grounded</span>}
+    >
+      {/* Page header */}
+      <section className="mx-auto w-full max-w-7xl px-5 md:px-8 pt-10 pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/[0.08] pb-8">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70 mb-4">
-              <span className="size-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span>//01 — EXPLORATION ENGINE · CANONICAL MATRIX</span>
+            <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/50 mb-3">
+              World Model · Canonical Registry
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white">
-              FeexSystems Project Explorer.
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+              Project Explorer
             </h1>
-            <p className="mt-3 text-xs sm:text-sm text-white/60 max-w-2xl leading-relaxed">
-              Every pinned repository is an autonomous living world. Artifacts, technologies, and cryptographic relationships synchronized with zero manual configuration.
+            <p className="mt-2.5 text-sm text-white/60 max-w-2xl leading-relaxed">
+              Every pinned repository is an autonomous living world with artifacts, technologies, and cryptographic provenance synchronized from GitHub.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <MagneticGlowButton
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
               onClick={sync}
-              glowColor="rgba(0, 245, 212, 0.4)"
-              className="px-4 py-2 text-xs font-mono rounded-[10px] border border-white/20 bg-white/5 text-white hover:bg-white/10 flex items-center gap-2"
+              disabled={syncing}
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] border border-white/[0.16] bg-[#0a0a0a] px-3.5 text-xs font-medium text-white/85 hover:bg-[#171717] hover:text-white disabled:opacity-50 transition-colors"
             >
-              <RefreshCw className={`size-3.5 ${syncing ? "animate-spin text-cyan-400" : "text-white/70"}`} />
-              <span>{syncing ? "Syncing GitHub..." : "Sync GitHub"}</span>
-            </MagneticGlowButton>
+              <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
+              <span>{syncing ? "Syncing…" : "Sync GitHub"}</span>
+            </button>
 
-            <Link to="/world">
-              <MagneticGlowButton
-                glowColor="rgba(255, 255, 255, 0.6)"
-                className="px-5 py-2 text-xs font-bold font-mono rounded-[10px] bg-white text-black hover:bg-white/90 flex items-center gap-2 shadow-lg"
-              >
-                <Globe className="size-3.5" />
-                <span>Launch 3D World</span>
-              </MagneticGlowButton>
+            <Link
+              to="/world"
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] bg-white px-4 text-xs font-semibold text-black hover:bg-white/90 transition-colors"
+            >
+              <Globe className="size-3.5" />
+              <span>Launch 3D World</span>
             </Link>
           </div>
         </div>
 
-        {/* 3-Card Metric Strip */}
-        <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-[20px] border border-white/10 bg-[#121212] p-6 shadow-xl flex flex-col justify-between">
+        {/* 3-cell hairline metric strip */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]">
+          <div className="p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-white/50">
-              <span className="font-mono text-xs uppercase tracking-wider">//01 REPOSITORIES</span>
-              <Boxes className="size-4 text-white/70" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em]">Repositories</span>
+              <Boxes className="size-3.5 text-white/50" />
             </div>
-            <div className="mt-3 font-mono text-3xl text-white font-bold">
-              {projects.length || feexProjects.length} <span className="text-xs text-white/50 font-normal">Active</span>
+            <div className="mt-2.5 font-mono text-2xl text-white font-semibold">
+              {projects.length || feexProjects.length}{" "}
+              <span className="text-xs text-white/50 font-normal">Active</span>
             </div>
-            <div className="mt-1 text-xs text-white/50 font-mono">
-              Tracked across GitHub organization
-            </div>
+            <div className="mt-1 text-[11px] text-white/45">Tracked across GitHub organization</div>
           </div>
 
-          <div className="rounded-[20px] border border-white/10 bg-[#121212] p-6 shadow-xl flex flex-col justify-between">
+          <div className="p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-white/50">
-              <span className="font-mono text-xs uppercase tracking-wider">//02 EVIDENCE PIPELINE</span>
-              <GitBranch className="size-4 text-white/70" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em]">Evidence Pipeline</span>
+              <GitBranch className="size-3.5 text-white/50" />
             </div>
-            <div className="mt-3 font-mono text-3xl text-white font-bold">
-              HMAC <span className="text-xs text-white/60 font-normal">SHA-256</span>
+            <div className="mt-2.5 font-mono text-2xl text-white font-semibold">
+              HMAC <span className="text-xs text-white/50 font-normal">SHA-256</span>
             </div>
-            <div className="mt-1 text-xs text-white/50 font-mono">
-              Cryptographically verified provenance
-            </div>
+            <div className="mt-1 text-[11px] text-white/45">Cryptographically verified provenance</div>
           </div>
 
-          <div className="rounded-[20px] border border-white/10 bg-[#121212] p-6 shadow-xl flex flex-col justify-between">
+          <div className="p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-white/50">
-              <span className="font-mono text-xs uppercase tracking-wider">//03 MODEL GROUNDING</span>
-              <ShieldCheck className="size-4 text-white/70" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em]">Model Grounding</span>
+              <ShieldCheck className="size-3.5 text-white/50" />
             </div>
-            <div className="mt-3 font-mono text-3xl text-white font-bold">
-              100% <span className="text-xs text-white/60 font-normal">Grounded</span>
+            <div className="mt-2.5 font-mono text-2xl text-white font-semibold">
+              100% <span className="text-xs text-white/50 font-normal">Grounded</span>
             </div>
-            <div className="mt-1 text-xs text-white/50 font-mono">
-              Zero ungrounded hallucinations
-            </div>
+            <div className="mt-1 text-[11px] text-white/45">Evidence-backed retrieval layer</div>
           </div>
         </div>
       </section>
 
-      {/* 3.5. CONTINUOUS REPOSITORY & TELEMETRY MARQUEE */}
-      <div className="container mx-auto max-w-7xl px-5 md:px-8 pt-4">
-        <InfiniteMarqueeTicker speedSeconds={28} pauseOnHover={true} />
-      </div>
-
-      {/* 4. SEARCH & DOMAIN FILTER DECK */}
-      <section className="container mx-auto max-w-7xl px-5 md:px-8 py-6">
-        <div className="rounded-[20px] border border-white/10 bg-[#121212] p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 shadow-xl">
-          {/* Terminal Search Input */}
+      {/* Search & domain filter bar */}
+      <section className="mx-auto w-full max-w-7xl px-5 md:px-8 py-3">
+        <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-white/50 font-mono text-xs pointer-events-none">
-              <Terminal className="size-3.5 text-white" />
-              <span className="hidden sm:inline">query //</span>
-            </div>
+            <Terminal className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-white/45 pointer-events-none" />
             <input
+              id="projects-search"
+              name="projectsSearch"
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by repo, technology, language..."
+              placeholder="Search by repository, technology, or language…"
               aria-label="Search repositories by tech or language"
-              className="w-full h-10 pl-10 sm:pl-24 pr-4 bg-black/60 border border-white/10 rounded-[10px] text-xs font-mono text-white placeholder:text-white/50 focus:outline-hidden focus:border-white/30 transition-colors"
+              className="w-full h-9 pl-9 pr-14 bg-[#111111] border border-white/[0.12] rounded-[5px] text-xs font-mono text-white placeholder:text-white/45 focus:outline-hidden focus:border-white/35 transition-colors"
             />
             {query && (
               <button
+                type="button"
                 onClick={() => setQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-white/50 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-white/50 hover:text-white"
               >
                 CLEAR
               </button>
             )}
           </div>
 
-          {/* Domain Filter Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {DOMAIN_FILTERS.map((d) => (
               <button
                 key={d}
+                type="button"
                 onClick={() => setActiveDomain(d)}
-                className={`px-3 py-1.5 rounded-[10px] text-xs font-mono tracking-wider transition-all border ${activeDomain === d
-                  ? "bg-white text-black font-bold border-white shadow-xs"
-                  : "bg-white/5 text-white/60 hover:text-white border-white/10 hover:border-white/25"
-                  }`}
+                aria-pressed={activeDomain === d}
+                className={`px-2.5 h-8 rounded-[5px] text-[10px] font-mono tracking-wider transition-colors border ${
+                  activeDomain === d
+                    ? "bg-white text-black font-semibold border-white"
+                    : "bg-transparent text-white/60 hover:text-white border-white/[0.10] hover:border-white/25"
+                }`}
               >
                 {d}
               </button>
@@ -251,202 +219,150 @@ export default function Projects() {
         </div>
 
         {error && (
-          <div className="mt-4 p-4 rounded-[10px] bg-red-950/40 border border-red-800/60 text-xs font-mono text-red-300 flex items-center justify-between">
+          <div className="mt-3 px-4 py-3 rounded-[5px] bg-[#111111] border border-amber-400/25 text-xs font-mono text-amber-200/90 flex items-center justify-between gap-3">
             <span>World Model sync notice: {error}. Showing fallback registry.</span>
-            <Button variant="link" size="sm" onClick={load} className="h-auto px-0 text-xs">Retry</Button>
+            <Button variant="link" size="sm" onClick={load} className="h-auto px-0 text-xs text-white">
+              Retry
+            </Button>
           </div>
         )}
       </section>
 
-      {/* 5. PROJECT CARD MATRIX GRID WITH LINK PREVIEW */}
-      <section className="container mx-auto max-w-7xl px-5 md:px-8 py-6 pb-24">
+      {/* Project card matrix */}
+      <section className="mx-auto w-full max-w-7xl px-5 md:px-8 py-6 pb-16 flex-1">
         {loading ? (
-          <div className="py-12">
+          <div className="py-8">
             <SkeletonLoader variant="card" count={6} className="max-w-7xl mx-auto" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="noir-card-grid">
             {visible.map((p, idx) => {
               const shortRepo = p.repository.split("/").pop();
               const language = p.metadata?.language || "TypeScript";
 
               return (
-                <div
+                <article
                   key={p.id}
-                  className="group relative rounded-[20px] border border-white/10 bg-[#121212] hover:border-white/30 p-6 flex flex-col justify-between transition-all duration-200 shadow-xl"
+                  className="noir-card-container group rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] hover:border-white/25 p-5 flex flex-col justify-between transition-colors"
                 >
                   <div>
-                    {/* Top Bar: Language + Index */}
-                    <div className="flex items-center justify-between text-xs font-mono text-white/50 border-b border-white/10 pb-3 mb-4">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-white/50 border-b border-white/[0.08] pb-2.5 mb-4">
                       <div className="flex items-center gap-2">
-                        <span className="size-1.5 rounded-full bg-cyan-400" />
-                        <span className="text-white font-medium">{language}</span>
+                        <span className="size-1.5 rounded-full bg-white/75" aria-hidden="true" />
+                        <span className="text-white/85">{language}</span>
                       </div>
-                      <span className="text-[11px] text-white/50">0{idx + 1} // REPO</span>
+                      <span className="text-[10px] text-white/40">{String(idx + 1).padStart(2, "0")}</span>
                     </div>
 
                     {p.image && (
-                      <div className="relative aspect-video w-full overflow-hidden rounded-[12px] border border-white/10 bg-black/60 mb-4">
+                      <div className="relative aspect-video w-full overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#050505] mb-4">
                         <img
                           src={p.image}
                           alt={p.name}
-                          className="w-full h-full object-cover grayscale contrast-125 group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-100"
+                          className="w-full h-full object-cover grayscale contrast-125 opacity-80 group-hover:opacity-100 transition-opacity"
                           loading="lazy"
                         />
-                        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                        <div className="absolute bottom-2 left-2.5 px-2 py-0.5 rounded-sm text-[9px] font-mono bg-black/80 border border-white/20 text-white/80 backdrop-blur-xs">
-                          VERIFIED ASSET // {p.id}
-                        </div>
                       </div>
                     )}
 
-                    {/* Project Name with Rich Link Preview Card */}
                     <LinkPreviewCard
                       url={p.url}
                       title={p.name}
                       description={p.description || "Engineering project discovered and anchored in the FEEXSYSTEMS Living World Model."}
                     >
-                      <h3 className="text-lg font-bold text-white tracking-tight group-hover:text-cyan-300 transition-colors cursor-pointer inline-block">
+                      <h2 className="text-base font-semibold text-white tracking-tight group-hover:underline underline-offset-4 cursor-pointer inline-block">
                         {p.name}
-                      </h3>
+                      </h2>
                     </LinkPreviewCard>
 
-                    {/* Repository slug */}
-                    <div className="mt-1 font-mono text-xs text-white/50 truncate">
+                    <div className="mt-1 font-mono text-[11px] text-white/45 truncate">
                       feexsystems/{shortRepo}
                     </div>
 
-                    {/* Cryptographic Evidence Badge */}
-                    <div className="mt-3">
-                      <BtcMonoBadge
-                        label="CANONICAL ENTITY"
-                        sublabel={`ID: ${p.id.slice(0, 10)}...`}
-                        status="confirmed"
-                        size="sm"
-                      />
+                    <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.10] bg-[#111111] px-2 py-0.5 font-mono text-[10px] text-white/60">
+                      <ShieldCheck className="size-3 text-white/55" />
+                      <span>{p.id.slice(0, 14)}…</span>
                     </div>
 
-                    {/* Description */}
                     <p className="mt-3 text-xs text-white/60 leading-relaxed line-clamp-3">
                       {p.description || "Engineering project discovered and anchored in the FEEXSYSTEMS Living World Model."}
                     </p>
 
-                    {/* Topics Pills */}
                     <div className="mt-4 flex flex-wrap gap-1.5">
                       {(p.metadata?.topics || ["AI", "Systems", "WebGL"]).slice(0, 4).map((topic) => (
                         <span
                           key={topic}
-                          className="px-2 py-0.5 rounded-[6px] text-[10px] font-mono bg-black/60 border border-white/10 text-white/50"
+                          className="px-2 py-0.5 rounded-[4px] text-[10px] font-mono bg-[#111111] border border-white/[0.08] text-white/55"
                         >
                           {topic}
                         </span>
                       ))}
                     </div>
-
-                    {/* Interactive 3D Presentation Preview */}
-                    <div className="mt-4 rounded-[10px] border border-white/10 bg-black/60 relative overflow-hidden">
-                      <div className="absolute top-2 left-2.5 z-10 text-[9px] font-mono text-white/50 flex items-center gap-1.5 pointer-events-none">
-                        <span className="size-1 rounded-full bg-white animate-pulse" />
-                        <span>3D TILT // DREI TOPOLOGY</span>
-                      </div>
-                      <Suspense
-                        fallback={
-                          <div className="h-28 flex items-center justify-center font-mono text-[10px] text-white/50">
-                            Initializing 3D Artifact...
-                          </div>
-                        }
-                      >
-                        <ProjectMini3DCard
-                          domain={p.description?.includes("Med") ? "Healthcare" : p.name?.includes("Xchange") ? "Finance" : p.name?.includes("Labs") ? "Research" : "Intelligence"}
-                          isPinned={idx < 2}
-                          color="#ffffff"
-                        />
-                      </Suspense>
-                    </div>
                   </div>
 
-                  {/* Bottom Actions Bar */}
-                  <div className="mt-8 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 text-xs font-mono">
+                  <div className="mt-6 pt-3.5 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 text-[11px] font-mono">
                       <Link
                         to={`/navigator?q=${encodeURIComponent(p.name)}`}
                         className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
                         title="Explore in AI Navigator"
                       >
-                        <Compass className="size-3 text-white/80" />
+                        <Compass className="size-3" />
                         <span>Nav</span>
                       </Link>
-                      <span className="text-white/50">|</span>
+                      <span className="text-white/20">·</span>
                       <Link
                         to={`/omni?q=${encodeURIComponent(`Show me ${p.name} architecture`)}`}
                         className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
                         title="Open in Omni-Command Stage"
                       >
-                        <Terminal className="size-3 text-white/80" />
+                        <Terminal className="size-3" />
                         <span>Omni</span>
                       </Link>
-                      <span className="text-white/50">|</span>
+                      <span className="text-white/20">·</span>
                       <Link
                         to={`/evidence/${encodeURIComponent(p.id)}`}
                         className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
                         title="View Evidence Provenance"
                       >
-                        <FileCode className="size-3 text-white/80" />
+                        <FileCode className="size-3" />
                         <span>Evidence</span>
                       </Link>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <Link
                         to={`/world?focus=${encodeURIComponent(p.id)}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono rounded-[10px] bg-white/5 border border-white/10 hover:border-white/30 text-white transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[4px] border border-white/[0.12] bg-[#111111] hover:border-white/30 text-white transition-colors"
                       >
-                        <Globe className="size-3 text-white" />
+                        <Globe className="size-3" />
                         <span>3D</span>
                       </Link>
                       <button
+                        type="button"
                         onClick={() => handleGitHubClick(p.url)}
+                        aria-label={`Open ${p.name} on GitHub`}
                         title="GitHub Repository (Requires Authentication)"
-                        className="inline-flex items-center p-1.5 rounded-[10px] bg-white/5 border border-white/10 hover:border-white/30 text-white/60 hover:text-white transition-colors"
+                        className="inline-flex items-center p-1.5 rounded-[4px] border border-white/[0.10] bg-[#111111] hover:border-white/30 text-white/60 hover:text-white transition-colors"
                       >
-                        <ExternalLink className="size-3.5" />
+                        <ExternalLink className="size-3" />
                       </button>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
 
         {!loading && !visible.length && (
-          <div className="mt-8 p-12 rounded-[20px] border border-dashed border-white/10 text-center font-mono text-xs text-white/50">
+          <div className="mt-6 p-12 rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a] text-center font-mono text-xs text-white/50">
             No projects found matching current filter query.
           </div>
         )}
       </section>
 
-      {/* 6. TECHNICAL FOOTER */}
-      <footer className="border-t border-white/10 py-12 bg-black text-xs font-mono text-white/60">
-        <div className="container mx-auto max-w-7xl px-5 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="size-2.5 bg-white rounded-none" />
-            <span className="font-bold text-white uppercase tracking-wider">FEEXSYSTEMS</span>
-            <span className="text-white/50">// Living World Model</span>
-          </div>
-          <div className="text-white/50">
-            © 2026 FEEXSYSTEMS. Authoritative Provenance & SOC 2 Type II Certified.
-          </div>
-        </div>
-      </footer>
-
-      {/* Floating Interactive Quick Dock */}
-      <div className="fixed bottom-6 inset-x-0 flex justify-center z-40 pointer-events-auto">
-        <AppleDock />
-      </div>
-
-      {/* GitHub Auth Required Modal */}
       {GitHubAuthModal}
-    </main>
+    </NoirAppShell>
   );
 }

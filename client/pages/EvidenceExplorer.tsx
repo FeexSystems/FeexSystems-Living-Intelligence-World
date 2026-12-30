@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ChevronDown, Clock, Copy, ExternalLink, FileCode, FileText, FolderGit2, GitCommit, Layers, RefreshCw, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { feexProjects } from "@/lib/feex-ecosystem";
-import "@/components/FeexLogo";
-import { Breadcrumbs } from "@/components/navigation";
-import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
+import { NoirAppShell } from "@/components/noir";
 
 interface ProjectSummary {
   id: string;
@@ -236,49 +234,59 @@ export default function EvidenceExplorer() {
   const currentProject = projects.find((p) => p.id === selectedProjectId);
 
   return (
-    <main className="min-h-screen bg-[#000000] text-white antialiased font-mono selection:bg-white selection:text-black flex flex-col relative pb-28">
-      {/* 0. AMBIENT LIVING INTELLIGENCE BACKGROUND */}
-      <AmbientLivingBackground fixed={true} opacity={28} linesOpacity={14} />
-
-      {/* 1. TECHNICAL CANONICAL NAVIGATION */}
-      <FullWidthNav />
-
-      <div className="absolute inset-x-0 top-20 z-20 mx-auto w-full max-w-7xl px-5 sm:px-6">
-        <Breadcrumbs className="w-fit rounded-md border border-white/10 bg-black/55 px-3 py-2 backdrop-blur-md" />
-      </div>
-
-      {/* 2. MAIN WORKBENCH LAYOUT: 3 COLUMNS */}
-      <div className="flex-1 mx-auto max-w-7xl w-full grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] divide-y lg:divide-y-0 lg:divide-x divide-white/10 pt-20">
+    <NoirAppShell
+      surface="EVIDENCE"
+      fullHeight
+      statusLeft={
+        currentProject
+          ? `${currentProject.repository} · ${projectDetails?.artifacts?.length || currentProject.artifactCount || 0} artifacts`
+          : "Evidence Fabric Ledger"
+      }
+      statusRight={
+        <span>
+          {artifactContent
+            ? artifactContent.unavailable
+              ? "UNVERIFIED"
+              : artifactContent.verified
+                ? `SHA ${artifactContent.actualSha.slice(0, 8)}`
+                : "MISMATCH"
+            : "SHA-256"}
+        </span>
+      }
+    >
+      {/* 3-column monochrome IDE workbench */}
+      <div className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-[280px_1fr_300px] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-[#000000]">
         {/* Left Column: Project Selector & File Tree */}
-        <aside className="p-5 flex flex-col gap-4 bg-[#000000]/75 backdrop-blur-md overflow-y-auto max-h-[calc(100vh-65px)]">
+        <aside className="p-4 flex flex-col gap-3.5 bg-[#0a0a0a] noir-scroll lg:min-h-0">
           {/* Project Selector Dropdown */}
           <div>
-            <label htmlFor="target-world-select" className="text-xs uppercase tracking-wider text-white/50 font-semibold block mb-2">
-              // Target World
+            <label htmlFor="target-world-select" className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/50 font-semibold block mb-1.5">
+              Target World
             </label>
             <div className="relative">
               <select
                 id="target-world-select"
+                name="targetWorld"
                 aria-label="Target World"
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="w-full h-11 rounded-[10px] border border-white/10 bg-[#121212] px-3.5 pr-8 text-xs font-mono text-white appearance-none focus:outline-hidden focus:border-white/30"
+                className="w-full h-9 rounded-[5px] border border-white/[0.14] bg-[#111111] px-3 pr-8 text-xs font-mono text-white appearance-none focus:outline-hidden focus:border-white/35"
               >
                 {projects.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-[#121212] text-white">
+                  <option key={p.id} value={p.id} className="bg-[#111111] text-white">
                     {p.name} ({p.repository.split("/").pop()})
                   </option>
                 ))}
               </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/50 pointer-events-none" />
+              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/50 pointer-events-none" />
             </div>
           </div>
 
           {/* Project Quick Facts */}
           {currentProject && (
-            <div className="rounded-[20px] border border-white/10 bg-[#121212] p-4 space-y-2 text-xs">
+            <div className="rounded-[5px] border border-white/[0.08] bg-[#050505] p-3 space-y-2 text-xs">
               <div className="flex items-center justify-between text-white/50">
-                <span>Repository</span>
+                <span className="text-[10px] font-mono uppercase tracking-wider">Repository</span>
                 <a
                   href={currentProject.url}
                   target="_blank"
@@ -289,12 +297,12 @@ export default function EvidenceExplorer() {
                   <FolderGit2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
-              <div className="font-mono text-white font-semibold break-all">
+              <div className="font-mono text-[11px] text-white font-medium break-all">
                 {currentProject.repository}
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-white/10 text-white/50">
-                <span>Total Artifacts</span>
-                <span className="rounded-[10px] border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">
+              <div className="flex items-center justify-between pt-2 border-t border-white/[0.08] text-white/50">
+                <span className="text-[10px]">Artifacts</span>
+                <span className="rounded-[4px] border border-white/[0.10] bg-[#111111] px-2 py-0.5 text-[10px] font-mono text-white/75">
                   {projectDetails?.artifacts?.length || currentProject.artifactCount || 0} files
                 </span>
               </div>
@@ -303,19 +311,21 @@ export default function EvidenceExplorer() {
 
           {/* Search File Filter */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/50" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/45" />
             <input
+              id="evidence-file-search"
+              name="evidenceFileSearch"
               type="text"
               value={fileSearchQuery}
               onChange={(e) => setFileSearchQuery(e.target.value)}
-              placeholder="Filter artifact files..."
+              placeholder="Filter artifact files…"
               aria-label="Filter artifact files"
-              className="w-full h-10 pl-9 pr-3 rounded-[10px] border border-white/10 bg-[#121212] text-xs font-mono text-white placeholder:text-white/50 focus:outline-hidden focus:border-white/30"
+              className="w-full h-9 pl-8 pr-3 rounded-[5px] border border-white/[0.12] bg-[#111111] text-xs font-mono text-white placeholder:text-white/45 focus:outline-hidden focus:border-white/35"
             />
           </div>
 
           {/* Categorized File Tree */}
-          <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+          <div className="flex-1 space-y-4 noir-scroll pr-1">
             {loadingDetails ? (
               <div className="p-8 text-center text-xs text-white/50">
                 <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-white/60" />
@@ -653,25 +663,6 @@ export default function EvidenceExplorer() {
           )}
         </aside>
       </div>
-
-      {/* 3. TECHNICAL FOOTER */}
-      <footer className="border-t border-white/10 py-10 bg-black text-xs font-mono text-white/60">
-        <div className="container mx-auto max-w-7xl px-5 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="size-2.5 bg-white rounded-none" />
-            <span className="font-bold text-white uppercase tracking-wider">FEEXSYSTEMS</span>
-            <span className="text-white/50">// Evidence Fabric Ledger</span>
-          </div>
-          <div className="text-white/50">
-            © 2026 FEEXSYSTEMS. Integrity status is reported per artifact; unavailable content is never shown as verified.
-          </div>
-        </div>
-      </footer>
-
-      {/* Floating Interactive Quick Dock */}
-      <div className="fixed bottom-6 inset-x-0 flex justify-center z-40 pointer-events-auto">
-        <AppleDock />
-      </div>
-    </main>
+    </NoirAppShell>
   );
 }
