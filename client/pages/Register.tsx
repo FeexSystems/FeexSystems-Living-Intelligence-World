@@ -87,7 +87,7 @@ export default function Register() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
               <Label htmlFor="firstName" className="text-xs text-white/85">First Name</Label>
@@ -159,7 +159,7 @@ export default function Register() {
           <div className="space-y-1.5">
             <Label htmlFor="password" className="text-xs text-white/85">Password</Label>
             <div id="password-requirements" className="text-[11px] text-white/60 leading-relaxed">
-              Must contain at least 8 characters with uppercase, lowercase, number, and special character (@$!%*?&)
+              Must contain at least 8 characters with uppercase, lowercase, and number
             </div>
             <div className="relative">
               <Input

@@ -167,7 +167,7 @@ export default function ResetPassword() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="password" className="text-xs text-white/85">New Password</Label>
             <div id="password-requirements" className="text-[11px] text-white/60 leading-relaxed">
