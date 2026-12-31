@@ -1,19 +1,19 @@
 # FEEX-COMMAND Autonomous Company Operations Control Plane — Tasks
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-31
 
-> Approval gate: Do NOT begin Sprint 1 implementation until this specification PR is approved by the owner.
+> Approval gate: Sprint 1 approved and implemented; Sprint 2–4 remain gated on review/merge.
 
 ## Sprint 1 — Persistence, Contracts & R0–R4 `PolicyEngine` (No Autonomous Loop Yet)
 
-- [ ] S1.1 Add Prisma enums & models (`AgentSchedule`, `AutonomousTask`, `AutonomousRun`, `AgentPolicyBudget`, `AgentApprovalRequest`, `AgentKillSwitch`) to `prisma/schema.prisma` and create migration — Assignee: `D2`, Reviewer: `E1`
+- [x] S1.1 Add Prisma enums & models (`AgentSchedule`, `AutonomousTask`, `AutonomousRun`, `AgentPolicyBudget`, `AgentApprovalRequest`, `AgentKillSwitch`) to `prisma/schema.prisma` and create migration — Assignee: `D2`, Reviewer: `E1`
   - Verify: `npx prisma validate` and `npx prisma generate` clean
-- [ ] S1.2 Create `shared/autonomous-ops.ts` (Zod schemas, inferred TS types, `PolicyVerdict`, deterministic SHA-256 `computeActionDigest`) — Assignee: `C1`, Reviewer: `A1`
-  - Verify: `npx vitest run shared/__tests__/autonomous-ops.test.ts` and `npm run typecheck`
-- [ ] S1.3 Implement `server/lib/services/autonomous-ops/kill-switch.service.ts` (`GLOBAL` → `TEAM` → `AGENT`, tenant-scoped) and `budget.service.ts` (UTC day/month rollover, fail-closed cap check, atomic spend increment) — Assignee: `E1`, Reviewer: `F2`
+- [x] S1.2 Create `shared/autonomous-ops.ts` (Zod schemas, inferred TS types, `PolicyVerdict`, canonical payload) and `server/lib/services/autonomous-ops/action-digest.ts` (SHA-256 `computeActionDigest`) — Assignee: `C1`, Reviewer: `A1`
+  - Verify: `npx vitest run server/lib/services/autonomous-ops/__tests__/autonomous-ops-contracts.test.ts` and `npm run typecheck`
+- [x] S1.3 Implement `server/lib/services/autonomous-ops/kill-switch.service.ts` (`GLOBAL` → `TEAM` → `AGENT`, tenant-scoped) and `budget.service.ts` (UTC day/month rollover, fail-closed cap check, atomic spend increment) — Assignee: `E1`, Reviewer: `F2`
   - Verify: unit tests covering hierarchy precedence, rollover, concurrency, and cap cutoff
-- [ ] S1.4 Implement `server/lib/services/autonomous-ops/policy-engine.ts` (`evaluateAutonomousPolicy` with deterministic 9-step order, `prime-loop.mjs` path-overlap logic, `assigneeId !== reviewerId`, R3/R4 `actionDigest` binding, `R4_DEFAULT_DENY`) — Assignee: `E1`, Reviewer: `PRIME`
+- [x] S1.4 Implement `server/lib/services/autonomous-ops/policy-engine.ts` (`evaluateAutonomousPolicy` with deterministic 9-step order, `prime-loop.mjs` path-overlap logic, `assigneeId !== reviewerId`, R3/R4 `actionDigest` binding, `R4_DEFAULT_DENY`) — Assignee: `E1`, Reviewer: `PRIME`
   - Verify: `npx vitest run server/lib/services/autonomous-ops/__tests__/policy-engine.test.ts`
 
 ## Sprint 2 — PRIME Scheduler, Bull Worker Loop & 5 R0/R1 Playbooks
