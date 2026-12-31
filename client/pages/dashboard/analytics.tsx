@@ -26,7 +26,7 @@ export default function AnalyticsPage() {
 
   const usageByService = [
     { name: 'AI Chat & Code Review', usage: 35, requests: 15987, color: 'bg-purple-500' },
-    { name: 'Security Scanning', usage: 25, requests: 11420, color: 'bg-zinc-900/800' },
+    { name: 'Security Scanning', usage: 25, requests: 11420, color: 'bg-white/60' },
     { name: 'DevOps Deployments', usage: 20, requests: 9136, color: 'bg-white/20' },
     { name: 'Analytics & Reporting', usage: 12, requests: 5481, color: 'bg-[#00ff41]/80' },
     { name: 'Team Collaboration', usage: 8, requests: 3654, color: 'bg-zinc-700' }

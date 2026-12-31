@@ -7,13 +7,11 @@ import { announcePolite, announceAssertive } from '@/lib/announcements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import '@/components/LoadingSkeletons';
 import '@/components/LoadingIndicators';
-import { Loader2, Chrome } from 'lucide-react';
-import { useEffect } from 'react';
-import { AmbientLivingBackground } from '@/landing/cinematic';
-import { AuthNav } from '@/components/navigation';
+import { Loader2, Chrome, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NoirAuthShell } from '@/components/noir';
 
 const registerSchema = z.object({
   firstName: z.string()
@@ -41,6 +39,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const { register: registerUser, loginWithGoogle, isLoading, error, clearError } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -51,12 +50,10 @@ export default function Register() {
     resolver: zodResolver(registerSchema),
   });
 
-  // Clear any existing errors when component mounts
   useEffect(() => {
     clearError();
   }, [clearError]);
 
-  // Focus on first name field when component mounts
   useEffect(() => {
     setFocus('firstName');
   }, [setFocus]);
@@ -69,177 +66,209 @@ export default function Register() {
         firstName: data.firstName,
         lastName: data.lastName,
       });
-      // WCAG 4.1.3: the user is sent to the verify-email step, so announce why.
       announcePolite('Account created. Check your email to verify it.');
-    } catch (error) {
-      // Error is handled by the useAuth hook
+    } catch {
       announceAssertive('Could not create your account. Please review the form and try again.');
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-black text-white p-4 pt-20 relative overflow-hidden font-mono">
-      <AmbientLivingBackground fixed={true} opacity={38} linesOpacity={18} />
-      <AuthNav />
-      <Card className="w-full max-w-md relative z-10 border-white/15 bg-black/85 backdrop-blur-xl shadow-2xl">
-        <CardHeader>
-          <CardTitle>Create Account</CardTitle>
-          <CardDescription>
+    <NoirAuthShell surface="REGISTER">
+      <div className="p-6 sm:p-7">
+        <div className="mb-6">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60 mb-2">
+            FeexSystems · Onboarding
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-white">
+            Create Account
+          </h1>
+          <p className="mt-1 text-xs text-white/60">
             Join FeexSystems and start building amazing things
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name</Label>
-                <Input
-                  id="firstName"
-                  type="text"
-                  placeholder="John"
-                  {...register('firstName')}
-                  data-testid="first-name-input"
-                  aria-invalid={errors.firstName ? 'true' : 'false'}
-                  aria-describedby={errors.firstName ? 'firstName-error' : undefined}
-                />
-                {errors.firstName && (
-                  <div id="firstName-error" className="text-sm text-destructive" role="alert">
-                    {errors.firstName.message}
-                  </div>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name</Label>
-                <Input
-                  id="lastName"
-                  type="text"
-                  placeholder="Doe"
-                  {...register('lastName')}
-                  data-testid="last-name-input"
-                  aria-invalid={errors.lastName ? 'true' : 'false'}
-                  aria-describedby={errors.lastName ? 'lastName-error' : undefined}
-                />
-                {errors.lastName && (
-                  <div id="lastName-error" className="text-sm text-destructive" role="alert">
-                    {errors.lastName.message}
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+          </p>
+        </div>
+
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <Label htmlFor="firstName" className="text-xs text-white/85">First Name</Label>
               <Input
-                id="email"
-                type="email"
-                placeholder="john@example.com"
-                {...register('email')}
-                data-testid="email-input"
-                aria-invalid={errors.email ? 'true' : 'false'}
-                aria-describedby={errors.email ? 'email-error' : undefined}
+                id="firstName"
+                type="text"
+                autoComplete="given-name"
+                enterKeyHint="next"
+                required
+                placeholder="John"
+                {...register('firstName')}
+                data-testid="first-name-input"
+                aria-invalid={errors.firstName ? 'true' : 'false'}
+                aria-describedby={errors.firstName ? 'firstName-error' : undefined}
+                className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
               />
-              {errors.email && (
-                <div id="email-error" className="text-sm text-destructive" role="alert">
-                  {errors.email.message}
+              {errors.firstName && (
+                <div id="firstName-error" className="text-xs text-red-300" role="alert">
+                  {errors.firstName.message}
                 </div>
               )}
             </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="lastName" className="text-xs text-white/85">Last Name</Label>
+              <Input
+                id="lastName"
+                type="text"
+                autoComplete="family-name"
+                enterKeyHint="next"
+                required
+                placeholder="Doe"
+                {...register('lastName')}
+                data-testid="last-name-input"
+                aria-invalid={errors.lastName ? 'true' : 'false'}
+                aria-describedby={errors.lastName ? 'lastName-error' : undefined}
+                className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+              />
+              {errors.lastName && (
+                <div id="lastName-error" className="text-xs text-red-300" role="alert">
+                  {errors.lastName.message}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-xs text-white/85">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              placeholder="john@example.com"
+              {...register('email')}
+              data-testid="email-input"
+              aria-invalid={errors.email ? 'true' : 'false'}
+              aria-describedby={errors.email ? 'email-error' : undefined}
+              className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+            />
+            {errors.email && (
+              <div id="email-error" className="text-xs text-red-300" role="alert">
+                {errors.email.message}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-xs text-white/85">Password</Label>
+            <div id="password-requirements" className="text-[11px] text-white/60 leading-relaxed">
+              Must contain at least 8 characters with uppercase, lowercase, and number
+            </div>
+            <div className="relative">
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                enterKeyHint="next"
+                required
                 placeholder="Enter your password"
                 {...register('password')}
                 data-testid="password-input"
                 aria-invalid={errors.password ? 'true' : 'false'}
-                aria-describedby="password-requirements password-error"
+                aria-describedby={errors.password ? 'password-requirements password-error' : 'password-requirements'}
+                className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] pr-10 font-mono text-xs text-white placeholder:text-white/55"
               />
-              {errors.password && (
-                <div id="password-error" className="text-sm text-destructive" role="alert">
-                  {errors.password.message}
-                </div>
-              )}
-              <div id="password-requirements" className="text-xs text-muted-foreground">
-                Must contain at least 8 characters with uppercase, lowercase, and number
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-pressed={showPassword}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-white/60 hover:text-white transition-colors"
+              >
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
             </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="Confirm your password"
-                {...register('confirmPassword')}
-                data-testid="confirm-password-input"
-                aria-invalid={errors.confirmPassword ? 'true' : 'false'}
-                aria-describedby={errors.confirmPassword ? 'confirmPassword-error' : undefined}
-              />
-              {errors.confirmPassword && (
-                <div id="confirmPassword-error" className="text-sm text-destructive" role="alert">
-                  {errors.confirmPassword.message}
-                </div>
-              )}
-            </div>
-
-            {error && (
-              <div className="text-sm text-destructive" role="alert" aria-live="polite">
-                {error}
+            {errors.password && (
+              <div id="password-error" className="text-xs text-red-300" role="alert">
+                {errors.password.message}
               </div>
             )}
-
-            <Button 
-              type="submit" 
-              className="w-full" 
-              disabled={isLoading}
-              data-testid="register-button"
-            >
-              {isLoading ? 'Creating Account...' : 'Create Account'}
-            </Button>
-          </form>
-
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-muted" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-black/85 px-2 text-muted-foreground">
-                Or continue with
-              </span>
-            </div>
           </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="confirmPassword" className="text-xs text-white/85">Confirm Password</Label>
+            <Input
+              id="confirmPassword"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              enterKeyHint="done"
+              required
+              placeholder="Confirm your password"
+              {...register('confirmPassword')}
+              data-testid="confirm-password-input"
+              aria-invalid={errors.confirmPassword ? 'true' : 'false'}
+              aria-describedby={errors.confirmPassword ? 'confirmPassword-error' : undefined}
+              className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+            />
+            {errors.confirmPassword && (
+              <div id="confirmPassword-error" className="text-xs text-red-300" role="alert">
+                {errors.confirmPassword.message}
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="rounded-[5px] border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert" aria-live="polite">
+              {error}
+            </div>
+          )}
 
           <Button
-            type="button"
-            variant="outline"
-            className="w-full border border-white/20 bg-white/5 hover:bg-white/10 backdrop-blur-xl mb-4 text-white hover:text-white shadow-[0_4px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all hover:border-white/40 active:scale-[0.98] font-mono tracking-wide"
-            onClick={async () => {
-              try {
-                await loginWithGoogle('/dashboard');
-              } catch (err) {
-                // Handled in useAuth toast
-              }
-            }}
+            type="submit"
+            className="w-full h-9 rounded-[5px] bg-white text-black font-semibold text-xs hover:bg-white/90"
             disabled={isLoading}
+            data-testid="register-button"
           >
-            {isLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Chrome className="mr-2 h-4 w-4" />
-            )}
-            Sign up with Google
+            {isLoading ? 'Creating Account...' : 'Create Account'}
           </Button>
+        </form>
 
-          <div className="text-center text-sm">
-            Already have an account?{' '}
-            <Link to="/login" className="text-primary hover:underline">
-              Sign in
-            </Link>
+        <div className="relative my-5">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-white/[0.08]" />
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="relative flex justify-center font-mono text-[10px] uppercase tracking-wider">
+            <span className="bg-[#0a0a0a] px-2 text-white/60">
+              Or continue with
+            </span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full h-9 mb-5 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+          onClick={async () => {
+            try {
+              await loginWithGoogle('/dashboard');
+            } catch {
+              // Handled in useAuth toast
+            }
+          }}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Chrome className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          Sign up with Google
+        </Button>
+
+        <div className="text-center text-xs text-white/60">
+          Already have an account?{' '}
+          <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </NoirAuthShell>
   );
 }
