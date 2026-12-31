@@ -1,6 +1,6 @@
 # Noir Classic Workbench (Phase 3) — Tasks
 
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-31  
 
 ## Wave 0 — Branch & Spec
@@ -23,5 +23,5 @@
 ## Wave 4 — Verification, Docs & PR
 - [x] Update `CHANGELOG.md` and sync this checklist
 - [x] Pass `eslint`, `typecheck`, targeted Vitest, and `npm run build`
-- [ ] Verify `/world/compare`, `/world/feex-world-os`, and `/robotics` live in Chrome (`1440×900` & `390×844`)
-- [ ] Push `feat/noir-classic-workbench-phase3` and open Phase 3 PR
+- [x] Verify `/world/compare`, `/world/feex-world-os`, and `/robotics` live in Chrome (`1440×900` & `390×844`) — `3/3` routes confirmed pure `#000000`, `0` overlays, `0px` overflow, **`0` axe violations** (mounted)
+- [x] Push `feat/noir-classic-workbench-phase3` and open Phase 3 PR
