@@ -85,24 +85,28 @@ export function HumanoidLighting({ inLab = false }: { inLab?: boolean }) {
           color="#000000"
         />
       )}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
-        <ringGeometry args={[1.15, 1.18, 96]} />
-        <meshBasicMaterial
-          color="#fafafa"
-          transparent
-          opacity={0.22}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.003, 0]}>
-        <circleGeometry args={[1.15, 96]} />
-        <meshBasicMaterial
-          color="#05070a"
-          transparent
-          opacity={0.85}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      {!inLab && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
+            <ringGeometry args={[1.15, 1.18, 96]} />
+            <meshBasicMaterial
+              color="#fafafa"
+              transparent
+              opacity={0.22}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.003, 0]}>
+            <circleGeometry args={[1.15, 96]} />
+            <meshBasicMaterial
+              color="#05070a"
+              transparent
+              opacity={0.85}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </>
+      )}
 
       {/* Sparse signal dust — kept behind the character plane. */}
       <Sparkles

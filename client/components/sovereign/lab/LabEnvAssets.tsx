@@ -1,20 +1,20 @@
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import {
   LAB_ENV_ASSETS,
   LAB_ENV_ZONE_PLACEMENTS,
   LAB_ENV_CORRIDOR_RUNS,
 } from "../../../lib/lab/lab-manifest";
+import { remediateLabAssetMaterials } from "../../../lib/lab/lab-material-remediation";
 import { zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
 import { LabPropErrorBoundary, LabPropUnavailable } from "./LabPropErrorBoundary";
 
 /**
  * LabEnvAssets — v2 FEEX-SORL environment assets (spec
- * .claude/specs/feex-sorl-env-assets). Renders zone-shell placements,
- * discrete env props, and corridor-module runs for one zone through the
- * same GLTFLoader/meshopt + labeled-fallback convention as LabZoneProps.
- * All three registries are EMPTY until the post-review promotion commit —
- * this component is additive and renders nothing until then.
+ * .claude/specs/feex-sorl-env-assets + feex-sorl-lab-overhaul). Renders
+ * zone-shell placements, discrete env props, and corridor-module runs for
+ * one zone through the GLTFLoader/meshopt + labeled-fallback convention,
+ * applying deterministic runtime PBR remediation per cloned scene graph.
  */
 
 const envPlacementsFor = (zoneId: string) =>
@@ -35,7 +35,16 @@ function EnvPlacement({
 }) {
   const file = LAB_ENV_ASSETS[assetKey];
   const { scene } = useGLTF(file.src);
-  const object = useMemo(() => scene.clone(true), [scene]);
+  const { object, materials } = useMemo(() => {
+    const clone = scene.clone(true);
+    const created = remediateLabAssetMaterials(clone, assetKey);
+    return { object: clone, materials: created };
+  }, [scene, assetKey]);
+  useEffect(() => {
+    return () => {
+      for (const m of materials) m.dispose();
+    };
+  }, [materials]);
   return (
     <primitive object={object} position={[...offset]} rotation={[rotX ?? 0, rotY ?? 0, 0]} />
   );
@@ -48,10 +57,20 @@ function CorridorRun({
 }) {
   const file = LAB_ENV_ASSETS[run.asset];
   const { scene } = useGLTF(file.src);
-  const clones = useMemo(
-    () => run.segments.map(() => scene.clone(true)),
-    [scene, run.segments],
-  );
+  const { clones, materials } = useMemo(() => {
+    const created: ReturnType<typeof remediateLabAssetMaterials> = [];
+    const list = run.segments.map(() => {
+      const clone = scene.clone(true);
+      created.push(...remediateLabAssetMaterials(clone, run.asset));
+      return clone;
+    });
+    return { clones: list, materials: created };
+  }, [scene, run.segments, run.asset]);
+  useEffect(() => {
+    return () => {
+      for (const m of materials) m.dispose();
+    };
+  }, [materials]);
   return (
     <group name={`sorl-env-corridor-${run.zoneId}`}>
       {clones.map((obj, i) => {
