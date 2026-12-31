@@ -20,6 +20,7 @@ import { ConvergenceScene } from "./scenes/ConvergenceScene";
 import { UILoopsScene } from "./scenes/UILoopsScene";
 import { SectionArchitectOrigin } from "./scenes/SectionArchitectOrigin";
 import { PipelineSection } from "./sections/PipelineSection";
+import { PricingSection } from "./sections/PricingSection";
 import { FaqSection } from "./sections/FaqSection";
 import { Effect } from "./effects/EffectGate";
 import { HoloKaiProvider } from "@/features/holokai/context/HoloKaiContext";
@@ -184,6 +185,7 @@ export function Landing() {
                       fx-* scenes (Req 26). Not scrubber scenes: the observer
                       only tracks ACTIVE_SCENE_IDS. */}
               <PipelineSection />
+              <PricingSection />
               <FaqSection />
             </ScrollytellingManager>
           </HoloKaiProvider>

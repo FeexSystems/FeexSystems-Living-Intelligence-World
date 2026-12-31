@@ -165,7 +165,7 @@ export function MissionCapabilityScene() {
                   idx === projectionIndex ? 'border-white' : 'border-white/10 hover:border-white/40'
                 }`}
               >
-                <img src={proj.src} alt={proj.alt} loading="lazy" className="h-8 w-full object-cover opacity-70" />
+                <img src={proj.src} alt={proj.alt} width={160} height={32} loading="lazy" className="h-8 w-full object-cover opacity-70" />
                 <span className="block truncate px-1 py-0.5 font-mono text-[7px] uppercase tracking-wider text-white/55">
                   {idx + 1} // {proj.title}
                 </span>
