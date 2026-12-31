@@ -1,6 +1,6 @@
 # Noir Classic Workbench (Phase 2) — Tasks
 
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-31  
 
 ## Wave 0 — Branch & Spec
@@ -24,5 +24,6 @@
 - [x] Add `client/test/components/DashboardLayout.test.tsx`
 - [x] Update `CHANGELOG.md` and sync this checklist
 - [x] Pass `eslint`, `typecheck`, targeted Vitest, and `npm run build`
-- [ ] Verify `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, and unauthenticated `/dashboard` redirect live in Chrome (`1440×900` & `390×844`)
-- [ ] Push `feat/noir-classic-workbench-phase2` and open Phase 2 PR
+- [x] Fix `link-in-text-block` axe finding by underlining inline auth footer links (`78bed61`)
+- [x] Verify `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, and unauthenticated `/dashboard` redirect live in Chrome (`1440×900` & `390×844`) — `5/5` auth routes confirmed **`0` axe violations** and **`0` console errors**
+- [x] Push `feat/noir-classic-workbench-phase2` and open Phase 2 PR
