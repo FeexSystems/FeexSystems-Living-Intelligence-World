@@ -121,6 +121,8 @@ export function WorldsScene() {
               <label className="flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 backdrop-blur-md transition-all focus-within:border-white/50 focus-within:bg-white/10">
                 <Search className="h-3.5 w-3.5 text-white/50" />
                 <input
+                  id="worlds-filter-input"
+                  name="worldsFilter"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Filter canonical worlds"
@@ -131,9 +133,8 @@ export function WorldsScene() {
               <button
                 type="button"
                 onClick={() => setShowTopology((value) => !value)}
-                aria-pressed={showTopology}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[9px] uppercase tracking-widest transition-all duration-300 backdrop-blur-md",
+                  "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[9px] uppercase tracking-widest transition-all duration-300 backdrop-blur-md",
                   showTopology
                     ? "border-white/60 bg-white/20 text-white shadow-[0_0_15px_rgba(255,255,255,0.3)]"
                     : "border-white/20 bg-black/40 text-white/60 hover:bg-white/10 hover:border-white/40 hover:text-white"
