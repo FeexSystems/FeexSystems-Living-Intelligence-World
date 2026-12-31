@@ -8,6 +8,7 @@
 
 import type { LabZoneId } from "./lab-zones";
 import { zoneInspectionAnchor, zoneApproachAnchor, yawToward } from "./lab-navigation";
+import { getEquipmentAnchor } from "./lab-equipment";
 import type { SorlAnimation } from "./animation-contract";
 
 export type LabIntent =
@@ -36,10 +37,20 @@ export interface InteractionAnchors {
   inspectionPoint?: [number, number, number];
 }
 
-/** Derive anchors from real zone geometry + prop offsets. */
-export function interactionAnchors(zoneId: LabZoneId): InteractionAnchors {
+/** Derive anchors from real zone geometry + live LAB_ENV_ASSETS prop offsets. */
+export function interactionAnchors(
+  zoneId: LabZoneId,
+  assetId?: string,
+): InteractionAnchors {
   const approach = zoneApproachAnchor(zoneId);
-  const inspection = zoneInspectionAnchor(zoneId);
+  const equipmentAnchor = assetId ? getEquipmentAnchor(assetId) : null;
+  const inspection = equipmentAnchor
+    ? ([
+        equipmentAnchor.controlPoint[0],
+        0,
+        equipmentAnchor.controlPoint[2],
+      ] as [number, number, number])
+    : zoneInspectionAnchor(zoneId);
   // Both anchors are already in three.js scene coordinates.
   const faceYaw = yawToward(approach, inspection);
   return {
@@ -62,7 +73,7 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
       id: "cmd-operate",
       zoneId: "command-centre",
       label: "Simulate system check",
-      intent: { type: "OPERATE", assetId: "sorl-cmd-console", operation: "simulate" },
+      intent: { type: "OPERATE", assetId: "env-prop-door-leaf", operation: "simulate" },
       requiresConfirmation: true,
       allowedTools: ["simulation-only"],
     },
@@ -70,14 +81,30 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
   "humanoid-bay": [
     { id: "bay-observe", zoneId: "humanoid-bay", label: "Observe calibration", intent: { type: "OBSERVE", zoneId: "humanoid-bay" } },
     { id: "bay-explain", zoneId: "humanoid-bay", label: "Explain humanoid research and calibration", intent: { type: "EXPLAIN", zoneId: "humanoid-bay", topic: "humanoid research, motion and calibration" } },
+    {
+      id: "bay-operate-lamp",
+      zoneId: "humanoid-bay",
+      label: "Simulate bay lighting test",
+      intent: { type: "OPERATE", assetId: "env-prop-lamp-cluster", operation: "simulate" },
+      requiresConfirmation: true,
+      allowedTools: ["simulation-only"],
+    },
   ],
   "robotics-sim": [
     { id: "robot-explain", zoneId: "robotics-sim", label: "Explain robotic arm kinematics", intent: { type: "EXPLAIN", zoneId: "robotics-sim", topic: "kinematics" } },
     { id: "robot-observe", zoneId: "robotics-sim", label: "Observe robotics simulation workspace", intent: { type: "OBSERVE", zoneId: "robotics-sim" } },
   ],
   "ai-research": [
-    { id: "ai-inspect", zoneId: "ai-research", label: "Inspect server racks", intent: { type: "INSPECT", assetId: "sorl-server-rack" } },
+    { id: "ai-inspect", zoneId: "ai-research", label: "Inspect server racks", intent: { type: "INSPECT", assetId: "env-prop-equipment-rack" } },
     { id: "ai-explain", zoneId: "ai-research", label: "Explain AI research infrastructure", intent: { type: "EXPLAIN", zoneId: "ai-research", topic: "AI infrastructure, models and inference" } },
+    {
+      id: "ai-operate-holo",
+      zoneId: "ai-research",
+      label: "Simulate hologram projection",
+      intent: { type: "OPERATE", assetId: "env-prop-hologram-table", operation: "simulate" },
+      requiresConfirmation: true,
+      allowedTools: ["simulation-only"],
+    },
   ],
   "bio-research": [
     { id: "bio-explain", zoneId: "bio-research", label: "Explain sample analysis", intent: { type: "EXPLAIN", zoneId: "bio-research", topic: "analysis" } },
@@ -88,7 +115,7 @@ export const LAB_INTERACTIONS: Record<LabZoneId, readonly LabInteraction[]> = {
       id: "eng-operate",
       zoneId: "engineering-workshop",
       label: "Simulate fabrication check",
-      intent: { type: "OPERATE", assetId: "sorl-fab-bench", operation: "simulate" },
+      intent: { type: "OPERATE", assetId: "env-prop-buffet-door", operation: "simulate" },
       requiresConfirmation: true,
       allowedTools: ["simulation-only"],
     },

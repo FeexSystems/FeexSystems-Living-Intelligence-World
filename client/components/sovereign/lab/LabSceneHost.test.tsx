@@ -13,6 +13,9 @@ vi.mock("./LabAtmosphere", () => ({
 vi.mock("./LabZoneLighting", () => ({
   LabZoneLighting: () => <group name="mock-lab-zone-lighting" />,
 }));
+vi.mock("./LabEquipmentController", () => ({
+  LabEquipmentController: () => <group name="mock-lab-equipment-controller" />,
+}));
 vi.mock("./LabPatrolAgents", () => ({
   LabPatrolAgents: () => <group name="mock-lab-patrol" />,
 }));
@@ -27,6 +30,7 @@ describe("LabSceneHost", () => {
       "mock-lab-zones",
       "mock-lab-atmosphere",
       "mock-lab-zone-lighting",
+      "mock-lab-equipment-controller",
       "mock-lab-patrol",
     ]) {
       expect(container.querySelector(`[name="${name}"]`)).not.toBeNull();

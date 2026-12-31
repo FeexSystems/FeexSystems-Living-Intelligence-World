@@ -23,6 +23,11 @@ import {
 } from "@/lib/lab/phoneme-morphs";
 import { getActiveSorlAnimationClips } from "@/lib/lab/avatarsdk-v2-clips";
 import {
+  resolveArmChain,
+  solveTwoBoneArmIk,
+  type ArmIkChain,
+} from "@/lib/lab/arm-ik";
+import {
   GAZE_LIMITS,
   HUMANOID_MODEL,
   ONE_SHOT_STATES,
@@ -99,6 +104,8 @@ const ACTIVE_CLIPS = getActiveSorlAnimationClips();
 const ACTIVE_STATE_CLIPS = activeHumanoidStateClips();
 const IDLE_CLIP = ACTIVE_CLIPS.Idle;
 const WALK_CLIP = ACTIVE_CLIPS.Walk;
+const _ikTarget = new THREE.Vector3();
+const _ikPole = new THREE.Vector3();
 
 /**
  * Spec §7.3 viseme → ARKit morph weights now live in
@@ -189,6 +196,8 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
   onOneShotFinishedRef.current = onOneShotFinished;
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
   const headBonesRef = useRef<THREE.Object3D[]>([]);
+  const rightArmChainRef = useRef<ArmIkChain | null>(null);
+  const ikWeightRef = useRef(0);
   const glyphMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const faceMeshesRef = useRef<FaceMesh[]>([]);
   const speechLevelRef = useRef(0);
@@ -278,6 +287,8 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
       }
     });
     headBonesRef.current = bones;
+    rightArmChainRef.current = resolveArmChain(scene, "R");
+    ikWeightRef.current = 0;
     gazeStatesRef.current = createGazeState();
     glyphMatsRef.current = glyphMats;
     faceMeshesRef.current = faceMeshes;
@@ -361,17 +372,25 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
         1.3
       );
     }
+    const activePhysical =
+      actorDriven &&
+      labActor.physicalAction !== null &&
+      performance.now() < labActor.physicalAction.until
+        ? labActor.physicalAction
+        : null;
     const actorClip = actorDriven
       ? labActor.isMoving && moving
         ? WALK_CLIP
-        : labActor.isSpeaking
-          ? ACTIVE_CLIPS.Speak
-          : labActor.mode === "listening"
-            ? ACTIVE_CLIPS.Listen
-            : // P2.9: semantic clip channel — discrete beats (arrival
-            // inspect) and sustained intents (task think) set by
-            // emitActorEvent. Null when no semantic clip is active.
-            labActor.semanticClip
+        : activePhysical !== null
+          ? (activePhysical.clip ?? labActor.semanticClip ?? ACTIVE_CLIPS.Operate)
+          : labActor.isSpeaking
+            ? ACTIVE_CLIPS.Speak
+            : labActor.mode === "listening"
+              ? ACTIVE_CLIPS.Listen
+              : // P2.9: semantic clip channel — discrete beats (arrival
+              // inspect) and sustained intents (task think) set by
+              // emitActorEvent. Null when no semantic clip is active.
+              labActor.semanticClip
       : null;
     const requested = actorClip ?? clip;
     const resolved = requested && actionsRef.current.has(requested) ? requested : requested ? IDLE_CLIP : null;
@@ -467,6 +486,38 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
         (bone.name !== undefined && animatedNodes.has(bone.name)) ||
         (bone.uuid !== undefined && animatedNodes.has(bone.uuid))
     );
+
+    // Phase L2.3 — analytical post-mixer 2-bone right-arm IK toward live
+    // equipment control surfaces while a physical beat is active (zero
+    // per-frame heap allocations via module-level scratch vectors).
+    const ikGoal =
+      actorDriven && activePhysical !== null && !moving && clip !== null ? 1 : 0;
+    ikWeightRef.current = THREE.MathUtils.damp(
+      ikWeightRef.current,
+      ikGoal,
+      8,
+      delta,
+    );
+    if (
+      ikWeightRef.current > 0.01 &&
+      rightArmChainRef.current &&
+      activePhysical !== null
+    ) {
+      const [tx, ty, tz] = activePhysical.point;
+      _ikTarget.set(tx, Math.max(1.0, ty), tz);
+      // Pole slightly below and to the character's right side for natural elbow bend.
+      _ikPole.set(
+        labActor.position.x + Math.cos(labActor.yaw) * 0.6,
+        0.75,
+        labActor.position.z - Math.sin(labActor.yaw) * 0.6,
+      );
+      solveTwoBoneArmIk(
+        rightArmChainRef.current,
+        _ikTarget,
+        ikWeightRef.current,
+        _ikPole,
+      );
+    }
 
     // Glyph "presence" pulse — the synthetic expression system. Slow sine
     // (~0.35 Hz, well under photosensitive thresholds); boosted while a
