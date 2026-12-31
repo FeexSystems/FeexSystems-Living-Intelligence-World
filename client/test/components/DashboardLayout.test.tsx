@@ -66,6 +66,12 @@ describe("DashboardLayout (Noir Phase 2)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("System Health");
   });
 
+  it("matches canonical /dashboard/ai-services route in sidebar navigation", () => {
+    renderAt("/dashboard/ai-services");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("AI Services");
+    expect(screen.getByRole("button", { name: "AI Services" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("shows Admin navigation section only for ADMIN/SUPER_ADMIN roles", () => {
     const { unmount } = renderAt("/dashboard");
     expect(screen.queryByRole("button", { name: "System Health" })).not.toBeInTheDocument();

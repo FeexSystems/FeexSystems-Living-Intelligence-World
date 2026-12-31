@@ -48,7 +48,7 @@ const navigation = [
   { name: 'Dashboard Overview', href: '/dashboard', icon: LayoutDashboard, description: 'Overview & stats' },
   { name: 'Spatial Galaxy', href: '/world', icon: Globe, description: '3D Knowledge Graph' },
   { name: 'Omni Command', href: '/omni', icon: Terminal, description: 'World Model Stage' },
-  { name: 'AI Services', href: '/dashboard/ai', icon: Bot, description: 'AI-powered tools' },
+  { name: 'AI Services', href: '/dashboard/ai-services', icon: Bot, description: 'AI-powered tools' },
 ];
 
 const subNavigation = [
@@ -105,6 +105,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const isActive = (href: string) => {
     if (href === '/dashboard' || href === '/admin') {
       return location.pathname === href;
+    }
+    if (href === '/dashboard/ai-services') {
+      return (
+        location.pathname === '/dashboard/ai' ||
+        location.pathname === '/dashboard/ai-services' ||
+        location.pathname === '/dashboard/ai-agents' ||
+        location.pathname === '/dashboard/ai-observability' ||
+        location.pathname.startsWith('/dashboard/ai/')
+      );
     }
     return location.pathname === href || location.pathname.startsWith(`${href}/`);
   };
