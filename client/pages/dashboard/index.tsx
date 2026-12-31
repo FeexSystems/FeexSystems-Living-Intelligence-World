@@ -60,11 +60,11 @@ export default function DashboardPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'success': return 'bg-[#00ff41]/10 text-[#00ff41] dark:text-[#00ff41] border-[#00ff41]/20';
-      case 'warning': return 'bg-amber-500/15 text-zinc-300 dark:text-zinc-300 border-zinc-700';
-      case 'error': return 'bg-zinc-900/800/15 text-zinc-400 dark:text-zinc-400 border-zinc-600';
-      case 'info': return 'bg-sky-500/15 text-white dark:text-white border-white/10';
-      default: return 'bg-muted text-muted-foreground border-border';
+      case 'success': return 'bg-emerald-500/10 text-emerald-300 border-emerald-400/25';
+      case 'warning': return 'bg-amber-500/10 text-amber-300 border-amber-400/25';
+      case 'error': return 'bg-red-500/10 text-red-300 border-red-400/25';
+      case 'info': return 'bg-[#111111] text-white border-white/[0.16]';
+      default: return 'bg-[#111111] text-white/60 border-white/[0.10]';
     }
   };
 
@@ -72,10 +72,10 @@ export default function DashboardPage() {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'critical': return 'text-zinc-400 dark:text-zinc-400 bg-zinc-900/800/15 border-zinc-600';
-      case 'high': return 'text-zinc-300 dark:text-zinc-300 bg-amber-500/15 border-zinc-700';
-      case 'medium': return 'text-white dark:text-white bg-sky-500/15 border-white/10';
-      default: return 'text-muted-foreground bg-muted border-border';
+      case 'critical': return 'text-red-300 bg-red-500/10 border-red-400/25';
+      case 'high': return 'text-amber-300 bg-amber-500/10 border-amber-400/25';
+      case 'medium': return 'text-white bg-[#111111] border-white/[0.16]';
+      default: return 'text-white/60 bg-[#111111] border-white/[0.10]';
     }
   };
 
@@ -83,117 +83,117 @@ export default function DashboardPage() {
     <DashboardLayout>
       <div className="space-y-6">
         {/* Welcome Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
-            <h1 className="text-[10px] font-bold tracking-tight">
+            <p className="text-xs text-white/60">
               Welcome to your FeexSystems dashboard. Here's what's happening with your account.
-            </h1>
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-[10px] px-3 py-1 border-white/20 text-white">
+            <Badge variant="outline" className="rounded-[4px] border-white/[0.16] bg-[#0a0a0a] font-mono text-[10px] px-2.5 py-0.5 text-white/80">
               World Model Metrics
             </Badge>
           </div>
         </div>
 
         {/* Quick Stats Row */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 font-mono">
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Folder className="w-8 h-8 text-white" />
-                <TrendingUp className="w-4 h-4 text-[#00ff41]" />
+                <Folder className="w-4 h-4 text-white/60" aria-hidden="true" />
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.totalProjects}</p>
-              <p className="text-[10px] text-muted-foreground">Canonical Nodes</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">{metrics.totalProjects}</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Canonical Nodes</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Layers className="w-8 h-8 text-white" />
+                <Layers className="w-4 h-4 text-white/60" aria-hidden="true" />
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.evidenceAnchors ?? "—"}</p>
-              <p className="text-[10px] text-muted-foreground">Evidence Anchors</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">{metrics.evidenceAnchors ?? "—"}</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Evidence Anchors</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Network className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-zinc-300 font-mono">{metrics.domainCount ?? "—"} domains</span>
+                <Network className="w-4 h-4 text-white/60" aria-hidden="true" />
+                <span className="text-[10px] text-white/60 font-mono">{metrics.domainCount ?? "—"} domains</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.graphEdges ?? "—"}</p>
-              <p className="text-[10px] text-muted-foreground">Graph Relationships</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">{metrics.graphEdges ?? "—"}</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Graph Relationships</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Globe className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-zinc-500 font-mono">NO FEED</span>
+                <Globe className="w-4 h-4 text-white/60" aria-hidden="true" />
+                <span className="text-[10px] text-white/60 font-mono">NO FEED</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">—</p>
-              <p className="text-[10px] text-muted-foreground">Satellites Active</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">—</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Satellites Active</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Play className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-zinc-500 font-mono">NO FEED</span>
+                <Play className="w-4 h-4 text-white/60" aria-hidden="true" />
+                <span className="text-[10px] text-white/60 font-mono">NO FEED</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.activeDeployments ?? "—"}</p>
-              <p className="text-[10px] text-muted-foreground">Pipelines Running</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">{metrics.activeDeployments ?? "—"}</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Pipelines Running</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-linear-to-br from-white/10 to-white/5 border-white/20">
+          <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <Shield className="w-8 h-8 text-white" />
-                <span className="text-[10px] text-zinc-500 font-mono">NO DATA</span>
+                <Shield className="w-4 h-4 text-white/60" aria-hidden="true" />
+                <span className="text-[10px] text-white/60 font-mono">NO DATA</span>
               </div>
-              <p className="text-[10px] font-bold mt-2 text-white">{metrics.securityScore !== null ? `${metrics.securityScore}%` : "—"}</p>
-              <p className="text-[10px] text-muted-foreground">Security Posture</p>
+              <p className="text-xl font-semibold mt-2.5 text-white">{metrics.securityScore !== null ? `${metrics.securityScore}%` : "—"}</p>
+              <p className="text-[11px] text-white/60 mt-0.5">Security Posture</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Account Status Card */}
-        <Card className="border-white/20 bg-white/5">
-          <CardContent className="p-6">
+        <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
+          <CardContent className="p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-full bg-white/10">
-                  <CheckCircle className="w-6 h-6 text-white" />
+              <div className="flex items-center gap-3.5">
+                <div className="p-2.5 rounded-[5px] border border-white/[0.10] bg-[#111111]">
+                  <CheckCircle className="w-5 h-5 text-white" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-[10px]">Account Status</h3>
-                  <p className="text-[10px] text-muted-foreground">Your account is active and all systems are operational</p>
+                  <h2 className="font-semibold text-sm text-white">Account Status</h2>
+                  <p className="text-xs text-white/60">Your account is active and all systems are operational</p>
                 </div>
               </div>
               <div className="flex flex-col md:flex-row gap-4 md:items-center">
-                <div className="text-right">
-                  <p className="text-[10px] font-medium">Current Plan</p>
-                  <p className="text-[10px] font-bold text-white">Professional</p>
+                <div className="md:text-right">
+                  <p className="text-[11px] text-white/60">Current Plan</p>
+                  <p className="text-xs font-semibold text-white">Professional</p>
                 </div>
-                <div className="border-l border-white/10 pl-4 hidden md:block">
-                  <p className="text-[10px] text-muted-foreground">Role</p>
-                  <Badge variant="outline" className="border-white/20 text-white">User</Badge>
+                <div className="border-l border-white/[0.08] pl-4 hidden md:block">
+                  <p className="text-[11px] text-white/60">Role</p>
+                  <Badge variant="outline" className="rounded-[4px] border-white/[0.16] bg-[#111111] font-mono text-[10px] text-white">User</Badge>
                 </div>
-                <div className="border-l border-white/10 pl-4 hidden md:block">
-                  <p className="text-[10px] text-muted-foreground">Monthly Usage</p>
+                <div className="border-l border-white/[0.08] pl-4 hidden md:block">
+                  <p className="text-[11px] text-white/60">Monthly Usage</p>
                   <div className="flex items-center gap-2">
-                    <Progress value={23.5} className="w-24 h-2" />
-                    <span className="text-[10px]">2,350 / 10,000 API calls</span>
+                    <Progress value={23.5} className="w-24 h-1.5" />
+                    <span className="text-[11px] font-mono text-white/75">2,350 / 10,000 API calls</span>
                   </div>
                 </div>
-                <Button variant="outline" className="ml-4 border-white/20 text-white hover:bg-white hover:text-black">
+                <Button variant="outline" className="rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-white hover:text-black">
                   Upgrade Plan
                 </Button>
               </div>
@@ -202,8 +202,8 @@ export default function DashboardPage() {
         </Card>
 
         {/* Tabs for Dashboard Sections */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid border border-white/10 bg-black">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="projects">Projects</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -212,51 +212,51 @@ export default function DashboardPage() {
           </TabsList>
 
           {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-3">
+          <TabsContent value="overview" className="space-y-5">
+            <div className="grid gap-5 lg:grid-cols-3">
               {/* Performance Chart */}
-              <Card className="lg:col-span-2 border-white/10 bg-black">
+              <Card className="lg:col-span-2 rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-white" />
+                  <CardTitle className="flex items-center gap-2 text-sm text-white">
+                    <BarChart3 className="w-4 h-4 text-white/75" aria-hidden="true" />
                     Weekly Performance
                   </CardTitle>
-                  <CardDescription>API requests, deployments, and scans over the past week</CardDescription>
+                  <CardDescription className="text-xs text-white/60">API requests, deployments, and scans over the past week</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-64 flex flex-col items-center justify-center border border-white/10 rounded-md bg-white/5">
-                    <BarChart3 className="w-8 h-8 text-zinc-500 mb-2" />
-                    <p className="text-zinc-400 text-[10px] font-mono">Awaiting Live Telemetry...</p>
+                  <div className="h-64 flex flex-col items-center justify-center border border-dashed border-white/[0.12] rounded-[5px] bg-[#050505]">
+                    <BarChart3 className="w-6 h-6 text-white/60 mb-2" aria-hidden="true" />
+                    <p className="text-white/60 text-xs font-mono">Awaiting Live Telemetry...</p>
                   </div>
                   <div className="flex justify-center gap-6 mt-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-white rounded-sm" />
-                      <span className="text-[10px]">API Requests</span>
+                      <div className="w-2.5 h-2.5 bg-white rounded-[2px]" aria-hidden="true" />
+                      <span className="text-[11px] text-white/75">API Requests</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-white/60 rounded-sm" />
-                      <span className="text-[10px]">Deployments</span>
+                      <div className="w-2.5 h-2.5 bg-white/60 rounded-[2px]" aria-hidden="true" />
+                      <span className="text-[11px] text-white/75">Deployments</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-white/30 rounded-sm" />
-                      <span className="text-[10px]">Scans</span>
+                      <div className="w-2.5 h-2.5 bg-white/30 rounded-[2px]" aria-hidden="true" />
+                      <span className="text-[11px] text-white/75">Scans</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Quick Actions & Planetary Nav */}
-              <div className="space-y-6">
-                <Card>
+              <div className="space-y-5">
+                <Card className="rounded-[6px] border-white/[0.08] bg-[#0a0a0a]">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-[#00ff41]" />
+                    <CardTitle className="flex items-center gap-2 text-sm text-white">
+                      <Sparkles className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                       Living Intelligence Actions
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3 font-mono text-[10px]">
+                  <CardContent className="space-y-2.5 font-mono text-xs">
                     <Link to="/world">
-                      <Button variant="outline" className="w-full justify-between group border-white/10 hover:border-[#00ff41]/50 text-white">
+                      <Button variant="outline" className="w-full justify-between group rounded-[5px] border-white/[0.12] bg-[#111111] hover:border-white/30 text-white">
                         <span className="flex items-center gap-2">
                           <Compass className="w-4 h-4 text-[#00ff41]" />
                           3D Spatial Galaxy
