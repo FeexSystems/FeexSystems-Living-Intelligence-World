@@ -310,7 +310,7 @@ export default function Projects() {
                         <Compass className="size-3" />
                         <span>Nav</span>
                       </Link>
-                      <span className="text-white/20">·</span>
+                      <span className="text-white/50" aria-hidden="true">·</span>
                       <Link
                         to={`/omni?q=${encodeURIComponent(`Show me ${p.name} architecture`)}`}
                         className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
@@ -319,7 +319,7 @@ export default function Projects() {
                         <Terminal className="size-3" />
                         <span>Omni</span>
                       </Link>
-                      <span className="text-white/20">·</span>
+                      <span className="text-white/50" aria-hidden="true">·</span>
                       <Link
                         to={`/evidence/${encodeURIComponent(p.id)}`}
                         className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"

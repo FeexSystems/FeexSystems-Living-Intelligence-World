@@ -204,7 +204,7 @@ export default function OmniCommandPage() {
   const displayTrace =
     liveTrace.length > 0 ? liveTrace : payload?.reasoning_trace ?? [];
 
-  const { branch, baseSha, executor, workspaceStatus } = useOmniWorkspaceStore();
+  const { branch, baseSha, executor, workspaceStatus, tasksError } = useOmniWorkspaceStore();
 
   return (
     <NoirAppShell
@@ -214,7 +214,7 @@ export default function OmniCommandPage() {
       statusTone={
         isProcessing
           ? "warn"
-          : payload?.status === "error"
+          : payload?.status === "error" || workspaceStatus === "failed" || Boolean(tasksError)
             ? "error"
             : workspaceStatus === "ready"
               ? "ok"
@@ -223,7 +223,11 @@ export default function OmniCommandPage() {
       statusLeft={
         isProcessing
           ? "Processing directive · FEEX OMNI"
-          : "Ready · FEEX WORLD · Living Intelligence Platform"
+          : tasksError
+            ? `Workspace error · ${tasksError}`
+            : workspaceStatus === "failed"
+              ? "Workspace provisioning failed · FEEX OMNI"
+              : "Ready · FEEX WORLD · Living Intelligence Platform"
       }
       statusRight={
         <>

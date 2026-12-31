@@ -223,7 +223,7 @@ export default function Navigator() {
               <Cpu className="size-3.5 text-white/65" />
               <span>Provider-neutral routing</span>
             </span>
-            <span className="text-white/20 hidden sm:inline">·</span>
+            <span className="text-white/50 hidden sm:inline" aria-hidden="true">·</span>
             <span className="hidden sm:inline text-white/50">Gemini · Claude · OpenAI</span>
           </div>
           <div className="flex items-center gap-2 text-white/75">
@@ -245,7 +245,7 @@ export default function Navigator() {
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Ask e.g. Which projects use PostgreSQL? or What powers Persona OS?"
                 aria-label="Query World Model input"
-                className="w-full h-10 bg-transparent text-sm font-mono text-white placeholder:text-white/45 focus:outline-hidden pr-2"
+                className="w-full h-10 bg-transparent text-sm font-mono text-white placeholder:text-white/55 focus:outline-hidden pr-2"
               />
             </div>
             <div className="flex items-center gap-2 shrink-0">

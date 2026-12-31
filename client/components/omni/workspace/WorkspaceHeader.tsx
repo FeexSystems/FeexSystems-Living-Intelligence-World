@@ -260,7 +260,11 @@ export function WorkspaceHeader({ inline = false }: { inline?: boolean } = {}) {
         </span>
       )}
       {tasksError && (
-        <span className="hidden sm:inline text-[10px] font-mono text-red-300/80 truncate max-w-[160px]" title={tasksError}>
+        <span
+          role="alert"
+          className="text-[10px] font-mono text-red-300/90 truncate max-w-[180px]"
+          title={tasksError}
+        >
           {tasksError}
         </span>
       )}
