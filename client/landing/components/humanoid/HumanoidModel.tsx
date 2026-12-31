@@ -491,7 +491,7 @@ function ModelInner({ state, clip, pointer, actorDriven = false, onLoaded, onErr
     // equipment control surfaces while a physical beat is active (zero
     // per-frame heap allocations via module-level scratch vectors).
     const ikGoal =
-      actorDriven && activePhysical !== null && !moving && clip !== null ? 1 : 0;
+      actorDriven && activePhysical !== null && !moving && actorClip !== null ? 1 : 0;
     ikWeightRef.current = THREE.MathUtils.damp(
       ikWeightRef.current,
       ikGoal,
