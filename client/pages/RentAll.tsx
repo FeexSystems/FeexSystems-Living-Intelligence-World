@@ -4,6 +4,7 @@ import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { PropertyDTO, MaintenanceRequestDTO } from '@shared/rental';
+import { NoirAppShell } from '@/components/noir';
 
 const STATUS_STYLES: Record<string, string> = {
   OPEN: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
@@ -137,14 +138,14 @@ export default function RentAll() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <header className="mb-8">
-          <h1 className="text-2xl font-semibold">RentAll SmartOps</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+    <NoirAppShell surface="RENTALL" statusLeft="Property & maintenance management">
+      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+        <div className="mb-8 border-b border-white/[0.08] pb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">RentAll SmartOps</h1>
+          <p className="mt-2 max-w-3xl text-sm text-white/60">
             Property and maintenance request management. All data is tenant-scoped.
           </p>
-        </header>
+        </div>
 
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -359,6 +360,6 @@ export default function RentAll() {
           )}
         </section>
       </div>
-    </div>
+    </NoirAppShell>
   );
 }

@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   ExternalLink, FileText, GitCommit, Layers, Globe, RefreshCw,
   ChevronRight, Calendar, Clock
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/navigation";
-import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
+import { NoirAppShell } from "@/components/noir";
 
 interface EvidenceRecord {
   id: string;
@@ -58,9 +58,7 @@ interface WorldProject {
   evidence?: EvidenceRecord[];
   artifacts?: ArtifactItem[];
   events?: EventRecord[];
-  interpretations?: any[];
-  marketingProducts?: any[];
-  marketingEvents?: any[];
+  interpretations?: Array<{ id: string; provider?: string; model?: string; confidence?: number; answer?: string }>;
 }
 
 const VERDICT_LABELS: Record<string, string> = {
@@ -72,11 +70,11 @@ const VERDICT_LABELS: Record<string, string> = {
 };
 
 const VERDICT_COLORS: Record<string, string> = {
-  VERIFIED: "text-emerald-400 bg-emerald-500/10",
-  NOT_VERIFIED: "text-amber-400 bg-amber-500/10",
-  PENDING_REVIEW: "text-blue-400 bg-blue-500/10",
-  REJECTED: "text-red-400 bg-red-500/10",
-  SUPERSEDED: "text-gray-400 bg-gray-500/10",
+  VERIFIED: "text-emerald-300 bg-emerald-500/10 border-emerald-400/25",
+  NOT_VERIFIED: "text-amber-300 bg-amber-500/10 border-amber-400/25",
+  PENDING_REVIEW: "text-white/80 bg-[#111111] border-white/[0.16]",
+  REJECTED: "text-red-300 bg-red-500/10 border-red-400/25",
+  SUPERSEDED: "text-white/60 bg-[#111111] border-white/[0.12]",
 };
 
 export default function WorldDetail() {
@@ -85,44 +83,56 @@ export default function WorldDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useState(() => {
+  useEffect(() => {
+    let active = true;
     fetch(`/api/world-model/${worldId}`)
       .then((res) => res.json())
       .then((json) => {
+        if (!active) return;
         if (json.success && json.data?.project) {
           setProject(json.data.project);
         } else {
           setError(json.error?.message || "Failed to load world");
         }
       })
-      .catch(() => setError("Network error connecting to backend"))
-      .finally(() => setLoading(false));
-  });
+      .catch(() => {
+        if (active) setError("Network error connecting to backend");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [worldId]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-white/70 font-mono text-sm flex items-center gap-2">
-          <RefreshCw className="h-4 w-4 animate-spin" />
-          <span>Loading world registry…</span>
+      <NoirAppShell surface="WORLD" statusLeft="Loading world registry…">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <RefreshCw className="h-5 w-5 animate-spin text-white/70 mb-3" aria-hidden="true" />
+          <h1 className="text-lg font-semibold tracking-tight text-white">Loading World</h1>
+          <p className="mt-1 font-mono text-xs text-white/60">Retrieving canonical registry record…</p>
         </div>
-      </div>
+      </NoirAppShell>
     );
   }
 
   if (error || !project) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen text-white/60">
-        <Globe className="h-12 w-12 mb-4 opacity-30" />
-        <h2 className="text-xl font-bold mb-2">World not found</h2>
-        <p className="text-sm">{error || "Unknown world ID"}</p>
-        <Link
-          to="/world"
-          className="mt-6 text-sm text-white/60 hover:text-white transition-colors"
-        >
-          ← Back to spatial galaxy
-        </Link>
-      </div>
+      <NoirAppShell surface="WORLD" statusTone="warn" statusLeft="World record unavailable">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <Globe className="h-10 w-10 mb-4 text-white/50" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white mb-2">World not found</h1>
+          <p className="text-sm text-white/60">{error || "Unknown world ID"}</p>
+          <Link
+            to="/world"
+            className="mt-6 inline-flex h-9 items-center rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs font-mono text-white hover:bg-[#171717] transition-colors"
+          >
+            ← Back to spatial galaxy
+          </Link>
+        </div>
+      </NoirAppShell>
     );
   }
 
@@ -138,43 +148,41 @@ export default function WorldDetail() {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <FullWidthNav />
+    <NoirAppShell
+      surface="WORLD"
+      statusLeft={`${project.repository} · ${VERDICT_LABELS[project.verificationVerdict] ?? project.verificationVerdict}`}
+    >
+      <div className="mx-auto w-full max-w-7xl px-5 py-8 md:py-10">
+        <Breadcrumbs className="mb-6" />
 
-      {/* Ambient background */}
-      <AmbientLivingBackground />
-
-      <div className="relative max-w-7xl mx-auto px-5 py-8 md:py-12">
-        <Breadcrumbs />
-
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-3xl md:text-4xl font-bold">{project.name}</h1>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono ${VERDICT_COLORS[project.verificationVerdict] || VERDICT_COLORS.NOT_VERIFIED}`}>
+        {/* Title block */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-6 mb-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3 mb-2">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">{project.name}</h1>
+              <span className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-0.5 text-[10px] font-mono ${VERDICT_COLORS[project.verificationVerdict] || VERDICT_COLORS.NOT_VERIFIED}`}>
                 {VERDICT_LABELS[project.verificationVerdict] ?? project.verificationVerdict}
               </span>
             </div>
-            <p className="text-white/50 font-mono text-xs mt-1">
+            <p className="text-white/60 font-mono text-xs break-all">
               {project.repository} · {project.url}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <a
               href={project.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] bg-white px-4 text-xs font-semibold text-black hover:bg-white/90 transition-colors"
             >
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               View on GitHub
             </a>
           </div>
         </div>
 
         {project.description && (
-          <p className="text-white/70 text-base md:text-lg mb-8 leading-relaxed">
+          <p className="text-white/75 text-sm md:text-base mb-8 max-w-3xl leading-relaxed">
             {project.description}
           </p>
         )}
@@ -184,49 +192,47 @@ export default function WorldDetail() {
           {facets.map((f) => (
             <div
               key={f.label}
-              className="rounded-xl border border-white/10 bg-white/5 p-4"
+              className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4"
             >
-              <span className="text-[10px] uppercase tracking-wider text-white/50">{f.label}</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-white/60">{f.label}</span>
               <div className="mt-1 font-mono text-sm text-white">{f.value}</div>
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left: Evidence provenance ledger */}
           <div className="space-y-6">
-            <section>
-              <h2 className="flex items-center gap-2 text-lg font-bold mb-4">
-                <FileText className="h-5 w-5 text-white/60" />
+            <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white mb-4">
+                <FileText className="h-4 w-4 text-white/60" aria-hidden="true" />
                 Evidence Provenance
               </h2>
               {project.evidence?.length ? (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {project.evidence.map((ev) => (
                     <div
                       key={ev.id}
-                      className="flex items-start gap-3 rounded-xl border border-white/5 bg-white/2 p-3 hover:bg-white/4 transition-colors"
+                      className="flex items-start gap-3 rounded-[5px] border border-white/[0.08] bg-[#050505] p-3"
                     >
-                      <div className="mt-0.5 p-1.5 rounded-full bg-white/5">
-                        <FileText className="h-3 w-3 text-white/50" />
-                      </div>
+                      <FileText className="h-3.5 w-3.5 mt-0.5 shrink-0 text-white/60" aria-hidden="true" />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-white/50">{ev.evidenceType}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-white/80">{ev.evidenceType}</span>
                           {ev.sourceRef && (
-                            <span className="font-mono text-[10px] text-white/50">@{ev.sourceRef}</span>
+                            <span className="font-mono text-[10px] text-white/60">@{ev.sourceRef}</span>
                           )}
                         </div>
                         <a
                           href={ev.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-white/50 hover:text-white/60 transition-colors truncate"
+                          className="block text-xs text-white/60 underline underline-offset-4 hover:text-white transition-colors truncate mt-0.5"
                         >
                           {ev.sourceUrl}
                         </a>
-                        <span className="font-mono text-[10px] text-white/50">
-                          <Calendar className="inline h-3 w-3 mr-1" />
+                        <span className="block font-mono text-[10px] text-white/60 mt-1">
+                          <Calendar className="inline h-3 w-3 mr-1" aria-hidden="true" />
                           {new Date(ev.observedAt).toLocaleString()}
                         </span>
                       </div>
@@ -234,33 +240,33 @@ export default function WorldDetail() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-white/50">No evidence records yet.</p>
+                <p className="text-xs text-white/60">No evidence records yet.</p>
               )}
             </section>
 
-            <section>
-              <h2 className="flex items-center gap-2 text-lg font-bold mb-4">
-                <GitCommit className="h-5 w-5 text-white/60" />
+            <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white mb-4">
+                <GitCommit className="h-4 w-4 text-white/60" aria-hidden="true" />
                 Commit History
               </h2>
               <div className="space-y-2">
                 {project.events?.slice(0, 20).map((ev, idx) => (
                   <div
                     key={ev.id || idx}
-                    className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/2 px-4 py-2 hover:bg-white/4 transition-colors"
+                    className="flex items-center gap-3 rounded-[5px] border border-white/[0.08] bg-[#050505] px-3 py-2"
                   >
-                    <span className="font-mono text-[10px] text-white/50 w-10">
+                    <span className="font-mono text-[11px] text-white/60 w-16 shrink-0">
                       {ev.commitSha?.slice(0, 8) ?? "—"}
                     </span>
-                    <span className="flex-1 text-sm text-white/60">{ev.eventType}</span>
-                    <span className="font-mono text-[10px] text-white/50">
-                      <Clock className="inline h-3 w-3 mr-1" />
+                    <span className="flex-1 text-xs text-white/80 truncate">{ev.eventType}</span>
+                    <span className="font-mono text-[10px] text-white/60 shrink-0">
+                      <Clock className="inline h-3 w-3 mr-1" aria-hidden="true" />
                       {new Date(ev.occurredAt).toLocaleDateString()}
                     </span>
                   </div>
                 ))}
                 {(!project.events || project.events.length === 0) && (
-                  <p className="text-sm text-white/50">No commit events recorded.</p>
+                  <p className="text-xs text-white/60">No commit events recorded.</p>
                 )}
               </div>
             </section>
@@ -268,8 +274,8 @@ export default function WorldDetail() {
 
           {/* Right: Comparison + metadata */}
           <div className="space-y-6">
-            <section>
-              <h2 className="text-lg font-bold mb-4">Connected Technologies</h2>
+            <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+              <h2 className="text-sm font-semibold text-white mb-4">Connected Technologies</h2>
               {project.artifacts?.some((a) => a.kind === "technology") ? (
                 <div className="flex flex-wrap gap-2">
                   {project.artifacts
@@ -277,61 +283,59 @@ export default function WorldDetail() {
                     .map((t) => (
                       <span
                         key={t.id}
-                        className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-mono text-white/70"
+                        className="rounded-[4px] border border-white/[0.10] bg-[#111111] px-2.5 py-1 text-xs font-mono text-white/80"
                       >
                         {t.path}
                       </span>
                     ))}
                 </div>
               ) : (
-                <p className="text-sm text-white/50">No connected technologies.</p>
+                <p className="text-xs text-white/60">No connected technologies.</p>
               )}
             </section>
 
-            <section>
-              <h2 className="text-lg font-bold mb-4">Comparison View</h2>
+            <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+              <h2 className="text-sm font-semibold text-white mb-4">Comparison View</h2>
               <Link
                 to="/world/compare"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
+                className="inline-flex h-9 items-center gap-2 rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs text-white hover:bg-[#171717] transition-colors"
               >
-                <Layers className="h-4 w-4" />
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 Explore Cross-Project Comparison
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </section>
 
-            <section>
-              <h2 className="text-lg font-bold mb-4">Interpretation</h2>
+            <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+              <h2 className="text-sm font-semibold text-white mb-4">Interpretation</h2>
               {project.interpretations?.length ? (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {project.interpretations.map((interp) => (
                     <div
                       key={interp.id}
-                      className="rounded-xl border border-white/5 bg-white/2 p-4"
+                      className="rounded-[5px] border border-white/[0.08] bg-[#050505] p-4"
                     >
                       <div className="flex items-center gap-2 mb-2">
-                        <span className="font-mono text-[10px] text-white/50">
+                        <span className="font-mono text-[10px] text-white/60">
                           {interp.provider} / {interp.model}
                         </span>
-                        {interp.confidence && (
-                          <span className="font-mono text-[10px] text-white/50">
+                        {interp.confidence != null && (
+                          <span className="font-mono text-[10px] text-white/60">
                             ({interp.confidence.toFixed(2)})
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-white/70 leading-relaxed">{interp.answer}</p>
+                      <p className="text-xs text-white/80 leading-relaxed">{interp.answer}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-white/50">No AI interpretations yet.</p>
+                <p className="text-xs text-white/60">No AI interpretations yet.</p>
               )}
             </section>
           </div>
         </div>
       </div>
-
-      <AppleDock />
-    </div>
+    </NoirAppShell>
   );
 }
