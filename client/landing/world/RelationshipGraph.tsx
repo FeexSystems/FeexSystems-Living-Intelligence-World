@@ -59,7 +59,7 @@ export function RelationshipGraph({
           can then neither reach nor announce the nodes. The svg is a container
           for an interactive graph, so it is labelled as a group instead. */}
       <svg
-        viewBox="0 0 100 100"
+        viewBox="-20 -6 140 112"
         preserveAspectRatio="xMidYMid meet"
         className="h-[min(36vh,420px)] w-full"
         role="group"
@@ -100,6 +100,12 @@ export function RelationshipGraph({
           {nodes.map(({ world, x, y }) => {
             const dimmed = Boolean(activeFocusId) && !connectedToFocus.has(world.id);
             const isFocus = world.id === activeFocusId;
+            const isRight = x > 62;
+            const isLeft = x < 38;
+            const textAnchor = isRight ? "start" : isLeft ? "end" : "middle";
+            const labelX = isRight ? 3.2 : isLeft ? -3.2 : 0;
+            const nameY = isRight || isLeft ? -0.6 : -3.4;
+            const domainY = isRight || isLeft ? 2.4 : 4.8;
 
             return (
               <g
@@ -130,8 +136,9 @@ export function RelationshipGraph({
                   strokeWidth={0.4}
                 />
                 <text
-                  y={-3.4}
-                  textAnchor="middle"
+                  x={labelX}
+                  y={nameY}
+                  textAnchor={textAnchor}
                   className="fill-current text-white/70"
                   style={{ fontSize: "2.1px", fontFamily: "monospace" }}
                 >
@@ -142,8 +149,9 @@ export function RelationshipGraph({
                     without this, the visible text cannot match the aria-label. */}
                 {" "}
                 <text
-                  y={4.6}
-                  textAnchor="middle"
+                  x={labelX}
+                  y={domainY}
+                  textAnchor={textAnchor}
                   className="fill-current text-white/50"
                   style={{ fontSize: "1.7px", fontFamily: "monospace" }}
                 >

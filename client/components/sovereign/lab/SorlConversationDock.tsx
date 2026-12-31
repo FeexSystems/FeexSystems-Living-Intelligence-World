@@ -80,6 +80,18 @@ import {
  *  - No fabricated telemetry: retrieval-only answers say so.
  */
 
+/** Strip inline Markdown delimiters so plain DOM bubbles and TTS sound clean. */
+function stripMarkdownForSpeech(raw: string): string {
+  return raw
+    .replace(/```[a-zA-Z0-9_-]*\s*/g, "")
+    .replace(/```/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*[-*]\s+/gm, "")
+    .trim();
+}
+
 interface DockMessage {
   role: "user" | "sorl";
   text: string;
@@ -784,7 +796,7 @@ export function SorlConversationDock({
         /* fall through to heuristic */
       }
       agentUsedFallbackRef.current = true;
-      return heuristicResponse(query).text.slice(0, 1200);
+      return stripMarkdownForSpeech(heuristicResponse(query).text).slice(0, 1200);
     },
     navigateToZone: (zoneId) => {
       const live = agentLiveRef.current;
@@ -1181,7 +1193,7 @@ export function SorlConversationDock({
           }
           : {
             role: "sorl",
-            text: heuristicResponse(text).text.slice(0, 600),
+            text: stripMarkdownForSpeech(heuristicResponse(text).text).slice(0, 600),
             sourceLabel: "FALLBACK" as SorlSourceState,
           };
       } finally {
@@ -1466,10 +1478,11 @@ export function SorlConversationDock({
     if (!ambient || greetedRef.current || disabled || !greeting) return;
     greetedRef.current = true;
     const id = window.setTimeout(() => {
-      setMessages((prev) => [
-        ...prev.slice(-7),
-        { role: "sorl", text: greeting },
-      ]);
+      setMessages((prev) =>
+        prev.some((m) => m.role === "sorl" && m.text === greeting)
+          ? prev
+          : [...prev.slice(-7), { role: "sorl", text: greeting }],
+      );
       speak(greeting);
     }, 900);
     return () => window.clearTimeout(id);
@@ -1478,7 +1491,13 @@ export function SorlConversationDock({
   // Proactive engagement (feex-sorl-conversational-first T4 / REQ-002):
   // after ~6 s of visitor stillness SORL offers a zone-appropriate prompt.
   // Never fires while speaking, listening, travelling, muted, or inside
-  // the post-prompt cooldown — at most one proactive line per window.
+  // the post-prompt cooldown — at most one proactive line before the user
+  // sends a message, and never repeats the last SORL line.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  const proactiveAutoCountRef = useRef(0);
   const lastActivityRef = useRef(Date.now());
   const lastProactiveRef = useRef(0);
   useEffect(() => {
@@ -1497,6 +1516,8 @@ export function SorlConversationDock({
       ) {
         return;
       }
+      const hasUserMessage = messagesRef.current.some((m) => m.role === "user");
+      if (!hasUserMessage && proactiveAutoCountRef.current >= 1) return;
       const now = Date.now();
       if (now - lastActivityRef.current < 6000) return;
       if (now - lastProactiveRef.current < 45000) return;
@@ -1506,9 +1527,20 @@ export function SorlConversationDock({
         null;
       const zone: ProactiveZone = zoneId ?? "atrium";
       const prompt = nextProactivePrompt(zone);
+      const lastSorl = [...messagesRef.current]
+        .reverse()
+        .find((m) => m.role === "sorl");
+      if (lastSorl?.text === prompt) return;
       lastProactiveRef.current = now;
       lastActivityRef.current = now;
-      setMessages((prev) => [...prev.slice(-7), { role: "sorl", text: prompt }]);
+      if (!hasUserMessage) proactiveAutoCountRef.current += 1;
+      setMessages((prev) => {
+        const prevLastSorl = [...prev]
+          .reverse()
+          .find((m) => m.role === "sorl");
+        if (prevLastSorl?.text === prompt) return prev;
+        return [...prev.slice(-7), { role: "sorl", text: prompt }];
+      });
       speak(prompt);
     }, 1000);
     return () => window.clearInterval(id);
@@ -1530,7 +1562,7 @@ export function SorlConversationDock({
         aria-label="Bushfeexer conversation"
         data-testid="sorl-conversation-dock"
         data-ambient="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-5"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 px-5 pt-5 pb-28 md:p-5"
       >
         {/* Speech caption — latest Bushfeexer line (persists for screen readers and muted mode). */}
         {lastSorlMessage && (speaking || muted) && (
@@ -1538,7 +1570,7 @@ export function SorlConversationDock({
             aria-live="polite"
             className="pointer-events-none max-w-lg rounded-md bg-black/65 px-4 py-2 text-center font-mono text-[12px] leading-relaxed text-white/90 backdrop-blur-sm"
           >
-            {lastSorlMessage.text}
+            {stripMarkdownForSpeech(lastSorlMessage.text)}
           </p>
         )}
 
@@ -1570,7 +1602,7 @@ export function SorlConversationDock({
                   {m.role === "user" ? "OPERATOR" : "BUSHFEEXER"}
                   {m.sourceLabel ? ` · ${m.sourceLabel}` : ""}
                 </span>
-                {m.text}
+                {m.role === "sorl" ? stripMarkdownForSpeech(m.text) : m.text}
               </div>
             ))}
             {loading && (
@@ -1663,6 +1695,8 @@ export function SorlConversationDock({
               className="flex items-center gap-2 rounded-full border border-white/20 bg-black/60 py-1.5 pl-4 pr-1.5 backdrop-blur-sm focus-within:ring-2 focus-within:ring-white"
             >
               <input
+                id="sorl-ambient-input"
+                name="sorlAmbientInput"
                 ref={consoleInputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -1931,7 +1965,7 @@ export function SorlConversationDock({
               {m.role === "user" ? "OPERATOR" : "BUSHFEEXER"}
               {m.sourceLabel ? ` · ${m.sourceLabel}` : ""}
             </span>
-            {m.text}
+            {m.role === "sorl" ? stripMarkdownForSpeech(m.text) : m.text}
           </div>
         ))}
         {loading && <p className="text-[10px] tracking-widest text-white/65">NAVIGATOR UPLINK…</p>}
@@ -1974,6 +2008,8 @@ export function SorlConversationDock({
           )}
         </button>
         <input
+          id="sorl-dock-input"
+          name="sorlDockInput"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={voiceListening ? "Listening…" : "Ask Bushfeexer…"}

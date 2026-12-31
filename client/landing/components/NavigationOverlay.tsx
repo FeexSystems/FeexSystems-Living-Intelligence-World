@@ -54,17 +54,32 @@ export function NavigationOverlay({ activeIndex = 0 }: { activeIndex?: number })
                 }
               />
             ))}
-            <a
+            <Effect
+              name="scramble-link-button"
               href="#architect-origin"
+              text="ARCHITECT"
+              textColor="#d4d4d4"
+              hoverColor="#fafafa"
+              showArrow={false}
+              showLine={false}
+              scrambleDuration={600}
+              className="inline-flex min-h-6 items-center font-mono"
+              textClassName="font-mono text-[10px] uppercase tracking-widest"
               aria-label="Architect origin"
-              className="inline-flex min-h-6 items-center font-mono text-[10px] uppercase tracking-widest text-white/85 hover:text-white focus-visible:outline-solid focus-visible:outline-white"
-            >
-              ARCHITECT
-            </a>
+              fallback={
+                <a
+                  href="#architect-origin"
+                  aria-label="Architect origin"
+                  className="inline-flex min-h-6 items-center font-mono text-[10px] uppercase tracking-widest text-white/85 hover:text-white focus-visible:outline-solid focus-visible:outline-white"
+                >
+                  ARCHITECT
+                </a>
+              }
+            />
           </nav>
           <span className="hidden font-mono text-[10px] tracking-widest text-white/80 sm:block">{String(activeIndex + 1).padStart(2, '0')} / {String(ACTIVE_SCENE_ASSETS.length).padStart(2, '0')} {ACTIVE_SCENE_ASSETS[activeIndex]?.label.toUpperCase()}</span>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={toggleMotion} className="pointer-events-auto min-h-6 rounded-full border border-white/20 bg-black/40 px-3 py-2 font-mono text-[9px] uppercase tracking-widest text-white/85 hover:text-white backdrop-blur-sm">
+            <button type="button" aria-pressed={motionPaused} onClick={toggleMotion} className="pointer-events-auto min-h-6 rounded-full border border-white/20 bg-black/40 px-3 py-2 font-mono text-[9px] uppercase tracking-widest text-white/85 hover:text-white backdrop-blur-sm">
               {motionPaused ? 'Resume motion' : 'Pause motion'}
             </button>
             <button
