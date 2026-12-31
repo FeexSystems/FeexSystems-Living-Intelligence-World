@@ -7,13 +7,11 @@ import { announcePolite, announceAssertive } from '@/lib/announcements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AuthFormSkeleton } from '@/components/LoadingSkeletons';
-import { Chrome } from 'lucide-react';
+import { Chrome, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AmbientLivingBackground } from '@/landing/cinematic';
-import { AuthNav } from '@/components/navigation';
+import { NoirAuthShell } from '@/components/noir';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -25,6 +23,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function Login() {
   const { login, loginWithGoogle, isLoading, error, clearError } = useAuth();
   const location = useLocation();
+  const [showPassword, setShowPassword] = useState(false);
 
   // Get the intended destination from location state
   const from = location.state?.from?.pathname || '/dashboard';
@@ -32,7 +31,6 @@ export default function Login() {
   const {
     register,
     handleSubmit,
-
     formState: { errors },
     setFocus,
   } = useForm<LoginFormData>({
@@ -51,17 +49,8 @@ export default function Login() {
 
   const [hasSubmitted, setHasSubmitted] = useState(false);
 
-  // Show loading skeleton while auth is initializing.
-  //
-  // Only on the FIRST load. `useAuth` exposes a single `isLoading` that covers
-  // both "restoring the session" and "submitting the form"; if we swapped in the
-  // skeleton on every isLoading tick the form would vanish mid-submit and the
-  // disabled "Signing in..." button below would be dead code. So once the user
-  // submits we keep the form mounted and let it show its own busy state.
-  //
-  // This early return MUST stay after every hook above — returning before a
-  // hook changes the hook count between renders, which makes React throw
-  // "Rendered fewer hooks than expected" whenever `isLoading` flips.
+  // Show loading skeleton while auth is initializing (first load only so the
+  // form stays mounted during submit and displays its busy button state).
   if (isLoading && !error && !hasSubmitted) {
     return <AuthFormSkeleton />;
   }
@@ -70,74 +59,83 @@ export default function Login() {
     setHasSubmitted(true);
     try {
       await login(data.email, data.password, from);
-      // WCAG 4.1.3: the user is navigated away on success, so announce the
-      // outcome. Without this, a screen-reader user gets no confirmation.
       announcePolite('Signed in successfully. Loading your dashboard.');
-    } catch (error) {
-      // Error is handled by the useAuth hook
+    } catch {
       announceAssertive('Sign in failed. Please check your details and try again.');
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-black text-white p-4 pt-20 relative overflow-hidden font-mono">
-      <AmbientLivingBackground fixed={true} opacity={38} linesOpacity={18} />
-      <AuthNav />
-      <Card className="w-full max-w-md relative z-10 border-white/15 bg-black/85 backdrop-blur-xl shadow-2xl">
-        <CardHeader>
-          <CardTitle id="login-title">Welcome Back</CardTitle>
-          <CardDescription id="login-description">
+    <NoirAuthShell surface="SIGN IN">
+      <div className="p-6 sm:p-7">
+        <div className="mb-6">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60 mb-2">
+            FeexSystems · Access
+          </div>
+          <h1 id="login-title" className="text-xl font-semibold tracking-tight text-white">
+            Welcome Back
+          </h1>
+          <p id="login-description" className="mt-1 text-xs text-white/60">
             Sign in to your account to continue
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {error && (
-            <Alert variant="destructive" className="mb-4" role="alert" aria-live="polite">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          </p>
+        </div>
 
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            noValidate
-            className="space-y-4"
-            aria-labelledby="login-title"
-            aria-describedby="login-description"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                data-testid="email-input"
-                {...register('email')}
-                disabled={isLoading}
-                aria-required="true"
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? 'email-error' : undefined}
-              />
-              {errors.email && (
-                <p id="email-error" className="text-sm text-destructive" role="alert">
-                  {errors.email.message}
-                </p>
-              )}
+        {error && (
+          <Alert variant="destructive" className="mb-4 border-red-400/30 bg-red-500/10 text-red-200" role="alert" aria-live="polite">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          className="space-y-4"
+          aria-labelledby="login-title"
+          aria-describedby="login-description"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-xs text-white/85">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              placeholder="you@example.com"
+              data-testid="email-input"
+              {...register('email')}
+              disabled={isLoading}
+              aria-required="true"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? 'email-error' : undefined}
+              className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+            />
+            {errors.email && (
+              <p id="email-error" className="text-xs text-red-300" role="alert">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password" className="text-xs text-white/85">Password</Label>
+              <Link
+                to="/forgot-password"
+                className="text-xs text-white/60 hover:text-white hover:underline transition-colors"
+                aria-label="Reset your password"
+              >
+                Forgot password?
+              </Link>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  to="/forgot-password"
-                  className="text-sm text-primary hover:underline"
-                  aria-label="Reset your password"
-                >
-                  Forgot password?
-                </Link>
-              </div>
+            <div className="relative">
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                enterKeyHint="done"
+                required
                 placeholder="••••••••"
                 data-testid="password-input"
                 {...register('password')}
@@ -145,61 +143,71 @@ export default function Login() {
                 aria-required="true"
                 aria-invalid={!!errors.password}
                 aria-describedby={errors.password ? 'password-error' : undefined}
+                className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] pr-10 font-mono text-xs text-white placeholder:text-white/55"
               />
-              {errors.password && (
-                <p id="password-error" className="text-sm text-destructive" role="alert">
-                  {errors.password.message}
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-pressed={showPassword}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-white/60 hover:text-white transition-colors"
+              >
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
             </div>
-
-            <Button
-              type="submit"
-              className="w-full"
-              data-testid="login-button"
-              isLoading={isLoading}
-              aria-label={isLoading ? 'Signing in, please wait' : 'Sign in to your account'}
-            >
-              {isLoading ? 'Signing in...' : 'Sign In'}
-            </Button>
-          </form>
-
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-muted" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-black/85 px-2 text-muted-foreground">
-                Or continue with
-              </span>
-            </div>
+            {errors.password && (
+              <p id="password-error" className="text-xs text-red-300" role="alert">
+                {errors.password.message}
+              </p>
+            )}
           </div>
 
           <Button
-            type="button"
-            variant="outline"
-            className="w-full mb-4"
-            onClick={async () => {
-              try {
-                await loginWithGoogle(from);
-              } catch (err) {
-                // Handled in useAuth toast
-              }
-            }}
+            type="submit"
+            className="w-full h-9 rounded-[5px] bg-white text-black font-semibold text-xs hover:bg-white/90"
+            data-testid="login-button"
             isLoading={isLoading}
-            leftIcon={<Chrome className="h-4 w-4" aria-hidden="true" />}
+            aria-label={isLoading ? 'Signing in, please wait' : 'Sign in to your account'}
           >
-            Sign in with Google
+            {isLoading ? 'Signing in...' : 'Sign In'}
           </Button>
+        </form>
 
-          <div className="text-center text-sm">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-primary hover:underline">
-              Create account
-            </Link>
+        <div className="relative my-5">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-white/[0.08]" />
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="relative flex justify-center font-mono text-[10px] uppercase tracking-wider">
+            <span className="bg-[#0a0a0a] px-2 text-white/60">
+              Or continue with
+            </span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full h-9 mb-5 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+          onClick={async () => {
+            try {
+              await loginWithGoogle(from);
+            } catch {
+              // Handled in useAuth toast
+            }
+          }}
+          isLoading={isLoading}
+          leftIcon={<Chrome className="h-3.5 w-3.5" aria-hidden="true" />}
+        >
+          Sign in with Google
+        </Button>
+
+        <div className="text-center text-xs text-white/60">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-white hover:underline underline-offset-4">
+            Create account
+          </Link>
+        </div>
+      </div>
+    </NoirAuthShell>
   );
 }
