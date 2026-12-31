@@ -118,7 +118,7 @@ export default function EmailVerification() {
               {isLoading ? 'Sending...' : 'Resend Verification Email'}
             </Button>
             <div className="text-xs text-white/60">
-              <Link to="/login" className="text-white hover:underline underline-offset-4">
+              <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
                 Back to Login
               </Link>
             </div>
@@ -146,11 +146,11 @@ export default function EmailVerification() {
               {isLoading ? 'Sending...' : 'Resend Verification Email'}
             </Button>
             <div className="text-xs text-white/60">
-              <Link to="/register" className="text-white hover:underline underline-offset-4">
+              <Link to="/register" className="text-white underline underline-offset-4 hover:text-white/85">
                 Create New Account
               </Link>
               <span className="mx-2 text-white/50" aria-hidden="true">·</span>
-              <Link to="/login" className="text-white hover:underline underline-offset-4">
+              <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
                 Back to Login
               </Link>
             </div>

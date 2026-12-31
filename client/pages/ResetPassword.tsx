@@ -119,7 +119,7 @@ export default function ResetPassword() {
           </Button>
           <div className="text-xs text-white/60">
             Remember your password?{' '}
-            <Link to="/login" className="text-white hover:underline underline-offset-4">
+            <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
               Sign in
             </Link>
           </div>
@@ -243,7 +243,7 @@ export default function ResetPassword() {
 
           <div className="pt-1 text-center text-xs text-white/60">
             Remember your password?{' '}
-            <Link to="/login" className="text-white hover:underline underline-offset-4">
+            <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
               Sign in
             </Link>
           </div>

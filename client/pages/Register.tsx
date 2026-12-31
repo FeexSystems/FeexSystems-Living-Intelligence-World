@@ -264,7 +264,7 @@ export default function Register() {
 
         <div className="text-center text-xs text-white/60">
           Already have an account?{' '}
-          <Link to="/login" className="text-white hover:underline underline-offset-4">
+          <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
             Sign in
           </Link>
         </div>

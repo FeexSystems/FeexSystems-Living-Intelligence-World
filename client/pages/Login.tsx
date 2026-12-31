@@ -203,7 +203,7 @@ export default function Login() {
 
         <div className="text-center text-xs text-white/60">
           Don't have an account?{' '}
-          <Link to="/register" className="text-white hover:underline underline-offset-4">
+          <Link to="/register" className="text-white underline underline-offset-4 hover:text-white/85">
             Create account
           </Link>
         </div>
