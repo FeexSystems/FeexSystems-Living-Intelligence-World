@@ -6,6 +6,10 @@ import {
   LAB_ENV_CORRIDOR_RUNS,
 } from "../../../lib/lab/lab-manifest";
 import { remediateLabAssetMaterials } from "../../../lib/lab/lab-material-remediation";
+import {
+  registerEquipmentObject,
+  unregisterEquipmentObject,
+} from "../../../lib/lab/lab-equipment";
 import { zoneCenterToScene, type LabZone } from "../../../lib/lab/lab-zones";
 import { LabPropErrorBoundary, LabPropUnavailable } from "./LabPropErrorBoundary";
 
@@ -41,10 +45,16 @@ function EnvPlacement({
     return { object: clone, materials: created };
   }, [scene, assetKey]);
   useEffect(() => {
+    if (file.kind === "prop") {
+      registerEquipmentObject(assetKey, object);
+    }
     return () => {
+      if (file.kind === "prop") {
+        unregisterEquipmentObject(assetKey, object);
+      }
       for (const m of materials) m.dispose();
     };
-  }, [materials]);
+  }, [materials, file.kind, assetKey, object]);
   return (
     <primitive object={object} position={[...offset]} rotation={[rotX ?? 0, rotY ?? 0, 0]} />
   );

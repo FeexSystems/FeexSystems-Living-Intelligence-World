@@ -325,6 +325,13 @@ function buildSlotMaterial(
       color: new THREE.Color(baseHex),
       metalness: isTrim ? 0.78 : 0.44,
       roughness: isTrim ? 0.32 : 0.58,
+      ...(!isTrim
+        ? {
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
+          }
+        : {}),
     });
     attachDetailMaps(shellMat, detail, isTrim ? 0.22 : 0.34);
     return shellMat;

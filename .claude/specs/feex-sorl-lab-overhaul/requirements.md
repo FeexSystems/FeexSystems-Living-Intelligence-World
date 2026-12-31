@@ -1,6 +1,6 @@
 # FEEX-SORL Lab Visual Overhaul & Interactive Operation — Requirements
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-31
 
 ## Context

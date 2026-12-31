@@ -34,6 +34,13 @@ import {
   type LabInteraction,
 } from "@/lib/lab/lab-interactions";
 import { physicalActionFor } from "@/lib/lab/lab-physical-actions";
+import { getActiveSorlAnimationClips } from "@/lib/lab/avatarsdk-v2-clips";
+import {
+  getEquipmentControlPoint,
+  getPrimaryEquipmentIdForZone,
+  LAB_EQUIPMENT_BY_ID,
+  triggerEquipmentAction,
+} from "@/lib/lab/lab-equipment";
 import {
   advanceLabInteraction,
   beginLabInteraction,
@@ -904,19 +911,40 @@ export function SorlConversationDock({
     }
   }, []);
 
-  /** T6/REQ-006: stamp the world-space physical beat for an interaction —
-      verb + tone + inspection anchor + deadline. EXPLAIN beats carry
+  /** T6/REQ-006 + Phase L2: stamp the world-space physical beat, body clip,
+      and live LAB_ENV_ASSETS target for an interaction, and trigger the
+      corresponding simulated equipment response. EXPLAIN beats carry
       durationMs 0 (the spoken answer is the action) and stamp nothing. */
   const stampPhysicalAction = useCallback((ix: LabInteraction) => {
     const spec = physicalActionFor(ix);
     if (spec.durationMs <= 0) return;
-    const anchors = interactionAnchors(ix.zoneId);
+    const explicitAssetId =
+      "assetId" in ix.intent ? ix.intent.assetId : undefined;
+    const resolvedAssetId =
+      explicitAssetId && explicitAssetId in LAB_EQUIPMENT_BY_ID
+        ? explicitAssetId
+        : getPrimaryEquipmentIdForZone(ix.zoneId) ?? undefined;
+    const equipmentPoint = getEquipmentControlPoint(resolvedAssetId, ix.zoneId);
+    const anchors = interactionAnchors(ix.zoneId, resolvedAssetId);
+    const clipName = getActiveSorlAnimationClips()[intentToAnimation(ix.intent)];
     labActor.physicalAction = {
       verb: spec.verb,
       tone: spec.tone,
-      point: anchors.inspectionPoint ?? anchors.approachPoint,
+      point: equipmentPoint ?? anchors.inspectionPoint ?? anchors.approachPoint,
+      ...(resolvedAssetId ? { assetId: resolvedAssetId } : {}),
+      clip: clipName,
       until: performance.now() + spec.durationMs,
     };
+    if (resolvedAssetId) {
+      const equipSpec = LAB_EQUIPMENT_BY_ID[resolvedAssetId];
+      const mode =
+        ix.intent.type === "OPERATE"
+          ? equipSpec?.kind === "door"
+            ? "open"
+            : "operating"
+          : "scanning";
+      triggerEquipmentAction(resolvedAssetId, mode, spec.durationMs);
+    }
   }, []);
 
   /** Answer composed → RESULT_READY (simulated executions only) →
@@ -1084,11 +1112,17 @@ export function SorlConversationDock({
           }
         }
       }
+      const preservePhysicalBeat =
+        Boolean(opts?.direct) &&
+        labActor.physicalAction !== null &&
+        performance.now() < labActor.physicalAction.until;
       setInput("");
       speech.stop();
       setNavError(null);
-      emitActorEvent({ type: "USER_ENGAGED" });
-      emitActorEvent({ type: "TASK_STARTED" });
+      if (!preservePhysicalBeat) {
+        emitActorEvent({ type: "USER_ENGAGED" });
+        emitActorEvent({ type: "TASK_STARTED" });
+      }
       setMessages((prev) => [...prev.slice(-7), { role: "user", text }]);
       // Gate 5 / CONV-002: record the turn in the persistent conversation
       // session — zone = explicit interaction zone, a UNIQUE detected
@@ -1102,7 +1136,9 @@ export function SorlConversationDock({
         ((context?.activeZone as LabZoneId | undefined) ?? null);
       recordConversationTurn({ role: "user", text, zoneId: turnZone });
       setLoading(true);
-      labActor.mode = "listening";
+      if (!preservePhysicalBeat) {
+        labActor.mode = "listening";
+      }
 
       const controller = new AbortController();
       fetchAbortRef.current = controller;
@@ -1219,11 +1255,17 @@ export function SorlConversationDock({
       });
       setLoading(false);
       opts?.onAnswer?.(answer);
+      const physicalStillActive =
+        Boolean(opts?.direct) &&
+        labActor.physicalAction !== null &&
+        performance.now() < labActor.physicalAction.until;
       if (labActor.mode === "listening") labActor.mode = "idle";
       // P2.9: the navigator round-trip is the semantic task — THINK while
-      // it runs, then clear on completion (zone walks defer speech but the
-      // task itself is done once the answer is composed).
-      emitActorEvent({ type: "TASK_COMPLETED" });
+      // it runs, then clear on completion. Preserve active physical beats
+      // so the avatar keeps operating/inspecting equipment for the full beat.
+      if (!physicalStillActive) {
+        emitActorEvent({ type: "TASK_COMPLETED" });
+      }
 
       // Embodied turn: if the query names exactly one zone, walk there
       // first and speak on arrival; multiple matches get a clarification

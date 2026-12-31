@@ -1,6 +1,6 @@
 # FEEX-SORL Lab Visual Overhaul & Interactive Operation — Design
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-31
 
 ## Phase L1 Architecture
@@ -31,6 +31,23 @@
 - `LabZoneLighting.tsx` mounts finite-distance cool steel-white `pointLight`s (`color="#d8ebff"`, `distance={14}`, `decay={2}`, `intensity={12}`, `castShadow={false}`) at `y = 4.6` across the zone bays, atrium, and observation gallery, plus one `InstancedMesh` of overhead `y = 5.35` ceiling emissive light strips (1 draw call, disposed on unmount).
 - `LabSceneHost.tsx` mounts `<LabZoneLighting />` inside `<LabSubsystemErrorBoundary label="zone-lighting">`.
 
-## Phase L2 Architecture (Deferred to Follow-Up PR)
+## Phase L2 Architecture — Avatar-to-Equipment Interactive Operation & L2.5 Polish
 
-- `Operate` clip integration, `LAB_ENV_ASSETS` anchor registry, post-mixer 2-bone arm IK, and stateful `LabEquipmentController`.
+- **`Operate` Clip & Clip-Clobbering Fix (`avatarsdk-v2-clips.ts`, `actor-runtime.ts`, `SorlConversationDock.tsx`, `HumanoidModel.tsx`):**
+  - Maps `Operate: "helping_out"` (verified 7.467s two-handed interaction take in `clip-manifest.json`).
+  - Extends `labActor.physicalAction` with optional `assetId` and `clip`.
+  - Direct interaction `submit()` calls in `SorlConversationDock.tsx` preserve the active `physicalAction` clip instead of overwriting it with `TASK_STARTED`/`Think` or `mode = "listening"`.
+  - `HumanoidModel.tsx` prioritizes active `physicalAction` body clips below locomotion (`Walk`) while facial lip-sync continues independently on morph targets.
+- **Live `LAB_ENV_ASSETS` Equipment Registry (`client/lib/lab/lab-equipment.ts`, `lab-interactions.ts`):**
+  - Derives control-point anchors directly from `LAB_ENV_ZONE_PLACEMENTS` + `LAB_ZONES` (`zoneCenterToScene`) for all 6 live discrete props (`hologram-table`, `equipment-rack`, `lamp-cluster`, `storage-cabinet`, `buffet-door`, `door-leaf`).
+  - Replaces the 3 retired Tripo `assetId`s (`sorl-cmd-console`, `sorl-server-rack`, `sorl-fab-bench`) with live `env-prop-*` keys while preserving all existing interaction IDs, order, labels, and `simulation-only` allowlists, and adds `ai-operate-holo` (`env-prop-hologram-table`) and `bay-operate-lamp` (`env-prop-lamp-cluster`).
+  - Tracks mounted prop `THREE.Object3D` refs and zero-rerender runtime state (`idle` / `scanning` / `operating` / `open`).
+- **Post-Mixer 2-Bone Analytical Arm IK (`client/lib/lab/arm-ik.ts`, `HumanoidModel.tsx`):**
+  - Resolves `upperarm_R` → `forearm_R` → `hand_R` (with `RightArm`/`RightForeArm`/`RightHand` fallback).
+  - Solves law-of-cosines elbow bend and shoulder aim in world space with reach clamping (`[|L1-L2|+0.02, (L1+L2)*0.985]`, ray cap `(L1+L2)*0.96`), parent-local quaternion conversion, slerp weight damping, and zero per-frame heap allocations.
+- **Stateful `LabEquipmentController` (`client/components/sovereign/lab/LabEquipmentController.tsx`):**
+  - Registered via `LabEnvAssets.tsx` and mounted inside `LabSubsystemErrorBoundary` in `LabSceneHost.tsx` (local 3D visual simulation only — no physical actuation).
+  - Renders a hovering holographic projection rig over `env-prop-hologram-table` and animates hologram, rack LEDs, lamp bulbs, door rotation, and cabinet diagnostic scan emissive in response to simulated equipment state.
+- **L2.5 Visual Polish (`LabZoneSet.tsx`, `lab-material-remediation.ts`):**
+  - Softens hotspot beacons to restrained translucent cyan (`emissiveIntensity` `0.65`–`0.75`) and elevates octahedra to `y = 2.05` above avatar head height.
+  - Adds `polygonOffset` (`factor: 1`, `units: 1`) on non-trim shell/corridor panels to eliminate coplanar bulkhead z-fighting.
