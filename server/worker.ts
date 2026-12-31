@@ -5,6 +5,14 @@ dotenv.config();
 import { initializeInfrastructure } from './index';
 import { disconnectDatabase } from './lib/database';
 import { disconnectRedis } from './lib/redis';
+import {
+  startAutonomousOpsQueue,
+  stopAutonomousOpsQueue,
+} from './lib/services/autonomous-ops/autonomous-ops-queue';
+import {
+  startPrimeScheduler,
+  stopPrimeScheduler,
+} from './lib/services/autonomous-ops/prime-scheduler';
 
 /**
  * Queue-worker runtime entrypoint (worker-runtime container target).
@@ -25,9 +33,21 @@ async function main() {
     console.error('Worker infrastructure init failed (continuing, jobs will retry):', err);
   }
 
+  if (process.env.AUTONOMOUS_OPS_ENABLED === 'true') {
+    const queueStarted = startAutonomousOpsQueue();
+    const schedulerStarted = startPrimeScheduler();
+    console.log(
+      `FEEX-COMMAND autonomous ops active (queue=${queueStarted}, scheduler=${schedulerStarted})`,
+    );
+  } else {
+    console.log('FEEX-COMMAND autonomous ops disabled (AUTONOMOUS_OPS_ENABLED !== "true")');
+  }
+
   const gracefulShutdown = async (signal: string) => {
     console.log(`Received ${signal}. Worker shutting down...`);
     try {
+      stopPrimeScheduler();
+      await stopAutonomousOpsQueue();
       await disconnectDatabase();
       await disconnectRedis();
     } catch (error) {
