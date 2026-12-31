@@ -166,42 +166,56 @@ router.post("/observability/log", async (req, res) => {
 });
 
 router.post("/observability/evaluate", rateLimitMiddleware({ action: "ai_request" }), async (req, res) => {
-  try {
-    const body = z
-      .object({
-        interactionId: z.string(),
-        agentId: z.string(),
-        evaluator: z.string(),
-        groundTruth: z.string().optional(),
-        feedback: z.string().optional(),
-      })
-      .parse(req.body);
+  const parsed = z
+    .object({
+      interactionId: z.string().min(1),
+      agentId: z.string().min(1),
+      evaluator: z.string().min(1),
+      accuracyScore: z.number().min(0).max(1).optional(),
+      completenessScore: z.number().min(0).max(1).optional(),
+      helpfulnessScore: z.number().min(0).max(1).optional(),
+      overallScore: z.number().min(0).max(1).optional(),
+      groundTruth: z.string().optional(),
+      feedback: z.string().optional(),
+    })
+    .safeParse(req.body);
 
-    try {
-      await prisma.$executeRaw`
-        INSERT INTO agent_evaluations (
-          id, "agentId", "interactionId", evaluator, "accuracyScore",
-          "completenessScore", "helpfulnessScore", "overallScore", "groundTruth", "feedback", "createdAt"
-        ) VALUES (
-          ${crypto.randomUUID()},
-          ${body.agentId},
-          ${body.interactionId},
-          ${body.evaluator},
-          NULL, NULL, NULL, NULL,
-          ${body.groundTruth || null},
-          ${body.feedback || null},
-          NOW()
-        )
-      `;
-    } catch {
-      /* DB write failed, continue */
-    }
-
-    sendOk(req, res, { evaluated: true }, { status: 201 });
-  } catch (error) {
-    console.error("[ai-agents] Evaluation failed:", error);
-    sendError(req, res, 500, "Failed to evaluate");
+  if (!parsed.success) {
+    return sendError(req, res, 400, {
+      code: "BAD_REQUEST",
+      message: "Invalid evaluation payload",
+      details: parsed.error.flatten(),
+    });
   }
+
+  const body = parsed.data;
+  const evaluationId = crypto.randomUUID();
+
+  try {
+    await prisma.$executeRaw`
+      INSERT INTO agent_evaluations (
+        id, "agentId", "interactionId", evaluator, "accuracyScore",
+        "completenessScore", "helpfulnessScore", "overallScore", "groundTruth", "feedback", "createdAt"
+      ) VALUES (
+        ${evaluationId},
+        ${body.agentId},
+        ${body.interactionId},
+        ${body.evaluator},
+        ${body.accuracyScore ?? null},
+        ${body.completenessScore ?? null},
+        ${body.helpfulnessScore ?? null},
+        ${body.overallScore ?? null},
+        ${body.groundTruth || null},
+        ${body.feedback || null},
+        NOW()
+      )
+    `;
+  } catch (error) {
+    console.error("[ai-agents] Evaluation persistence failed:", error);
+    return sendError(req, res, 503, "Evaluation persistence unavailable");
+  }
+
+  sendOk(req, res, { evaluated: true, id: evaluationId }, { status: 201 });
 });
 
 router.get("/observability/dashboard", async (req, res) => {
