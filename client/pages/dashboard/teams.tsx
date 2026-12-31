@@ -114,16 +114,16 @@ export default function TeamsPage() {
     switch (role) {
       case 'OWNER': return <Crown className="w-4 h-4 text-zinc-300" />;
       case 'ADMIN': return <Shield className="w-4 h-4 text-white" />;
-      case 'MEMBER': return <User className="w-4 h-4 text-[#00ff41]" />;
-      case 'VIEWER': return <Eye className="w-4 h-4 text-gray-500" />;
+      case 'MEMBER': return <User className="w-4 h-4 text-emerald-400" />;
+      case 'VIEWER': return <Eye className="w-4 h-4 text-white/60" />;
       default: return <User className="w-4 h-4" />;
     }
   };
 
   const getStatusColor = (status: string, userId: string) => {
-    if (activeUsers.has(userId)) return 'bg-[#00ff41]/80';
+    if (activeUsers.has(userId)) return 'bg-emerald-400/80';
     switch (status) {
-      case 'active': return 'bg-[#00ff41]/80';
+      case 'active': return 'bg-emerald-400/80';
       case 'away': return 'bg-zinc-700';
       case 'offline': return 'bg-gray-400';
       default: return 'bg-gray-400';
@@ -135,11 +135,11 @@ export default function TeamsPage() {
       case 'deployment': return <Code className="w-4 h-4 text-white" />;
       case 'code': return <GitBranch className="w-4 h-4 text-white" />;
       case 'security': return <Shield className="w-4 h-4 text-zinc-400" />;
-      case 'ai': return <Activity className="w-4 h-4 text-[#00ff41]" />;
+      case 'ai': return <Activity className="w-4 h-4 text-emerald-400" />;
       case 'devops': return <Settings className="w-4 h-4 text-zinc-300" />;
-      case 'docs': return <MessageSquare className="w-4 h-4 text-gray-500" />;
+      case 'docs': return <MessageSquare className="w-4 h-4 text-white/60" />;
       case 'RESOURCE_SHARE': return <FolderPlus className="w-4 h-4 text-white" />;
-      case 'MEMBER_JOINED': return <UserPlus className="w-4 h-4 text-[#00ff41]" />;
+      case 'MEMBER_JOINED': return <UserPlus className="w-4 h-4 text-emerald-400" />;
       default: return <Activity className="w-4 h-4 text-primary" />;
     }
   };
@@ -167,7 +167,7 @@ export default function TeamsPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-[10px] font-bold tracking-tight">Teams & Collaboration</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Teams & Collaboration</h2>
             <p className="text-muted-foreground">
               Manage your teams, invite members, and track collaboration activity
             </p>
@@ -189,7 +189,7 @@ export default function TeamsPage() {
                   <Users className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold">{teams.length}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{teams.length}</p>
                   <p className="text-[10px] text-muted-foreground">Teams</p>
                 </div>
               </div>
@@ -198,11 +198,11 @@ export default function TeamsPage() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <User className="w-5 h-5 text-[#00ff41]" />
+                <div className="p-2 bg-emerald-500/10 border border-emerald-400/25 rounded-lg">
+                  <User className="w-5 h-5 text-emerald-400" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold">{totalMembers}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{totalMembers}</p>
                   <p className="text-[10px] text-muted-foreground">Total Members</p>
                 </div>
               </div>
@@ -211,11 +211,11 @@ export default function TeamsPage() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-[#00ff41]/10 dark:bg-[#00ff41]/10 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-[#00ff41]" />
+                <div className="p-2 bg-emerald-500/10 border border-emerald-400/25 rounded-lg">
+                  <CheckCircle className="w-5 h-5 text-emerald-400" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold">{activeMembers}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{activeMembers}</p>
                   <p className="text-[10px] text-muted-foreground">Active Now</p>
                 </div>
               </div>
