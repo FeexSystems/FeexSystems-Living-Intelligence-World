@@ -75,7 +75,7 @@ export default function SecurityPage() {
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-[10px] font-bold">Security Center</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Security Center</h2>
             <p className="text-muted-foreground">
               Scan for vulnerabilities, track compliance, and manage security risks
             </p>
@@ -129,10 +129,10 @@ export default function SecurityPage() {
                   <CardTitle className="text-[10px] font-medium">
                     World Model Artifact Records
                   </CardTitle>
-                  <ShieldCheck className="h-4 w-4 text-[#00ff41]" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold text-white">{metrics?.evidenceAnchorCount ?? "—"}</div>
+                  <div className="text-xl font-mono font-semibold text-white">{metrics?.evidenceAnchorCount ?? "—"}</div>
                   <div className="flex items-center gap-2 mt-2">
                     <Badge variant="outline" className="text-[10px] border-white/20 text-white/70">
                       Graph records · not scan-verified
@@ -149,7 +149,7 @@ export default function SecurityPage() {
                   <AlertTriangle className="h-4 w-4 text-amber-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold text-white">
+                  <div className="text-xl font-mono font-semibold text-white">
                     {dashboardLoading ? "…" : summary ? summary.totalVulnerabilities : "—"}
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1">
@@ -168,7 +168,7 @@ export default function SecurityPage() {
                   <Activity className="h-4 w-4 text-white" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold text-white">
+                  <div className="text-xl font-mono font-semibold text-white">
                     {dashboardLoading ? "…" : dashboard ? "SEE SCANS TAB" : "—"}
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1">
@@ -182,10 +182,10 @@ export default function SecurityPage() {
                   <CardTitle className="text-[10px] font-medium">
                     Compliance Assessments
                   </CardTitle>
-                  <CheckCircle className="h-4 w-4 text-zinc-500" />
+                  <CheckCircle className="h-4 w-4 text-white/60" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold text-white">NO DATA</div>
+                  <div className="text-xl font-mono font-semibold text-white">NO DATA</div>
                   <p className="text-[10px] text-muted-foreground mt-1">
                     No stored compliance assessments on record
                   </p>

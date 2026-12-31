@@ -153,7 +153,7 @@ export default function SettingsPage() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[10px] font-bold">Settings</h1>
+          <h2 className="text-lg font-semibold tracking-tight text-white">Settings</h2>
           <p className="text-muted-foreground">
             Manage your account preferences and security settings
           </p>

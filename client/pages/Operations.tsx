@@ -7,6 +7,7 @@ import type {
   OperationsEnquiryDTO,
   OperationsEnquiryListResponse,
 } from '@shared/operations';
+import { NoirAppShell } from '@/components/noir';
 
 /**
  * Feex AI Operations — Mission 001 vertical slice.
@@ -137,20 +138,20 @@ export default function Operations() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <header className="mb-8">
-          <h1 className="text-2xl font-semibold">Feex AI Operations</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+    <NoirAppShell surface="OPERATIONS" statusLeft={`AI mode · ${aiMode}`}>
+      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+        <div className="mb-8 border-b border-white/[0.08] pb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Feex AI Operations</h1>
+          <p className="mt-2 max-w-3xl text-sm text-white/60">
             Inbound enquiry → classification and draft → human approval. Approval
             records a decision only; nothing is emailed, booked or charged
             automatically.
           </p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs">
-            <span className="text-muted-foreground">AI mode</span>
-            <span className="font-medium">{aiMode}</span>
+          <div className="mt-3 inline-flex items-center gap-2 rounded-[4px] border border-white/[0.12] bg-[#0a0a0a] px-3 py-1 font-mono text-xs">
+            <span className="text-white/60">AI mode</span>
+            <span className="font-medium text-white">{aiMode}</span>
           </div>
-        </header>
+        </div>
 
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -298,7 +299,7 @@ export default function Operations() {
           )}
         </section>
       </div>
-    </div>
+    </NoirAppShell>
   );
 }
 

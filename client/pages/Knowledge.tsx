@@ -9,6 +9,7 @@ import {
   type KnowledgeAnswerDTO,
   type KnowledgeDocumentDTO,
 } from '@shared/knowledge';
+import { NoirAppShell } from '@/components/noir';
 
 /**
  * Feex Knowledge & Document AI — Mission 005 user surface.
@@ -169,24 +170,25 @@ export default function Knowledge() {
   const readyDocuments = documents.filter((d) => d.status === 'READY');
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold">Knowledge &amp; Document AI</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Upload documents and ask questions. Every answer is grounded in retrieved excerpts and
-          cites the exact chunk it came from — unsupported answers are labelled as such rather than
-          guessed.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Extraction: <span className="font-medium">{extractionMode}</span>
-          {extractionMode === 'native-text-only' && (
-            <span className="ml-2 text-amber-300">
-              — PDF extraction is unavailable (no OCR configured); text and markdown only.
-            </span>
-          )}
-          {loading && <span className="ml-2">Loading…</span>}
-        </p>
-      </header>
+    <NoirAppShell surface="KNOWLEDGE" statusLeft={`Extraction · ${extractionMode}`}>
+      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+        <div className="mb-8 border-b border-white/[0.08] pb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Knowledge &amp; Document AI</h1>
+          <p className="mt-2 max-w-3xl text-sm text-white/60">
+            Upload documents and ask questions. Every answer is grounded in retrieved excerpts and
+            cites the exact chunk it came from — unsupported answers are labelled as such rather than
+            guessed.
+          </p>
+          <p className="mt-2 font-mono text-xs text-white/60">
+            Extraction: <span className="font-medium text-white">{extractionMode}</span>
+            {extractionMode === 'native-text-only' && (
+              <span className="ml-2 text-amber-300">
+                — PDF extraction is unavailable (no OCR configured); text and markdown only.
+              </span>
+            )}
+            {loading && <span className="ml-2">Loading…</span>}
+          </p>
+        </div>
 
       {error && (
         <div role="alert" className="mb-6 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
@@ -366,6 +368,7 @@ export default function Knowledge() {
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </NoirAppShell>
   );
 }

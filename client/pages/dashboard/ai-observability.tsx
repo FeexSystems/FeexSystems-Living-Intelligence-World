@@ -118,7 +118,7 @@ export default function AIObservabilityPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-[10px] font-bold tracking-tight">Agent Observability</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Agent Observability</h2>
             <p className="text-muted-foreground">
               Auditable agent behavior — confidence, quality, latency, and evidence
             </p>
@@ -163,7 +163,7 @@ export default function AIObservabilityPage() {
                     <Activity className="w-5 h-5 text-white" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Total Interactions</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {stats?.totalInteractions.toLocaleString() ?? '—'}
                       </p>
                     </div>
@@ -173,10 +173,10 @@ export default function AIObservabilityPage() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-2">
-                    <Gauge className="w-5 h-5 text-[#00ff41]" />
+                    <Gauge className="w-5 h-5 text-emerald-400" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Avg. Confidence</p>
-                      <p className="text-[10px] font-bold">{ratioPercent(stats?.avgConfidence)}</p>
+                      <p className="text-xl font-mono font-semibold text-white">{ratioPercent(stats?.avgConfidence)}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -187,7 +187,7 @@ export default function AIObservabilityPage() {
                     <ThumbsUp className="w-5 h-5 text-zinc-300" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Avg. Quality Score</p>
-                      <p className="text-[10px] font-bold">{ratioPercent(stats?.avgQualityScore)}</p>
+                      <p className="text-xl font-mono font-semibold text-white">{ratioPercent(stats?.avgQualityScore)}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -198,7 +198,7 @@ export default function AIObservabilityPage() {
                     <ScrollText className="w-5 h-5 text-white" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Avg. Latency</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {Number.isFinite(stats?.avgLatencyMs) ? `${Math.round(stats!.avgLatencyMs)}ms` : '—'}
                       </p>
                     </div>
@@ -211,7 +211,7 @@ export default function AIObservabilityPage() {
                     <CheckCircle className="w-5 h-5 text-emerald-400" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Grounded Responses</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {ratioPercent(stats?.verification?.groundedRatio)}
                       </p>
                       <p className="text-[9px] text-muted-foreground">
@@ -229,7 +229,7 @@ export default function AIObservabilityPage() {
                     <AlertCircle className="w-5 h-5 text-rose-400" />
                     <div>
                       <p className="text-[10px] text-muted-foreground">Hallucination Risk</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {ratioPercent(stats?.verification?.hallucinationRisk)}
                       </p>
                       <p className="text-[9px] text-muted-foreground">
@@ -389,9 +389,9 @@ export default function AIObservabilityPage() {
             </Card>
 
             {evaluateMutation.isSuccess && (
-              <Card className="border-[#00ff41]/20 bg-emerald-500/5">
+              <Card className="border-emerald-400/25 bg-emerald-500/5">
                 <CardContent className="p-4 flex items-center gap-3">
-                  <CheckCircle className="w-5 h-5 text-[#00ff41]" />
+                  <CheckCircle className="w-5 h-5 text-emerald-400" />
                   <p className="text-[10px]">Evaluation recorded successfully.</p>
                 </CardContent>
               </Card>

@@ -179,6 +179,14 @@ function isNoirWorkbenchRoute(pathname: string): boolean {
     pathname === "/navigator" ||
     pathname === "/evidence" ||
     pathname.startsWith("/evidence/") ||
+    pathname === "/world/compare" ||
+    pathname.startsWith("/world/") ||
+    pathname === "/robotics" ||
+    pathname.startsWith("/robotics/") ||
+    pathname === "/operations" ||
+    pathname === "/rental" ||
+    pathname === "/farm" ||
+    pathname === "/knowledge" ||
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/") ||
     pathname === "/admin" ||

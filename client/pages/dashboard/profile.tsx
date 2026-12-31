@@ -96,7 +96,7 @@ export default function ProfilePage() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[10px] font-bold">Profile</h1>
+          <h2 className="text-lg font-semibold tracking-tight text-white">Profile</h2>
           <p className="text-muted-foreground">
             Manage your account information and preferences
           </p>
@@ -155,7 +155,7 @@ export default function ProfilePage() {
                 
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h2 className="text-[10px] font-bold">
+                    <h2 className="text-xl font-mono font-semibold text-white">
                       {user?.firstName} {user?.lastName}
                     </h2>
                     <Badge variant={user?.role === 'ADMIN' ? 'default' : 'secondary'}>
@@ -314,17 +314,17 @@ export default function ProfilePage() {
               {/* Usage Statistics */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="text-center p-4 border rounded-lg">
-                  <div className="text-[10px] font-bold text-white">47</div>
+                  <div className="text-xl font-mono font-semibold text-white">47</div>
                   <div className="text-[10px] text-muted-foreground">AI Requests</div>
                   <div className="text-[10px] text-muted-foreground mt-1">This month</div>
                 </div>
                 <div className="text-center p-4 border rounded-lg">
-                  <div className="text-[10px] font-bold text-[#00ff41]">12</div>
+                  <div className="text-xl font-mono font-semibold text-emerald-400">12</div>
                   <div className="text-[10px] text-muted-foreground">Deployments</div>
                   <div className="text-[10px] text-muted-foreground mt-1">This month</div>
                 </div>
                 <div className="text-center p-4 border rounded-lg">
-                  <div className="text-[10px] font-bold text-white">8</div>
+                  <div className="text-xl font-mono font-semibold text-white">8</div>
                   <div className="text-[10px] text-muted-foreground">Security Scans</div>
                   <div className="text-[10px] text-muted-foreground mt-1">This month</div>
                 </div>
@@ -341,7 +341,7 @@ export default function ProfilePage() {
                       action: 'Completed security scan',
                       target: 'Production Web App',
                       time: '2 hours ago',
-                      icon: <Shield className="h-4 w-4 text-[#00ff41]" />
+                      icon: <Shield className="h-4 w-4 text-emerald-400" />
                     },
                     {
                       action: 'Deployed to production',
@@ -353,7 +353,7 @@ export default function ProfilePage() {
                       action: 'Updated profile information',
                       target: 'Personal details',
                       time: '1 day ago',
-                      icon: <User className="h-4 w-4 text-gray-500" />
+                      icon: <User className="h-4 w-4 text-white/60" />
                     },
                     {
                       action: 'Created AI request',

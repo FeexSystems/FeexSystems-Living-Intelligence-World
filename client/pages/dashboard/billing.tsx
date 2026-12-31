@@ -319,8 +319,8 @@ export default function BillingPage() {
         )}
 
         {verificationSuccess && (
-          <Alert className="border-green-500/50 bg-[#00ff41]/80/10 text-[#00ff41]">
-            <CheckCircle className="w-4 h-4 text-[#00ff41]" />
+          <Alert className="border-emerald-400/30 bg-emerald-500/10 text-emerald-400">
+            <CheckCircle className="w-4 h-4 text-emerald-400" />
             <AlertTitle>Subscription Active</AlertTitle>
             <AlertDescription>{verificationSuccess}</AlertDescription>
           </Alert>
@@ -338,7 +338,7 @@ export default function BillingPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-[10px] font-bold">Billing & Subscription</h1>
+              <h2 className="text-lg font-semibold tracking-tight text-white">Billing & Subscription</h2>
               <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">
                 <Lock className="w-3 h-3 mr-1" /> Paystack Secured
               </Badge>
@@ -350,7 +350,7 @@ export default function BillingPage() {
         </div>
 
         {/* Current Plan Overview */}
-        <Card className="border-primary/30 bg-linear-to-r from-card to-primary/5">
+        <Card className="border-white/[0.16] bg-[#0a0a0a]">
           <CardContent className="p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="flex items-center gap-4">
@@ -359,10 +359,10 @@ export default function BillingPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[10px] font-bold">
+                    <h2 className="text-xl font-mono font-semibold text-white">
                       {currentPlan ? `${currentPlan.name} Plan` : 'Free Tier'}
                     </h2>
-                    <Badge className={subscription?.status === 'ACTIVE' || subscription?.status === 'TRIALING' ? 'bg-[#00ff41]/80' : 'bg-zinc-600'}>
+                    <Badge className={subscription?.status === 'ACTIVE' || subscription?.status === 'TRIALING' ? 'bg-emerald-400/80' : 'bg-zinc-600'}>
                       {subscription ? subscription.status : 'No active subscription'}
                     </Badge>
                   </div>
@@ -404,8 +404,8 @@ export default function BillingPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card>
                 <CardContent className="p-4">
-                  <DollarSign className="w-8 h-8 text-[#00ff41] mb-2" />
-                  <p className="text-[10px] font-bold">
+                  <DollarSign className="w-8 h-8 text-emerald-400 mb-2" />
+                  <p className="text-xl font-mono font-semibold text-white">
                     {currentPlan ? formatMoney(currentPlan.price, currentPlan.currency) : 'Free'}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
@@ -416,21 +416,21 @@ export default function BillingPage() {
               <Card>
                 <CardContent className="p-4">
                   <Calendar className="w-8 h-8 text-white mb-2" />
-                  <p className="text-[10px] font-bold">{periodEnd ? periodEnd.split(',')[0] : '—'}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{periodEnd ? periodEnd.split(',')[0] : '—'}</p>
                   <p className="text-[10px] text-muted-foreground">Next billing</p>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4">
                   <Receipt className="w-8 h-8 text-white mb-2" />
-                  <p className="text-[10px] font-bold">{usagePeriod ?? '—'}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{usagePeriod ?? '—'}</p>
                   <p className="text-[10px] text-muted-foreground">Usage period</p>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4">
-                  <TrendingUp className="w-8 h-8 text-[#00ff41] mb-2" />
-                  <p className="text-[10px] font-bold">
+                  <TrendingUp className="w-8 h-8 text-emerald-400 mb-2" />
+                  <p className="text-xl font-mono font-semibold text-white">
                     {typeof limits.aiRequestsPerMonth === 'number' && limits.aiRequestsPerMonth > 0
                       ? `${(((usage.aiRequestsCount ?? 0) / limits.aiRequestsPerMonth) * 100).toFixed(1)}%`
                       : '—'}
@@ -454,7 +454,7 @@ export default function BillingPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-[#00ff41]" />
+                        <Users className="w-4 h-4 text-emerald-400" />
                         <span className="text-[10px] font-medium">Team Members</span>
                       </div>
                       <span className="text-[10px]">
@@ -501,7 +501,7 @@ export default function BillingPage() {
                         </div>
                         {!unlimited && (
                           <div className="text-right">
-                            <p className="text-[10px] font-bold">{pct.toFixed(1)}%</p>
+                            <p className="text-xl font-mono font-semibold text-white">{pct.toFixed(1)}%</p>
                             <p className="text-[10px] text-muted-foreground">
                               {Math.max(0, (meter.limit as number) - meter.current).toLocaleString()} remaining
                             </p>
@@ -525,7 +525,7 @@ export default function BillingPage() {
           {/* Plans Tab */}
           <TabsContent value="plans" className="space-y-6">
             <div className="flex flex-col items-center justify-center space-y-4 py-4 text-center">
-              <h3 className="text-[10px] font-bold">Select Subscription Tier</h3>
+              <h3 className="text-xl font-mono font-semibold text-white">Select Subscription Tier</h3>
               <p className="text-[10px] text-muted-foreground max-w-md">
                 Plans and prices below are the live catalog served by the billing API. All
                 subscriptions are processed securely via Paystack with instant activation.
@@ -538,7 +538,7 @@ export default function BillingPage() {
                 <button
                   type="button"
                   onClick={() => setBillingCycle(billingCycle === 'monthly' ? 'annual' : 'monthly')}
-                  className="w-12 h-6 rounded-full border border-primary/30 bg-muted p-0.5 relative transition-colors"
+                  className="w-12 h-6 rounded-full border border-white/[0.16] bg-muted p-0.5 relative transition-colors"
                 >
                   <div
                     className={`size-4.5 rounded-full bg-primary transition-transform ${billingCycle === 'annual' ? 'translate-x-6' : 'translate-x-0'
@@ -617,7 +617,7 @@ export default function BillingPage() {
                             </p>
                           )}
                           {plan.trialPeriodDays ? (
-                            <p className="text-[11px] text-[#00ff41] font-mono">
+                            <p className="text-[11px] text-emerald-400 font-mono">
                               {plan.trialPeriodDays}-day trial included
                             </p>
                           ) : null}
@@ -626,7 +626,7 @@ export default function BillingPage() {
                         <ul className="space-y-2.5 text-left text-[10px] flex-1">
                           {features.map((feature, i) => (
                             <li key={i} className="flex items-center gap-2">
-                              <CheckCircle className="w-4 h-4 text-[#00ff41] shrink-0" />
+                              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                               <span>{feature}</span>
                             </li>
                           ))}

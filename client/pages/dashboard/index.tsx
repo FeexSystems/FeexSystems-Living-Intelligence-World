@@ -258,7 +258,7 @@ export default function DashboardPage() {
                     <Link to="/world">
                       <Button variant="outline" className="w-full justify-between group rounded-[5px] border-white/[0.12] bg-[#111111] hover:border-white/30 text-white">
                         <span className="flex items-center gap-2">
-                          <Compass className="w-4 h-4 text-[#00ff41]" />
+                          <Compass className="w-4 h-4 text-emerald-400" />
                           3D Spatial Galaxy
                         </span>
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
@@ -276,7 +276,7 @@ export default function DashboardPage() {
                     <Link to="/evidence">
                       <Button variant="outline" className="w-full justify-between group border-white/10 hover:border-white/30 text-white">
                         <span className="flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-[#00ff41]" />
+                          <Layers className="w-4 h-4 text-emerald-400" />
                           Evidence Fabric Ledger
                         </span>
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
@@ -352,7 +352,7 @@ export default function DashboardPage() {
                   Sync Feed
                 </Button>
                 <Link to="/world">
-                  <Button size="sm" className="font-mono text-[10px] bg-[#00ff41] hover:bg-[#00ff41]/90 text-black font-semibold">
+                  <Button size="sm" className="font-mono text-[10px] bg-white hover:bg-white/90 text-black font-semibold">
                     <Compass className="w-3.5 h-3.5 mr-1.5" />
                     Explore in 3D
                   </Button>
