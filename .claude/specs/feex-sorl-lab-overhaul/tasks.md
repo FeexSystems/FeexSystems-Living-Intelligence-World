@@ -12,7 +12,7 @@
 - [x] L1.5 Raise IBL `environmentIntensity` and tune Bloom in `client/components/sovereign/lab/LabAtmosphere.tsx`
 - [x] L1.6 Create `client/components/sovereign/lab/LabZoneLighting.tsx` and mount inside `client/components/sovereign/lab/LabSceneHost.tsx`
 - [x] L1.7 Add unit tests (`floor-textures.test.ts`, `lab-material-remediation.test.ts`, update `LabSceneHost.test.tsx`)
-- [ ] L1.8 Verify local gates (`eslint`, `typecheck`, targeted Vitest, `verify:feex-sorl:invariants`, `build` — DONE), live Chrome check (blocked on Chrome remote-debugging Allow dialog), update `CHANGELOG.md`, open PR
+- [x] L1.8 Verify local gates (`eslint`, `typecheck`, targeted Vitest, `verify:feex-sorl:invariants`, `build`), live Chrome check (`0` console/WebGL/shader/network errors, all shells/corridors + 6 props + zero `Bandy_TeleRead` leak + no studio disc + flush `y = 0` floor verified; `lamp-cluster` emissive scoped to bulbs via unit test + build — post-fix Chrome re-check timed out on remote-debugging dialog), update `CHANGELOG.md`, open PR #201
 
 ## Phase L2 — Avatar-to-Equipment Interactive Operation (Follow-Up PR)
 
@@ -20,3 +20,4 @@
 - [ ] L2.2 Replace retired Tripo anchors with live `LAB_ENV_ASSETS` prop interaction anchors
 - [ ] L2.3 Implement post-mixer 2-bone arm IK solver on the 80-joint AvatarSDK v2 skeleton
 - [ ] L2.4 Implement stateful `LabEquipmentController` animating hologram/rack/door/lamp props
+- [ ] L2.5 Polish follow-ups spotted in L1 live Chrome audit: tone down `LabZoneSet.tsx` `OctahedronGeometry` hotspot beacons (`emissiveIntensity: 2.4` blows out white/occludes legs), and inspect/resolve coplanar strut z-fighting in the imported GLB wall shell

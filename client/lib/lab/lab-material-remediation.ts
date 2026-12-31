@@ -263,7 +263,17 @@ function buildSlotMaterial(
     return amber;
   }
 
+  const isHardwareSupport = includesAny(combined, [
+    "arm",
+    "socket",
+    "bracket",
+    "stand",
+    "mount",
+    "housing",
+    "stem",
+  ]);
   if (
+    !isHardwareSupport &&
     includesAny(combined, [
       "whiteemssiin",
       "emissive",

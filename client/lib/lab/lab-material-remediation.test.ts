@@ -139,4 +139,31 @@ describe("remediateLabAssetMaterials", () => {
     panel.geometry.dispose();
     rib.geometry.dispose();
   });
+
+  it("scopes lamp-cluster emissive strictly to bulbs, not arms or sockets", () => {
+    const root = new THREE.Group();
+    const broken = (name: string) =>
+      new THREE.MeshStandardMaterial({
+        name,
+        color: new THREE.Color(1, 1, 1),
+        metalness: 1,
+        roughness: 1,
+      });
+
+    const arm = makeMesh("Lamp_Arm_1_1001", broken("LampMetal"));
+    const socket = makeMesh("Lamp_Socket001", broken("LampSocket"));
+    const bulb = makeMesh("Light_bulb001", broken("LightBulb"));
+    root.add(arm, socket, bulb);
+
+    const created = remediateLabAssetMaterials(root, "env-prop-lamp-cluster");
+    expect((arm.material as THREE.MeshStandardMaterial).emissive.getHexString()).toBe("000000");
+    expect((socket.material as THREE.MeshStandardMaterial).emissive.getHexString()).toBe("000000");
+    expect((bulb.material as THREE.MeshStandardMaterial).emissive.getHexString()).toBe("cfe9ff");
+    expect((bulb.material as THREE.MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1);
+
+    for (const m of created) m.dispose();
+    for (const child of root.children) {
+      (child as THREE.Mesh).geometry.dispose();
+    }
+  });
 });
