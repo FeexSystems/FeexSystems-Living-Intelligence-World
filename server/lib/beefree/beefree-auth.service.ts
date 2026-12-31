@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { scryptSync } from "node:crypto";
 import { emitSecurityEvent } from "../security/security-events";
 import { writeAuditLog } from "../services/audit-log.service";
 
@@ -37,10 +37,11 @@ export interface BeefreeTokenResponse {
  * FeexSystems principal. Client-supplied UIDs are never trusted.
  */
 export function deriveBeefreeUid(tenantKey: string, userId: string): string {
-  const digest = createHash("sha256")
-    .update(`${tenantKey}:${userId}`)
-    .digest("hex")
-    .slice(0, 32);
+  const digest = scryptSync(
+    `${tenantKey}:${userId}`,
+    "feex-beefree-uid-v1",
+    16,
+  ).toString("hex");
   return `feex_${digest}`;
 }
 
