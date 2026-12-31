@@ -31,7 +31,7 @@ export function HoverPlayVideo({ src, poster, alt, isActive = false, motionPause
     else video.pause();
   }, [src, motionPaused, inViewport, isActive, hovered, focused]);
 
-  if (!src) return <img src={poster} alt={alt} className={className} loading="lazy" />;
+  if (!src) return <img src={poster} alt={alt} width={1920} height={1080} className={className} loading="lazy" />;
   return <video
     ref={videoRef}
     src={inViewport ? src : undefined}
