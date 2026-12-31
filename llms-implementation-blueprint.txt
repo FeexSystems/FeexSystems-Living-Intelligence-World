@@ -162,22 +162,14 @@ The repository was inspected on 2026-12-16. A repository code-search result refe
 | 3D asset pipeline | glTF Transform, Tripo SDK references, Blender authoring scripts | Preserve license, source, transform, hash, and optimization metadata. |
 | Skills | `.agents/`, `.claude/`, `.kiro/`, `agent/skills` conventions | Source catalog is not permission to execute/install. |
 
-## 2.3 Important documentation conflict to resolve
+## 2.3 Deployment Topology Decision (Resolved by ADR-006)
 
-The root README contains references to Firebase Hosting/Cloud Functions and also describes Caddy + Express on Nomad as the production edge, with Firebase retained as a legacy/alternative target. These descriptions may reflect different deployment generations.
+Previously, the root README mixed references to Firebase Hosting/Cloud Functions and Caddy + Express on Nomad. **ADR-006** (`docs/architecture/DECISIONS.md`) resolves this conflict:
 
-**Required action:** inspect `.github/workflows/`, `deploy/`, `Dockerfile*`, `Caddyfile`, Nomad jobs, Terraform, Firebase config, environment templates, and recent deployment records. Publish one authoritative deployment topology with:
-- active production origin and serving path;
-- build artifact and image provenance;
-- deployment trigger and approval gate;
-- health/readiness semantics;
-- rollback procedure;
-- secret source;
-- database and Redis topology;
-- SSE proxy behavior;
-- environment ownership.
-
-Do not rewrite the deployment story based on README wording alone.
+- **Canonical target:** **Nebius AI Cloud (`eu-west1`)** primary compute/hosting; **Firebase retained strictly for Authentication / identity**.
+- **Stage 1 (Recommended Launch):** Existing Nebius Terraform + Docker Compose stack (`deploy/nebius/staging/terraform/main.tf` + `deploy/nebius/staging/compose.yaml`: `pgvector/pg15`, `redis:7-alpine`, `api`, `worker`, off-VM Nebius Object Storage backups, systemd Observability Logs) fronted by a persistent static IP (`nebius_vpc_v1_allocation`) and the existing **Caddy** reverse proxy (`deploy/caddy/Caddyfile` — automatic ACME TLS, SSE flush, `Permissions-Policy: microphone=(self)`), with optional Cloudflare DNS/WAF/static CDN in front.
+- **Stage 2 (Scale-Out):** **Nebius Managed PostgreSQL (pgvector)** + **Nebius Managed Kubernetes (MK8s)** (or existing `deploy/nomad/` specs if HashiCorp-native is preferred) + on-demand Nebius GPU pools (`feex-gpu` / GPUStack / AutoResearch) and Firecracker microVMs.
+- **Legacy disposition:** `.github/workflows/deploy.yml` (Firebase Hosting/Functions + optional Supabase) is **non-canonical / legacy** pending Nebius CD cutover. Always stop Nebius VMs via the control plane (`nebius compute instance stop`), never guest `shutdown`/`halt`.
 
 ---
 
@@ -221,8 +213,7 @@ The following paths are confirmed by the repository's `AGENTS.md`, architecture 
 │   └── postgres/
 ├── scripts/
 │   ├── validate/
-│   ├── authoring/
-│   └── deploy/
+│   └── authoring/
 ├── docs/
 │   ├── architecture/
 │   ├── assets/

@@ -637,31 +637,6 @@ router.get(
   }, { fallbackMessage: "Faceted search failed" })
 );
 
-/** Single-world detail — evidence provenance ledger, comparison, facets */
-router.get(
-  "/:worldId",
-  hardQueryRateLimiter,
-  asyncHandler(async (req, res) => {
-    const project = await prisma.worldModelProject.findUnique({
-      where: { id: req.params.worldId },
-      include: {
-        evidence: { orderBy: { observedAt: "desc" } },
-        artifacts: { orderBy: { updatedAt: "desc" } },
-        events: { orderBy: { occurredAt: "desc" } },
-        interpretations: { orderBy: { createdAt: "desc" } },
-      },
-    });
-    if (!project) {
-      return sendError(req, res, 404, "World not found");
-    }
-    sendOk(req, res, {
-      source: "world-model",
-      project,
-      count: 1,
-    });
-  }, { fallbackMessage: "World detail fetch failed" })
-);
-
 /** Cross-project comparison view — rows = facets, columns = worlds */
 router.get(
   "/comparison",
@@ -749,6 +724,31 @@ router.get(
       },
     });
   }, { fallbackMessage: "Comparison fetch failed" })
+);
+
+/** Single-world detail — evidence provenance ledger, comparison, facets */
+router.get(
+  "/:worldId",
+  hardQueryRateLimiter,
+  asyncHandler(async (req, res) => {
+    const project = await prisma.worldModelProject.findUnique({
+      where: { id: req.params.worldId },
+      include: {
+        evidence: { orderBy: { observedAt: "desc" } },
+        artifacts: { orderBy: { updatedAt: "desc" } },
+        events: { orderBy: { occurredAt: "desc" } },
+        interpretations: { orderBy: { createdAt: "desc" } },
+      },
+    });
+    if (!project) {
+      return sendError(req, res, 404, "World not found");
+    }
+    sendOk(req, res, {
+      source: "world-model",
+      project,
+      count: 1,
+    });
+  }, { fallbackMessage: "World detail fetch failed" })
 );
 
 router.post(
