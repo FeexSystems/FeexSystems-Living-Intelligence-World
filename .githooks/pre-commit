@@ -48,6 +48,11 @@ for entry in "${GUARDED[@]}"; do
   fi
 done
 
+# --- Blocking: secret hygiene & Beefree client-leak gate ---
+if printf '%s\n' "$STAGED_FILES" | grep -qE '^(\.env|client/|server/|deploy/)'; then
+  node scripts/audit-secrets.mjs
+fi
+
 # --- Advisory: engineering-process gates (non-blocking) ---
 STAGED="$STAGED_FILES"
 COUNT="$(printf '%s\n' "$STAGED" | grep -c . || true)"

@@ -1,6 +1,6 @@
 # Tasks — Beefree Marketing Intelligence Integration (Sprints 0–8)
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-31
 
 > **Gate:** Sign off `requirements.md` and `design.md` before starting Sprint 0. Sprint 0 task `0.1` is an out-of-band console action performed by the repository owner. All tasks start unchecked (`[ ]`).
@@ -9,11 +9,11 @@
 *Gate: No Beefree integration code merges until all Sprint 0 tasks pass.*
 
 - [ ] **0.1 (Owner / Out-of-Band):** Rotate every exposed Beefree `client_secret` in the Beefree Developer Console; confirm 24h expiry of old secrets.
-- [ ] **0.2:** Document `BEEFREE_CLIENT_ID`, `BEEFREE_CLIENT_SECRET`, and `BEEFREE_CONTENT_API_TOKEN` in `.env.example` (server-only, never `VITE_*`); provision secrets in Nebius staging secret store.
-- [ ] **0.3:** Add secret-scanning check (pre-commit + CI) failing on Beefree credential patterns in tracked files or `dist/spa/`.
-- [ ] **0.4:** Implement `POST /api/beefree/token` behind `authMiddleware`, rate limiter, deterministic org-scoped UID derivation, and audit logging (`server/routes/beefree.ts` + `server/lib/beefree/beefree-auth.service.ts`).
-- [ ] **0.5:** Unit test `POST /api/beefree/token` (401 unauth, ignores client `uid`, rate limit 429, audit log emitted, canonical `sendOk` envelope).
-  - *Verify:* `npx vitest run server/routes/__tests__/beefree.test.ts`; `npm run typecheck`.
+- [x] **0.2:** Document `BEEFREE_CLIENT_ID`, `BEEFREE_CLIENT_SECRET`, and `BEEFREE_CONTENT_API_TOKEN` in `.env.example` (server-only, never `VITE_*`); provision secrets in Nebius staging secret store *(env docs added in `.env.example`; Nebius secret-store population remains owner/env-bound alongside `0.1`)*.
+- [x] **0.3:** Add secret-scanning check (pre-commit + CI) failing on Beefree credential patterns in tracked files or `dist/spa/` *(extended `scripts/audit-secrets.mjs`, wired blocking check in `.githooks/pre-commit`, and added step to `.github/workflows/test.yml`)*.
+- [x] **0.4:** Implement `POST /api/beefree/token` behind `authMiddleware`, rate limiter, deterministic org-scoped UID derivation, and audit logging (`server/routes/beefree.ts` + `server/lib/beefree/beefree-auth.service.ts`, mounted at `/api/beefree` in `server/index.ts`).
+- [x] **0.5:** Unit test `POST /api/beefree/token` (401 unauth, 503 unconfigured, ignores client `uid`, upstream 502 + security event, rate limit 429, audit log emitted, canonical `sendOk`/`sendError` envelope) — `server/routes/__tests__/beefree.test.ts`.
+  - *Verify:* `npx vitest run server/routes/__tests__/beefree.test.ts`; `npm run typecheck`; `npm run audit:secrets`.
 
 ## Sprint 1 — Beefree Foundation / Adapter (3–5 days)
 *Depends on: Sprint 0.*

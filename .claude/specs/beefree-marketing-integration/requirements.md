@@ -1,6 +1,6 @@
 # Requirements — Beefree Marketing Intelligence Integration
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-31
 
 ## 1. Overview & Source Authority

@@ -36,6 +36,9 @@ jobs:
         # stale code. See scripts/check-shadow-js.mjs.
         run: npm run check:shadows
 
+      - name: Audit secret hygiene (including Beefree client-leak check)
+        run: npm run audit:secrets
+
       - name: Freeze the unmounted server/modules scaffold
         # server/modules/ is 147 files that nothing imports; live routes are in
         # server/routes/. Until ADR-001 resolves (delete vs migrate), the dead

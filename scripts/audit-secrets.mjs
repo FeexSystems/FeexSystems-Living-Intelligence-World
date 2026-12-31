@@ -217,10 +217,78 @@ function checkEdgeIsolation(files) {
   return violations;
 }
 
+// ── Beefree client-leak check (beefree-marketing-integration REQ-SEC-02/05) ──
+const BEEFREE_PUBLIC_PREFIX_RE = /(?:VITE_BEEFREE_|NEXT_PUBLIC_BEEFREE_)/;
+const BEEFREE_SECRET_NAME_RE = /(?:BEEFREE_CLIENT_SECRET|BEEFREE_CONTENT_API_TOKEN)/;
+
+function isClientSource(relPath) {
+  const p = relPath.split(path.sep).join('/');
+  return (
+    /^client\/.*\.(ts|tsx|js|jsx|html)$/.test(p) &&
+    !p.includes('/__tests__/') &&
+    !p.includes('/test/') &&
+    !/\.(test|spec)\.[tj]sx?$/.test(p)
+  );
+}
+
+function isEnvFile(relPath) {
+  const base = relPath.split(path.sep).join('/').split('/').pop() ?? '';
+  return base === '.env' || base.startsWith('.env.') || base.endsWith('.env');
+}
+
+function checkBeefreeSecretLeaks(allFiles) {
+  const violations = [];
+
+  for (const rel of allFiles) {
+    const p = rel.split(path.sep).join('/');
+    const envFile = isEnvFile(p);
+    const clientFile = isClientSource(p);
+    if (!envFile && !clientFile) continue;
+
+    const abs = path.join(ROOT, rel);
+    let content;
+    try {
+      content = readFileSync(abs, 'utf8');
+    } catch {
+      continue;
+    }
+
+    content.split(/\r?\n/).forEach((text, idx) => {
+      if (envFile && /^\s*#/.test(text)) return;
+      if (BEEFREE_PUBLIC_PREFIX_RE.test(text)) {
+        violations.push(`${p}:${idx + 1}: public-prefixed Beefree env reference is forbidden`);
+      } else if (clientFile && BEEFREE_SECRET_NAME_RE.test(text)) {
+        violations.push(`${p}:${idx + 1}: server-only Beefree secret referenced in client source`);
+      }
+    });
+  }
+
+  const distAssetsDir = path.join(ROOT, 'dist', 'spa', 'assets');
+  if (existsSync(distAssetsDir)) {
+    for (const entry of readdirSync(distAssetsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
+      const full = path.join(distAssetsDir, entry.name);
+      const rel = path.relative(ROOT, full).split(path.sep).join('/');
+      let content;
+      try {
+        content = readFileSync(full, 'utf8');
+      } catch {
+        continue;
+      }
+      if (BEEFREE_PUBLIC_PREFIX_RE.test(content) || BEEFREE_SECRET_NAME_RE.test(content)) {
+        violations.push(`${rel}:1: Beefree secret/public-prefix token leaked into dist/spa bundle`);
+      }
+    }
+  }
+
+  return violations;
+}
+
 // ── Main ────────────────────────────────────────────────────────────────────
 
 const allowlist = loadAllowlist();
-const files = collectFiles().filter(inScope);
+const allTrackedFiles = trackedFiles() ?? collectFiles();
+const files = allTrackedFiles.filter(inScope);
 
 for (const rel of files) scanFile(rel);
 
@@ -228,9 +296,10 @@ const reported = findings.filter(
   (f) => !isAllowed(f.file, f.line, `${f.file}:${f.line}:${f.text}`, allowlist)
 );
 
-const edgeViolations = checkEdgeIsolation(trackedFiles() ?? collectFiles());
+const edgeViolations = checkEdgeIsolation(allTrackedFiles);
+const beefreeViolations = checkBeefreeSecretLeaks(allTrackedFiles);
 
-if (reported.length === 0 && edgeViolations.length === 0) {
+if (reported.length === 0 && edgeViolations.length === 0 && beefreeViolations.length === 0) {
   console.log(`audit-secrets: clean (${files.length} files scanned, ${allowlist.length} allowlist entries)`);
   process.exit(0);
 }
@@ -241,7 +310,10 @@ for (const f of reported) {
 for (const v of edgeViolations) {
   console.error(`EDGE-ISOLATION ${v}`);
 }
+for (const v of beefreeViolations) {
+  console.error(`BEEFREE-SECRET-LEAK ${v}`);
+}
 console.error(
-  `audit-secrets: ${reported.length} finding(s), ${edgeViolations.length} edge-isolation violation(s)`
+  `audit-secrets: ${reported.length} finding(s), ${edgeViolations.length} edge-isolation violation(s), ${beefreeViolations.length} Beefree leak(s)`
 );
 process.exit(1);
