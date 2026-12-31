@@ -145,7 +145,7 @@ export default function AdminDashboardPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Admin Dashboard</h2>
             <p className="text-muted-foreground">
               System overview and administrative controls
             </p>

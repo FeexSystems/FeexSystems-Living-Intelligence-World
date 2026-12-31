@@ -192,7 +192,7 @@ export default function AdminAuditLogsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Audit Logs</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Audit Logs</h2>
             <p className="text-muted-foreground">
               Monitor system activity and user actions
             </p>

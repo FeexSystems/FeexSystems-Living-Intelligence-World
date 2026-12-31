@@ -238,13 +238,13 @@ export default function AdminSecurityPage() {
   const getEventSeverityColor = (severity: string) => {
     switch (severity) {
       case 'HIGH':
-        return 'bg-red-500';
+        return 'bg-red-400';
       case 'MEDIUM':
-        return 'bg-yellow-500';
+        return 'bg-amber-400';
       case 'LOW':
-        return 'bg-blue-500';
+        return 'bg-white/80';
       default:
-        return 'bg-gray-500';
+        return 'bg-white/50';
     }
   };
 
@@ -267,7 +267,7 @@ export default function AdminSecurityPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Security Monitoring</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Security Monitoring</h2>
             <p className="text-muted-foreground">
               Monitor security scans, vulnerabilities, and security events
             </p>
@@ -525,12 +525,12 @@ export default function AdminSecurityPage() {
                     <div key={index} className="flex-1 flex flex-col items-center">
                       <div className="flex-1 flex flex-col justify-end space-y-1">
                         <div 
-                          className="bg-blue-500 rounded-t transition-all duration-300"
+                          className="bg-white/75 rounded-t transition-all duration-300"
                           style={{ height: `${(trend.scansCount / 70) * 100}%`, minHeight: '2px' }}
                           title={`${trend.scansCount} scans`}
                         />
                         <div 
-                          className="bg-red-500 rounded-t transition-all duration-300"
+                          className="bg-red-400 rounded-t transition-all duration-300"
                           style={{ height: `${(trend.vulnerabilitiesFound / 20) * 100}%`, minHeight: '2px' }}
                           title={`${trend.vulnerabilitiesFound} vulnerabilities`}
                         />
@@ -543,11 +543,11 @@ export default function AdminSecurityPage() {
                 </div>
                 <div className="flex justify-center space-x-4 text-sm">
                   <div className="flex items-center">
-                    <div className="w-3 h-3 bg-blue-500 rounded-sm mr-2"></div>
+                    <div className="w-2.5 h-2.5 bg-white/75 rounded-[2px] mr-2"></div>
                     Scans
                   </div>
                   <div className="flex items-center">
-                    <div className="w-3 h-3 bg-red-500 rounded-sm mr-2"></div>
+                    <div className="w-2.5 h-2.5 bg-red-400 rounded-[2px] mr-2"></div>
                     Vulnerabilities
                   </div>
                 </div>
