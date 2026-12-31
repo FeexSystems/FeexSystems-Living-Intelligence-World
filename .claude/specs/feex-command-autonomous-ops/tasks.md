@@ -18,11 +18,11 @@
 
 ## Sprint 2 — PRIME Scheduler, Bull Worker Loop & 5 R0/R1 Playbooks
 
-- [ ] S2.1 Implement `server/lib/services/autonomous-ops/playbook-registry.ts` and the 5 initial read-only / bounded-audit playbooks (`repo-drift-scan`, `security-posture-digest`, `world-model-freshness`, `marketing-content-audit`, `release-readiness-digest`) — Assignee: `A2`, Reviewer: `B2`
+- [x] S2.1 Implement `server/lib/services/autonomous-ops/playbook-registry.ts` and the 5 initial read-only / bounded-audit playbooks (`repo-drift-scan`, `security-posture-digest`, `world-model-freshness`, `marketing-content-audit`, `release-readiness-digest`) — Assignee: `A2`, Reviewer: `B2`
   - Verify: unit tests assert every playbook binds to a real roster agent, `reviewerId !== agentId`, closed allowlist, and redacted output digest
-- [ ] S2.2 Implement `server/lib/services/autonomous-ops/autonomous-ops-queue.ts` (Bull queue mirroring `omni-execution-queue.ts` DB lease claim, post-claim policy re-check, bounded exponential backoff, `reconcileOrphanedRuns`, Redis-down safe degradation) — Assignee: `B2`, Reviewer: `E2`
+- [x] S2.2 Implement `server/lib/services/autonomous-ops/autonomous-ops-queue.ts` (Bull queue mirroring `omni-execution-queue.ts` DB lease claim, post-claim policy re-check, bounded exponential backoff, `reconcileOrphanedRuns`, Redis-down safe degradation) — Assignee: `B2`, Reviewer: `E2`
   - Verify: unit tests covering double-claim prevention, expired-lease recovery, kill-switch abort post-claim, and timeout → `TIMED_OUT`
-- [ ] S2.3 Implement `server/lib/services/autonomous-ops/prime-scheduler.ts` and wire into `server/worker.ts` behind `AUTONOMOUS_OPS_ENABLED=false` default — Assignee: `PRIME`, Reviewer: `E2`
+- [x] S2.3 Implement `server/lib/services/autonomous-ops/cron-utc.ts`, `prime-scheduler.ts`, and wire into `server/worker.ts` behind `AUTONOMOUS_OPS_ENABLED=false` default — Assignee: `PRIME`, Reviewer: `E2`
   - Verify: unit tests verifying idempotent schedule enqueueing and inert behavior when flag is `"false"`; `npm run build` clean
 
 ## Sprint 3 — Control Plane API, Approval Inbox & Noir Command Center UI
