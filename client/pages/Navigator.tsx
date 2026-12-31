@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useState, Suspense, lazy } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -17,19 +17,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { apiClient, handleApiError } from "@/lib/api-client";
-import { FeexWorldBadge } from "@/components/FeexLogo";
-import "@/components/motion/TextScrambleMorph";
-import {
-  FullWidthNav,
-  CursorDotTrail,
-  MagneticGlowButton,
-  BtcMonoBadge,
-  AppleDock,
-  AmbientLivingBackground,
-} from "@/landing/cinematic";
-
-// Lazy-load Drei 3D Navigator Hero
-const DreiNavigatorHero = lazy(() => import("@/components/webgl/DreiNavigatorHero"));
+import { NoirAppShell } from "@/components/noir";
 
 interface NavigatorProject {
   id: string;
@@ -196,80 +184,68 @@ export default function Navigator() {
   }, [initialQuery]);
 
   return (
-    <main className="min-h-screen bg-[#000000] text-white antialiased font-mono selection:bg-white selection:text-black relative">
-      {/* 0. AMBIENT LIVING INTELLIGENCE BACKGROUND */}
-      <AmbientLivingBackground fixed={true} opacity={32} linesOpacity={16} />
-
-      {/* Interactive Cursor Trail */}
-      <CursorDotTrail dotColor="rgba(0, 245, 212, 0.6)" trailColor="rgba(123, 44, 191, 0.3)" />
-
-      {/* 1. SLIDING GLASSMORPHIC NAVBAR */}
-      <FullWidthNav />
-
-      {/* 2. DREI 3D GROUNDED EVIDENCE HERO */}
-      <Suspense
-        fallback={
-          <div className="h-52 w-full bg-black flex items-center justify-center font-mono text-xs text-white/50">
-            Initializing 3D Evidence Scene...
-          </div>
-        }
-      >
-        <DreiNavigatorHero />
-      </Suspense>
-
-      {/* 3. HERO TITLES & COMMAND DECK */}
-      <section className="container mx-auto max-w-7xl px-5 md:px-8 pt-10 pb-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/10 pb-8">
+    <NoirAppShell
+      surface="NAVIGATOR"
+      statusLeft={`Mode: ${mode === "marketing" ? "Marketing Graph" : "World Model"}`}
+      statusRight={<span>Grounded Retrieval · SHA-256</span>}
+    >
+      {/* Page header & query console */}
+      <section className="mx-auto w-full max-w-7xl px-5 md:px-8 pt-10 pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/[0.08] pb-8">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/80 uppercase mb-3">
-              <Sparkles className="size-3.5 text-white/80" />
-              <span>//01 Grounded Model Reasoning Layer</span>
+            <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/50 mb-3">
+              <Sparkles className="size-3" />
+              <span>Grounded Model Reasoning Layer</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white">
-              FEEXSYSTEMS AI Navigator.
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+              AI Navigator
             </h1>
-            <p className="mt-3 text-sm md:text-base text-white/60 max-w-2xl leading-relaxed">
+            <p className="mt-2.5 text-sm text-white/60 max-w-2xl leading-relaxed">
               Query the persistent World Model with multi-model intelligence. Responses are strictly grounded in repository observations, commit SHAs, and Evidence Fabric graphs.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <BtcMonoBadge hash="sha-feex-evidence-retrieval-v2" blockHeight={894210} label="EVIDENCE PROOF" />
-            <FeexWorldBadge sha="sha-feex-grounded-retrieval" status="VERIFIED 100%" />
-          </div>
-        </div>
-
-        {/* Model Status Strip */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-[#121212] px-4 py-3 text-xs text-white/60">
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-white">
-              <Cpu className="size-3.5 text-white/80" />
-              <span>PRIMARY: GOOGLE GEMINI ENTERPRISE</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 font-mono text-[10px]">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.12] bg-[#0a0a0a] px-2.5 py-1 text-white/70">
+              <ShieldCheck className="size-3 text-white/60" />
+              EVIDENCE PROOF
             </span>
-            <span className="text-white/50 hidden sm:inline">|</span>
-            <span className="text-white/50 hidden sm:inline">FALLBACK: CLAUDE 3.5 & GPT-4O</span>
-          </div>
-          <div className="flex items-center gap-2 text-white/80">
-            <span className="size-2 rounded-full bg-emerald-400 animate-ping" />
-            <span className="font-medium text-emerald-400">0% UNGROUNDED HALLUCINATIONS</span>
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.12] bg-[#0a0a0a] px-2.5 py-1 text-white/55">
+              SHA-256 VERIFIED
+            </span>
           </div>
         </div>
 
-        {/* Terminal Query Form */}
-        <form onSubmit={handleFormSubmit} className="mt-6">
-          <div className="relative flex flex-col sm:flex-row items-stretch gap-2 rounded-[20px] border border-white/10 bg-[#121212] p-2.5 shadow-2xl">
+        {/* Provider / grounding status strip */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] px-4 py-2.5 text-[11px] font-mono text-white/55">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1.5 text-white/85">
+              <Cpu className="size-3.5 text-white/65" />
+              <span>Provider-neutral routing</span>
+            </span>
+            <span className="text-white/50 hidden sm:inline" aria-hidden="true">·</span>
+            <span className="hidden sm:inline text-white/50">Gemini · Claude · OpenAI</span>
+          </div>
+          <div className="flex items-center gap-2 text-white/75">
+            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span>Evidence-grounded retrieval</span>
+          </div>
+        </div>
+
+        {/* Query form */}
+        <form onSubmit={handleFormSubmit} className="mt-5">
+          <div className="relative flex flex-col sm:flex-row items-stretch gap-2 rounded-[6px] border border-white/[0.12] bg-[#0a0a0a] p-2">
             <div className="relative flex-1 flex items-center min-w-0">
-              <div className="pl-3 pr-2 text-white/50 font-mono text-xs flex items-center gap-1.5 shrink-0">
-                <Terminal className="size-3.5 text-white/70" />
-                <span className="hidden sm:inline">query //</span>
-              </div>
+              <Terminal className="ml-2.5 mr-2 size-3.5 text-white/50 shrink-0" />
               <input
+                id="navigator-query"
+                name="navigatorQuery"
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Ask e.g. Which projects use PostgreSQL? or What powers Persona OS?"
                 aria-label="Query World Model input"
-                className="w-full h-11 bg-transparent text-sm font-mono text-white placeholder:text-white/50 focus:outline-hidden px-2"
+                className="w-full h-10 bg-transparent text-sm font-mono text-white placeholder:text-white/55 focus:outline-hidden pr-2"
               />
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -281,27 +257,26 @@ export default function Navigator() {
                   setResult(null);
                   setMarketingResult(null);
                 }}
-                className={`px-4 h-11 rounded-[10px] border text-xs font-mono flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
+                aria-pressed={mode === "marketing"}
+                className={`px-3 h-10 rounded-[5px] border text-xs font-mono flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
                   mode === "marketing"
-                    ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-300"
-                    : "border-white/15 bg-white/5 text-white/70 hover:bg-white/10"
+                    ? "border-white/40 bg-white/[0.10] text-white"
+                    : "border-white/[0.12] bg-[#111111] text-white/65 hover:text-white hover:border-white/25"
                 }`}
                 title={mode === "world" ? "Switch to Marketing grounded mode" : "Switch to World Model mode"}
               >
                 <Megaphone className="size-3.5" />
-                <span>Marketing {mode === "marketing" ? "• ON" : ""}</span>
+                <span>{mode === "marketing" ? "Marketing · ON" : "Marketing"}</span>
               </button>
-              <MagneticGlowButton
+              <button
                 type="submit"
                 disabled={loading}
-                variant="primary"
-                glowColor="rgba(0, 245, 212, 0.4)"
-                className="px-6 h-11 rounded-[10px] text-xs font-mono"
+                className="px-4 h-10 rounded-[5px] bg-white text-black font-semibold hover:bg-white/90 disabled:opacity-40 text-xs font-mono inline-flex items-center gap-1.5 transition-colors shrink-0"
               >
                 {loading ? (
                   <>
                     <span className="size-3 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    <span>Grounding...</span>
+                    <span>Grounding…</span>
                   </>
                 ) : (
                   <>
@@ -309,14 +284,14 @@ export default function Navigator() {
                     <ArrowRight className="size-3.5" />
                   </>
                 )}
-              </MagneticGlowButton>
+              </button>
               <Link
                 to={`/omni?q=${encodeURIComponent(q || "Show me the backend architecture")}`}
-                className="px-4 h-11 rounded-[10px] border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-mono flex items-center justify-center gap-1.5 transition-colors shrink-0"
-                title="Launch dynamic Omni Stage canvas with this query"
+                className="px-3.5 h-10 rounded-[5px] border border-white/[0.14] bg-[#111111] hover:bg-[#171717] text-white/85 text-xs font-mono flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                title="Launch Omni Command workbench with this query"
               >
-                <Terminal className="size-3.5 text-white/80" />
-                <span>Omni Stage</span>
+                <Terminal className="size-3.5" />
+                <span>Omni</span>
               </Link>
             </div>
           </div>
@@ -351,8 +326,7 @@ export default function Navigator() {
           <div className="space-y-8">
             {/* Grounded Marketing Answer Panel */}
             <div className="rounded-[20px] border border-white/10 bg-[#121212]/90 backdrop-blur-md p-6 lg:p-8 relative shadow-2xl overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-              <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-4 gap-2">
+              <div className="flex flex-wrap items-center justify-between border-b border-white/[0.08] pb-4 mb-4 gap-2">
                 <div className="flex items-center gap-2 text-white font-mono text-xs font-bold tracking-wider uppercase">
                   <Megaphone className="size-4 text-emerald-400" />
                   <span>// MARKETING NAVIGATOR · GROUNDED v{marketingResult.version}</span>
@@ -551,9 +525,8 @@ export default function Navigator() {
           <div className="space-y-8">
             {/* Grounded AI Explanation Panel */}
             {result.explanation && (
-              <div className="rounded-[20px] border border-white/10 bg-[#121212]/90 backdrop-blur-md p-6 lg:p-8 relative shadow-2xl overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none" />
-                <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-4 gap-2">
+              <div className="rounded-[6px] border border-white/[0.12] bg-[#0a0a0a] p-6 lg:p-8">
+                <div className="flex flex-wrap items-center justify-between border-b border-white/[0.08] pb-4 mb-4 gap-2">
                   <div className="flex items-center gap-2 text-white font-mono text-xs font-bold tracking-wider uppercase">
                     <BrainCircuit className="size-4 text-emerald-400" />
                     <span>// DEEP REASONING INTELLIGENCE</span>
@@ -707,20 +680,17 @@ export default function Navigator() {
                       </span>
                     </div>
 
-                    <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                    <div className="space-y-2 max-h-80 noir-scroll pr-1">
                       {result.artifacts.map((art) => (
                         <div
                           key={art.id}
-                          className="rounded-[10px] border border-white/10 bg-black/60 p-3 font-mono text-xs flex flex-col gap-1.5 hover:border-white/20 transition-colors"
+                          className="rounded-[5px] border border-white/[0.08] bg-[#0a0a0a] p-3 font-mono text-xs flex flex-col gap-1.5 hover:border-white/25 transition-colors"
                         >
                           <div className="flex items-center justify-between text-white/50">
-                            <span className="text-[10px] uppercase text-cyan-400 font-semibold">{art.kind}</span>
-                            <BtcMonoBadge
-                              label={art.sha.slice(0, 8)}
-                              sublabel="SHA-256"
-                              status="confirmed"
-                              size="sm"
-                            />
+                            <span className="text-[10px] uppercase text-white/70 font-semibold">{art.kind}</span>
+                            <span className="rounded-[4px] border border-white/[0.12] bg-[#111111] px-1.5 py-0.5 text-[10px] text-white/65">
+                              {art.sha.slice(0, 8)}
+                            </span>
                           </div>
                           <div className="text-white truncate font-medium">
                             {art.path}
@@ -738,23 +708,6 @@ export default function Navigator() {
           </div>
         )}
       </section>
-
-      {/* 5. GLOBAL FOOTER STRIP */}
-      <footer className="border-t border-white/10 py-12 bg-black text-xs font-mono text-white/60">
-        <div className="container mx-auto max-w-7xl px-5 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="size-2.5 bg-white rounded-none" />
-            <span className="font-bold text-white uppercase tracking-wider">FEEXSYSTEMS</span>
-            <span className="text-white/50">// Living World Model</span>
-          </div>
-          <div className="text-white/50">
-            © 2026 FEEXSYSTEMS. Authoritative Provenance & SOC 2 Type II Certified.
-          </div>
-        </div>
-      </footer>
-
-      {/* 6. FLOATING MACOS APP DOCK */}
-      <AppleDock />
-    </main>
+    </NoirAppShell>
   );
 }

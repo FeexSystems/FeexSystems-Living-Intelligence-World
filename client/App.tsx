@@ -172,15 +172,25 @@ const BASE_SCHEMA = {
  * floating chat widget would be a duplicate surface there. It stays available
  * on the rest of the app.
  */
+function isNoirWorkbenchRoute(pathname: string): boolean {
+  return (
+    pathname === "/omni" ||
+    pathname === "/projects" ||
+    pathname === "/navigator" ||
+    pathname === "/evidence" ||
+    pathname.startsWith("/evidence/")
+  );
+}
+
 function BushfeexerWidget() {
   const { pathname } = useLocation();
-  if (pathname === "/") return null;
+  if (pathname === "/" || isNoirWorkbenchRoute(pathname)) return null;
   return <Bushfeexer />;
 }
 
 function ThemeToggleGuard() {
   const { pathname } = useLocation();
-  if (pathname === "/") return null;
+  if (pathname === "/" || isNoirWorkbenchRoute(pathname)) return null;
   return (
     <div className="fixed bottom-4 right-4 z-40 rounded-full border border-border bg-background/80 backdrop-blur-sm">
       <ThemeToggleButton />
@@ -219,7 +229,7 @@ const App = () => (
           >
             <FirebaseAuthProvider>
               <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>}>
-                <div id="main-content" role="main">
+                <div id="main-content" role="main" tabIndex={-1} className="focus:outline-none">
                   <Routes>
                     {/* Public World Model & Showcase Experience: 3D Galaxy, Omni Command, Projects & Landing */}
                     <Route path="/" element={<Public><Index /></Public>} />

@@ -69,7 +69,7 @@ function TaskRow({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-mono uppercase tracking-wider text-white/50">
-          {task.planSource === "model" ? "MODEL" : "HEURISTIC"} Â· {task.plan.steps.length} steps
+          {task.planSource === "model" ? "MODEL" : "HEURISTIC"} · {task.plan.steps.length} steps
         </span>
         <span className={`text-[9px] font-mono uppercase ${STATUS_STYLE[task.status] ?? "text-white/50"}`}>
           {statusLabel(task.status)}
@@ -79,9 +79,9 @@ function TaskRow({
       {(task.assignedRole || (task.dependsOn?.length ?? 0) > 0) && (
         <div className="text-[9px] font-mono text-white/50 mt-1">
           {task.assignedRole && <>agent {task.assignedRole}</>}
-          {task.assignedRole && task.reviewerRole && " Â· "}
+          {task.assignedRole && task.reviewerRole && " · "}
           {task.reviewerRole && <>review {task.reviewerRole}</>}
-          {(task.dependsOn?.length ?? 0) > 0 && ` Â· deps ${task.dependsOn!.length}`}
+          {(task.dependsOn?.length ?? 0) > 0 && ` · deps ${task.dependsOn!.length}`}
         </div>
       )}
     </button>
@@ -196,12 +196,15 @@ function NewTaskForm() {
       <div className="text-[9px] uppercase tracking-widest text-white/50">New coding task</div>
       <div className="flex gap-1.5">
         <input
+          id="omni-new-task-goal"
+          name="omniNewTaskGoal"
+          aria-label="Describe the coding task"
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") void submit();
           }}
-          placeholder="Describe the changeâ€¦"
+          placeholder="Describe the change…"
           className="flex-1 bg-black/60 border border-white/15 rounded-[8px] px-2 py-1.5 text-[11px] text-white/90 placeholder:text-white/50 focus:outline-none focus:border-white/40"
         />
         <button
@@ -218,9 +221,9 @@ function NewTaskForm() {
 }
 
 /**
- * Omni Agent cockpit â€” persistent right rail. Conversation reflects the
+ * Omni Agent cockpit — persistent right rail. Conversation reflects the
  * live command session; Plan/Agents/Approvals show honest empty states
- * until Gates 3â€“4 bind the PRIME roster and task model. Activity streams
+ * until Gates 3–4 bind the PRIME roster and task model. Activity streams
  * the real reasoning trace; Evidence lists contract evidence anchors.
  */
 export function AgentCockpit({
@@ -282,22 +285,32 @@ export function AgentCockpit({
 
   return (
     <aside
-      className="w-80 shrink-0 border-l border-white/10 bg-[#0d0d0d] flex flex-col min-h-0"
+      className="w-80 shrink-0 border-l border-white/[0.08] bg-[#0a0a0a] flex flex-col min-h-0"
       aria-label="Omni agent cockpit"
     >
-      <div className="flex border-b border-white/10 overflow-x-auto" role="tablist" aria-label="Cockpit sections">
+      <div className="px-3 py-2 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/75">
+          Omni Agent
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-white/50">
+          <span className={`size-1.5 rounded-full ${isProcessing ? "bg-amber-400 animate-pulse" : "bg-emerald-400"}`} />
+          {isProcessing ? "Running" : "Ready"}
+        </span>
+      </div>
+      <div className="flex flex-wrap border-b border-white/[0.08] bg-[#070707] shrink-0" role="tablist" aria-label="Cockpit sections">
         {TABS.map((t) => {
           const Icon = t.icon;
           const selected = cockpitTab === t.id;
           return (
             <button
               key={t.id}
+              type="button"
               role="tab"
               aria-selected={selected}
               onClick={() => setCockpitTab(t.id)}
-              className={`flex items-center gap-1 px-2.5 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 ${selected
-                ? "border-white/60 text-white"
-                : "border-transparent text-white/50 hover:text-white/70"
+              className={`flex items-center gap-1 px-2 py-1.5 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap border-b-2 transition-colors ${selected
+                ? "border-white text-white bg-white/[0.03]"
+                : "border-transparent text-white/60 hover:text-white/90"
                 }`}
             >
               <Icon size={10} />
@@ -307,7 +320,7 @@ export function AgentCockpit({
         })}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 noir-scroll p-3 space-y-3">
         {cockpitTab === "conversation" && (
           <>
             <div className="rounded-[12px] border border-white/10 bg-black/40 p-3">
@@ -315,12 +328,12 @@ export function AgentCockpit({
                 Current intent
               </div>
               <div className="text-xs text-white/85">
-                {payload?.intent ?? (isProcessing ? "PROCESSINGâ€¦" : "IDLE")}
+                {payload?.intent ?? (isProcessing ? "PROCESSING…" : "IDLE")}
               </div>
               {payload?.status && (
                 <div className="text-[10px] mt-1 text-white/50">
                   status: <span className={payload.status === "error" ? "text-red-300" : "text-emerald-300/90"}>{payload.status}</span>
-                  {" Â· "}confidence {Math.round((payload.confidence ?? 0) * 100)}%
+                  {" · "}confidence {Math.round((payload.confidence ?? 0) * 100)}%
                 </div>
               )}
             </div>
@@ -363,11 +376,11 @@ export function AgentCockpit({
                 Provision a workspace from the header to create coding tasks.
               </EmptyNote>
             ) : tasksStatus === "loading" && tasks.length === 0 ? (
-              <EmptyNote>Loading tasksâ€¦</EmptyNote>
+              <EmptyNote>Loading tasks…</EmptyNote>
             ) : tasksStatus === "error" ? (
               <EmptyNote>Tasks unavailable{tasksError ? `: ${tasksError}` : ""}.</EmptyNote>
             ) : tasks.length === 0 ? (
-              <EmptyNote>No tasks yet â€” describe a change above to generate a plan.</EmptyNote>
+              <EmptyNote>No tasks yet — describe a change above to generate a plan.</EmptyNote>
             ) : (
               <div className="space-y-2">
                 {tasks.map((t) => (
@@ -380,7 +393,7 @@ export function AgentCockpit({
                     {selectedTaskId === t.id && (
                       <div className="mt-1.5 rounded-[10px] border border-white/10 bg-black/50 p-2">
                         <div className="text-[9px] uppercase tracking-widest text-white/50 mb-1">
-                          Plan Â· {t.plan.source}
+                          Plan · {t.plan.source}
                         </div>
                         <ol className="space-y-1">
                           {t.plan.steps.map((s, i) => (
@@ -417,7 +430,7 @@ export function AgentCockpit({
         {cockpitTab === "agents" && (
           <>
             {(() => {
-              // Aggregate roster bindings across tasks: agent â†’ steps, paths, task states.
+              // Aggregate roster bindings across tasks: agent → steps, paths, task states.
               const byAgent = new Map<
                 string,
                 { steps: number; paths: Set<string>; tasks: Map<string, string> }
@@ -439,7 +452,7 @@ export function AgentCockpit({
               if (byAgent.size === 0) {
                 return (
                   <EmptyNote>
-                    No agent bindings yet â€” create a task and the roster assigns
+                    No agent bindings yet — create a task and the roster assigns
                     each step to a registered FEEX agent by owned path.
                   </EmptyNote>
                 );
@@ -456,7 +469,7 @@ export function AgentCockpit({
                         <div className="flex items-center justify-between text-[10px] font-mono">
                           <span className="text-sky-300/90">{agentId}</span>
                           <span className="text-white/50">
-                            {info.steps} step{info.steps === 1 ? "" : "s"} Â·{" "}
+                            {info.steps} step{info.steps === 1 ? "" : "s"} ·{" "}
                             {[...info.tasks.values()].join(", ")}
                           </span>
                         </div>
@@ -502,7 +515,7 @@ export function AgentCockpit({
             {selectedTaskId && (
               <div className="pt-2 border-t border-white/10">
                 <div className="text-[9px] uppercase tracking-widest text-white/50 mb-1.5">
-                  Task events {taskEventsStatus === "loading" ? "Â· syncingâ€¦" : ""}
+                  Task events {taskEventsStatus === "loading" ? "· syncing…" : ""}
                 </div>
                 {taskEvents.length === 0 ? (
                   <EmptyNote>No events recorded for this task yet.</EmptyNote>
@@ -549,7 +562,7 @@ export function AgentCockpit({
         {cockpitTab === "approvals" && (
           <>
             {!workspace ? (
-              <EmptyNote>No workspace bound â€” approvals appear once tasks exist.</EmptyNote>
+              <EmptyNote>No workspace bound — approvals appear once tasks exist.</EmptyNote>
             ) : tasks.filter((t) => t.status === "AWAITING_APPROVAL" || t.status === "PLANNED")
               .length === 0 ? (
               <EmptyNote>
@@ -567,7 +580,7 @@ export function AgentCockpit({
                     >
                       <div className="text-[10px] text-white/80">{t.goal}</div>
                       <div className="text-[9px] text-white/50 mt-0.5">
-                        {t.plan.steps.filter((s) => s.requiresApproval).length} privileged step(s) Â·{" "}
+                        {t.plan.steps.filter((s) => s.requiresApproval).length} privileged step(s) ·{" "}
                         {t.plan.source}
                       </div>
                       <TaskActionButtons task={t} />
@@ -604,9 +617,9 @@ export function AgentCockpit({
         {cockpitTab === "tools" && (
           <>
             {mcpStatus === "loading" || mcpStatus === "idle" ? (
-              <EmptyNote>Loading MCP catalogâ€¦</EmptyNote>
+              <EmptyNote>Loading MCP catalog…</EmptyNote>
             ) : mcpStatus === "error" || !mcpCatalog ? (
-              <EmptyNote>Tool catalog unavailable â€” check API connectivity.</EmptyNote>
+              <EmptyNote>Tool catalog unavailable — check API connectivity.</EmptyNote>
             ) : (
               <div className="space-y-3">
                 <div>
@@ -637,8 +650,8 @@ export function AgentCockpit({
                         <div className="text-[9px] text-white/50 leading-snug mt-0.5">{t.description}</div>
                         <div className="text-[8px] font-mono text-white/50 mt-0.5">
                           {t.provenance}
-                          {t.rateLimitPerMin ? ` Â· ${t.rateLimitPerMin}/min` : ""}
-                          {t.scopes?.length ? ` Â· ${t.scopes.join(", ")}` : ""}
+                          {t.rateLimitPerMin ? ` · ${t.rateLimitPerMin}/min` : ""}
+                          {t.scopes?.length ? ` · ${t.scopes.join(", ")}` : ""}
                         </div>
                       </div>
                     ))}
@@ -648,7 +661,7 @@ export function AgentCockpit({
                 {mcpCatalog.plugins.length > 0 && (
                   <div>
                     <div className="text-[9px] uppercase tracking-widest text-white/50 mb-1">
-                      Plugins â€” catalog only ({mcpCatalog.plugins.length})
+                      Plugins — catalog only ({mcpCatalog.plugins.length})
                     </div>
                     {mcpCatalog.plugins.map((p) => (
                       <div key={p.name} className="rounded-[10px] border border-white/10 bg-black/40 p-2 mb-1">
@@ -656,7 +669,7 @@ export function AgentCockpit({
                           {p.name} <span className="text-white/50">v{p.version}</span>
                         </div>
                         <div className="text-[9px] text-white/50">
-                          {p.capabilities.length} capabilities Â· not executable pending review
+                          {p.capabilities.length} capabilities · not executable pending review
                         </div>
                       </div>
                     ))}
@@ -666,7 +679,7 @@ export function AgentCockpit({
                 {mcpCatalog.connectors.length > 0 && (
                   <div>
                     <div className="text-[9px] uppercase tracking-widest text-white/50 mb-1">
-                      Connectors â€” catalog only ({mcpCatalog.connectors.length})
+                      Connectors — catalog only ({mcpCatalog.connectors.length})
                     </div>
                     {mcpCatalog.connectors.map((c) => (
                       <div key={c.name} className="rounded-[10px] border border-white/10 bg-black/40 p-2 mb-1">

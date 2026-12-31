@@ -6,6 +6,7 @@ import "../styles/sovereign-hud-glass.css";
 import "../styles/global-body-p0.css";
 import "../styles/global-body-p1.css";
 import "../styles/global-body-p2.css";
+import "../styles/noir-classic.css";
 
 if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({

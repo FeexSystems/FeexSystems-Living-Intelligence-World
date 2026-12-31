@@ -1,0 +1,98 @@
+/**
+ * noir-classic.css — Pure Noir Monochromatic (#000000) Workbench tokens & layout helpers.
+ * Scoped under `.noir-workbench` so landing (`/`) and `/world` remain untouched.
+ */
+
+.noir-workbench {
+  color-scheme: dark;
+  --noir-canvas: #000000;
+  --noir-rail: #050505;
+  --noir-surface: #0a0a0a;
+  --noir-elevated: #111111;
+  --noir-hover: #171717;
+  --noir-border: rgba(255, 255, 255, 0.08);
+  --noir-border-strong: rgba(255, 255, 255, 0.16);
+  --noir-border-active: rgba(255, 255, 255, 0.32);
+  --noir-scrollbar-thumb: #666666;
+  --noir-scrollbar-track: #050505;
+  background-color: var(--noir-canvas);
+  color: #f5f5f5;
+  font-family: "Google Sans", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+
+.noir-workbench :is(code, pre, kbd, .font-mono) {
+  font-family: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.noir-workbench :focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Accessible thin monochrome scrollbars (WCAG 1.4.11 >= 3:1 thumb vs track) */
+.noir-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
+}
+
+.noir-scroll-both {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
+}
+
+.noir-workbench :is(textarea, pre) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--noir-scrollbar-thumb, #666666) var(--noir-scrollbar-track, #050505);
+}
+
+.noir-scroll-x-hidden {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.noir-scroll-x-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+@supports not (scrollbar-color: auto) {
+  .noir-scroll,
+  .noir-scroll-both {
+    scrollbar-width: auto;
+  }
+
+  .noir-scroll::-webkit-scrollbar,
+  .noir-scroll-both::-webkit-scrollbar,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .noir-scroll::-webkit-scrollbar-thumb,
+  .noir-scroll-both::-webkit-scrollbar-thumb,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar-thumb {
+    background: var(--noir-scrollbar-thumb, #666666);
+    border-radius: 4px;
+  }
+
+  .noir-scroll::-webkit-scrollbar-track,
+  .noir-scroll-both::-webkit-scrollbar-track,
+  .noir-workbench :is(textarea, pre)::-webkit-scrollbar-track {
+    background: var(--noir-scrollbar-track, #050505);
+  }
+}
+
+/* Intrinsic responsive card grid + container query support */
+.noir-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+}
+
+.noir-card-container {
+  container-type: inline-size;
+}

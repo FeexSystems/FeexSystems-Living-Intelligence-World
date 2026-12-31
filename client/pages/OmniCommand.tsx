@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { OmniWorkspaceShell } from "@/components/omni/workspace/OmniWorkspaceShell";
+import { WorkspaceHeader } from "@/components/omni/workspace/WorkspaceHeader";
+import { useOmniWorkspaceStore } from "@/components/omni/workspace/workspaceStore";
 import { OmniCommandBar } from "@/components/omni/OmniCommandBar";
 import { useOmniStore } from "@/store/omniStore";
 import { apiClient } from "@/lib/api-client";
 import type { OmniCommandResponse, ReasoningStep } from "@shared/orchestration";
-import "lucide-react";
-import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
-import { Breadcrumbs } from "@/components/navigation";
+import { NoirAppShell } from "@/components/noir";
 
 async function omniHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
@@ -204,27 +204,51 @@ export default function OmniCommandPage() {
   const displayTrace =
     liveTrace.length > 0 ? liveTrace : payload?.reasoning_trace ?? [];
 
+  const { branch, baseSha, executor, workspaceStatus, tasksError } = useOmniWorkspaceStore();
+
   return (
-    <div className="relative w-full h-screen bg-[#000000] text-white antialiased font-mono overflow-hidden flex flex-col selection:bg-white selection:text-black">
-      {/* Ambient Living Starfield & Vector Background */}
-      <AmbientLivingBackground fixed={true} opacity={28} linesOpacity={14} />
-
-      {/* Global Technical Header */}
-      <FullWidthNav />
-
-      <div className="flex-1 relative w-full h-full pt-20 pb-40 flex flex-col min-h-0">
-        <div className="px-4">
-          <Breadcrumbs ariaLabel="Omni Command breadcrumb" />
-        </div>
-        <OmniWorkspaceShell payload={payload} isProcessing={isProcessing} trace={displayTrace} />
+    <NoirAppShell
+      surface="OMNI"
+      fullHeight
+      topbarCenter={<WorkspaceHeader inline />}
+      statusTone={
+        isProcessing
+          ? "warn"
+          : payload?.status === "error" || workspaceStatus === "failed" || Boolean(tasksError)
+            ? "error"
+            : workspaceStatus === "ready"
+              ? "ok"
+              : "idle"
+      }
+      statusLeft={
+        isProcessing
+          ? "Processing directive · FEEX OMNI"
+          : tasksError
+            ? `Workspace error · ${tasksError}`
+            : workspaceStatus === "failed"
+              ? "Workspace provisioning failed · FEEX OMNI"
+              : "Ready · FEEX WORLD · Living Intelligence Platform"
+      }
+      statusRight={
+        <>
+          <span className="hidden sm:inline">{branch ?? "detached"}</span>
+          {baseSha && <span className="hidden md:inline">@{baseSha.slice(0, 7)}</span>}
+          <span className="uppercase">
+            {executor === "e2b-sandbox" ? "E2B Sandbox" : "Read-only preview"}
+          </span>
+        </>
+      }
+    >
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
+        <OmniWorkspaceShell
+          payload={payload}
+          isProcessing={isProcessing}
+          trace={displayTrace}
+          hideHeader
+        />
       </div>
 
-      <OmniCommandBar onSubmit={execute} suggestions={suggestions} />
-
-      {/* Floating quick dock — offset right so it never collides with the command bar */}
-      <div className="fixed bottom-6 right-4 z-40 pointer-events-auto sm:right-6">
-        <AppleDock />
-      </div>
-    </div>
+      <OmniCommandBar variant="docked" onSubmit={execute} suggestions={suggestions} />
+    </NoirAppShell>
   );
 }
