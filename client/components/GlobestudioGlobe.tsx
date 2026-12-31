@@ -24,6 +24,18 @@ export type GlobestudioLook =
   | 'vapor'
   | 'topographic';
 
+/** Looks whose shaders ignore or override `dotColor` in @globestudio/react. */
+const DOT_COLOR_IGNORED_LOOKS = new Set<GlobestudioLook>([
+  'halftone',
+  'newsprint',
+  'wireframe',
+  'bloom',
+  'metal',
+  'pencil',
+  'toon',
+  'threshold',
+]);
+
 export interface GlobestudioGlobeProps {
   /** Look preset id (default: 'halftone') */
   look?: GlobestudioLook;
@@ -43,15 +55,24 @@ export interface GlobestudioGlobeProps {
   style?: React.CSSProperties;
   /** Loading strategy */
   loading?: 'lazy' | 'eager';
-  /** Enable data arcs between world nodes */
+  /** Enable data arcs between world nodes via `config.globeSettings.dataArcs` */
   dataArcs?: boolean;
-  /** Highlight a specific world ID */
+  /**
+   * @deprecated `@globestudio/react` renders an iframe embed and ignores top-level
+   * interaction props; data markers and arcs are passed through `config.globeSettings`.
+   */
   highlightWorld?: string | null;
-  /** Callback when a world is clicked */
+  /**
+   * @deprecated `@globestudio/react` renders an iframe embed and ignores top-level
+   * click handlers; data markers and arcs are passed through `config.globeSettings`.
+   */
   onWorldClick?: (worldId: string) => void;
-  /** Show world labels on the globe */
+  /**
+   * @deprecated `@globestudio/react` renders an iframe embed and ignores top-level
+   * label props; data markers and arcs are passed through `config.globeSettings`.
+   */
   showLabels?: boolean;
-  /** Custom world coordinates override */
+  /** Custom world coordinates mapped into `config.globeSettings.dataPoints` (max 250) */
   worldCoords?: Record<string, { lat: number; lng: number; value: number }>;
 }
 
@@ -83,17 +104,33 @@ export function GlobestudioGlobe({
   style,
   loading = 'lazy',
   dataArcs = true,
-  highlightWorld,
-  onWorldClick,
-  showLabels = false,
   worldCoords,
 }: GlobestudioGlobeProps) {
-  // Base configuration merged with user config
-  const baseConfig = {
+  let userConfig: Record<string, unknown> = {};
+  if (config) {
+    try {
+      const parsed: unknown = JSON.parse(config);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        userConfig = parsed as Record<string, unknown>;
+      }
+    } catch {
+      userConfig = {};
+    }
+  }
+
+  const userGlobeSettings =
+    userConfig.globeSettings &&
+    typeof userConfig.globeSettings === 'object' &&
+    !Array.isArray(userConfig.globeSettings)
+      ? (userConfig.globeSettings as Record<string, unknown>)
+      : {};
+
+  // Base configuration merged with user config; omit default dotColor for looks that ignore it.
+  const baseConfig: Record<string, unknown> = {
     v: 3,
     selection: 'world',
     backgroundStyle: 'transparent',
-    dotColor: '#8a8a8a',
+    ...(DOT_COLOR_IGNORED_LOOKS.has(look) ? {} : { dotColor: '#8a8a8a' }),
     density: 55,
     globeSettings: {
       dataPoints: [],
@@ -102,13 +139,24 @@ export function GlobestudioGlobe({
     },
   };
 
-  // Merge user config with base config
-  const userConfig = config ? JSON.parse(config) : {};
+  const resolvedDataPoints = worldCoords
+    ? Object.values(worldCoords)
+        .slice(0, 250)
+        .map(({ lat, lng, value }) => ({ lat, lng, value }))
+    : Array.isArray(userGlobeSettings.dataPoints)
+      ? userGlobeSettings.dataPoints
+      : [];
+
   const mergedGlobeSettings = {
-    ...baseConfig.globeSettings,
-    ...userConfig.globeSettings,
-    dataArcs: dataArcs !== false, // default to true
-    dataMarkerColor: '#fafafa',
+    ...(baseConfig.globeSettings as Record<string, unknown>),
+    ...userGlobeSettings,
+    data: resolvedDataPoints.length > 0 || Boolean(userGlobeSettings.data),
+    dataPoints: resolvedDataPoints,
+    dataArcs: dataArcs !== false && resolvedDataPoints.length >= 2,
+    dataMarkerColor:
+      typeof userGlobeSettings.dataMarkerColor === 'string'
+        ? userGlobeSettings.dataMarkerColor
+        : '#fafafa',
   };
 
   const mergedConfig = {
@@ -116,16 +164,6 @@ export function GlobestudioGlobe({
     ...userConfig,
     globeSettings: mergedGlobeSettings,
   };
-
-  // Generate default data points from PLANETARY_ECOSYSTEMS if no custom coords provided
-  const dataPoints = worldCoords
-    ? Object.entries(worldCoords).map(([id, coord]) => ({
-        lat: coord.lat,
-        lng: coord.lng,
-        value: coord.value,
-        id,
-      }))
-    : [];
 
   return (
     <Globe
@@ -138,12 +176,6 @@ export function GlobestudioGlobe({
       className={className}
       style={style}
       loading={loading}
-      // @ts-expect-error - Globe component accepts additional props
-      dataPoints={dataPoints}
-      dataArcs={dataArcs}
-      onWorldClick={onWorldClick}
-      showLabels={showLabels}
-      highlightWorld={highlightWorld}
     />
   );
 }
