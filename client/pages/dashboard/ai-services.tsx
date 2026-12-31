@@ -329,7 +329,7 @@ const [notice, setNotice] = useState<string | null>(null);
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="space-y-1">
-          <h1 className="text-[10px] font-bold tracking-tight">AI Services</h1>
+          <h2 className="text-lg font-semibold tracking-tight text-white">AI Services</h2>
           <p className="text-muted-foreground">
             Access powerful AI tools and services for your projects
           </p>
@@ -351,7 +351,7 @@ const [notice, setNotice] = useState<string | null>(null);
                 <Brain className="w-5 h-5 text-white" />
                 <div>
                   <p className="text-[10px] font-medium">Total Requests</p>
-                  <p className="text-[10px] font-bold">{analytics.totalRequests}</p>
+                  <p className="text-xl font-mono font-semibold text-white">{analytics.totalRequests}</p>
                 </div>
               </div>
             </CardContent>
@@ -359,10 +359,10 @@ const [notice, setNotice] = useState<string | null>(null);
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center space-x-2">
-                <BarChart3 className="w-5 h-5 text-[#00ff41]" />
+                <BarChart3 className="w-5 h-5 text-emerald-400" />
                 <div>
                   <p className="text-[10px] font-medium">Success Rate</p>
-                  <p className="text-[10px] font-bold">
+                  <p className="text-xl font-mono font-semibold text-white">
                     {successRate ?? '\u2014'}
                   </p>
                 </div>
@@ -375,7 +375,7 @@ const [notice, setNotice] = useState<string | null>(null);
                 <div className="w-5 h-5 text-white">$</div>
                 <div>
                   <p className="text-[10px] font-medium">Total Cost</p>
-                  <p className="text-[10px] font-bold">
+                  <p className="text-xl font-mono font-semibold text-white">
                     {Number.isFinite(analytics.totalCost) ? `$${analytics.totalCost.toFixed(2)}` : '\u2014'}
                   </p>
                 </div>
@@ -388,7 +388,7 @@ const [notice, setNotice] = useState<string | null>(null);
                 <div className="w-5 h-5 text-zinc-300">⚡</div>
                 <div>
                   <p className="text-[10px] font-medium">Avg. Time</p>
-                  <p className="text-[10px] font-bold">
+                  <p className="text-xl font-mono font-semibold text-white">
                     {safeNumber((analytics.averageProcessingTime ?? 0) / 1000, 1, 's')}
                   </p>
                 </div>
@@ -573,13 +573,13 @@ const [notice, setNotice] = useState<string | null>(null);
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <p className="text-[10px] text-muted-foreground">Spend this period</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {Number.isFinite(cost.totalCost) ? `$${cost.totalCost.toFixed(2)}` : '\u2014'}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] text-muted-foreground">Projected monthly</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {Number.isFinite(cost.projectedMonthlyCost)
                           ? `$${cost.projectedMonthlyCost.toFixed(2)}`
                           : '\u2014'}
@@ -651,7 +651,7 @@ const [notice, setNotice] = useState<string | null>(null);
                     [
                       ['Waiting', queueStats.waiting, 'text-zinc-300'],
                       ['Active', queueStats.active, 'text-white'],
-                      ['Completed', queueStats.completed, 'text-[#00ff41]'],
+                      ['Completed', queueStats.completed, 'text-emerald-400'],
                       ['Failed', queueStats.failed, 'text-zinc-400'],
                       ['Delayed', queueStats.delayed, 'text-white'],
                     ] as const

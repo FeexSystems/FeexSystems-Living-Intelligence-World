@@ -53,7 +53,7 @@ const TIER_META: Record<AgentTier, { label: string; icon: typeof Bot; badge: str
   OUT_OF_BOX: {
     label: 'Out of the box',
     icon: Sparkles,
-    badge: 'bg-[#00ff41]/10 text-[#00ff41] dark:text-[#00ff41] border-[#00ff41]/20',
+    badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-400/25',
   },
   LOW_CODE: {
     label: 'Low code',
@@ -131,7 +131,7 @@ export default function AIAgentsPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-[10px] font-bold tracking-tight">AI Agents</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">AI Agents</h2>
             <p className="text-muted-foreground">
               Agent registry, agent-to-agent mesh, and grounded analytics queries
             </p>
@@ -157,7 +157,7 @@ export default function AIAgentsPage() {
               Mesh Query
             </TabsTrigger>
             <TabsTrigger value="kfc" className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#00ff41]" />
+              <Sparkles className="w-4 h-4 text-emerald-400" />
               KFC Spec Engine
             </TabsTrigger>
           </TabsList>
@@ -381,7 +381,7 @@ export default function AIAgentsPage() {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                       <p className="text-[10px] text-muted-foreground">Confidence</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {Number.isFinite(result.confidence)
                           ? `${(result.confidence * 100).toFixed(0)}%`
                           : '—'}
@@ -389,13 +389,13 @@ export default function AIAgentsPage() {
                     </div>
                     <div>
                       <p className="text-[10px] text-muted-foreground">Latency</p>
-                      <p className="text-[10px] font-bold">
+                      <p className="text-xl font-mono font-semibold text-white">
                         {Number.isFinite(result.latencyMs) ? `${result.latencyMs}ms` : '—'}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] text-muted-foreground">Evidence Anchors</p>
-                      <p className="text-[10px] font-bold">{result.evidenceAnchors?.length ?? 0}</p>
+                      <p className="text-xl font-mono font-semibold text-white">{result.evidenceAnchors?.length ?? 0}</p>
                     </div>
                   </div>
 

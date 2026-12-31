@@ -111,7 +111,7 @@ export default function MarketingCommandCenter() {
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-[10px] font-bold">Marketing Command Center</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Marketing Command Center</h2>
             <p className="text-muted-foreground">
               Evidence-grounded marketing intelligence over the World Model
             </p>
@@ -130,7 +130,7 @@ export default function MarketingCommandCenter() {
               <Megaphone className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-[10px] font-bold">
+              <div className="text-xl font-mono font-semibold text-white">
                 {gapsQuery.isLoading ? "—" : gapsQuery.data?.length ?? 0}
               </div>
               <p className="text-[10px] text-muted-foreground mt-1">
@@ -145,7 +145,7 @@ export default function MarketingCommandCenter() {
               <TrendingDown className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-[10px] font-bold">
+              <div className="text-xl font-mono font-semibold text-white">
                 {decayQuery.isLoading ? "—" : decayQuery.data?.length ?? 0}
               </div>
               <p className="text-[10px] text-muted-foreground mt-1">
@@ -160,7 +160,7 @@ export default function MarketingCommandCenter() {
               <Sparkles className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-[10px] font-bold">
+              <div className="text-xl font-mono font-semibold text-white">
                 {opportunityQuery.isLoading ? "—" : opportunityQuery.data?.length ?? 0}
               </div>
               <p className="text-[10px] text-muted-foreground mt-1">

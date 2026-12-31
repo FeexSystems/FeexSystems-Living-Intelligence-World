@@ -20,15 +20,15 @@ export default function AnalyticsPage() {
   const keyMetrics = [
     { label: 'Total Users', value: '1,234', change: '+12%', trend: 'up', icon: Users, color: 'text-white' },
     { label: 'AI Requests', value: '45,678', change: '+8%', trend: 'up', icon: Bot, color: 'text-white' },
-    { label: 'Deployments', value: '892', change: '+15%', trend: 'up', icon: Code, color: 'text-[#00ff41]' },
-    { label: 'Revenue', value: '$12,345', change: '+23%', trend: 'up', icon: DollarSign, color: 'text-[#00ff41]' }
+    { label: 'Deployments', value: '892', change: '+15%', trend: 'up', icon: Code, color: 'text-emerald-400' },
+    { label: 'Revenue', value: '$12,345', change: '+23%', trend: 'up', icon: DollarSign, color: 'text-emerald-400' }
   ];
 
   const usageByService = [
-    { name: 'AI Chat & Code Review', usage: 35, requests: 15987, color: 'bg-purple-500' },
-    { name: 'Security Scanning', usage: 25, requests: 11420, color: 'bg-zinc-900/800' },
+    { name: 'AI Chat & Code Review', usage: 35, requests: 15987, color: 'bg-white' },
+    { name: 'Security Scanning', usage: 25, requests: 11420, color: 'bg-white/60' },
     { name: 'DevOps Deployments', usage: 20, requests: 9136, color: 'bg-white/20' },
-    { name: 'Analytics & Reporting', usage: 12, requests: 5481, color: 'bg-[#00ff41]/80' },
+    { name: 'Analytics & Reporting', usage: 12, requests: 5481, color: 'bg-emerald-400/80' },
     { name: 'Team Collaboration', usage: 8, requests: 3654, color: 'bg-zinc-700' }
   ];
 
@@ -66,19 +66,19 @@ export default function AnalyticsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'excellent': return 'text-[#00ff41] bg-green-100 dark:bg-green-900/30';
+      case 'excellent': return 'text-emerald-400 bg-emerald-500/10 border border-emerald-400/25';
       case 'good': return 'text-white bg-white/5 dark:bg-white/5';
       case 'warning': return 'text-zinc-300 bg-zinc-800/50 dark:bg-zinc-800/50';
-      default: return 'text-gray-500 bg-gray-100 dark:bg-gray-900/30';
+      default: return 'text-white/60 bg-[#111111] border border-white/[0.12]';
     }
   };
 
   const getInsightColor = (type: string) => {
     switch (type) {
-      case 'positive': return 'border-l-green-500 bg-green-50 dark:bg-green-900/20';
-      case 'warning': return 'border-l-yellow-500 bg-yellow-50 dark:bg-zinc-800/50';
-      case 'info': return 'border-l-blue-500 bg-blue-50 dark:bg-white/5';
-      default: return 'border-l-gray-500 bg-gray-50 dark:bg-gray-900/20';
+      case 'positive': return 'border-l-emerald-400 bg-[#0a0a0a] border border-white/[0.08]';
+      case 'warning': return 'border-l-amber-400 bg-[#0a0a0a] border border-white/[0.08]';
+      case 'info': return 'border-l-white bg-[#0a0a0a] border border-white/[0.08]';
+      default: return 'border-l-white/50 bg-[#0a0a0a] border border-white/[0.08]';
     }
   };
 
@@ -88,7 +88,7 @@ export default function AnalyticsPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-[10px] font-bold">Analytics Dashboard</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Analytics Dashboard</h2>
             <p className="text-muted-foreground">
               Monitor your platform usage, performance metrics, and insights
             </p>
@@ -146,7 +146,7 @@ export default function AnalyticsPage() {
                     </Badge>
                   </div>
                   <div className="mt-4">
-                    <p className="text-[10px] font-bold">{metric.value}</p>
+                    <p className="text-xl font-mono font-semibold text-white">{metric.value}</p>
                     <p className="text-[10px] text-muted-foreground">{metric.label}</p>
                   </div>
                 </CardContent>
@@ -183,7 +183,7 @@ export default function AnalyticsPage() {
                       <div key={day.day} className="flex-1 flex flex-col items-center">
                         <div className="w-full flex flex-col-reverse gap-1" style={{ height: '200px' }}>
                           <div
-                            className="w-full bg-purple-500/80 rounded-b transition-all hover:bg-purple-500"
+                            className="w-full bg-white/80 rounded-b transition-all hover:bg-white"
                             style={{ height: `${(day.aiRequests / 10000) * 100}%` }}
                             title={`${day.aiRequests.toLocaleString()} AI requests`}
                           />
@@ -238,7 +238,7 @@ export default function AnalyticsPage() {
                         <p className="text-[10px] text-muted-foreground">Target: {item.target}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] font-bold">{item.value}</p>
+                        <p className="text-xl font-mono font-semibold text-white">{item.value}</p>
                         <Badge className={getStatusColor(item.status)}>
                           {item.status}
                         </Badge>

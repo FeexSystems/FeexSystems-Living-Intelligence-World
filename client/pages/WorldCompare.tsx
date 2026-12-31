@@ -1,20 +1,18 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import {
-  Search, Layers, AlertTriangle, Copy
-} from "lucide-react";
+import { Search, Layers, AlertTriangle, Copy, RefreshCw } from "lucide-react";
 import { Breadcrumbs } from "@/components/navigation";
-import { FullWidthNav, AppleDock, AmbientLivingBackground } from "@/landing/cinematic";
+import { NoirAppShell } from "@/components/noir";
 
 interface ComparisonRow {
   key: string;
   label: string;
   type: "string" | "number";
-  compute?: (p: any) => string | number;
+  compute?: (p: Record<string, unknown>) => string | number;
 }
 
 interface ComparisonResult {
-  projects: any[];
+  projects: Array<{ id: string; name: string } & Record<string, unknown>>;
   comparison: { rows: ComparisonRow[]; matrix: Record<string, string | number>[] };
   count: number;
   facets: {
@@ -38,25 +36,24 @@ export default function WorldCompare() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    let active = true;
     fetch(`/api/world-model/comparison?q=${encodeURIComponent(query)}&limit=30`)
       .then((res) => res.json())
       .then((json) => {
+        if (!active) return;
         if (json.success && json.data) setData(json.data);
         else setData(null);
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setData(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [query]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-white/70 font-mono text-sm flex items-center gap-2">
-          <Search className="h-4 w-4 animate-spin" />
-          <span>Building comparison matrix…</span>
-        </div>
-      </div>
-    );
-  }
 
   const handleFilterChange = (type: FacetFilter["type"], value: string) => {
     setFilters((prev) => {
@@ -64,7 +61,14 @@ export default function WorldCompare() {
       if (existing) {
         return prev.map((f) => (f.type === type ? { ...f, value } : f));
       }
-      return [...prev, { label: type === "category" ? "Category" : type === "modality" ? "Modality" : "Status", value, type }];
+      return [
+        ...prev,
+        {
+          label: type === "category" ? "Category" : type === "modality" ? "Modality" : "Status",
+          value,
+          type,
+        },
+      ];
     });
   };
 
@@ -72,58 +76,85 @@ export default function WorldCompare() {
     setFilters((prev) => prev.filter((f) => f.type !== type));
   };
 
-  return (
-    <div className="min-h-screen bg-black text-white">
-      <FullWidthNav />
-      <AmbientLivingBackground />
+  if (loading) {
+    return (
+      <NoirAppShell surface="COMPARE" statusLeft="Building comparison matrix…">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <RefreshCw className="h-5 w-5 animate-spin text-white/70 mb-3" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white">Compare Worlds</h1>
+          <p className="mt-1 font-mono text-xs text-white/60">Building comparison matrix…</p>
+        </div>
+      </NoirAppShell>
+    );
+  }
 
-      <div className="relative max-w-7xl mx-auto px-5 py-8 md:py-12">
-        <Breadcrumbs />
+  return (
+    <NoirAppShell
+      surface="COMPARE"
+      statusLeft={data ? `${data.count} projects in comparison matrix` : "World Model Comparison"}
+    >
+      <div className="mx-auto w-full max-w-7xl px-5 py-8 md:py-10">
+        <Breadcrumbs className="mb-6" />
+
+        <div className="border-b border-white/[0.08] pb-6 mb-6">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60 mb-2">
+            World Model · Matrix
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            Compare Worlds
+          </h1>
+          <p className="mt-2 text-xs sm:text-sm text-white/60 max-w-2xl">
+            Cross-project capability and metadata matrix anchored to canonical World Model records.
+          </p>
+        </div>
 
         <div className="flex flex-col gap-6">
           {/* Search + filters */}
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <div className="flex flex-col md:flex-row gap-4">
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <div className="flex flex-col md:flex-row gap-3">
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/50" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/55 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="world-compare-search"
+                  name="worldCompareSearch"
+                  aria-label="Search projects, categories, or owners"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search projects, categories, owners…"
-                  className="w-full rounded-xl border border-white/10 bg-black/30 py-3 pl-10 pr-4 text-sm text-white placeholder-white/30 focus:border-white/30 focus:outline-none transition-colors"
+                  className="w-full h-9 rounded-[5px] border border-white/[0.12] bg-[#111111] pl-9 pr-4 font-mono text-xs text-white placeholder:text-white/55 focus:border-white/35 focus:outline-hidden transition-colors"
                 />
               </div>
               <button
+                type="button"
                 onClick={() => {
                   if (filters.length === 0) return;
                   const params = new URLSearchParams();
                   filters.forEach((f) => params.set(f.type, f.value));
                   window.location.href = `/world/compare?${params.toString()}`;
                 }}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs text-white hover:bg-[#171717] transition-colors shrink-0"
               >
-                <Layers className="h-4 w-4" />
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 Apply Filters ({filters.length})
               </button>
             </div>
 
             {filters.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {filters.map((f) => (
                   <span
                     key={`${f.type}-${f.value}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-mono"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.12] bg-[#111111] px-2.5 py-1 text-xs font-mono"
                   >
                     <span className="text-white/60">{f.label}:</span>
-                    <span className="text-white/80">{f.value}</span>
+                    <span className="text-white">{f.value}</span>
                     <button
+                      type="button"
                       onClick={() => handleRemoveFilter(f.type)}
-                      className="text-white/50 hover:text-white/60"
+                      aria-label={`Remove ${f.label} filter`}
+                      className="text-white/60 hover:text-white"
                     >
-                      <span className="sr-only">Remove</span>
-                      <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none">
-                        <path d="M3 3L9 9M9 3L3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                      </svg>
+                      <span aria-hidden="true">×</span>
                     </button>
                   </span>
                 ))}
@@ -133,71 +164,71 @@ export default function WorldCompare() {
 
           {/* Comparison matrix */}
           {data?.comparison && data.comparison.rows.length ? (
-            <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden">
-              {/* Comparison header */}
-              <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
-                <div className="flex items-center gap-2 text-sm text-white/60">
-                  <Layers className="h-4 w-4" />
+            <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
+                <div className="flex items-center gap-2 text-xs font-mono text-white/75">
+                  <Layers className="h-3.5 w-3.5 text-white/60" aria-hidden="true" />
                   <span>Comparison — {data.count} projects</span>
                 </div>
-                <div className="flex gap-2">
-                  {["category", "modality", "status"].map((type) => (
+                <div className="flex flex-wrap gap-1.5">
+                  {(["category", "modality", "status"] as const).map((type) => (
                     <button
                       key={type}
+                      type="button"
                       onClick={() => {
-                        const values = data.facets[type as keyof typeof data.facets];
-                        if (!values.length) return;
-                        handleFilterChange(type as any, values[0]);
+                        const key = type === "category" ? "categories" : type === "modality" ? "modalities" : "statuses";
+                        const values = data.facets[key];
+                        if (!values?.length) return;
+                        handleFilterChange(type, values[0]);
                       }}
-                      className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-white/50 hover:text-white/70 hover:border-white/10 hover:bg-white/5 transition-colors"
+                      className="rounded-[4px] border border-white/[0.10] px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-white/60 hover:text-white hover:border-white/25 transition-colors"
                     >
                       {type}
-                      <span className="ml-1 font-normal">({data.facets[type as keyof typeof data.facets]?.length})</span>
+                      <span className="ml-1">
+                        ({data.facets[type === "category" ? "categories" : type === "modality" ? "modalities" : "statuses"]?.length ?? 0})
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Table header */}
-              <div className="overflow-x-auto">
+              <div className="noir-scroll-both">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/10">
+                    <tr className="border-b border-white/[0.08] bg-[#050505]">
                       {data.comparison.rows.map((row) => (
                         <th
                           key={row.key}
-                          className="text-left py-3 pr-4 font-mono text-[10px] uppercase tracking-wider text-white/50"
+                          className="text-left py-2.5 px-3 font-mono text-[10px] uppercase tracking-wider text-white/60"
                         >
                           {row.label}
                         </th>
                       ))}
-                      {data.projects.map((p: any) => (
+                      {data.projects.map((p) => (
                         <th
                           key={p.id}
-                          className="text-left py-3 pr-4 font-mono text-xs text-white/60"
+                          className="text-left py-2.5 px-3 font-mono text-xs text-white/80"
                         >
-                          {p.name.split(" ")[0]}
+                          {String(p.name).split(" ")[0]}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {data.comparison.matrix.map((row, ri) => (
                       <tr key={ri}>
                         {data.comparison.rows.map((rowDef) => (
                           <td
                             key={rowDef.key}
-                            className="py-2.5 pr-4 text-xs text-white/50"
+                            className="py-2.5 px-3 text-xs text-white/60"
                           >
                             {typeof rowDef.compute === "function"
                               ? rowDef.compute(data.projects[ri])
-                              : rowDef.type === "number"
-                              ? String(row[rowDef.key] ?? "—")
                               : String(row[rowDef.key] ?? "—")}
                           </td>
                         ))}
-                        {data.projects.map((p: any) => (
-                          <td key={p.id} className="py-2.5 pr-4 font-mono text-xs text-white/60">
+                        {data.projects.map((p) => (
+                          <td key={p.id} className="py-2.5 px-3 font-mono text-xs text-white/75">
                             {p.name}
                           </td>
                         ))}
@@ -207,55 +238,51 @@ export default function WorldCompare() {
                 </table>
               </div>
 
-              {/* Footer */}
-              <div className="flex items-center justify-between px-4 py-3 border-t border-white/5">
-                <p className="text-[10px] text-white/50">
+              <div className="flex items-center justify-between px-4 py-3 border-t border-white/[0.08] bg-[#050505]">
+                <p className="text-[11px] font-mono text-white/60">
                   Comparison matrix — use filters above to refine
                 </p>
                 <button
+                  type="button"
                   onClick={() => setCopied(true)}
-                  className="inline-flex items-center gap-1.5 text-[10px] text-white/50 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-mono text-white/70 hover:text-white transition-colors"
                 >
-                  <Copy className="h-3 w-3" />
+                  <Copy className="h-3 w-3" aria-hidden="true" />
                   {copied ? "Copied" : "Copy as CSV"}
                 </button>
               </div>
             </div>
           ) : data?.projects.length ? (
-            <div className="rounded-2xl border border-white/10 bg-white/3 p-8 text-center">
-              <Layers className="h-10 w-10 mx-auto mb-4 opacity-30" />
-              <h3 className="text-lg font-bold mb-2">No comparison results</h3>
-              <p className="text-sm text-white/50 mb-4">
+            <div className="rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a] p-10 text-center">
+              <Layers className="h-8 w-8 mx-auto mb-3 text-white/50" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-white mb-1.5">No comparison results</h2>
+              <p className="text-xs text-white/60 mb-4">
                 Adjust your search or filters to find matching projects.
               </p>
               <Link
                 to="/world"
-                className="text-sm text-white/60 hover:text-white transition-colors"
+                className="text-xs text-white underline underline-offset-4 hover:text-white/85"
               >
                 ← Back to spatial galaxy
               </Link>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/10 bg-white/3 p-8 text-center">
-              <AlertTriangle className="h-10 w-10 mx-auto mb-4 opacity-30" />
-              <h3 className="text-lg font-bold mb-2">No projects found</h3>
-              <p className="text-sm text-white/50 mb-4">
+            <div className="rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a] p-10 text-center">
+              <AlertTriangle className="h-8 w-8 mx-auto mb-3 text-white/50" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-white mb-1.5">No projects found</h2>
+              <p className="text-xs text-white/60 mb-4">
                 Try a different search term or clear your filters.
               </p>
-              <div className="flex gap-2 justify-center">
-                <Link
-                  to="/world"
-                  className="text-sm text-white/60 hover:text-white transition-colors"
-                >
-                  Browse all worlds
-                </Link>
-              </div>
+              <Link
+                to="/world"
+                className="text-xs text-white underline underline-offset-4 hover:text-white/85"
+              >
+                Browse all worlds
+              </Link>
             </div>
           )}
         </div>
       </div>
-
-      <AppleDock />
-    </div>
+    </NoirAppShell>
   );
 }

@@ -6,12 +6,10 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { announcePolite, announceAssertive } from '@/lib/announcements';
 import { Mail } from 'lucide-react';
-import { AmbientLivingBackground } from '@/landing/cinematic';
-import { AuthNav } from '@/components/navigation';
+import { NoirAuthShell } from '@/components/noir';
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -32,17 +30,13 @@ export default function ForgotPassword() {
     setFocus,
   } = useForm<ForgotPasswordFormData>({
     resolver: zodResolver(forgotPasswordSchema),
-    // Validate on blur so an invalid email gives immediate feedback instead of
-    // waiting for a submit that the user may not make.
     mode: 'onBlur',
   });
 
-  // Clear any existing errors when component mounts
   useEffect(() => {
     clearError();
   }, [clearError]);
 
-  // Focus on email field when component mounts
   useEffect(() => {
     setFocus('email');
   }, [setFocus]);
@@ -52,11 +46,8 @@ export default function ForgotPassword() {
       await forgotPassword(data.email);
       setSubmittedEmail(data.email);
       setIsSubmitted(true);
-      // WCAG 4.1.3 Status Messages: the form is replaced by a success panel, so
-      // announce the outcome — otherwise a screen-reader user hears nothing.
       announcePolite('Password reset instructions sent. Check your email.');
-    } catch (error) {
-      // Error is handled by the useAuth hook with toast
+    } catch {
       announceAssertive('Could not send reset instructions. Please try again.');
     }
   };
@@ -69,99 +60,98 @@ export default function ForgotPassword() {
 
   if (isSubmitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-black text-white p-4 pt-20 relative overflow-hidden font-mono">
-        <AmbientLivingBackground fixed={true} opacity={38} linesOpacity={18} />
-        <AuthNav />
-        <Card className="w-full max-w-md relative z-10 border-white/15 bg-black/85 backdrop-blur-xl shadow-2xl">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4">
-              <Mail className="h-12 w-12 text-primary" />
-            </div>
-            <CardTitle>Check Your Email</CardTitle>
-            <CardDescription>
+      <NoirAuthShell surface="RECOVERY">
+        <div className="p-6 sm:p-7 text-center space-y-5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[6px] border border-white/[0.12] bg-[#111111]">
+            <Mail className="h-5 w-5 text-white" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-white">Check Your Email</h1>
+            <p className="mt-1.5 text-xs text-white/60 leading-relaxed">
               We've sent password reset instructions to {submittedEmail}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="text-center text-sm text-muted-foreground">
-              Didn't receive the email? Check your spam folder or try again.
-            </div>
-            
-            <Button 
-              variant="outline" 
-              className="w-full"
-              onClick={handleTryAgain}
-            >
-              Try Different Email
-            </Button>
-            
-            <div className="text-center text-sm">
-              Remember your password?{' '}
-              <Link to="/login" className="text-primary hover:underline">
-                Sign in
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </p>
+          </div>
+          <p className="text-xs text-white/60">
+            Didn't receive the email? Check your spam folder or try again.
+          </p>
+          <Button
+            variant="outline"
+            className="w-full h-9 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+            onClick={handleTryAgain}
+          >
+            Try Different Email
+          </Button>
+          <div className="text-xs text-white/60">
+            Remember your password?{' '}
+            <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </NoirAuthShell>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-black text-white p-4 pt-20 relative overflow-hidden font-mono">
-      <AmbientLivingBackground fixed={true} opacity={38} linesOpacity={18} />
-      <AuthNav />
-      <Card className="w-full max-w-md relative z-10 border-white/15 bg-black/85 backdrop-blur-xl shadow-2xl">
-        <CardHeader>
-          <CardTitle>Reset Password</CardTitle>
-          <CardDescription>
+    <NoirAuthShell surface="RECOVERY">
+      <div className="p-6 sm:p-7">
+        <div className="mb-6">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60 mb-2">
+            FeexSystems · Recovery
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-white">Reset Password</h1>
+          <p className="mt-1 text-xs text-white/60 leading-relaxed">
             Enter your email address and we'll send you a link to reset your password
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Enter your email address"
-                {...register('email')}
-                data-testid="email-input"
-                aria-invalid={errors.email ? 'true' : 'false'}
-                aria-describedby={errors.email ? 'email-error' : undefined}
-              />
-              {errors.email && (
-                <div id="email-error" className="text-sm text-destructive" role="alert">
-                  {errors.email.message}
-                </div>
-              )}
-            </div>
+          </p>
+        </div>
 
-            {error && (
-              <div className="text-sm text-destructive" role="alert" aria-live="polite">
-                {error}
+        <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-xs text-white/85">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="done"
+              required
+              placeholder="Enter your email address"
+              {...register('email')}
+              data-testid="email-input"
+              aria-invalid={errors.email ? 'true' : 'false'}
+              aria-describedby={errors.email ? 'email-error' : undefined}
+              className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+            />
+            {errors.email && (
+              <div id="email-error" className="text-xs text-red-300" role="alert">
+                {errors.email.message}
               </div>
             )}
+          </div>
 
-            <Button 
-              type="submit" 
-              className="w-full" 
-              disabled={isLoading}
-              data-testid="send-reset-button"
-            >
-              {isLoading ? 'Sending...' : 'Send Reset Link'}
-            </Button>
-
-            <div className="text-center text-sm">
-              Remember your password?{' '}
-              <Link to="/login" className="text-primary hover:underline">
-                Sign in
-              </Link>
+          {error && (
+            <div className="rounded-[5px] border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert" aria-live="polite">
+              {error}
             </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+          )}
+
+          <Button
+            type="submit"
+            className="w-full h-9 rounded-[5px] bg-white text-black font-semibold text-xs hover:bg-white/90"
+            disabled={isLoading}
+            data-testid="send-reset-button"
+          >
+            {isLoading ? 'Sending...' : 'Send Reset Link'}
+          </Button>
+
+          <div className="pt-1 text-center text-xs text-white/60">
+            Remember your password?{' '}
+            <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
+              Sign in
+            </Link>
+          </div>
+        </form>
+      </div>
+    </NoirAuthShell>
   );
 }

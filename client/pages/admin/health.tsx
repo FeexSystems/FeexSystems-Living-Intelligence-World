@@ -309,7 +309,7 @@ export default function AdminHealthPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">System Health</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">System Health</h2>
             <p className="text-muted-foreground">
               Monitor system status and performance metrics
             </p>
@@ -555,8 +555,8 @@ export default function AdminHealthPage() {
                     {metrics.errors.map((err, index) => (
                       <div key={index} className="flex items-start space-x-3 p-3 border rounded-lg">
                         <div className={`w-2 h-2 rounded-full mt-2 ${
-                          err.level === 'error' ? 'bg-red-500' :
-                          err.level === 'warning' ? 'bg-yellow-500' : 'bg-blue-500'
+                          err.level === 'error' ? 'bg-red-400' :
+                          err.level === 'warning' ? 'bg-amber-400' : 'bg-white/75'
                         }`} />
                         <div className="flex-1">
                           <div className="text-sm font-medium">{err.message}</div>

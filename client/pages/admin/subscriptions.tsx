@@ -211,7 +211,7 @@ export default function AdminSubscriptionsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Subscription Management</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">Subscription Management</h2>
             <p className="text-muted-foreground">
               Monitor subscriptions, revenue, and billing analytics
             </p>
@@ -534,7 +534,7 @@ export default function AdminSubscriptionsPage() {
                   <div key={index} className="flex-1 flex flex-col items-center">
                     <div className="flex-1 flex flex-col justify-end">
                       <div
-                        className="bg-green-500 rounded-t transition-all duration-300"
+                        className="bg-emerald-400/80 rounded-t transition-all duration-300"
                         style={{ height: `${(data.revenue / 50000) * 100}%`, minHeight: '4px' }}
                         title={`$${data.revenue.toLocaleString()} revenue`}
                       />

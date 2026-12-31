@@ -4,13 +4,14 @@ import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { FarmDTO, CropPlotDTO, FarmObservationDTO, AdvisoryRequestDTO } from '@shared/rental';
+import { NoirAppShell } from '@/components/noir';
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
   INACTIVE: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
   PLANTED: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
   GROWING: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  HARVESTED: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+  HARVESTED: 'bg-white/[0.08] text-white border-white/20',
   FALLOW: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
   LOW: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   MEDIUM: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -177,17 +178,17 @@ export default function FarmPlug() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <header className="mb-8">
-          <h1 className="text-2xl font-semibold">FarmPlug AI</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+    <NoirAppShell surface="FARMPLUG" statusLeft="Farm advisory & observations">
+      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+        <div className="mb-8 border-b border-white/[0.08] pb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">FarmPlug AI</h1>
+          <p className="mt-2 max-w-3xl text-sm text-white/60">
             Farm advisory and observation management. AI provides recommendations only — human review required.
             Advisory responses are grounded in your manually entered observations and questions only —
             no live sensor, satellite imagery, or weather feed is connected.
           </p>
-          {loading && <p className="mt-2 text-xs text-muted-foreground">Loading farms…</p>}
-        </header>
+          {loading && <p className="mt-2 text-xs text-white/60">Loading farms…</p>}
+        </div>
 
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -458,6 +459,6 @@ export default function FarmPlug() {
           )}
         </section>
       </div>
-    </div>
+    </NoirAppShell>
   );
 }

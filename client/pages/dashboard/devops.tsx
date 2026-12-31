@@ -27,7 +27,7 @@ export default function DevOpsPage() {
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-[10px] font-bold">DevOps Tools</h1>
+            <h2 className="text-lg font-semibold tracking-tight text-white">DevOps Tools</h2>
             <p className="text-muted-foreground">
               Manage repositories, pipelines, and deployments
             </p>
@@ -69,10 +69,10 @@ export default function DevOpsPage() {
                   <CardTitle className="text-[10px] font-medium">
                     Connected Repositories
                   </CardTitle>
-                  <GitBranch className="h-4 w-4 text-[#00ff41]" />
+                  <GitBranch className="h-4 w-4 text-emerald-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold">{metrics?.nodeCount ?? "—"}</div>
+                  <div className="text-xl font-mono font-semibold text-white">{metrics?.nodeCount ?? "—"}</div>
                   <p className="text-[10px] text-muted-foreground">
                     Canonical World Model nodes
                   </p>
@@ -84,10 +84,10 @@ export default function DevOpsPage() {
                   <CardTitle className="text-[10px] font-medium">
                     Evidence Anchors
                   </CardTitle>
-                  <ShieldCheck className="h-4 w-4 text-[#00ff41]" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold">{metrics?.evidenceAnchorCount ?? "—"}</div>
+                  <div className="text-xl font-mono font-semibold text-white">{metrics?.evidenceAnchorCount ?? "—"}</div>
                   <p className="text-[10px] text-muted-foreground">
                     Verified commit SHAs
                   </p>
@@ -99,10 +99,10 @@ export default function DevOpsPage() {
                   <CardTitle className="text-[10px] font-medium">
                     Webhook Ingestion
                   </CardTitle>
-                  <Rocket className="h-4 w-4 text-[#00ff41]" />
+                  <Rocket className="h-4 w-4 text-emerald-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold">ACTIVE</div>
+                  <div className="text-xl font-mono font-semibold text-white">ACTIVE</div>
                   <p className="text-[10px] text-muted-foreground">
                     HMAC SHA-256 verified
                   </p>
@@ -114,10 +114,10 @@ export default function DevOpsPage() {
                   <CardTitle className="text-[10px] font-medium">
                     Pipeline Health
                   </CardTitle>
-                  <Activity className="h-4 w-4 text-[#00ff41]" />
+                  <Activity className="h-4 w-4 text-emerald-400" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-[10px] font-bold">100%</div>
+                  <div className="text-xl font-mono font-semibold text-white">100%</div>
                   <p className="text-[10px] text-muted-foreground">
                     0 build regressions
                   </p>

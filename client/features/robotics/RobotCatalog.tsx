@@ -10,15 +10,16 @@ import {
 } from "lucide-react";
 import { listRobotics, getRoboticsStatus, RoboticsStatus } from "./api";
 import type { RobotCardViewModel, RoboticsFilterState } from "./types";
+import { NoirAppShell } from "@/components/noir";
 
 const STATUS_DOT: Record<string, string> = {
-  ACTIVE: "bg-emerald-500",
-  DORMANT: "bg-amber-500",
-  ARCHIVED: "bg-slate-500",
-  TERMINATED: "bg-red-500",
-  PROPOSED: "bg-blue-500",
-  INACTIVE: "bg-slate-400",
-  EOL: "bg-red-600",
+  ACTIVE: "bg-emerald-400",
+  DORMANT: "bg-amber-400",
+  ARCHIVED: "bg-white/50",
+  TERMINATED: "bg-red-400",
+  PROPOSED: "bg-white/75",
+  INACTIVE: "bg-white/50",
+  EOL: "bg-red-500",
 };
 
 export function RobotCatalog() {
@@ -84,101 +85,118 @@ export function RobotCatalog() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-black text-white/60">
-        <Activity className="h-5 w-5 animate-spin" />
-        <span className="ml-2 font-mono text-xs">Loading robotics catalog…</span>
-      </div>
+      <NoirAppShell surface="ROBOTICS" statusLeft="Loading robotics catalog…">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <Activity className="h-5 w-5 animate-spin text-white/70 mb-3" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white">Robotics Catalog</h1>
+          <p className="mt-1 font-mono text-xs text-white/60">Loading robotics catalog…</p>
+        </div>
+      </NoirAppShell>
     );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white/60 p-6">
-        <X className="h-10 w-10 mb-3 text-red-400" />
-        <h2 className="text-lg font-bold mb-2">Robotics catalog unavailable</h2>
-        <p className="text-sm text-white/50 mb-6">{error}</p>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-sm"
-        >
-          Retry
-        </button>
-      </div>
+      <NoirAppShell surface="ROBOTICS" statusTone="error" statusLeft="Robotics catalog unavailable">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <X className="h-10 w-10 mb-3 text-red-400" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white mb-2">Robotics catalog unavailable</h1>
+          <p className="text-sm text-white/60 mb-6">{error}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="h-9 rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs font-medium text-white hover:bg-[#171717] transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </NoirAppShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="relative max-w-7xl mx-auto px-5 py-8 md:py-12">
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <NoirAppShell
+      surface="ROBOTICS"
+      statusLeft={`${status?.roboticsWorldCount ?? robots.length} robotics worlds · ${status?.status ?? "operational"}`}
+    >
+      <div className="mx-auto w-full max-w-7xl px-5 py-8 md:py-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-6 mb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Robotics Catalog</h1>
-            <p className="text-white/50 mt-1 font-mono text-xs">
-              Holokai-integrated robot systems &mdash; {status?.roboticsWorldCount ?? robots.length} worlds online
+            <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/60 mb-2">
+              Holokai · Hardware Registry
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Robotics Catalog</h1>
+            <p className="text-white/60 mt-1.5 font-mono text-xs">
+              Holokai-integrated robot systems — {status?.roboticsWorldCount ?? robots.length} worlds online
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono border ${
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className={`px-2.5 py-1 rounded-[4px] text-[10px] font-mono border ${
               status?.status === "operational"
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                : "border-white/10 bg-white/5 text-white/50"
+                ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-300"
+                : "border-white/[0.12] bg-[#0a0a0a] text-white/60"
             }`}>
               {status?.status ?? "operational"}
             </span>
             {status?.holokaiIntegration && (
               <button
+                type="button"
                 onClick={() => navigate("/world/compare")}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-[11px]"
+                className="flex h-8 items-center gap-1.5 px-3 rounded-[5px] border border-white/[0.16] bg-[#111111] hover:bg-[#171717] transition-colors text-[11px] font-mono text-white"
                 title="Compare robotics worlds"
               >
-                <Mic className="h-3 w-3 text-emerald-400" /> Holokai Uplink
+                <Mic className="h-3 w-3 text-emerald-400" aria-hidden="true" /> Holokai Uplink
               </button>
             )}
           </div>
-        </header>
+        </div>
 
         {/* Search + filter bar */}
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-5 mb-8">
-          <div className="flex flex-col md:flex-row gap-4">
+        <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4 mb-6">
+          <div className="flex flex-col md:flex-row gap-3">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/50" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/55 pointer-events-none" aria-hidden="true" />
               <input
+                id="robotics-search"
+                name="roboticsSearch"
+                aria-label="Search robots, manufacturers, or capabilities"
                 value={filter.search}
                 onChange={handleSearch}
                 placeholder="Search robots, manufacturers, capabilities…"
-                className="w-full rounded-xl border border-white/10 bg-black/30 py-3 pl-10 pr-4 text-sm text-white placeholder-white/30 focus:border-white/30 focus:outline-none transition-colors"
+                className="w-full h-9 rounded-[5px] border border-white/[0.12] bg-[#111111] pl-9 pr-4 font-mono text-xs text-white placeholder:text-white/55 focus:border-white/35 focus:outline-hidden transition-colors"
               />
             </div>
             {activeFiltersCount > 0 && (
               <div className="flex flex-wrap gap-2">
                 {filter.robotClass !== "all" && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-mono">
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.14] bg-[#111111] px-2.5 py-1 text-xs font-mono">
                     <span className="text-white/60">class:</span>
-                    <span className="text-white/80">{filter.robotClass}</span>
-                    <button onClick={() => setFilter({ ...filter, robotClass: "all" })} className="text-white/50 hover:text-white/60">
-                      <X className="h-3 w-3" />
+                    <span className="text-white">{filter.robotClass}</span>
+                    <button type="button" aria-label="Clear class filter" onClick={() => setFilter({ ...filter, robotClass: "all" })} className="text-white/60 hover:text-white">
+                      <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </span>
                 )}
                 {filter.domain !== "all" && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-mono">
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.14] bg-[#111111] px-2.5 py-1 text-xs font-mono">
                     <span className="text-white/60">domain:</span>
-                    <span className="text-white/80">{filter.domain}</span>
-                    <button onClick={() => setFilter({ ...filter, domain: "all" })} className="text-white/50 hover:text-white/60">
-                      <X className="h-3 w-3" />
+                    <span className="text-white">{filter.domain}</span>
+                    <button type="button" aria-label="Clear domain filter" onClick={() => setFilter({ ...filter, domain: "all" })} className="text-white/60 hover:text-white">
+                      <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </span>
                 )}
                 {filter.lifecycle !== "all" && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-mono">
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.14] bg-[#111111] px-2.5 py-1 text-xs font-mono">
                     <span className="text-white/60">lifecycle:</span>
-                    <span className="text-white/80">{filter.lifecycle}</span>
-                    <button onClick={() => setFilter({ ...filter, lifecycle: "all" })} className="text-white/50 hover:text-white/60">
-                      <X className="h-3 w-3" />
+                    <span className="text-white">{filter.lifecycle}</span>
+                    <button type="button" aria-label="Clear lifecycle filter" onClick={() => setFilter({ ...filter, lifecycle: "all" })} className="text-white/60 hover:text-white">
+                      <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </span>
                 )}
                 <button
+                  type="button"
                   onClick={() =>
                     setFilter({
                       robotClass: "all",
@@ -188,9 +206,9 @@ export function RobotCatalog() {
                       search: "",
                     })
                   }
-                  className="ml-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-[10px]"
+                  className="inline-flex h-8 items-center gap-1.5 px-3 rounded-[5px] border border-white/[0.12] bg-[#111111] hover:bg-[#171717] transition-colors text-[11px] font-mono text-white"
                 >
-                  <X className="h-3 w-3" /> Clear
+                  <X className="h-3 w-3" aria-hidden="true" /> Clear
                 </button>
               </div>
             )}
@@ -198,71 +216,69 @@ export function RobotCatalog() {
         </div>
 
         {/* Robot grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="noir-card-grid">
           {robots.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-white/10 bg-white/3 p-12 text-center">
-              <Bot className="h-12 w-12 mx-auto mb-4 opacity-20" />
-              <h3 className="text-lg font-bold mb-2">No robots found</h3>
-              <p className="text-sm text-white/50 mb-4">
+            <div className="col-span-full rounded-[6px] border border-dashed border-white/[0.12] bg-[#0a0a0a] p-12 text-center">
+              <Bot className="h-10 w-10 mx-auto mb-3 text-white/50" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-white mb-1.5">No robots found</h2>
+              <p className="text-xs text-white/60 mb-4">
                 Adjust your search or filters to discover robotics worlds.
               </p>
               <Link
                 to="/world"
-                className="text-sm text-white/60 hover:text-white transition-colors"
+                className="text-xs text-white underline underline-offset-4 hover:text-white/85"
               >
-                \u2190 Browse all worlds
+                ← Browse all worlds
               </Link>
             </div>
           ) : (
             robots.map((robot) => (
               <article
                 key={robot.id}
-                className="group rounded-xl border border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10 transition-all p-5"
+                className="group rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] hover:border-white/25 transition-colors p-5"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <div
-                      className={`w-2 h-2 rounded-full ${STATUS_DOT[robot.lifecycle ?? "INACTIVE"] ?? "bg-white/30"}`}
+                      className={`w-2 h-2 rounded-full ${STATUS_DOT[robot.lifecycle ?? "INACTIVE"] ?? "bg-white/50"}`}
+                      aria-hidden="true"
                     />
-                    <span className="font-mono text-[10px] text-white/50">{robot.lifecycle ?? "\u2014"}</span>
+                    <span className="font-mono text-[10px] text-white/60">{robot.lifecycle ?? "—"}</span>
                   </div>
                   {robot.holokaiIntegrated && (
-                    <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[9px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                      <Activity className="h-2.5 w-2.5 animate-pulse" /> HOLOKAI
+                    <span className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[9px] font-mono border border-emerald-400/25 bg-emerald-500/10 text-emerald-300">
+                      <Activity className="h-2.5 w-2.5" aria-hidden="true" /> HOLOKAI
                     </span>
                   )}
                 </div>
-                <Link
-                  to={`/robotics/${robot.id}`}
-                  className="block"
-                >
-                  <h3 className="text-sm font-semibold text-white group-hover:text-emerald-400 transition mb-1">
+                <Link to={`/robotics/${robot.id}`} className="block">
+                  <h2 className="text-sm font-semibold text-white group-hover:underline underline-offset-4 mb-1">
                     {robot.name}
-                  </h3>
+                  </h2>
                   {robot.manufacturer && (
-                    <p className="text-[10px] text-white/50 font-mono mb-2">{robot.manufacturer}</p>
+                    <p className="text-[11px] text-white/60 font-mono mb-2">{robot.manufacturer}</p>
                   )}
-                  <p className="text-xs text-white/60 mb-3 line-clamp-2">{robot.description ?? "No description available."}</p>
+                  <p className="text-xs text-white/65 mb-3 line-clamp-2">{robot.description ?? "No description available."}</p>
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {robot.capabilities.slice(0, 4).map((cap) => (
                       <span
                         key={cap}
-                        className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] text-white/50"
+                        className="rounded-[4px] border border-white/[0.08] bg-[#111111] px-2 py-0.5 text-[10px] font-mono text-white/65"
                       >
                         {cap}
                       </span>
                     ))}
                     {robot.capabilities.length > 4 && (
-                      <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] text-white/50">
+                      <span className="rounded-[4px] border border-white/[0.08] bg-[#111111] px-2 py-0.5 text-[10px] font-mono text-white/65">
                         +{robot.capabilities.length - 4}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-white/5">
-                    <span className="text-[10px] font-mono text-white/50">
-                      {robot.robotClass ?? "\u2014"}
+                  <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
+                    <span className="text-[10px] font-mono text-white/60">
+                      {robot.robotClass ?? "—"}
                     </span>
-                    <ChevronRight className="h-3 w-3 text-white/50 group-hover:text-white transition" />
+                    <ChevronRight className="h-3.5 w-3.5 text-white/60 group-hover:text-white transition-colors" aria-hidden="true" />
                   </div>
                 </Link>
               </article>
@@ -270,6 +286,6 @@ export function RobotCatalog() {
           )}
         </div>
       </div>
-    </div>
+    </NoirAppShell>
   );
 }

@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { getRoboticsDetail, updateRoboticsMetadata } from "./api";
+import { NoirAppShell } from "@/components/noir";
 
 export interface RobotDetailData {
   id: string;
@@ -54,6 +55,16 @@ const MODALITY_ICON: Record<string, typeof Bot> = {
   SIMULATION: Package,
   TEXT: Globe,
   MULTIMODAL: Layers,
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  ACTIVE: "border-emerald-400/30 text-emerald-300 bg-emerald-500/10",
+  DORMANT: "border-amber-400/30 text-amber-300 bg-amber-500/10",
+  ARCHIVED: "border-white/[0.16] text-white/60 bg-[#111111]",
+  TERMINATED: "border-red-400/30 text-red-300 bg-red-500/10",
+  PROPOSED: "border-white/[0.16] text-white/80 bg-[#111111]",
+  INACTIVE: "border-white/[0.16] text-white/60 bg-[#111111]",
+  EOL: "border-red-400/30 text-red-300 bg-red-500/10",
 };
 
 export default function RobotDetail() {
@@ -100,7 +111,6 @@ export default function RobotDetail() {
         body[key] = String(value);
       }
       await updateRoboticsMetadata(robotId, body);
-      // Refresh
       const res = await getRoboticsDetail(robotId);
       if (res) setRobot(res);
     } catch (err) {
@@ -112,200 +122,178 @@ export default function RobotDetail() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-black text-white/60">
-        <RefreshCw className="h-5 w-5 animate-spin" />
-        <span className="ml-2 font-mono text-xs">Loading robot detail…</span>
-      </div>
+      <NoirAppShell surface="ROBOTICS" statusLeft="Loading robot detail…">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <RefreshCw className="h-5 w-5 animate-spin text-white/70 mb-3" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white">Loading Robot</h1>
+          <p className="mt-1 font-mono text-xs text-white/60">Loading robot detail…</p>
+        </div>
+      </NoirAppShell>
     );
   }
 
   if (error || !robot) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white/60 p-6">
-        <X className="h-10 w-10 mb-3 text-red-400" />
-        <h2 className="text-lg font-bold mb-2">Robot not found</h2>
-        <p className="text-sm text-white/50 mb-6">{error || "No data returned."}</p>
-        <button
-          onClick={() => navigate("/robotics")}
-          className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-sm"
-        >
-          ← Back to catalog
-        </button>
-      </div>
+      <NoirAppShell surface="ROBOTICS" statusTone="warn" statusLeft="Robot record unavailable">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <X className="h-10 w-10 mb-3 text-red-400" aria-hidden="true" />
+          <h1 className="text-xl font-semibold tracking-tight text-white mb-2">Robot not found</h1>
+          <p className="text-sm text-white/60 mb-6">{error || "No data returned."}</p>
+          <button
+            type="button"
+            onClick={() => navigate("/robotics")}
+            className="h-9 rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs font-mono text-white hover:bg-[#171717] transition-colors"
+          >
+            ← Back to catalog
+          </button>
+        </div>
+      </NoirAppShell>
     );
   }
 
   const ModalityIcon = MODALITY_ICON[robot.worldModality ?? ""] || Bot;
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="relative max-w-7xl mx-auto px-5 py-8 md:py-12">
-        <nav className="mb-6">
+    <NoirAppShell surface="ROBOTICS" statusLeft={robot.repository}>
+      <div className="mx-auto w-full max-w-7xl px-5 py-8 md:py-10">
+        <nav aria-label="Robotics navigation" className="mb-6">
           <Link
             to="/robotics"
-            className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 text-xs font-mono text-white/60 hover:text-white transition-colors"
           >
-            <ChevronLeft className="h-3 w-3" />
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Robotics Catalog
           </Link>
         </nav>
 
-        <header className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-white/[0.08] pb-6 mb-6">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <ModalityIcon className="h-5 w-5 text-emerald-400" />
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <ModalityIcon className="h-4 w-4 text-white/75" aria-hidden="true" />
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
-                  STATUS_DOT[robot.worldStatus ?? "INACTIVE"]
+                className={`px-2 py-0.5 rounded-[4px] text-[10px] font-mono border ${
+                  STATUS_BADGE[robot.worldStatus ?? "INACTIVE"] ?? STATUS_BADGE.INACTIVE
                 }`}
               >
                 {STATUS_LABELS[robot.worldStatus ?? "INACTIVE"] ?? robot.worldStatus}
               </span>
               {robot.holokaiIntegrated && (
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                  <Activity className="h-3 w-3 animate-pulse" /> HOLOKAI INTEGRATED
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-mono border border-emerald-400/25 bg-emerald-500/10 text-emerald-300">
+                  <Activity className="h-3 w-3" aria-hidden="true" /> HOLOKAI INTEGRATED
                 </span>
               )}
             </div>
-            <h1 className="text-2xl font-bold tracking-tight mb-1">{robot.name}</h1>
-            <p className="text-sm text-white/50 font-mono">{robot.repository}</p>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white mb-1">{robot.name}</h1>
+            <p className="text-xs text-white/60 font-mono">{robot.repository}</p>
           </div>
-          <div className="flex items-end gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             {robot.url && (
               <a
                 href={robot.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-sm"
+                className="inline-flex h-9 items-center gap-2 rounded-[5px] bg-white px-4 text-xs font-semibold text-black hover:bg-white/90 transition-colors"
               >
-                <ExternalLink className="h-3 w-3" /> View Repository
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> View Repository
               </a>
             )}
             <Link
               to="/world/compare"
-              className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition text-sm"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-white/[0.16] bg-[#111111] px-4 text-xs text-white hover:bg-[#171717] transition-colors"
             >
-              <Layers className="h-3 w-3 mr-1" /> Compare
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" /> Compare
             </Link>
           </div>
-        </header>
+        </div>
 
         {/* Metadata grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Description</h3>
-            <p className="text-sm text-white/70 leading-relaxed">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Description</h2>
+            <p className="text-xs text-white/80 leading-relaxed">
               {robot.description ?? "No description available."}
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Lifecycle</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Lifecycle</h2>
             <p className="text-sm font-mono text-white">{STATUS_LABELS[robot.worldLifecycle ?? "UNKNOWN"] ?? robot.worldLifecycle ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Modality</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Modality</h2>
             <p className="text-sm font-mono text-white">{robot.worldModality ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Status</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Status</h2>
             <p className="text-sm font-mono text-white">{STATUS_LABELS[robot.worldStatus ?? "UNKNOWN"] ?? robot.worldStatus ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Year</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Year</h2>
             <p className="text-sm font-mono text-white">{String(robot.worldYear ?? "—")}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Owner Org</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Owner Org</h2>
             <p className="text-sm font-mono text-white">{robot.worldOwnerOrg ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Role</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Role</h2>
             <p className="text-sm font-mono text-white">{robot.worldRole ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Licenses</h3>
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Licenses</h2>
             <p className="text-sm font-mono text-white">{robot.worldLicenses ?? "—"}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3">Verification</h3>
-            <div className="flex items-center gap-2">
+          <div className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-4">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-2">Verification</h2>
+            <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-mono ${
+                className={`px-2 py-0.5 rounded-[4px] text-[10px] font-mono border ${
                   robot.verificationVerdict === "VERIFIED"
-                    ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+                    ? "text-emerald-300 bg-emerald-500/10 border-emerald-400/25"
                     : robot.verificationVerdict === "NOT_VERIFIED"
-                    ? "text-amber-400 bg-amber-500/10 border border-amber-500/20"
-                    : "text-gray-400 bg-gray-500/10 border border-gray-500/20"
+                    ? "text-amber-300 bg-amber-500/10 border-amber-400/25"
+                    : "text-white/60 bg-[#111111] border-white/[0.12]"
                 }`}
               >
                 {robot.verificationVerdict}
               </span>
-              {robot.verificationNote && <span className="text-xs text-white/50">{robot.verificationNote}</span>}
+              {robot.verificationNote && <span className="text-xs text-white/60">{robot.verificationNote}</span>}
             </div>
           </div>
         </div>
 
         {/* Metadata editor (admin) */}
-        <form onSubmit={handleSaveMetadata} className="rounded-xl border border-white/10 bg-white/5 p-6 mb-8">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-4 flex items-center gap-2">
-            <Cpu className="h-3 w-3" /> Edit Faceted Metadata
-          </h3>
+        <form onSubmit={handleSaveMetadata} className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5 mb-6">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-4 flex items-center gap-2">
+            <Cpu className="h-3.5 w-3.5" aria-hidden="true" /> Edit Faceted Metadata
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldModality</label>
-              <input
-                name="worldModality"
-                defaultValue={robot.worldModality ?? ""}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldLifecycle</label>
-              <input
-                name="worldLifecycle"
-                defaultValue={robot.worldLifecycle ?? ""}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldStatus</label>
-              <input
-                name="worldStatus"
-                defaultValue={robot.worldStatus ?? ""}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldYear</label>
-              <input
-                name="worldYear"
-                type="number"
-                defaultValue={String(robot.worldYear ?? "")}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldOwnerOrg</label>
-              <input
-                name="worldOwnerOrg"
-                defaultValue={robot.worldOwnerOrg ?? ""}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-white/50 font-mono mb-1">worldLicenses</label>
-              <input
-                name="worldLicenses"
-                defaultValue={robot.worldLicenses ?? ""}
-                className="w-full rounded border border-white/10 bg-black/30 py-2 px-3 text-sm text-white focus:border-white/30 focus:outline-none"
-              />
-            </div>
+            {[
+              { id: "worldModality", label: "worldModality", value: robot.worldModality ?? "", type: "text" },
+              { id: "worldLifecycle", label: "worldLifecycle", value: robot.worldLifecycle ?? "", type: "text" },
+              { id: "worldStatus", label: "worldStatus", value: robot.worldStatus ?? "", type: "text" },
+              { id: "worldYear", label: "worldYear", value: String(robot.worldYear ?? ""), type: "number" },
+              { id: "worldOwnerOrg", label: "worldOwnerOrg", value: robot.worldOwnerOrg ?? "", type: "text" },
+              { id: "worldLicenses", label: "worldLicenses", value: robot.worldLicenses ?? "", type: "text" },
+            ].map((field) => (
+              <div key={field.id}>
+                <label htmlFor={`robot-${field.id}`} className="block text-[11px] text-white/60 font-mono mb-1">
+                  {field.label}
+                </label>
+                <input
+                  id={`robot-${field.id}`}
+                  name={field.id}
+                  type={field.type}
+                  defaultValue={field.value}
+                  className="w-full h-9 rounded-[5px] border border-white/[0.12] bg-[#111111] px-3 font-mono text-xs text-white focus:border-white/35 focus:outline-hidden"
+                />
+              </div>
+            ))}
           </div>
           <div className="mt-4 flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-mono text-xs transition disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] bg-white px-4 text-xs font-semibold text-black hover:bg-white/90 disabled:opacity-50 transition-colors"
             >
               {saving ? "Saving…" : "Save Metadata"}
             </button>
@@ -314,26 +302,26 @@ export default function RobotDetail() {
 
         {/* Evidence & artifacts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-              <Globe className="h-3 w-3" /> Evidence Provenance
-            </h3>
+          <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-2">
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" /> Evidence Provenance
+            </h2>
             {robot.evidence?.length ? (
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {robot.evidence.map((ev) => (
-                  <li key={ev.id} className="border-b border-white/5 pb-2 last:border-0">
+                  <li key={ev.id} className="border-b border-white/[0.06] pb-2.5 last:border-0">
                     <div className="flex items-start gap-2">
-                      <span className="text-[10px] font-mono text-white/50 mt-0.5">{ev.evidenceType}</span>
-                      <div className="flex-1">
+                      <span className="text-[10px] font-mono text-white/60 mt-0.5 shrink-0">{ev.evidenceType}</span>
+                      <div className="flex-1 min-w-0">
                         <a
                           href={ev.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-sm text-emerald-400 hover:underline break-all"
+                          className="text-xs text-white underline underline-offset-4 hover:text-white/85 break-all"
                         >
                           {ev.sourceUrl}
                         </a>
-                        <div className="mt-1 text-[10px] text-white/50 font-mono">
+                        <div className="mt-1 text-[10px] text-white/60 font-mono">
                           {new Date(ev.observedAt).toLocaleDateString()}
                         </div>
                       </div>
@@ -342,49 +330,49 @@ export default function RobotDetail() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-white/50">No evidence records.</p>
+              <p className="text-xs text-white/60">No evidence records.</p>
             )}
           </section>
 
-          <section className="rounded-xl border border-white/10 bg-white/5 p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-              <Package className="h-3 w-3" /> Artifacts
-            </h3>
+          <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-2">
+              <Package className="h-3.5 w-3.5" aria-hidden="true" /> Artifacts
+            </h2>
             {robot.artifacts?.length ? (
               <ul className="space-y-2">
                 {robot.artifacts.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between border-b border-white/5 pb-2 last:border-0">
-                    <div className="text-sm font-mono text-white/60 truncate max-w-[200px]">{a.path}</div>
+                  <li key={a.id} className="flex items-center justify-between border-b border-white/[0.06] pb-2 last:border-0">
+                    <div className="text-xs font-mono text-white/75 truncate max-w-[200px]">{a.path}</div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono text-white/50">{a.kind}</span>
-                      <span className="text-[10px] font-mono text-white/50">{a.sha?.slice(0, 8) ?? "—"}</span>
+                      <span className="text-[10px] font-mono text-white/60">{a.kind}</span>
+                      <span className="text-[10px] font-mono text-white/60">{a.sha?.slice(0, 8) ?? "—"}</span>
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-white/50">No artifacts recorded.</p>
+              <p className="text-xs text-white/60">No artifacts recorded.</p>
             )}
           </section>
         </div>
 
         {/* Events timeline */}
-        <section className="rounded-xl border border-white/10 bg-white/5 p-5 mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-            <RefreshCw className="h-3 w-3" /> Commit Events
-          </h3>
+        <section className="rounded-[6px] border border-white/[0.08] bg-[#0a0a0a] p-5 mt-6">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-3 flex items-center gap-2">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Commit Events
+          </h2>
           {robot.events?.length ? (
             <div className="space-y-3">
               {robot.events.map((ev) => (
                 <div key={ev.id} className="flex gap-3">
-                  <div className="w-2 h-2 rounded-full bg-white/20 mt-1" />
+                  <div className="w-2 h-2 rounded-full bg-white/50 mt-1 shrink-0" aria-hidden="true" />
                   <div className="flex-1">
-                    <div className="text-sm font-mono text-white">{ev.eventType}</div>
+                    <div className="text-xs font-mono text-white">{ev.eventType}</div>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] text-white/50 font-mono">
+                      <span className="text-[10px] text-white/60 font-mono">
                         {ev.commitSha ? ev.commitSha.slice(0, 8) : "—"}
                       </span>
-                      <span className="text-[10px] text-white/50 font-mono">
+                      <span className="text-[10px] text-white/60 font-mono">
                         {new Date(ev.occurredAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -393,20 +381,10 @@ export default function RobotDetail() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-white/50">No commit events recorded.</p>
+            <p className="text-xs text-white/60">No commit events recorded.</p>
           )}
         </section>
       </div>
-    </div>
+    </NoirAppShell>
   );
 }
-
-const STATUS_DOT: Record<string, string> = {
-  ACTIVE: "border-emerald-500 text-emerald-400",
-  DORMANT: "border-amber-500 text-amber-400",
-  ARCHIVED: "border-slate-500 text-slate-400",
-  TERMINATED: "border-red-500 text-red-400",
-  PROPOSED: "border-blue-500 text-blue-400",
-  INACTIVE: "border-slate-400 text-slate-400",
-  EOL: "border-red-600 text-red-400",
-};
