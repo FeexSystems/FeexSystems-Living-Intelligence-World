@@ -336,34 +336,6 @@ router.get('/cve/search', async (req, res) => {
 });
 
 /**
- * GET /api/security/cve/:id
- * Get specific CVE information
- */
-router.get('/cve/:id', async (req, res) => {
-  try {
-    const id = param(req, 'id');
-
-    // Validate CVE ID format
-    const cveIdRegex = /^CVE-\d{4}-\d{4,}$/;
-    if (!cveIdRegex.test(id)) {
-      return sendError(req, res, 400, 'Invalid CVE ID format. Expected format: CVE-YYYY-NNNN');
-    }
-
-    const cve = await securityService.getCVE(id);
-
-    if (!cve) {
-      return sendError(req, res, 404, 'CVE not found');
-    }
-
-    sendOk(req, res, { cve });
-
-  } catch (error) {
-    console.error('Error fetching CVE:', error);
-    sendError(req, res, 500, 'Failed to fetch CVE information');
-  }
-});
-
-/**
  * GET /api/security/cve/recent
  * Get recent CVEs
  */
@@ -392,6 +364,34 @@ router.get('/cve/recent', async (req, res) => {
   } catch (error) {
     console.error('Error fetching recent CVEs:', error);
     sendError(req, res, 500, 'Failed to fetch recent CVEs');
+  }
+});
+
+/**
+ * GET /api/security/cve/:id
+ * Get specific CVE information
+ */
+router.get('/cve/:id', async (req, res) => {
+  try {
+    const id = param(req, 'id');
+
+    // Validate CVE ID format
+    const cveIdRegex = /^CVE-\d{4}-\d{4,}$/;
+    if (!cveIdRegex.test(id)) {
+      return sendError(req, res, 400, 'Invalid CVE ID format. Expected format: CVE-YYYY-NNNN');
+    }
+
+    const cve = await securityService.getCVE(id);
+
+    if (!cve) {
+      return sendError(req, res, 404, 'CVE not found');
+    }
+
+    sendOk(req, res, { cve });
+
+  } catch (error) {
+    console.error('Error fetching CVE:', error);
+    sendError(req, res, 500, 'Failed to fetch CVE information');
   }
 });
 

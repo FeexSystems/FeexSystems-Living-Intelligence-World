@@ -83,28 +83,6 @@ router.get(
   }),
 );
 
-/** GET /robotics/:robotId — Get a single robotics world detail. */
-router.get(
-  "/:robotId",
-  hardQueryRateLimiter,
-  asyncHandler(async (req: Request, res: Response) => {
-    const project = await prisma.worldModelProject.findUnique({
-      where: { id: req.params.robotId },
-      include: {
-        evidence: { orderBy: { observedAt: "desc" }, take: 10 },
-        artifacts: { orderBy: { updatedAt: "desc" }, take: 20 },
-        events: { orderBy: { occurredAt: "desc" }, take: 20 },
-      },
-    });
-
-    if (!project) {
-      return sendError(req, res, 404, "Robotics world not found");
-    }
-
-    sendOk(req, res, project);
-  }),
-);
-
 /** GET /robotics/facets — Get robotics facet option values for filtering UI. */
 router.get(
   "/facets",
@@ -160,6 +138,46 @@ router.get(
         count,
       })),
     });
+  }),
+);
+
+/** GET /robotics/status — Robotics service health check. */
+router.get(
+  "/status",
+  hardQueryRateLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const count = await prisma.worldModelProject.count({
+      where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
+    });
+
+    sendOk(req, res, {
+      service: "robotics",
+      holokaiIntegration: true,
+      roboticsWorldCount: count,
+      status: "operational",
+    });
+  }),
+);
+
+/** GET /robotics/:robotId — Get a single robotics world detail. */
+router.get(
+  "/:robotId",
+  hardQueryRateLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const project = await prisma.worldModelProject.findUnique({
+      where: { id: req.params.robotId },
+      include: {
+        evidence: { orderBy: { observedAt: "desc" }, take: 10 },
+        artifacts: { orderBy: { updatedAt: "desc" }, take: 20 },
+        events: { orderBy: { occurredAt: "desc" }, take: 20 },
+      },
+    });
+
+    if (!project) {
+      return sendError(req, res, 404, "Robotics world not found");
+    }
+
+    sendOk(req, res, project);
   }),
 );
 
@@ -271,24 +289,6 @@ router.post(
     });
 
     sendOk(req, res, result);
-  }),
-);
-
-/** GET /robotics/status — Robotics service health check. */
-router.get(
-  "/status",
-  hardQueryRateLimiter,
-  asyncHandler(async (req: Request, res: Response) => {
-    const count = await prisma.worldModelProject.count({
-      where: { worldCategory: ROBOTICS_WORLD_CATEGORY },
-    });
-
-    sendOk(req, res, {
-      service: "robotics",
-      holokaiIntegration: true,
-      roboticsWorldCount: count,
-      status: "operational",
-    });
   }),
 );
 
