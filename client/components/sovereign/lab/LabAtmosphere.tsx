@@ -28,10 +28,10 @@ export function LabAtmosphere() {
     const env = pmrem.fromScene(roomEnv, 0.04).texture;
     roomEnv.dispose();
     scene.environment = env;
-    // Subtle: metals pick up shape, dielectrics stay noir.
+    // Balanced metallic reflections for cool slate/titanium lab architecture.
     // (environmentIntensity exists at runtime in three r163+; the pinned
     // @types/three predates it.)
-    (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.15;
+    (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.65;
     return () => {
       scene.environment = null;
       (scene as unknown as { environmentIntensity: number }).environmentIntensity = 1;
@@ -44,8 +44,8 @@ export function LabAtmosphere() {
     <EffectComposer multisampling={4}>
       <Bloom
         mipmapBlur
-        intensity={0.4}
-        luminanceThreshold={0.72}
+        intensity={0.35}
+        luminanceThreshold={0.82}
         luminanceSmoothing={0.25}
         radius={0.6}
       />

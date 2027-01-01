@@ -92,6 +92,7 @@ export const SORL_V2_ANIMATION_CLIPS: Partial<Record<SorlAnimation, SorlV2ClipId
   // Agent-recommended picks, 2026-12-15 (owner delegated: "recommend"):
   // exact/near-exact takes first, ambient loops for base states, honest
   // idle kept where no clip loops acceptably.
+  Operate: "helping_out", // 7.467s two-handed interaction take (Phase L2)
   TurnLeft: "left_turn_90", // UAL turn-in-place take
   TurnRight: "right_turn_90", // UAL turn-in-place take
   PickUp: "picking_up_object", // one-shot grab take

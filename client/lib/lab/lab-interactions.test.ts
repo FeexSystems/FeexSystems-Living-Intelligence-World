@@ -74,11 +74,32 @@ describe("lab-interactions", () => {
 });
 
 describe("matchZoneInteraction", () => {
+  it("uses live LAB_ENV_ASSETS prop ids for equipment interactions", () => {
+    const cmdOperate = LAB_INTERACTIONS["command-centre"].find((i) => i.id === "cmd-operate")!;
+    const aiInspect = LAB_INTERACTIONS["ai-research"].find((i) => i.id === "ai-inspect")!;
+    const aiHolo = LAB_INTERACTIONS["ai-research"].find((i) => i.id === "ai-operate-holo")!;
+    const bayLamp = LAB_INTERACTIONS["humanoid-bay"].find((i) => i.id === "bay-operate-lamp")!;
+    const engOperate = LAB_INTERACTIONS["engineering-workshop"].find((i) => i.id === "eng-operate")!;
+
+    expect("assetId" in cmdOperate.intent && cmdOperate.intent.assetId).toBe("env-prop-door-leaf");
+    expect("assetId" in aiInspect.intent && aiInspect.intent.assetId).toBe("env-prop-equipment-rack");
+    expect("assetId" in aiHolo.intent && aiHolo.intent.assetId).toBe("env-prop-hologram-table");
+    expect("assetId" in bayLamp.intent && bayLamp.intent.assetId).toBe("env-prop-lamp-cluster");
+    expect("assetId" in engOperate.intent && engOperate.intent.assetId).toBe("env-prop-buffet-door");
+
+    const holoAnchors = interactionAnchors("ai-research", "env-prop-hologram-table");
+    expect(holoAnchors.inspectionPoint).toEqual([10, 0, -6.4]);
+  });
+
   it("matches OPERATE commands to the simulate interaction", () => {
     expect(matchZoneInteraction("run a system check", "command-centre")?.id)
       .toBe("cmd-operate");
     expect(matchZoneInteraction("simulate the fabrication check", "engineering-workshop")?.id)
       .toBe("eng-operate");
+    expect(matchZoneInteraction("simulate hologram projection", "ai-research")?.id)
+      .toBe("ai-operate-holo");
+    expect(matchZoneInteraction("simulate bay lighting test", "humanoid-bay")?.id)
+      .toBe("bay-operate-lamp");
   });
 
   it("matches EXPLAIN/INSPECT/OBSERVE/POINT commands", () => {

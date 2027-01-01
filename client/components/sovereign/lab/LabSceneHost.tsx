@@ -3,6 +3,8 @@ import type { LabSceneDefinition } from "../../../lib/lab/lab-scene-registry";
 import { LabZoneSet } from "./LabZoneSet";
 import { FloorTileSystem } from "./FloorTileSystem";
 import { LabAtmosphere } from "./LabAtmosphere";
+import { LabZoneLighting } from "./LabZoneLighting";
+import { LabEquipmentController } from "./LabEquipmentController";
 import { LabPatrolAgents } from "./LabPatrolAgents";
 import { LabSubsystemErrorBoundary } from "./LabSubsystemErrorBoundary";
 
@@ -36,6 +38,12 @@ export function LabSceneHost({
         </LabSubsystemErrorBoundary>
         <LabSubsystemErrorBoundary label="atmosphere">
           <LabAtmosphere />
+        </LabSubsystemErrorBoundary>
+        <LabSubsystemErrorBoundary label="zone-lighting">
+          <LabZoneLighting />
+        </LabSubsystemErrorBoundary>
+        <LabSubsystemErrorBoundary label="equipment-controller">
+          <LabEquipmentController />
         </LabSubsystemErrorBoundary>
         <LabSubsystemErrorBoundary label="patrol-agents">
           <LabPatrolAgents />
