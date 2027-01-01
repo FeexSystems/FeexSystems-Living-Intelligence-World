@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import {
   canonicalizeActionPayload,
   type ActionDigestPayload,
-} from "@shared/autonomous-ops";
+} from "../../../../shared/autonomous-ops";
 
 /** Compute a deterministic 64-char lowercase hex SHA-256 digest of an action payload. */
 export function computeActionDigest(payload: ActionDigestPayload): string {

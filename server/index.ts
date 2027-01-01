@@ -41,6 +41,7 @@ import marketingRoutes from "./routes/marketing";
 import marketingTelemetryRoutes from "./routes/marketing-telemetry";
 import marketingIntelligenceRoutes from "./routes/marketing-intelligence";
 import beefreeRoutes from "./routes/beefree";
+import autonomousOpsRoutes from "./routes/autonomous-ops";
 import aiAgentsRoutes from "./routes/ai-agents";
 import errorReportingRoutes from "./routes/error-reporting";
 import operationsRoutes from "./routes/operations";
@@ -252,6 +253,7 @@ export function createServer(): express.Application {
   app.use("/api/marketing/intelligence", marketingIntelligenceRoutes);
   app.use("/api/marketing", marketingRoutes);
   app.use("/api/beefree", beefreeRoutes);
+  app.use("/api/autonomous-ops", autonomousOpsRoutes);
   app.use("/api/ai-agents", aiAgentsRoutes);
   app.use("/api/operations", operationsRoutes);
   app.use("/api/rental", rentalRoutes);
