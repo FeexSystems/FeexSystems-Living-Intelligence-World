@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { UserRole } from '@prisma/client';
-import { verifyFirebaseToken } from '../firebase-admin';
-import { UserService } from '../services/user.service';
+import { authenticateRequestPrincipal } from '../auth/auth-adapter';
+import { UnverifiedIdentityLinkError, UserService } from '../services/user.service';
 import { RateLimitService } from '../redis';
 import { prisma } from '../database';
 import { bindRequestScopeUser } from './request-context';
@@ -37,22 +37,28 @@ export const authMiddleware = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    // Extract token from Authorization header
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    // Authenticate via HttpOnly session cookie or Bearer token through the
+    // provider-neutral AuthAdapter (with opt-in legacy Firebase fallback).
+    const principal = await authenticateRequestPrincipal(req, { db: prisma });
+    if (!principal) {
+      const hasBearer =
+        typeof req.headers.authorization === 'string' &&
+        req.headers.authorization.startsWith('Bearer ') &&
+        req.headers.authorization.slice('Bearer '.length).trim().length > 0;
+      const code = hasBearer ? 'INVALID_TOKEN' : 'MISSING_TOKEN';
       emitSecurityEvent({
         type: 'auth.failure',
         sourceIp: req.ip,
         resource: req.originalUrl || req.path,
         requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
-        detail: { code: 'MISSING_TOKEN' },
+        detail: { code },
       });
       res.status(401).json({
         success: false,
         error: {
           type: 'AUTHENTICATION_ERROR',
-          message: 'Access token is required',
-          code: 'MISSING_TOKEN',
+          message: code === 'MISSING_TOKEN' ? 'Access token is required' : 'Invalid or expired token',
+          code,
           timestamp: new Date().toISOString(),
           requestId: generateRequestId(),
         },
@@ -60,75 +66,34 @@ export const authMiddleware = async (
       return;
     }
 
-    // `split(' ')[1]` is `string | undefined` under noUncheckedIndexedAccess;
-    // the `startsWith('Bearer ')` guard above guarantees a non-empty token.
-    const token = authHeader.slice('Bearer '.length).trim();
-    if (!token) {
-      res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Access token is required',
-          code: 'MISSING_TOKEN',
-          timestamp: new Date().toISOString(),
-          requestId: generateRequestId(),
-        },
-      });
-      return;
-    }
-
-    // Firebase Auth is the single source of truth for identity. The legacy
-    // mock-JWT branch was removed; only Firebase ID tokens are verified below.
-
-    // Verify Firebase ID token
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseToken(token);
-    } catch {
-      emitSecurityEvent({
-        type: 'auth.failure',
-        sourceIp: req.ip,
-        resource: req.originalUrl || req.path,
-        requestId: (res.locals?.['requestId'] as string | undefined) ?? generateRequestId(),
-        detail: { code: 'INVALID_TOKEN' },
-      });
-      res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Invalid or expired token',
-          code: 'INVALID_TOKEN',
-          timestamp: new Date().toISOString(),
-          requestId: generateRequestId(),
-        },
-      });
-      return;
-    }
-
-    // Resolve the authenticated principal to a local user row.
-    //
-    // A Firebase-verified token with no local row is a FIRST-TIME SIGN-IN, not
-    // an authentication failure. The database is a projection of Firebase
-    // identity, so the row is provisioned here on demand with safe defaults
-    // (role=USER). Previously this branch returned 401 USER_NOT_FOUND, which
-    // permanently locked out every new signup: the provisioning route
-    // (`POST /api/auth/sync-user`) is itself behind this middleware, so it could
-    // never run to create the row it depended on.
     const userService = new UserService(prisma);
-    const user = await userService.findOrCreateFirebaseUser({
-      firebaseUid: decodedToken.uid,
-      email: decodedToken.email,
-      firstName: decodedToken.name?.split(' ')[0] ?? null,
-      lastName: decodedToken.name?.split(' ').slice(1).join(' ') ?? null,
-      profileImageUrl: decodedToken.picture ?? null,
-      emailVerified: Boolean(decodedToken.email_verified),
+    const user = await userService.findOrCreateByIdentity({
+      provider: principal.provider,
+      providerSubject: principal.subject,
+      email: principal.email,
+      firstName: principal.firstName,
+      lastName: principal.lastName,
+      profileImageUrl: principal.profileImageUrl,
+      emailVerified: principal.emailVerified,
     });
 
-    // Attach user to request
     req.user = user;
     bindRequestScopeUser(user.id);
     next();
   } catch (error) {
+    if (error instanceof UnverifiedIdentityLinkError) {
+      res.status(409).json({
+        success: false,
+        error: {
+          type: 'AUTHENTICATION_ERROR',
+          message: error.message,
+          code: error.code,
+          timestamp: new Date().toISOString(),
+          requestId: generateRequestId(),
+        },
+      });
+      return;
+    }
     res.status(500).json({
       success: false,
       error: {
@@ -152,32 +117,29 @@ export const optionalAuthenticate = async (
 ): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice('Bearer '.length).trim();
+      if (!token && !req.headers.cookie) {
+        next();
+        return;
+      }
+    }
+
+    const principal = await authenticateRequestPrincipal(req, { db: prisma });
+    if (!principal) {
       next();
       return;
     }
 
-    const token = authHeader.slice('Bearer '.length).trim();
-    if (!token) {
-      next();
-      return;
-    }
-
-    // Firebase Auth only — the legacy mock-JWT branch was removed.
-
-    const decodedToken = await verifyFirebaseToken(token);
-
-    // Resolve through the same provisioning path as authMiddleware so a
-    // first-time sign-in gets a local row here too, rather than silently
-    // proceeding unauthenticated until a protected route is hit.
     const userService = new UserService(prisma);
-    const user = await userService.findOrCreateFirebaseUser({
-      firebaseUid: decodedToken.uid,
-      email: decodedToken.email,
-      firstName: decodedToken.name?.split(' ')[0] ?? null,
-      lastName: decodedToken.name?.split(' ').slice(1).join(' ') ?? null,
-      profileImageUrl: decodedToken.picture ?? null,
-      emailVerified: Boolean(decodedToken.email_verified),
+    const user = await userService.findOrCreateByIdentity({
+      provider: principal.provider,
+      providerSubject: principal.subject,
+      email: principal.email,
+      firstName: principal.firstName,
+      lastName: principal.lastName,
+      profileImageUrl: principal.profileImageUrl,
+      emailVerified: principal.emailVerified,
     });
 
     req.user = user;

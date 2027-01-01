@@ -195,122 +195,9 @@ route("POST", "/world-model/omni-command", async (req) => {
 });
 
 // ---------------------------------------------------------------------------
-// Firebase ID token verification (Deno native — no firebase-admin)
+// Supabase Auth token verification + immutable user_identities lookup
+// (replaces the broken X.509 certificate SPKI import and hardcoded Firebase ID).
 // ---------------------------------------------------------------------------
-
-const FIREBASE_PROJECT_ID = "feexsystems-prod-508304";
-const FIREBASE_ISSUER = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
-const FIREBASE_AUDIENCE = FIREBASE_PROJECT_ID;
-
-let googlePublicKeys: Record<string, string> | null = null;
-let keysFetchedAt = 0;
-
-async function getGooglePublicKeys(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (googlePublicKeys && now - keysFetchedAt < 3600000) {
-    return googlePublicKeys;
-  }
-  const response = await fetch(
-    "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
-  );
-  googlePublicKeys = (await response.json()) as Record<string, string>;
-  keysFetchedAt = now;
-  return googlePublicKeys;
-}
-
-function getKeyId(token: string): string | null {
-  try {
-    const headerPart = token.split(".")[0];
-    const header = JSON.parse(atob(headerPart));
-    return header.kid || null;
-  } catch {
-    return null;
-  }
-}
-
-interface FirebaseDecodedToken {
-  uid: string;
-  email: string;
-  email_verified: boolean;
-  name?: string;
-  picture?: string;
-  [key: string]: unknown;
-}
-
-function base64urlDecode(str: string): Uint8Array {
-  let base64 = str.replace(/-/g, "+").replace(/_/g, "/");
-  while (base64.length % 4) base64 += "=";
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-function parseJwt<T = any>(token: string): { header: T; payload: T; signature: Uint8Array } | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const header = JSON.parse(atob(parts[0])) as T;
-    const payload = JSON.parse(atob(parts[1])) as T;
-    const signature = base64urlDecode(parts[2]);
-    return { header, payload, signature };
-  } catch {
-    return null;
-  }
-}
-
-async function importRsaPublicKey(pem: string): Promise<CryptoKey> {
-  const pemHeader = "-----BEGIN CERTIFICATE-----";
-  const pemFooter = "-----END CERTIFICATE-----";
-  const pemContents = pem.replace(pemHeader, "").replace(pemFooter, "").replace(/\s/g, "");
-  const binaryDer = base64urlDecode(pemContents);
-  const cryptoKey = await crypto.subtle.importKey(
-    "spki",
-    binaryDer,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    true,
-    ["verify"]
-  );
-  return cryptoKey;
-}
-
-async function verifyFirebaseToken(token: string): Promise<FirebaseDecodedToken | null> {
-  try {
-    const parsed = parseJwt(token);
-    if (!parsed) return null;
-    const { header, payload, signature } = parsed;
-
-    // Check expiry
-    if (payload.exp && Date.now() >= payload.exp * 1000) return null;
-
-    const keys = await getGooglePublicKeys();
-    const kid = header.kid || getKeyId(token);
-    if (!kid || !keys[kid]) return null;
-
-    const publicKey = await importRsaPublicKey(keys[kid]);
-
-    // Reconstruct signing input from original token
-    const firstDot = token.indexOf(".");
-    const secondDot = token.indexOf(".", firstDot + 1);
-    const signingInput = new TextEncoder().encode(token.slice(0, secondDot));
-
-    const valid = await crypto.subtle.verify(
-      "RSASSA-PKCS1-v1_5",
-      publicKey,
-      signature,
-      signingInput
-    );
-    if (!valid) return null;
-
-    // Verify issuer and audience
-    if (payload.iss !== FIREBASE_ISSUER) return null;
-    if (payload.aud !== FIREBASE_AUDIENCE) return null;
-
-    return payload as FirebaseDecodedToken;
-  } catch {
-    return null;
-  }
-}
 
 type AuthedUser = {
   id: string;
@@ -324,29 +211,199 @@ type AuthedUser = {
 async function authenticateReq(req: Request): Promise<{ user: AuthedUser } | { error: Response }> {
   const authHeader = req.headers.get("authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return { error: json({ success: false, error: { type: "AUTHENTICATION_ERROR", message: "Access token is required", code: "MISSING_TOKEN", timestamp: new Date().toISOString() } }, 401) };
+    return {
+      error: json(
+        {
+          success: false,
+          error: {
+            type: "AUTHENTICATION_ERROR",
+            message: "Access token is required",
+            code: "MISSING_TOKEN",
+            timestamp: new Date().toISOString(),
+          },
+        },
+        401,
+      ),
+    };
   }
-  const token = authHeader.split(" ")[1];
-  const decoded = await verifyFirebaseToken(token);
-  if (!decoded) {
-    return { error: json({ success: false, error: { type: "AUTHENTICATION_ERROR", message: "Invalid or expired token", code: "INVALID_TOKEN", timestamp: new Date().toISOString() } }, 401) };
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) {
+    return {
+      error: json(
+        {
+          success: false,
+          error: {
+            type: "AUTHENTICATION_ERROR",
+            message: "Access token is required",
+            code: "MISSING_TOKEN",
+            timestamp: new Date().toISOString(),
+          },
+        },
+        401,
+      ),
+    };
   }
-  const { data: user, error } = await supabase
-    .from("users")
-    .select("id, email, first_name, last_name, role, email_verified")
-    .eq("id", decoded.uid)
-    .single();
-  if (error || !user) {
-    return { error: json({ success: false, error: { type: "AUTHENTICATION_ERROR", message: "User not found", code: "USER_NOT_FOUND", timestamp: new Date().toISOString() } }, 401) };
+
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authData?.user) {
+    return {
+      error: json(
+        {
+          success: false,
+          error: {
+            type: "AUTHENTICATION_ERROR",
+            message: "Invalid or expired token",
+            code: "INVALID_TOKEN",
+            timestamp: new Date().toISOString(),
+          },
+        },
+        401,
+      ),
+    };
   }
+
+  const authUser = authData.user;
+  const normalizedEmail = authUser.email ? authUser.email.trim().toLowerCase() : null;
+  const emailVerified = Boolean(authUser.email_confirmed_at);
+  const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+  const fullName =
+    typeof meta.full_name === "string"
+      ? meta.full_name
+      : typeof meta.name === "string"
+        ? meta.name
+        : "";
+  const nameParts = fullName.trim().split(/\s+/).filter(Boolean);
+  const firstName =
+    typeof meta.first_name === "string" && meta.first_name.trim()
+      ? meta.first_name.trim()
+      : nameParts[0] || "Feex";
+  const lastName =
+    typeof meta.last_name === "string" && meta.last_name.trim()
+      ? meta.last_name.trim()
+      : nameParts.slice(1).join(" ") || "Explorer";
+
+  // 1. Resolve existing UserIdentity mapping -> immutable public.users.id.
+  const { data: identity } = await supabase
+    .from("user_identities")
+    .select("user_id")
+    .eq("provider", "SUPABASE")
+    .eq("provider_subject", authUser.id)
+    .maybeSingle();
+
+  let userRow: {
+    id: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    role: string;
+    email_verified: boolean;
+  } | null = null;
+
+  if (identity?.user_id) {
+    const { data } = await supabase
+      .from("users")
+      .select("id, email, first_name, last_name, role, email_verified")
+      .eq("id", identity.user_id)
+      .maybeSingle();
+    userRow = data;
+  }
+
+  // 2. Link onto existing immutable user row when email is verified.
+  if (!userRow && normalizedEmail) {
+    const { data: byEmail } = await supabase
+      .from("users")
+      .select("id, email, first_name, last_name, role, email_verified")
+      .eq("email", normalizedEmail)
+      .maybeSingle();
+    if (byEmail) {
+      if (!emailVerified) {
+        return {
+          error: json(
+            {
+              success: false,
+              error: {
+                type: "AUTHENTICATION_ERROR",
+                message: "Verify your email before linking this identity",
+                code: "UNVERIFIED_EMAIL_CONFLICT",
+                timestamp: new Date().toISOString(),
+              },
+            },
+            409,
+          ),
+        };
+      }
+      await supabase.from("user_identities").upsert(
+        {
+          id: crypto.randomUUID(),
+          user_id: byEmail.id,
+          provider: "SUPABASE",
+          provider_subject: authUser.id,
+          email: normalizedEmail,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "provider,provider_subject" },
+      );
+      userRow = byEmail;
+    }
+  }
+
+  // 3. First-time Supabase user -> mint immutable UUID users.id + user_identities row.
+  if (!userRow) {
+    const newUserId = crypto.randomUUID();
+    const { data: inserted, error: insertError } = await supabase
+      .from("users")
+      .insert({
+        id: newUserId,
+        email: normalizedEmail || `${authUser.id}@users.noreply.feexsystems.local`,
+        password_hash: "SUPABASE_AUTH_MANAGED",
+        first_name: firstName,
+        last_name: lastName,
+        role: "USER",
+        email_verified: emailVerified,
+        updated_at: new Date().toISOString(),
+      })
+      .select("id, email, first_name, last_name, role, email_verified")
+      .single();
+
+    if (insertError || !inserted) {
+      return {
+        error: json(
+          {
+            success: false,
+            error: {
+              type: "INTERNAL_SERVER_ERROR",
+              message: "Failed to provision user profile",
+              code: "AUTH_PROVISIONING_FAILED",
+              timestamp: new Date().toISOString(),
+            },
+          },
+          500,
+        ),
+      };
+    }
+
+    await supabase.from("user_identities").upsert(
+      {
+        id: crypto.randomUUID(),
+        user_id: inserted.id,
+        provider: "SUPABASE",
+        provider_subject: authUser.id,
+        email: normalizedEmail,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "provider,provider_subject" },
+    );
+    userRow = inserted;
+  }
+
   return {
     user: {
-      id: user.id,
-      email: user.email,
-      firstName: user.first_name,
-      lastName: user.last_name,
-      role: user.role,
-      emailVerified: user.email_verified,
+      id: userRow.id,
+      email: userRow.email,
+      firstName: userRow.first_name,
+      lastName: userRow.last_name,
+      role: userRow.role,
+      emailVerified: userRow.email_verified,
     },
   };
 }
