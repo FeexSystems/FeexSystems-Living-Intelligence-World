@@ -76,6 +76,7 @@ describe('Email Verification Flow Integration Tests', () => {
           password: 'Password123!',
           firstName: 'John',
           lastName: 'Doe',
+          redirectTo: '/dashboard',
         });
       });
 
@@ -107,7 +108,7 @@ describe('Email Verification Flow Integration Tests', () => {
 
       // Should call verifyEmail with the token
       await waitFor(() => {
-        expect(mockVerifyEmail).toHaveBeenCalledWith('valid-verification-token');
+        expect(mockVerifyEmail).toHaveBeenCalledWith('valid-verification-token', 'signup');
       });
 
       // Should show success state
@@ -324,8 +325,8 @@ describe('Email Verification Flow Integration Tests', () => {
         </TestWrapper_Component>
       );
 
-      expect(screen.getByText('Verification Failed')).toBeInTheDocument();
-      expect(screen.getByText('We couldn\'t verify your email address. The link may be invalid or expired.')).toBeInTheDocument();
+      expect(screen.getByText('Check Your Inbox')).toBeInTheDocument();
+      expect(screen.getByText('We sent a verification link to your email address. Open it to activate your account.')).toBeInTheDocument();
     });
   });
 

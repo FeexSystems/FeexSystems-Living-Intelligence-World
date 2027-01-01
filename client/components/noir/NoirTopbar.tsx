@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/auth";
+import { useAuthContext } from "@/lib/auth-context";
 import { FeexHorizontalLockup } from "@/components/FeexLogo";
 
 const PRIMARY_LINKS = [
@@ -28,8 +28,8 @@ export interface NoirTopbarProps {
 export function NoirTopbar({ surface, centerSlot }: NoirTopbarProps) {
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user, isLoggedIn } = useAuthStore();
-  const authenticated = isLoggedIn ? isLoggedIn() : Boolean(user);
+  const { user, isAuthenticated: authenticated } = useAuthContext();
+  void user;
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

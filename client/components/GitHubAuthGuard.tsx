@@ -1,13 +1,15 @@
 import React, { useState, useCallback } from "react";
-import { useAuthStore } from "@/store/auth";
+import { useAuthContext } from "@/lib/auth-context";
 import { Lock, ArrowRight, X, ShieldAlert } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 export function useGitHubAuthGuard() {
-  const user = useAuthStore((s) => s.user);
-  const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-  const isAuthenticated = typeof isLoggedIn === "function" ? isLoggedIn() : Boolean(user);
+  const { isAuthenticated } = useAuthContext();
+  const location = useLocation();
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
+  const loginHref = `/login?redirect=${encodeURIComponent(returnTo)}`;
+  const registerHref = `/register?redirect=${encodeURIComponent(returnTo)}`;
 
   const handleGitHubClick = useCallback(
     (url: string, e?: React.MouseEvent) => {
@@ -66,14 +68,14 @@ export function useGitHubAuthGuard() {
 
         <div className="space-y-2.5">
           <Link
-            to="/login"
+            to={loginHref}
             onClick={closeAuthModal}
             className="w-full h-10 bg-white text-black font-semibold flex items-center justify-center gap-2 text-xs rounded-xl hover:bg-zinc-200 transition-colors font-mono"
           >
             Sign In to Access GitHub <ArrowRight className="size-3.5" />
           </Link>
           <Link
-            to="/register"
+            to={registerHref}
             onClick={closeAuthModal}
             className="w-full h-10 border border-white/20 bg-zinc-900 text-white flex items-center justify-center gap-2 text-xs rounded-xl hover:bg-zinc-800 transition-colors font-mono"
           >

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,7 +67,7 @@ const OBSERVATION_TYPES = ['PEST', 'DISEASE', 'WEATHER', 'GROWTH', 'SOIL', 'OTHE
 const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
 export default function FarmPlug() {
-  const { getIdToken, isAuthenticated } = useFirebaseAuth();
+  const { isAuthenticated } = useAuthContext();
   const [farms, setFarms] = useState<FarmDTO[]>([]);
   const [plots, setPlots] = useState<CropPlotDTO[]>([]);
   const [observations, setObservations] = useState<FarmObservationDTO[]>([]);
@@ -81,9 +81,8 @@ export default function FarmPlug() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, [getIdToken]);
+    return {};
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return;

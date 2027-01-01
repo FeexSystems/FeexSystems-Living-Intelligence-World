@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,7 +51,7 @@ const CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'HVAC', 'STRUCTURAL', 'PEST_CONTRO
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 
 export default function RentAll() {
-  const { getIdToken, isAuthenticated } = useFirebaseAuth();
+  const { isAuthenticated } = useAuthContext();
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [requests, setRequests] = useState<MaintenanceRequestDTO[]>([]);
   const [propertyForm, setPropertyForm] = useState<PropertyForm>(EMPTY_PROPERTY_FORM);
@@ -62,9 +62,8 @@ export default function RentAll() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, [getIdToken]);
+    return {};
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return;

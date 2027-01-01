@@ -1,13 +1,17 @@
 /**
- * Firebase Auth Hook — useAuth
+ * Canonical Auth Hook — `useAuth`
  *
- * Provides Firebase Authentication state and actions.
- * Replaces the old custom JWT-based useAuth hook.
+ * Wraps the provider-neutral `AuthContext` (`@/lib/auth-context`) backed by
+ * Express BFF `/api/auth/*` HttpOnly cookies.
  */
 
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useFirebaseAuth, type AuthUser } from '@/lib/firebase-auth';
+import {
+  sanitizeRedirectPath,
+  useAuthContext,
+  type AuthUser,
+} from '@/lib/auth-context';
 import { apiClient } from '@/lib/api-client';
 import { toast } from '@/hooks/use-toast';
 
@@ -15,59 +19,79 @@ export function useAuth() {
   const navigate = useNavigate();
   const {
     user,
+    providers,
+    authStatus,
     isAuthenticated,
     isLoading,
     error,
-    login: firebaseLogin,
-    register: firebaseRegister,
-    logout: firebaseLogout,
-    forgotPassword: firebaseForgotPassword,
-    resendVerificationEmail: firebaseResendVerification,
-    loginWithGoogle: firebaseLoginWithGoogle,
+    login: ctxLogin,
+    register: ctxRegister,
+    logout: ctxLogout,
+    startOAuth,
+    verifyEmail: ctxVerifyEmail,
+    resendVerificationEmail: ctxResendVerification,
+    forgotPassword: ctxForgotPassword,
+    resetPassword: ctxResetPassword,
     clearError,
     refreshProfile,
-  } = useFirebaseAuth();
+    getWsToken,
+  } = useAuthContext();
 
   const login = useCallback(
     async (email: string, password: string, redirectTo?: string) => {
       try {
-        await firebaseLogin(email, password);
+        await ctxLogin(email, password);
         toast({
           title: 'Welcome back!',
           description: 'You have been successfully logged in.',
         });
-        navigate(redirectTo || '/dashboard');
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'An error occurred';
+        navigate(sanitizeRedirectPath(redirectTo, '/dashboard'));
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'An error occurred';
         toast({
           title: 'Login Failed',
           description: message,
           variant: 'destructive',
         });
-        throw error;
+        throw err;
       }
     },
-    [firebaseLogin, navigate]
+    [ctxLogin, navigate],
   );
 
-  const loginWithGoogle = useCallback(async (redirectTo?: string) => {
-    try {
-      await firebaseLoginWithGoogle();
-      toast({
-        title: 'Welcome!',
-        description: 'You have been successfully authenticated.',
-      });
-      navigate(redirectTo || '/dashboard');
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Google login failed';
-      toast({
-        title: 'Login Failed',
-        description: message,
-        variant: 'destructive',
-      });
-      throw error;
-    }
-  }, [firebaseLoginWithGoogle, navigate]);
+  const loginWithGoogle = useCallback(
+    async (redirectTo?: string) => {
+      try {
+        await startOAuth('google', sanitizeRedirectPath(redirectTo, '/dashboard'));
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Google login failed';
+        toast({
+          title: 'Login Failed',
+          description: message,
+          variant: 'destructive',
+        });
+        throw err;
+      }
+    },
+    [startOAuth],
+  );
+
+  const loginWithGitHub = useCallback(
+    async (redirectTo?: string) => {
+      try {
+        await startOAuth('github', sanitizeRedirectPath(redirectTo, '/dashboard'));
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'GitHub login failed';
+        toast({
+          title: 'Login Failed',
+          description: message,
+          variant: 'destructive',
+        });
+        throw err;
+      }
+    },
+    [startOAuth],
+  );
 
   const register = useCallback(
     async (userData: {
@@ -75,83 +99,93 @@ export function useAuth() {
       password: string;
       firstName: string;
       lastName: string;
+      redirectTo?: string;
     }) => {
       try {
-        await firebaseRegister(userData.email, userData.password, userData.firstName, userData.lastName);
+        const result = await ctxRegister(userData);
         toast({
           title: 'Account Created!',
-          description: 'Welcome to FeexSystems. Please check your email to verify your account.',
+          description: result.emailVerificationRequired
+            ? 'Welcome to FeexSystems. Please check your email to verify your account.'
+            : 'Welcome to FeexSystems. Your account is ready.',
         });
-        navigate('/verify-email');
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'An error occurred';
+        navigate(result.emailVerificationRequired ? '/verify-email' : sanitizeRedirectPath(userData.redirectTo, '/dashboard'));
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'An error occurred';
         toast({
           title: 'Registration Failed',
           description: message,
           variant: 'destructive',
         });
-        throw error;
+        throw err;
       }
     },
-    [firebaseRegister, navigate]
+    [ctxRegister, navigate],
   );
 
   const logout = useCallback(async () => {
     try {
-      await firebaseLogout();
+      await ctxLogout();
       toast({
         title: 'Logged Out',
         description: 'You have been successfully logged out.',
       });
       navigate('/login');
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Logout failed';
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Logout failed';
       toast({
         title: 'Error',
         description: message,
         variant: 'destructive',
       });
     }
-  }, [firebaseLogout, navigate]);
+  }, [ctxLogout, navigate]);
 
   const forgotPassword = useCallback(
     async (email: string) => {
       try {
-        await firebaseForgotPassword(email);
+        await ctxForgotPassword(email);
         toast({
           title: 'Reset Link Sent',
           description: 'Check your email for password reset instructions.',
         });
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'Failed to send reset email';
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to send reset email';
         toast({
           title: 'Error',
           description: message,
           variant: 'destructive',
         });
-        throw error;
+        throw err;
       }
     },
-    [firebaseForgotPassword]
+    [ctxForgotPassword],
   );
 
-  const resendVerificationEmail = useCallback(async (_email?: string) => {
-    try {
-      await firebaseResendVerification();
-      toast({
-        title: 'Verification Email Sent',
-        description: 'Please check your email for the new verification link.',
-      });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unable to send verification email';
-      toast({
-        title: 'Failed to Resend',
-        description: message,
-        variant: 'destructive',
-      });
-      throw error;
-    }
-  }, [firebaseResendVerification]);
+  const resendVerificationEmail = useCallback(
+    async (email?: string) => {
+      try {
+        const target = email || user?.email || '';
+        if (!target) {
+          throw new Error('Email address is required');
+        }
+        await ctxResendVerification(target);
+        toast({
+          title: 'Verification Email Sent',
+          description: 'Please check your email for the new verification link.',
+        });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unable to send verification email';
+        toast({
+          title: 'Failed to Resend',
+          description: message,
+          variant: 'destructive',
+        });
+        throw err;
+      }
+    },
+    [ctxResendVerification, user?.email],
+  );
 
   const hasRole = useCallback(
     (role: 'USER' | 'ADMIN' | 'SUPER_ADMIN') => {
@@ -159,32 +193,51 @@ export function useAuth() {
       const roleHierarchy = { USER: 0, ADMIN: 1, SUPER_ADMIN: 2 };
       return roleHierarchy[user.role] >= roleHierarchy[role];
     },
-    [user]
+    [user],
   );
 
-  const verifyEmail = useCallback(async (_token: string) => {
-    console.warn('verifyEmail is not fully implemented in use-auth');
-    return undefined;
+  const verifyEmail = useCallback(
+    async (tokenHash: string, type: 'signup' | 'email' | 'recovery' = 'signup') => {
+      try {
+        return await ctxVerifyEmail(tokenHash, type);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Verification failed';
+        toast({
+          title: 'Verification Failed',
+          description: message,
+          variant: 'destructive',
+        });
+        throw err;
+      }
+    },
+    [ctxVerifyEmail],
+  );
+
+  const resetPassword = useCallback(
+    async (_token: string, password: string) => {
+      try {
+        await ctxResetPassword(password);
+        toast({
+          title: 'Password Updated',
+          description: 'Your password has been reset. You can now sign in.',
+        });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unable to reset password';
+        toast({
+          title: 'Reset Failed',
+          description: message,
+          variant: 'destructive',
+        });
+        throw err;
+      }
+    },
+    [ctxResetPassword],
+  );
+
+  const validateResetToken = useCallback(async (token: string): Promise<boolean> => {
+    return Boolean(token && token.trim().length > 0);
   }, []);
 
-  const resetPassword = useCallback(async (_token: string, _password: string) => {
-    console.warn('resetPassword is not fully implemented in use-auth');
-  }, []);
-
-  const validateResetToken = useCallback(async (_token: string): Promise<boolean> => {
-    console.warn('validateResetToken is not fully implemented in use-auth');
-    return true;
-  }, []);
-
-  /**
-   * Update the signed-in user's profile.
-   *
-   * The backend is authoritative, so the mutation is sent to the server and
-   * the resulting profile is re-read from it. The email is NOT part of the
-   * profile payload: Firebase Auth owns identity, and the email can only be
-   * changed through the dedicated email endpoint (which re-verifies the
-   * address in Firebase). Attempting to send it here would be rejected.
-   */
   const updateProfile = useCallback(
     async (userData: Partial<AuthUser>): Promise<void> => {
       const payload: Record<string, unknown> = {};
@@ -200,7 +253,7 @@ export function useAuth() {
 
       const response = await apiClient.put<{ data?: { user?: AuthUser }; user?: AuthUser }>(
         '/users/profile',
-        payload
+        payload,
       );
       const updated = response?.data?.user ?? response?.user ?? (await refreshProfile());
       if (updated) {
@@ -210,16 +263,9 @@ export function useAuth() {
         });
       }
     },
-    [refreshProfile]
+    [refreshProfile],
   );
 
-  /**
-   * Change the account's email address.
-   *
-   * Routed through its own endpoint because the email is owned by Firebase
-   * Auth — the server applies the change there first and only then updates
-   * the local projection.
-   */
   const changeEmail = useCallback(
     async (email: string): Promise<void> => {
       await apiClient.put('/users/profile/email', { email });
@@ -229,57 +275,51 @@ export function useAuth() {
         description: 'Please check your inbox to verify the new address.',
       });
     },
-    [refreshProfile]
+    [refreshProfile],
   );
 
-  /**
-   * Upload a new profile image and return its public URL.
-   *
-   * The file is posted to the server, which stores it and returns the URL.
-   * The caller is responsible for persisting that URL to the profile.
-   */
-  const uploadProfileImage = useCallback(
-    async (file: File): Promise<string> => {
-      const response = await apiClient.upload<{
-        data?: { avatarUrl?: string; user?: AuthUser };
-        avatarUrl?: string;
-      }>('/users/profile/avatar', file, 'avatar');
-      const url = response?.data?.avatarUrl ?? response?.avatarUrl;
-      if (!url) {
-        throw new Error('The server did not return an image URL.');
-      }
-      return url;
-    },
-    []
-  );
+  const uploadProfileImage = useCallback(async (file: File): Promise<string> => {
+    const response = await apiClient.upload<{
+      data?: { avatarUrl?: string; user?: AuthUser };
+      avatarUrl?: string;
+    }>('/users/profile/avatar', file, 'avatar');
+    const url = response?.data?.avatarUrl ?? response?.avatarUrl;
+    if (!url) {
+      throw new Error('The server did not return an image URL.');
+    }
+    toast({
+      title: 'Image Uploaded',
+      description: 'Your profile photo has been updated.',
+    });
+    return url;
+  }, []);
 
   return {
-    // State
     user,
+    providers,
+    authStatus,
     isAuthenticated,
+    isAdmin: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
+    isSuperAdmin: user?.role === 'SUPER_ADMIN',
     isLoading,
     error,
-
-    // Actions
     login,
     loginWithGoogle,
+    loginWithGitHub,
+    startOAuth,
     register,
     logout,
     forgotPassword,
     resendVerificationEmail,
-    clearError,
     verifyEmail,
     resetPassword,
     validateResetToken,
+    hasRole,
     updateProfile,
     changeEmail,
     uploadProfileImage,
-
-    // Utilities
-    hasRole,
-    isAdmin: hasRole('ADMIN'),
-    isSuperAdmin: hasRole('SUPER_ADMIN'),
+    clearError,
+    refreshProfile,
+    getWsToken,
   };
 }
-
-export type { AuthUser };

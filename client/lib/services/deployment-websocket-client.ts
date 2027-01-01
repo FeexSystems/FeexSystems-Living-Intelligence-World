@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { useAuthStore } from '@/store/auth';
+import { fetchWsToken, getAuthSnapshot, subscribeAuthSnapshot } from '@/lib/auth-context';
 import { useNotificationStore } from '@/store/notifications';
 import '@/shared/api';
 
@@ -15,12 +15,13 @@ class DeploymentWebSocketClient {
   private socket: Socket | null = null;
   private isConnecting = false;
 
-  connect() {
+  async connect() {
     if (this.socket?.connected || this.isConnecting) return;
+    if (!getAuthSnapshot().isAuthenticated) return;
     this.isConnecting = true;
 
-    const token = useAuthStore.getState().token;
-    if (!token) {
+    const token = await fetchWsToken();
+    if (!getAuthSnapshot().isAuthenticated) {
       this.isConnecting = false;
       return;
     }
@@ -31,7 +32,8 @@ class DeploymentWebSocketClient {
 
     this.socket = io(socketUrl, {
       path: '/socket.io/deployments',
-      auth: { token },
+      auth: token ? { token } : undefined,
+      withCredentials: true,
       transports: ['websocket', 'polling'],
       timeout: 20000,
       forceNew: true
@@ -125,13 +127,13 @@ class DeploymentWebSocketClient {
 export const deploymentWebSocketClient = new DeploymentWebSocketClient();
 
 // Connect immediately if already logged in
-if (useAuthStore.getState().isLoggedIn()) {
-  deploymentWebSocketClient.connect();
+if (getAuthSnapshot().isAuthenticated) {
+  void deploymentWebSocketClient.connect();
 }
 
-useAuthStore.subscribe((state) => {
-  if (state.isLoggedIn()) {
-    deploymentWebSocketClient.connect();
+subscribeAuthSnapshot((state) => {
+  if (state.isAuthenticated) {
+    void deploymentWebSocketClient.connect();
   } else {
     deploymentWebSocketClient.disconnect();
   }

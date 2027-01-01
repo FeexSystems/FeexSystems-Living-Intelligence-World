@@ -5,8 +5,8 @@ import DashboardLayout from "@/components/DashboardLayout";
 
 let mockRole: "USER" | "ADMIN" | "SUPER_ADMIN" = "USER";
 
-vi.mock("@/lib/firebase-auth", () => ({
-  useFirebaseAuth: () => ({
+vi.mock("@/lib/auth-context", () => ({
+  useAuthContext: () => ({
     user: {
       firstName: "Ada",
       lastName: "Lovelace",

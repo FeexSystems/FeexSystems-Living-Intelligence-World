@@ -1,15 +1,16 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
+import { sanitizeRedirectPath } from '@/lib/auth-context';
 import { announcePolite, announceAssertive } from '@/lib/announcements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AuthFormSkeleton } from '@/components/LoadingSkeletons';
-import { Chrome, Eye, EyeOff } from 'lucide-react';
+import { Chrome, Eye, EyeOff, Github } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NoirAuthShell } from '@/components/noir';
 
@@ -21,12 +22,19 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function Login() {
-  const { login, loginWithGoogle, isLoading, error, clearError } = useAuth();
+  const { login, loginWithGoogle, loginWithGitHub, authStatus, isLoading, error, clearError } = useAuth();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
 
-  // Get the intended destination from location state
-  const from = location.state?.from?.pathname || '/dashboard';
+  const stateFrom = location.state?.from
+    ? `${location.state.from.pathname || ''}${location.state.from.search || ''}${location.state.from.hash || ''}`
+    : null;
+  const from = sanitizeRedirectPath(searchParams.get('redirect') || stateFrom, '/dashboard');
+  const callbackError = searchParams.get('error') === 'auth_callback_failed'
+    ? 'Sign-in could not be completed. Please try again.'
+    : null;
+  const visibleError = error || callbackError;
 
   const {
     register,
@@ -80,9 +88,9 @@ export default function Login() {
           </p>
         </div>
 
-        {error && (
+        {visibleError && (
           <Alert variant="destructive" className="mb-4 border-red-400/30 bg-red-500/10 text-red-200" role="alert" aria-live="polite">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{visibleError}</AlertDescription>
           </Alert>
         )}
 
@@ -184,22 +192,42 @@ export default function Login() {
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full h-9 mb-5 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
-          onClick={async () => {
-            try {
-              await loginWithGoogle(from);
-            } catch {
-              // Handled in useAuth toast
-            }
-          }}
-          isLoading={isLoading}
-          leftIcon={<Chrome className="h-3.5 w-3.5" aria-hidden="true" />}
-        >
-          Sign in with Google
-        </Button>
+        <div className="space-y-2.5 mb-5">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-9 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+            onClick={async () => {
+              try {
+                await loginWithGoogle(from);
+              } catch {
+                // Handled in useAuth toast
+              }
+            }}
+            isLoading={isLoading}
+            leftIcon={<Chrome className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            Sign in with Google
+          </Button>
+          {authStatus?.providers.github !== false && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full h-9 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+              onClick={async () => {
+                try {
+                  await loginWithGitHub(from);
+                } catch {
+                  // Handled in useAuth toast
+                }
+              }}
+              isLoading={isLoading}
+              leftIcon={<Github className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Sign in with GitHub
+            </Button>
+          )}
+        </div>
 
         <div className="text-center text-xs text-white/60">
           Don't have an account?{' '}

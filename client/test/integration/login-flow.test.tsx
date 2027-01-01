@@ -29,8 +29,8 @@ vi.mock('@/lib/auth-store', () => ({
 // mocking only auth-store left the real hook throwing "useFirebaseAuth must be
 // used within FirebaseAuthProvider". Proxy the same object so the suite keeps
 // driving auth state through one place.
-vi.mock('@/lib/firebase-auth', () => ({
-  useFirebaseAuth: () => ({
+vi.mock('@/lib/auth-context', () => ({
+  useAuthContext: () => ({
     user: mockUseAuthStore.user,
     isAuthenticated: mockUseAuthStore.isAuthenticated,
     isLoading: mockUseAuthStore.isLoading,
@@ -38,7 +38,8 @@ vi.mock('@/lib/firebase-auth', () => ({
     login: mockLogin,
     clearError: mockClearError,
   }),
-  AuthUser: {},
+  sanitizeRedirectPath: (raw: string | null | undefined, fb = '/dashboard') =>
+    raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('://') ? raw : fb,
 }));
 
 // Mock the useAuth hook. Use the shared factory so the mock always matches the
