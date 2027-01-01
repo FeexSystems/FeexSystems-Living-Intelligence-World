@@ -83,7 +83,8 @@ describe("SORL_V2_ANIMATION_CLIPS", () => {
     expect(SORL_V2_ANIMATION_CLIPS.Greet).toBe("acknowledging");
     expect(SORL_V2_ANIMATION_CLIPS.Acknowledge).toBe("acknowledging");
     expect(SORL_V2_ANIMATION_CLIPS.Point).toBe("pointing");
-    // Agent-recommended fills, 2026-12-15 (owner delegated pick).
+    // Agent-recommended fills, 2026-12-15 (owner delegated pick) + Phase L2 Operate.
+    expect(SORL_V2_ANIMATION_CLIPS.Operate).toBe("helping_out");
     expect(SORL_V2_ANIMATION_CLIPS.TurnLeft).toBe("left_turn_90");
     expect(SORL_V2_ANIMATION_CLIPS.TurnRight).toBe("right_turn_90");
     expect(SORL_V2_ANIMATION_CLIPS.PickUp).toBe("picking_up_object");
@@ -119,6 +120,7 @@ describe("getActiveSorlAnimationClips", () => {
     expect(clips.Run).toBe("idle");
     expect(clips.Type).toBe("idle");
     // Filled states resolve to their v2 clip ids.
+    expect(clips.Operate).toBe("helping_out");
     expect(clips.PickUp).toBe("picking_up_object");
     expect(clips.TurnLeft).toBe("left_turn_90");
     expect(clips.Nod).toBe("acknowledging");

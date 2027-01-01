@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import * as THREE from "three";
-import { FEEX_NOIR } from "../../../landing/config/noir";
 import { LAB_ZONES, zoneCenterToScene } from "../../../lib/lab/lab-zones";
 import { LabEnvAssets } from "./LabEnvAssets";
 import type { LabHotspot } from "../../../lib/lab/lab-contracts";
@@ -42,11 +41,11 @@ export function LabZoneSet({
         </group>
       ))}
 
-      {/* Hotspot beacons — emissive rings at zone interaction points */}
+      {/* Hotspot beacons — restrained translucent cyan rings & elevated diamonds */}
       {hotspots.map((h) => (
         <group key={h.id} position={[h.position[0], 0, h.position[2]]}>
           <mesh
-            position={[0, 0.03, 0]}
+            position={[0, 0.015, 0]}
             rotation={[-Math.PI / 2, 0, 0]}
             onClick={(e) => {
               e.stopPropagation();
@@ -55,18 +54,23 @@ export function LabZoneSet({
           >
             <ringGeometry args={[0.55, 0.7, 32]} />
             <meshStandardMaterial
-              color={FEEX_NOIR.signal}
-              emissive={FEEX_NOIR.signal}
-              emissiveIntensity={2.2}
+              color="#38bdf8"
+              emissive="#0ea5e9"
+              emissiveIntensity={0.65}
+              transparent
+              opacity={0.55}
+              depthWrite={false}
               side={THREE.DoubleSide}
             />
           </mesh>
-          <mesh position={[0, h.position[1], 0]}>
-            <octahedronGeometry args={[0.14]} />
+          <mesh position={[0, 2.05, 0]}>
+            <octahedronGeometry args={[0.08]} />
             <meshStandardMaterial
-              color={FEEX_NOIR.signal}
-              emissive={FEEX_NOIR.signal}
-              emissiveIntensity={2.4}
+              color="#7dd3fc"
+              emissive="#38bdf8"
+              emissiveIntensity={0.75}
+              transparent
+              opacity={0.72}
             />
           </mesh>
         </group>
