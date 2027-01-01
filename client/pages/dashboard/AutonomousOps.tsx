@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useFirebaseAuth } from "@/lib/firebase-auth";
+import { useAuthContext } from "@/lib/auth-context";
 
 interface KillSwitchRow {
   id: string;
@@ -114,16 +114,14 @@ interface OverviewPayload {
 
 async function opsRequest<T>(
   path: string,
-  getIdToken: () => Promise<string | null>,
   init?: RequestInit,
 ): Promise<T> {
-  const token = await getIdToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
   const res = await fetch(`/api/autonomous-ops${path}`, {
     ...init,
+    credentials: "include",
     headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
   });
   const body = (await res.json()) as {
@@ -147,7 +145,7 @@ function spendPct(spent: number, cap: number): number {
 }
 
 export default function AutonomousOps() {
-  const { user, getIdToken } = useFirebaseAuth();
+  const { user } = useAuthContext();
   const queryClient = useQueryClient();
   const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
@@ -159,19 +157,19 @@ export default function AutonomousOps() {
 
   const overviewQuery = useQuery({
     queryKey: ["autonomous-ops", "overview"],
-    queryFn: () => opsRequest<OverviewPayload>("/overview", getIdToken),
+    queryFn: () => opsRequest<OverviewPayload>("/overview"),
   });
   const schedulesQuery = useQuery({
     queryKey: ["autonomous-ops", "schedules"],
-    queryFn: () => opsRequest<{ schedules: ScheduleRow[] }>("/schedules", getIdToken),
+    queryFn: () => opsRequest<{ schedules: ScheduleRow[] }>("/schedules"),
   });
   const approvalsQuery = useQuery({
     queryKey: ["autonomous-ops", "approvals"],
-    queryFn: () => opsRequest<{ approvals: ApprovalRow[] }>("/approvals", getIdToken),
+    queryFn: () => opsRequest<{ approvals: ApprovalRow[] }>("/approvals"),
   });
   const runsQuery = useQuery({
     queryKey: ["autonomous-ops", "runs"],
-    queryFn: () => opsRequest<{ runs: RunRow[] }>("/runs", getIdToken),
+    queryFn: () => opsRequest<{ runs: RunRow[] }>("/runs"),
   });
 
   const invalidateAll = () => {
@@ -185,7 +183,7 @@ export default function AutonomousOps() {
       active: boolean;
       reason?: string;
     }) =>
-      opsRequest<{ killSwitch: KillSwitchRow }>("/kill-switches", getIdToken, {
+      opsRequest<{ killSwitch: KillSwitchRow }>("/kill-switches", {
         method: "PUT",
         body: JSON.stringify(payload),
       }),
@@ -199,7 +197,7 @@ export default function AutonomousOps() {
 
   const createSchedule = useMutation({
     mutationFn: (pb: PlaybookMeta) =>
-      opsRequest<{ schedule: ScheduleRow }>("/schedules", getIdToken, {
+      opsRequest<{ schedule: ScheduleRow }>("/schedules", {
         method: "POST",
         body: JSON.stringify({
           name: scheduleName.trim() || pb.name,
@@ -223,7 +221,7 @@ export default function AutonomousOps() {
 
   const toggleSchedule = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      opsRequest<{ schedule: ScheduleRow }>(`/schedules/${id}`, getIdToken, {
+      opsRequest<{ schedule: ScheduleRow }>(`/schedules/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ enabled }),
       }),
@@ -239,7 +237,7 @@ export default function AutonomousOps() {
       approval: ApprovalRow;
       decision: "APPROVED" | "REJECTED";
     }) =>
-      opsRequest<{ approval: ApprovalRow }>(`/approvals/${payload.approval.id}/decide`, getIdToken, {
+      opsRequest<{ approval: ApprovalRow }>(`/approvals/${payload.approval.id}/decide`, {
         method: "POST",
         body: JSON.stringify({
           decision: payload.decision,

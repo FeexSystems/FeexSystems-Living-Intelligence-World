@@ -6,16 +6,10 @@ class SecurityWebSocketClient {
   private socket: Socket | null = null;
   private isConnecting = false;
 
-  async connect() {
+  connect() {
     if (this.socket?.connected || this.isConnecting) return;
     if (!getAuthSnapshot().isAuthenticated) return;
     this.isConnecting = true;
-
-    const token = await fetchWsToken();
-    if (!getAuthSnapshot().isAuthenticated) {
-      this.isConnecting = false;
-      return;
-    }
 
     const socketUrl = import.meta.env.PROD
       ? window.location.origin
@@ -23,7 +17,11 @@ class SecurityWebSocketClient {
 
     this.socket = io(socketUrl, {
       path: '/socket.io/security',
-      auth: token ? { token } : undefined,
+      auth: (cb) => {
+        void fetchWsToken()
+          .then((token) => cb(token ? { token } : {}))
+          .catch(() => cb({}));
+      },
       withCredentials: true,
       transports: ['websocket', 'polling'],
       timeout: 20000,
@@ -106,6 +104,7 @@ class SecurityWebSocketClient {
   }
 
   disconnect() {
+    this.isConnecting = false;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;

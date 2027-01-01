@@ -144,7 +144,20 @@ export class UserService {
     const normalizedEmail = email?.trim().toLowerCase() || null;
 
     const maybeRefreshProfile = async (user: User): Promise<SafeUser> => {
-      if (!updateExistingProfile) return toSafeUser(user);
+      if (!updateExistingProfile) {
+        if (emailVerified === true && !user.emailVerified) {
+          const verifiedUser = await this.prisma.user.update({
+            where: { id: user.id },
+            data: { emailVerified: true },
+          });
+          return toSafeUser(verifiedUser);
+        }
+        return toSafeUser(user);
+      }
+      const nextEmailVerified =
+        emailVerified === true || (emailVerified !== undefined && !user.emailVerified)
+          ? emailVerified
+          : undefined;
       const updated = await this.prisma.user.update({
         where: { id: user.id },
         data: {
@@ -152,7 +165,7 @@ export class UserService {
           ...(firstName ? { firstName } : {}),
           ...(lastName ? { lastName } : {}),
           ...(profileImageUrl ? { profileImageUrl } : {}),
-          ...(emailVerified !== undefined ? { emailVerified } : {}),
+          ...(nextEmailVerified !== undefined ? { emailVerified: nextEmailVerified } : {}),
         },
       });
       return toSafeUser(updated);

@@ -4,17 +4,12 @@ import { fetchWsToken, getAuthSnapshot, subscribeAuthSnapshot } from '@/lib/auth
 class TeamWebSocketClient {
   private socket: Socket | null = null;
   private isConnecting = false;
+  private pendingTeams = new Set<string>();
 
-  async connect() {
+  connect() {
     if (this.socket?.connected || this.isConnecting) return;
     if (!getAuthSnapshot().isAuthenticated) return;
     this.isConnecting = true;
-
-    const token = await fetchWsToken();
-    if (!getAuthSnapshot().isAuthenticated) {
-      this.isConnecting = false;
-      return;
-    }
 
     const socketUrl = import.meta.env.PROD
       ? window.location.origin
@@ -22,7 +17,11 @@ class TeamWebSocketClient {
 
     this.socket = io(socketUrl, {
       path: '/socket.io/teams',
-      auth: token ? { token } : undefined,
+      auth: (cb) => {
+        void fetchWsToken()
+          .then((token) => cb(token ? { token } : {}))
+          .catch(() => cb({}));
+      },
       withCredentials: true,
       transports: ['websocket', 'polling'],
       timeout: 20000,
@@ -38,6 +37,9 @@ class TeamWebSocketClient {
     this.socket.on('connect', () => {
       console.log('Team WebSocket connected');
       this.isConnecting = false;
+      for (const teamId of this.pendingTeams) {
+        this.socket?.emit('subscribe:team', { teamId });
+      }
     });
 
     this.socket.on('disconnect', () => {
@@ -63,26 +65,29 @@ class TeamWebSocketClient {
   }
 
   subscribeToTeam(teamId: string) {
+    this.pendingTeams.add(teamId);
     if (this.socket?.connected) {
       this.socket.emit('subscribe:team', { teamId });
-    } else if (this.socket) {
-      this.socket.once('connect', () => {
-        this.socket?.emit('subscribe:team', { teamId });
-      });
     }
   }
 
   unsubscribeFromTeam(teamId: string) {
+    this.pendingTeams.delete(teamId);
     if (this.socket?.connected) {
       this.socket.emit('unsubscribe:team', { teamId });
     }
   }
 
   disconnect() {
+    this.isConnecting = false;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
     }
+  }
+
+  clearPending() {
+    this.pendingTeams.clear();
   }
   
   get isConnected() {
@@ -94,13 +99,14 @@ export const teamWebSocketClient = new TeamWebSocketClient();
 
 // Connect immediately if already logged in
 if (getAuthSnapshot().isAuthenticated) {
-  void teamWebSocketClient.connect();
+  teamWebSocketClient.connect();
 }
 
 subscribeAuthSnapshot((state) => {
   if (state.isAuthenticated) {
-    void teamWebSocketClient.connect();
+    teamWebSocketClient.connect();
   } else {
+    teamWebSocketClient.clearPending();
     teamWebSocketClient.disconnect();
   }
 });

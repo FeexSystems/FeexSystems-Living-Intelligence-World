@@ -96,17 +96,30 @@ async function fetchJwksKeys(
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new Error(`JWKS fetch failed with HTTP ${response.status}`);
+        throw new AuthError(
+          `JWKS fetch failed with HTTP ${response.status}`,
+          'JWKS_UNAVAILABLE',
+          503,
+        );
       }
       const body = (await response.json()) as { keys?: unknown };
       if (!Array.isArray(body?.keys)) {
-        throw new Error('JWKS response missing keys array');
+        throw new AuthError('JWKS response missing keys array', 'JWKS_UNAVAILABLE', 503);
       }
       const keys = body.keys.filter(
         (k): k is JsonWebKeyWithMeta => k !== null && typeof k === 'object',
       );
       jwksCache = { url, keys, fetchedAtMs: nowMs };
       return keys;
+    } catch (error: unknown) {
+      if (error instanceof AuthError) {
+        throw error;
+      }
+      throw new AuthError(
+        error instanceof Error ? `JWKS retrieval failed: ${error.message}` : 'JWKS retrieval failed',
+        'JWKS_UNAVAILABLE',
+        503,
+      );
     } finally {
       clearTimeout(timer);
       inFlightFetch = null;
@@ -192,7 +205,10 @@ export async function verifySupabaseJwt(
       throw new Error('Unexpected string JWT payload');
     }
     verified = result;
-  } catch {
+  } catch (error: unknown) {
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new AuthError('Token expired', 'TOKEN_EXPIRED', 401);
+    }
     throw new AuthError('Invalid or expired token', 'INVALID_TOKEN', 401);
   }
 

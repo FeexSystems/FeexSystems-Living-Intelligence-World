@@ -89,4 +89,44 @@ describe('authenticateSocket (Phase 2 / A2.3)', () => {
     expect(authed.id).toBe(user.id);
     expect(authed.role).toBe(UserRole.ADMIN);
   });
+
+  it('falls back to valid HttpOnly session cookie when auth.token is an expired 2-segment WS ticket', async () => {
+    const user = await prismaMock.user.create({
+      data: {
+        id: 'ws-expired-ticket-user',
+        email: 'wsexp@example.com',
+        passwordHash: 'LOCAL_AUTH_MANAGED',
+        firstName: 'Expired',
+        lastName: 'Ticket',
+        role: UserRole.USER,
+      },
+    });
+    await prismaMock.userIdentity.create({
+      data: {
+        userId: user.id,
+        provider: AuthProviderKind.LOCAL,
+        providerSubject: user.id,
+        email: user.email,
+      },
+    });
+    const session = await new SessionService(prismaMock).createSession(
+      user.id,
+      new Date(Date.now() + 60_000),
+    );
+    const expiredTicket = `${Buffer.from(JSON.stringify({ uid: user.id, exp: 1 })).toString('base64url')}.invalidsig`;
+    const socket = {
+      handshake: {
+        auth: { token: expiredTicket },
+        headers: { cookie: `feex_session=${session.token}` },
+      },
+      data: {},
+    } as unknown as Socket;
+
+    const authed = await authenticateSocket(socket, {
+      db: prismaMock,
+      adapter: new LocalSessionAdapter(prismaMock),
+    });
+    expect(authed.id).toBe(user.id);
+    expect(socket.data.userId).toBe(user.id);
+  });
 });

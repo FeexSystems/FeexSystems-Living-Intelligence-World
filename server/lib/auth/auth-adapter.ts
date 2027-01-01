@@ -53,7 +53,7 @@ export interface AuthCookieContext {
 export interface AuthAdapter {
   getStatus(): AuthStatusInfo;
   verifyToken(token: string): Promise<VerifiedPrincipal | null>;
-  verifyRequest(req: Request): Promise<VerifiedPrincipal | null>;
+  verifyRequest(req: Request, res?: Response): Promise<VerifiedPrincipal | null>;
   signUp(
     ctx: AuthCookieContext,
     input: {
@@ -81,7 +81,11 @@ export interface AuthAdapter {
     type: 'signup' | 'recovery' | 'email',
   ): Promise<VerifiedPrincipal>;
   resendVerification(email: string, emailRedirectTo?: string): Promise<void>;
-  sendPasswordReset(email: string, redirectTo?: string): Promise<void>;
+  sendPasswordReset(
+    email: string,
+    redirectTo?: string,
+    ctx?: AuthCookieContext,
+  ): Promise<void>;
   updatePassword(ctx: AuthCookieContext, newPassword: string): Promise<void>;
   updateUserEmail(providerSubject: string, newEmail: string): Promise<void>;
 }
@@ -169,10 +173,10 @@ export function resolveActiveAuthAdapter(db: PrismaClient = defaultPrisma): Auth
 
 export async function authenticateRequestPrincipal(
   req: Request,
-  opts: { adapter?: AuthAdapter; db?: PrismaClient } = {},
+  opts: { adapter?: AuthAdapter; db?: PrismaClient; res?: Response } = {},
 ): Promise<VerifiedPrincipal | null> {
   const adapter = opts.adapter ?? resolveActiveAuthAdapter(opts.db);
-  const primary = await adapter.verifyRequest(req);
+  const primary = await adapter.verifyRequest(req, opts.res);
   if (primary) return primary;
 
   if (isLegacyFirebaseFallbackEnabled()) {

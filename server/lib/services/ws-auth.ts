@@ -75,22 +75,39 @@ export async function authenticateSocket(
   }
 
   // 2. Bearer token or HttpOnly session cookie via provider-neutral AuthAdapter.
+  // An expired 2-segment HMAC WS ticket must not shadow a valid session cookie.
+  const looksLikeJwt = authToken.split('.').length === 3;
+  const bearerHeader = looksLikeJwt
+    ? `Bearer ${authToken}`
+    : authHeader
+      ? authHeader
+      : undefined;
+
   const syntheticReq = {
     headers: {
-      ...(authToken
-        ? { authorization: `Bearer ${authToken}` }
-        : authHeader
-          ? { authorization: authHeader }
-          : {}),
+      ...(bearerHeader ? { authorization: bearerHeader } : {}),
       ...(cookieHeader ? { cookie: cookieHeader } : {}),
     },
     cookies: parseCookies(cookieHeader),
   } as unknown as Request;
 
-  const principal = await authenticateRequestPrincipal(syntheticReq, {
+  let principal = await authenticateRequestPrincipal(syntheticReq, {
     adapter: deps.adapter,
     db,
   });
+
+  // If a stale Bearer token failed and a session cookie is present, retry cookie-only.
+  if (!principal && bearerHeader && cookieHeader) {
+    const cookieOnlyReq = {
+      headers: { cookie: cookieHeader },
+      cookies: parseCookies(cookieHeader),
+    } as unknown as Request;
+    principal = await authenticateRequestPrincipal(cookieOnlyReq, {
+      adapter: deps.adapter,
+      db,
+    });
+  }
+
   if (!principal) {
     throw new Error('Invalid authentication token');
   }

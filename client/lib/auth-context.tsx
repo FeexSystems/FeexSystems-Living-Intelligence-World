@@ -327,9 +327,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     setIsLoading(true);
     try {
-      await bffRequest('/logout', { method: 'POST' });
-    } finally {
+      const res = await bffRequest('/logout', { method: 'POST' });
+      if (!res.ok && res.status !== 401) {
+        const message = res.errorMessage || 'Failed to sign out';
+        setError(message);
+        throw new Error(message);
+      }
       applyUser(null, []);
+    } finally {
       setIsLoading(false);
     }
   }, [applyUser]);

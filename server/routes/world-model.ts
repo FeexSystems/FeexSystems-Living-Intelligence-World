@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { Request, Response, Router } from "express";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import {
   getAllProjectsEvidenceSummary,
   getArtifactContent,
@@ -33,6 +35,7 @@ import {
 } from "../lib/services/world-model-maintenance.service";
 import { hardQueryRateLimiter } from "../lib/middleware/production-security";
 import { authMiddleware, authorize, optionalAuthenticate } from "../lib/middleware/auth.middleware";
+import { csrfOriginGuard } from "../lib/middleware/csrf-origin.middleware";
 import { rateLimitMiddleware } from "../lib/middleware/rate-limit.middleware";
 import { emitSecurityEvent } from "../lib/security/security-events";
 import { Prisma, UserRole } from "@prisma/client";
@@ -724,6 +727,113 @@ router.get(
       },
     });
   }, { fallbackMessage: "Comparison fetch failed" })
+);
+
+const adminProjectUpsertSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
+  repository: z.string().trim().min(1).max(200),
+  owner: z.string().trim().min(1).max(120),
+  url: z.string().trim().min(1).max(500),
+  description: z.string().trim().max(2000).optional(),
+  visibility: z.string().trim().max(40).optional(),
+});
+
+const adminEvidenceAnchorSchema = z.object({
+  projectId: z.string().trim().min(1).max(200),
+  commitSha: z.string().trim().regex(/^[0-9a-fA-F]{7,40}$/, "Valid hex commit SHA (7-40 chars) required"),
+  repository: z.string().trim().min(1).max(200).optional(),
+  filePath: z.string().trim().max(500).nullable().optional(),
+  observationType: z.string().trim().min(1).max(100).optional(),
+  sourceUrl: z.string().trim().min(1).max(500).optional(),
+});
+
+router.post(
+  "/admin/projects",
+  hardQueryRateLimiter,
+  ...requireAdmin,
+  csrfOriginGuard,
+  asyncHandler(async (req, res) => {
+    const parsed = adminProjectUpsertSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(req, res, 400, {
+        code: "VALIDATION_FAILED",
+        message: "Invalid project payload",
+        details: { issues: parsed.error.issues },
+      });
+    }
+    const { id, name, repository, owner, url, description, visibility } = parsed.data;
+    const now = new Date();
+    const project = await prisma.worldModelProject.upsert({
+      where: { id },
+      update: {
+        name,
+        repository,
+        owner,
+        url,
+        ...(description !== undefined ? { description } : {}),
+        ...(visibility !== undefined ? { visibility } : {}),
+        lastObservedAt: now,
+      },
+      create: {
+        id,
+        name,
+        repository,
+        owner,
+        url,
+        description: description ?? null,
+        visibility: visibility ?? null,
+        source: "admin-console",
+        firstObservedAt: now,
+        lastObservedAt: now,
+      },
+    });
+    sendOk(req, res, { id: project.id, project });
+  }, { fallbackMessage: "Project upsert failed" }),
+);
+
+router.post(
+  "/admin/evidence",
+  hardQueryRateLimiter,
+  ...requireAdmin,
+  csrfOriginGuard,
+  asyncHandler(async (req, res) => {
+    const parsed = adminEvidenceAnchorSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(req, res, 400, {
+        code: "VALIDATION_FAILED",
+        message: "Invalid evidence anchor payload",
+        details: { issues: parsed.error.issues },
+      });
+    }
+    const { projectId, commitSha, repository, filePath, observationType, sourceUrl } = parsed.data;
+    const project = await prisma.worldModelProject.findUnique({ where: { id: projectId } });
+    if (!project) {
+      return sendError(req, res, 404, "World Model project not found");
+    }
+    const resolvedSourceUrl =
+      sourceUrl ||
+      (repository
+        ? `https://github.com/${repository}/commit/${commitSha}`
+        : `commit://${commitSha}`);
+    const evidence = await prisma.worldModelEvidence.create({
+      data: {
+        id: crypto.randomUUID(),
+        projectId,
+        evidenceType: observationType || "admin-manual-anchor",
+        sourceUrl: resolvedSourceUrl,
+        sourceRef: commitSha,
+        metadata: {
+          commitSha,
+          filePath: filePath ?? null,
+          repository: repository ?? null,
+          anchoredBy: req.user?.id ?? null,
+        },
+        observedAt: new Date(),
+      },
+    });
+    sendOk(req, res, { id: evidence.id, evidence });
+  }, { fallbackMessage: "Evidence anchor failed" }),
 );
 
 /** Single-world detail — evidence provenance ledger, comparison, facets */

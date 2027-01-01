@@ -105,7 +105,7 @@ describe('jwks-verifier (Phase 2 / A2.1)', () => {
       { algorithm: 'RS256', keyid: 'k1', expiresIn: -10 },
     );
     await expect(verifySupabaseJwt(expired, { jwksUrl, issuer, fetchFn })).rejects.toMatchObject({
-      code: 'INVALID_TOKEN',
+      code: 'TOKEN_EXPIRED',
     });
 
     const wrongKey = generateRsaKeyPair('k1');
@@ -134,5 +134,33 @@ describe('jwks-verifier (Phase 2 / A2.1)', () => {
     const rotatedClaims = await verifySupabaseJwt(rotatedToken, { jwksUrl, issuer, fetchFn });
     expect(rotatedClaims.subject).toBe('u-rot');
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('classifies HTTP non-2xx and network failures as JWKS_UNAVAILABLE', async () => {
+    const k1 = generateRsaKeyPair('k-fail');
+    const token = jwt.sign(
+      { sub: 'u-net', iss: issuer, aud: 'authenticated' },
+      k1.privateKey,
+      { algorithm: 'RS256', keyid: 'k-fail', expiresIn: '5m' },
+    );
+
+    const http500 = vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
+    await expect(verifySupabaseJwt(token, { jwksUrl, issuer, fetchFn: http500 })).rejects.toMatchObject({
+      code: 'JWKS_UNAVAILABLE',
+      statusCode: 503,
+    });
+
+    resetJwksCacheForTests();
+    const networkErr = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    await expect(verifySupabaseJwt(token, { jwksUrl, issuer, fetchFn: networkErr })).rejects.toMatchObject({
+      code: 'JWKS_UNAVAILABLE',
+      statusCode: 503,
+    });
   });
 });

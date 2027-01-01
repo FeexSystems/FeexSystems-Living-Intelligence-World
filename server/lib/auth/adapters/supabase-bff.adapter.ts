@@ -85,14 +85,7 @@ function decodeCookieSessionAccessToken(rawValue: string): string | null {
   }
 }
 
-/** Extract a Supabase JWT from Authorization Bearer header or `@supabase/ssr` cookies. */
-export function extractSupabaseTokenFromReq(req: Pick<Request, 'headers' | 'cookies'>): string | null {
-  const authHeader = req.headers?.authorization;
-  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-    const bearer = authHeader.slice('Bearer '.length).trim();
-    if (bearer) return bearer;
-  }
-
+function readCookieJar(req: Pick<Request, 'headers' | 'cookies'>): Record<string, string> {
   const jar: Record<string, string> = {};
   if (typeof req.headers?.cookie === 'string' && req.headers.cookie.length > 0) {
     for (const entry of parseCookieHeader(req.headers.cookie)) {
@@ -103,6 +96,29 @@ export function extractSupabaseTokenFromReq(req: Pick<Request, 'headers' | 'cook
       if (typeof v === 'string') jar[k] = v;
     }
   }
+  return jar;
+}
+
+function extractBearerToken(req: Pick<Request, 'headers'>): string | null {
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice('Bearer '.length).trim();
+    if (bearer) return bearer;
+  }
+  return null;
+}
+
+function hasSupabaseSessionCookie(req: Pick<Request, 'headers' | 'cookies'>): boolean {
+  const jar = readCookieJar(req);
+  return Object.keys(jar).some((name) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
+}
+
+/** Extract a Supabase JWT from Authorization Bearer header or `@supabase/ssr` cookies. */
+export function extractSupabaseTokenFromReq(req: Pick<Request, 'headers' | 'cookies'>): string | null {
+  const bearer = extractBearerToken(req);
+  if (bearer) return bearer;
+
+  const jar = readCookieJar(req);
 
   // Single cookie: sb-<ref>-auth-token
   for (const [name, value] of Object.entries(jar)) {
@@ -212,10 +228,31 @@ export class SupabaseBFFAdapter implements AuthAdapter {
     }
   }
 
-  async verifyRequest(req: Request): Promise<VerifiedPrincipal | null> {
-    const token = extractSupabaseTokenFromReq(req);
-    if (!token) return null;
-    return this.verifyToken(token);
+  async verifyRequest(req: Request, res?: Response): Promise<VerifiedPrincipal | null> {
+    const bearer = extractBearerToken(req);
+    if (bearer) {
+      return this.verifyToken(bearer);
+    }
+
+    const cookieToken = extractSupabaseTokenFromReq(req);
+    if (cookieToken) {
+      const verified = await this.verifyToken(cookieToken);
+      if (verified) return verified;
+    }
+
+    // Refresh expired cookie sessions via request-scoped `@supabase/ssr` client
+    // so valid refresh tokens renew HttpOnly cookies instead of returning 401.
+    if (hasSupabaseSessionCookie(req)) {
+      const { url, publishableKey } = getSupabaseEnv();
+      if (!url || !publishableKey) return null;
+      const client = createExpressSupabaseClient({ req, res });
+      const { data, error } = await client.auth.getUser();
+      if (!error && data?.user) {
+        return mapSupabaseUserToPrincipal(data.user);
+      }
+    }
+
+    return null;
   }
 
   async signUp(
@@ -355,7 +392,19 @@ export class SupabaseBFFAdapter implements AuthAdapter {
     });
   }
 
-  async sendPasswordReset(email: string, redirectTo?: string): Promise<void> {
+  async sendPasswordReset(
+    email: string,
+    redirectTo?: string,
+    ctx?: AuthCookieContext,
+  ): Promise<void> {
+    if (ctx) {
+      const client = createExpressSupabaseClient(ctx);
+      await client.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo ? { redirectTo } : undefined,
+      );
+      return;
+    }
     const { url, publishableKey } = getSupabaseEnv();
     const client = createClient(url, publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },

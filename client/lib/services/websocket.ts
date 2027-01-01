@@ -33,20 +33,31 @@ class WebSocketService {
     private reconnectDelay = 1000;
     private isConnecting = false;
 
-    async connect(token?: string) {
+    connect(token?: string) {
         if (this.socket?.connected || this.isConnecting) {
             return;
         }
 
         this.isConnecting = true;
-        const resolvedToken = token || (getAuthSnapshot().isAuthenticated ? await fetchWsToken() : null);
 
         const socketUrl = import.meta.env.PROD
             ? window.location.origin
             : (window.location.origin || 'http://localhost:8080');
 
         this.socket = io(socketUrl, {
-            auth: resolvedToken ? { token: resolvedToken } : undefined,
+            auth: (cb) => {
+                if (token) {
+                    cb({ token });
+                    return;
+                }
+                if (!getAuthSnapshot().isAuthenticated) {
+                    cb({});
+                    return;
+                }
+                void fetchWsToken()
+                    .then((t) => cb(t ? { token: t } : {}))
+                    .catch(() => cb({}));
+            },
             withCredentials: true,
             transports: ['websocket', 'polling'],
             timeout: 20000,
@@ -255,6 +266,7 @@ class WebSocketService {
     }
 
     disconnect() {
+        this.isConnecting = false;
         if (this.socket) {
             this.socket.disconnect();
             this.socket = null;

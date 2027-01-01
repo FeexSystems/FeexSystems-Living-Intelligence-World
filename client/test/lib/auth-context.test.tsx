@@ -126,4 +126,73 @@ describe('auth-context (Phase 3 / A3.1)', () => {
     });
     expect(result.current.isAuthenticated).toBe(false);
   });
+
+  it('logout() rejects and retains authenticated state on HTTP 500, then clears on 200', async () => {
+    let failLogout = true;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/status')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              authMode: 'supabase-bff',
+              configured: true,
+              providers: { email: true, google: true, github: true },
+              legacyFirebaseFallback: false,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/auth/me')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              user: {
+                id: 'u-logout-1',
+                email: 'ada@feexsystems.codes',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
+                role: 'USER',
+                emailVerified: true,
+              },
+              providers: ['SUPABASE'],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/auth/logout')) {
+        if (failLogout) {
+          return new Response(
+            JSON.stringify({ success: false, error: { message: 'Logout upstream failed' } }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ success: true, data: { loggedOut: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    }) as typeof fetch;
+
+    const { result } = renderHook(() => useAuthContext(), { wrapper });
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+
+    await act(async () => {
+      await expect(result.current.logout()).rejects.toThrow(/Logout upstream failed/i);
+    });
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user?.id).toBe('u-logout-1');
+
+    failLogout = false;
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.user).toBeNull();
+  });
 });

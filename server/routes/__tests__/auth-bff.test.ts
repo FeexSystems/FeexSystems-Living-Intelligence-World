@@ -181,4 +181,60 @@ describe('Express BFF /api/auth/* routes (Phase 2 / A2.2)', () => {
     expect(evilNext.status).toBe(302);
     expect(evilNext.headers.location).toBe('/dashboard');
   });
+
+  it('forwards { req, res } on /forgot-password for PKCE verifier cookies and persists emailVerified on /callback', async () => {
+    let capturedResetCtx: unknown = null;
+    const adapter: AuthAdapter = {
+      ...new GuestOnlyAdapter(),
+      async sendPasswordReset(_email, _redirectTo, ctx) {
+        capturedResetCtx = ctx;
+      },
+      async verifyOtp() {
+        return {
+          provider: AuthProviderKind.SUPABASE,
+          subject: 'supa-verify-1',
+          email: 'pending-verify@example.com',
+          emailVerified: false,
+          firstName: 'Verify',
+          lastName: 'User',
+          profileImageUrl: null,
+        };
+      },
+    };
+    const user = await prismaMock.user.create({
+      data: {
+        id: 'canon-verify-1',
+        email: 'pending-verify@example.com',
+        passwordHash: 'SUPABASE_AUTH_MANAGED',
+        firstName: 'Verify',
+        lastName: 'User',
+        role: UserRole.USER,
+        emailVerified: false,
+      },
+    });
+    await prismaMock.userIdentity.create({
+      data: {
+        userId: user.id,
+        provider: AuthProviderKind.SUPABASE,
+        providerSubject: 'supa-verify-1',
+        email: user.email,
+      },
+    });
+
+    const app = buildApp(adapter);
+
+    const forgot = await request(app)
+      .post('/api/auth/forgot-password')
+      .set('Origin', 'http://localhost:8080')
+      .send({ email: 'pending-verify@example.com' });
+    expect(forgot.status).toBe(200);
+    expect(capturedResetCtx).toMatchObject({ req: expect.any(Object), res: expect.any(Object) });
+
+    const cb = await request(app).get('/api/auth/callback?token_hash=tok123&type=email');
+    expect(cb.status).toBe(302);
+    expect(cb.headers.location).toBe('/dashboard');
+
+    const refreshed = await prismaMock.user.findUnique({ where: { id: user.id } });
+    expect(refreshed?.emailVerified).toBe(true);
+  });
 });

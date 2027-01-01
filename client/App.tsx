@@ -279,7 +279,7 @@ const App = () => (
                     <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
                     <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
                     <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
-                    <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
+                    <Route path="/reset-password" element={<Public><ResetPassword /></Public>} />
                     <Route path="/verify-email" element={<Public><EmailVerification /></Public>} />
                     <Route path="/auth/callback" element={<Public><AuthCallback /></Public>} />
 

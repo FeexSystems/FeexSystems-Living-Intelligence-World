@@ -376,7 +376,8 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
           provider: principal.provider,
           providerSubject: principal.subject,
           email: principal.email,
-          emailVerified: otpType === 'signup' ? true : principal.emailVerified,
+          emailVerified:
+            otpType === 'signup' || otpType === 'email' ? true : principal.emailVerified,
           firstName: principal.firstName,
           lastName: principal.lastName,
           profileImageUrl: principal.profileImageUrl,
@@ -472,7 +473,7 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
       }
       try {
         const redirectTo = `${resolveFrontendOrigin()}/api/auth/callback?next=${encodeURIComponent('/reset-password')}`;
-        await getAdapter().sendPasswordReset(parsed.data.email, redirectTo);
+        await getAdapter().sendPasswordReset(parsed.data.email, redirectTo, { req, res });
       } catch {
         /* swallow errors to prevent user enumeration */
       }

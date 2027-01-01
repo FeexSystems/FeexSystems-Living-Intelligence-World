@@ -39,7 +39,7 @@ export const authMiddleware = async (
   try {
     // Authenticate via HttpOnly session cookie or Bearer token through the
     // provider-neutral AuthAdapter (with opt-in legacy Firebase fallback).
-    const principal = await authenticateRequestPrincipal(req, { db: prisma });
+    const principal = await authenticateRequestPrincipal(req, { db: prisma, res });
     if (!principal) {
       const hasBearer =
         typeof req.headers.authorization === 'string' &&
@@ -112,7 +112,7 @@ export const authMiddleware = async (
  */
 export const optionalAuthenticate = async (
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
@@ -125,7 +125,7 @@ export const optionalAuthenticate = async (
       }
     }
 
-    const principal = await authenticateRequestPrincipal(req, { db: prisma });
+    const principal = await authenticateRequestPrincipal(req, { db: prisma, res });
     if (!principal) {
       next();
       return;
