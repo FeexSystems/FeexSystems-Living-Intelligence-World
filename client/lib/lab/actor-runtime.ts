@@ -64,8 +64,12 @@ export interface LabActorRuntime extends ActorRuntimeState {
   physicalAction: {
     verb: string;
     tone: "scan" | "contact" | "toggle";
-    /** Interaction target point in scene coords (effect anchor). */
+    /** Interaction target point in scene coords (effect & IK anchor). */
     point: [number, number, number];
+    /** Live LAB_ENV_ASSETS equipment id, when targeting a discrete prop. */
+    assetId?: string;
+    /** Active body animation clip held while the physical beat is live. */
+    clip?: string;
     /** performance.now() ms deadline — rig clears on expiry. */
     until: number;
   } | null;
