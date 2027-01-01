@@ -346,7 +346,9 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
       OAUTH_REDIRECT_COOKIE
     ];
     const defaultNext = otpType === 'recovery' ? '/reset-password' : '/dashboard';
-    const nextPath = sanitizeRedirectPath(cookieRedirect ?? req.query.next, defaultNext);
+    const sanitizedNext = sanitizeRedirectPath(cookieRedirect ?? req.query.next, defaultNext);
+    const allowedCallbackRedirects = new Set(['/dashboard', '/reset-password']);
+    const nextPath = allowedCallbackRedirects.has(sanitizedNext) ? sanitizedNext : defaultNext;
 
     res.clearCookie(OAUTH_REDIRECT_COOKIE, {
       httpOnly: true,
