@@ -21,7 +21,7 @@ import {
   type AutonomousRiskClass,
   type PolicyCheckResult,
   type PolicyVerdict,
-} from "@shared/autonomous-ops";
+} from "../../../../shared/autonomous-ops";
 import { prisma as defaultPrisma } from "../../database";
 import { loadAgentRoster, type OmniAgentRosterEntry } from "../omni-agent-roster";
 import { checkBudgetAndConcurrency } from "./budget.service";

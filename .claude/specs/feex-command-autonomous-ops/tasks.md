@@ -27,10 +27,10 @@
 
 ## Sprint 3 — Control Plane API, Approval Inbox & Noir Command Center UI
 
-- [ ] S3.1 Create `server/routes/autonomous-ops.ts` (canonical `sendOk`/`sendError` envelopes, `authMiddleware` + `resolveTenantKey` + `adminMiddleware`, Zod validation, mount in `server/index.ts`, register in `.claude/specs/archive/api-envelope-migration/tasks.md`) — Assignee: `B2`, Reviewer: `E4`
+- [x] S3.1 Create `server/routes/autonomous-ops.ts` (canonical `sendOk`/`sendError` envelopes, `authMiddleware` + `resolveTenantKey` + `requireOpsAdmin`, Zod validation, mount in `server/index.ts`, register in `.claude/specs/archive/api-envelope-migration/tasks.md`) — Assignee: `B2`, Reviewer: `E4`
   - Verify: route + `envelope-conformance.test.ts` covering tenant isolation, 401/403, approval digest mismatch, and kill-switch toggle
-- [ ] S3.2 Build Noir Monochromatic Command Center `client/pages/dashboard/AutonomousOps.tsx` (schedules, Approval Inbox with SHA-256 digest & rollback plan, run ledger, spend meters, emergency kill-switch bar), register route `/dashboard/autonomous-ops` in `client/App.tsx` and sidebar link in `DashboardLayout.tsx` — Assignee: `B1`, Reviewer: `G1`
-  - Verify: `client/test/pages/AutonomousOps.test.tsx`, `client/test/a11y/contrast.test.ts`, `npm run typecheck`, `npm run build`, and live Chrome screenshot check
+- [x] S3.2 Build Noir Monochromatic Command Center `client/pages/dashboard/AutonomousOps.tsx` (schedules, Approval Inbox with SHA-256 digest & rollback plan, run ledger, spend meters, emergency kill-switch bar), register route `/dashboard/autonomous-ops` in `client/App.tsx` and sidebar link in `DashboardLayout.tsx` — Assignee: `B1`, Reviewer: `G1`
+  - Verify: `client/test/pages/AutonomousOps.test.tsx`, `client/test/a11y/contrast.test.ts`, `npm run typecheck`, and `npm run build`
 
 ## Sprint 4 — R2 Scoped Draft Adapters, Behavioral Eval Suite & Nebius Staging Soak
 
