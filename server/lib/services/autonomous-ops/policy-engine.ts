@@ -56,6 +56,14 @@ export const PLAYBOOK_POLICY_REGISTRY: Readonly<Record<string, PlaybookPolicyMet
     maxRiskClass: "R1_COMPUTE",
     allowedTools: ["ci.recent_runs", "build.readiness_check"],
   },
+  "draft-marketing-brief": {
+    maxRiskClass: "R2_REVERSIBLE_WRITE",
+    allowedTools: ["marketing.claim_graph_read", "marketing.create_draft_brief"],
+  },
+  "draft-pr-proposal": {
+    maxRiskClass: "R2_REVERSIBLE_WRITE",
+    allowedTools: ["git.status", "git.create_draft_pr"],
+  },
 };
 
 export interface PolicyEvaluationInput {
@@ -80,6 +88,8 @@ export interface PolicyEngineDeps {
   db?: PrismaClient;
   /** Defaults to `process.env.AUTONOMOUS_OPS_ENABLED === "true"`. */
   autonomousOpsEnabled?: boolean;
+  /** Defaults to `process.env.AUTONOMOUS_OPS_R2_DRAFTS_ENABLED === "true"`. */
+  r2DraftsEnabled?: boolean;
   roster?: readonly OmniAgentRosterEntry[];
   registryVersion?: string;
   playbooks?: Readonly<Record<string, PlaybookPolicyMeta>>;
@@ -129,6 +139,8 @@ export async function evaluateAutonomousPolicy(
   const now = input.now ?? new Date();
   const enabled =
     deps.autonomousOpsEnabled ?? process.env.AUTONOMOUS_OPS_ENABLED === "true";
+  const r2DraftsEnabled =
+    deps.r2DraftsEnabled ?? process.env.AUTONOMOUS_OPS_R2_DRAFTS_ENABLED === "true";
   const roster = deps.roster ?? loadAgentRoster();
   const registryVersion = deps.registryVersion ?? CANONICAL_REGISTRY_VERSION;
   const playbooks = deps.playbooks ?? PLAYBOOK_POLICY_REGISTRY;
@@ -287,6 +299,23 @@ export async function evaluateAutonomousPolicy(
     });
     return deny(
       "RISK_CLASS_EXCEEDED",
+      detail,
+      input.riskClass,
+      checks,
+      now,
+      registryVersion,
+    );
+  }
+  if (input.riskClass === "R2_REVERSIBLE_WRITE" && !r2DraftsEnabled) {
+    const detail = "AUTONOMOUS_OPS_R2_DRAFTS_ENABLED is not true";
+    checks.push({
+      step: "allowlist",
+      passed: false,
+      code: "R2_DRAFTS_DISABLED",
+      detail,
+    });
+    return deny(
+      "R2_DRAFTS_DISABLED",
       detail,
       input.riskClass,
       checks,

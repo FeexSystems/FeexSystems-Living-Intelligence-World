@@ -24,6 +24,8 @@ x-app-env: &app-env
   FRONTEND_URL: ${STAGING_ORIGIN:-http://127.0.0.1:18080}
   CORS_ORIGIN: ${STAGING_ORIGIN:-http://127.0.0.1:18080}
   USE_MOCK_AUTH: "false"
+  AUTONOMOUS_OPS_ENABLED: ${AUTONOMOUS_OPS_ENABLED:-false}
+  AUTONOMOUS_OPS_R2_DRAFTS_ENABLED: ${AUTONOMOUS_OPS_R2_DRAFTS_ENABLED:-false}
 
 services:
   db:
@@ -114,6 +116,8 @@ services:
     image: feex-nebius-staging-worker:local
     restart: unless-stopped
     init: true
+    mem_limit: 1g
+    cpus: 1.0
     env_file: [.env.staging]
     environment:
       <<: *app-env

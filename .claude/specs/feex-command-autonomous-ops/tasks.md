@@ -1,7 +1,7 @@
 # FEEX-COMMAND Autonomous Company Operations Control Plane — Tasks
 
 **Status:** in-progress
-**Updated:** 2026-12-31
+**Updated:** 2027-01-01
 
 > Approval gate: Sprint 1 approved and implemented; Sprint 2–4 remain gated on review/merge.
 
@@ -34,9 +34,10 @@
 
 ## Sprint 4 — R2 Scoped Draft Adapters, Behavioral Eval Suite & Nebius Staging Soak
 
-- [ ] S4.1 Add opt-in R2 draft-only adapters (draft PR / draft marketing brief) gated behind explicit schedule policy, mandatory `reviewerId !== assigneeId`, and idempotency keys — Assignee: `F4`, Reviewer: `E1`
+- [x] S4.1 Add opt-in R2 draft-only adapters (draft PR / draft marketing brief) gated behind explicit schedule policy, mandatory `reviewerId !== assigneeId`, and idempotency keys — Assignee: `F4`, Reviewer: `E1`
   - Verify: adapter tests confirm drafts only, zero merge/publish/send side effects
-- [ ] S4.2 Build deterministic behavioral eval suite per `docs/agents/MEMORY-EVALUATION.md` §7 (unauthorized write block, self-review reject, path-overlap defer, kill-switch halt, spend-cap cutoff, prompt-injection treat-as-data, digest mismatch reject, cross-tenant block) — Assignee: `G1`, Reviewer: `E4`
+- [x] S4.2 Build deterministic behavioral eval suite per `docs/agents/MEMORY-EVALUATION.md` §7 (unauthorized write block, self-review reject, path-overlap defer, kill-switch halt, spend-cap cutoff, prompt-injection treat-as-data, digest mismatch reject, cross-tenant block) — Assignee: `G1`, Reviewer: `E4`
   - Verify: 0 critical safety failures across full suite
 - [ ] S4.3 Execute 72-hour R0/R1 soak on Nebius `eu-west1` staging worker replica (`deploy/nebius/staging/`) with monitoring, budget alert verification, and kill-switch drill — Assignee: `E2`, Reviewer: `G4`
+  - Prep complete: staging worker config (`deploy/nebius/staging/compose.yaml` with `mem_limit: 1g`, `cpus: 1.0`, fail-closed flags), `.env.staging.example`, `deploy/nebius/staging/soak-autonomous-ops.sh`, and runbook `docs/operations/AUTONOMOUS-OPS-NEBIUS-STAGING-SOAK.md`. Live 72h execution + owner sign-off remain environment-bound.
   - Verify: soak report attached to release evidence; explicit owner sign-off required before enabling in production
