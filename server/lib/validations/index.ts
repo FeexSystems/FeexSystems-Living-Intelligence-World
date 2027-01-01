@@ -64,7 +64,7 @@ export const envSchema = z.object({
   EMAIL_SMTP_USER: z.string().min(1, 'SMTP user is required'),
   EMAIL_SMTP_PASS: z.string().min(1, 'SMTP password is required'),
 
-  FRONTEND_URL: z.string().url('Invalid frontend URL').default('http://localhost:3000'),
+  FRONTEND_URL: z.string().url('Invalid frontend URL').default('http://localhost:8080'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000), // 15 minutes
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
 });

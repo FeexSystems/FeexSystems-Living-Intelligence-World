@@ -1,4 +1,4 @@
-import { PrismaClient, User, UserRole } from '@prisma/client';
+import { AuthProviderKind, PrismaClient, User, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { 
@@ -8,6 +8,23 @@ import {
   isSafeProfileImageUrl
 } from '../validations/user';
 import { AuthError } from '../auth';
+
+export type SafeUser = Omit<User, 'passwordHash'>;
+
+/** Strip `passwordHash` reliably before returning any User record outside auth flows. */
+export function toSafeUser(user: User): SafeUser {
+  const { passwordHash: _passwordHash, ...safe } = user;
+  return safe;
+}
+
+export class UnverifiedIdentityLinkError extends Error {
+  readonly code = 'UNVERIFIED_EMAIL_CONFLICT';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnverifiedIdentityLinkError';
+  }
+}
 
 /**
  * Detect a Prisma unique-constraint violation (P2002).
@@ -41,8 +58,7 @@ export class UserService {
     });
 
     // Return user without password hash
-    const {  ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return toSafeUser(user);
   }
 
   /**
@@ -63,8 +79,7 @@ export class UserService {
       },
     });
 
-    const {  ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return toSafeUser(user);
   }
 
   /**
@@ -86,8 +101,7 @@ export class UserService {
 
     if (!user) return null;
 
-    const {  ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return toSafeUser(user);
   }
 
   /**
@@ -97,6 +111,158 @@ export class UserService {
     return this.prisma.user.findUnique({
       where: { id },
     });
+  }
+
+  /**
+   * Provider-neutral identity resolver backed by `user_identities`.
+   *
+   * `public.users.id` is IMMUTABLE so none of the 25+ non-FK actor/owner columns
+   * referencing `users.id` are ever orphaned when linking or migrating providers.
+   * Roles are never copied from upstream claims or metadata.
+   */
+  async findOrCreateByIdentity(params: {
+    provider: AuthProviderKind;
+    providerSubject: string;
+    email?: string | null;
+    emailVerified?: boolean;
+    firstName?: string | null;
+    lastName?: string | null;
+    profileImageUrl?: string | null;
+    updateExistingProfile?: boolean;
+  }): Promise<SafeUser> {
+    const {
+      provider,
+      providerSubject,
+      email,
+      emailVerified,
+      firstName,
+      lastName,
+      profileImageUrl,
+      updateExistingProfile = false,
+    } = params;
+
+    const normalizedEmail = email?.trim().toLowerCase() || null;
+
+    const maybeRefreshProfile = async (user: User): Promise<SafeUser> => {
+      if (!updateExistingProfile) return toSafeUser(user);
+      const updated = await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(normalizedEmail ? { email: normalizedEmail } : {}),
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          ...(profileImageUrl ? { profileImageUrl } : {}),
+          ...(emailVerified !== undefined ? { emailVerified } : {}),
+        },
+      });
+      return toSafeUser(updated);
+    };
+
+    const attachIdentity = async (userId: string): Promise<void> => {
+      try {
+        await this.prisma.userIdentity.create({
+          data: {
+            userId,
+            provider,
+            providerSubject,
+            email: normalizedEmail,
+          },
+        });
+      } catch (error: unknown) {
+        if (!isUniqueConstraintError(error)) {
+          throw error;
+        }
+      }
+    };
+
+    // 1. Existing UserIdentity mapping -> immutable users.id.
+    const existingIdentity = await this.prisma.userIdentity.findUnique({
+      where: {
+        provider_providerSubject: { provider, providerSubject },
+      },
+    });
+    if (existingIdentity) {
+      const linkedUser = await this.prisma.user.findUnique({
+        where: { id: existingIdentity.userId },
+      });
+      if (linkedUser) {
+        return maybeRefreshProfile(linkedUser);
+      }
+    }
+
+    // 2. Legacy Firebase UID already stored as users.id -> link without re-keying.
+    if (provider === AuthProviderKind.FIREBASE) {
+      const legacyByUid = await this.prisma.user.findUnique({
+        where: { id: providerSubject },
+      });
+      if (legacyByUid) {
+        await attachIdentity(legacyByUid.id);
+        return maybeRefreshProfile(legacyByUid);
+      }
+    }
+
+    // 3. Verified email match -> link onto existing immutable users.id (never mutate id/role).
+    if (normalizedEmail) {
+      const existingByEmail = await this.prisma.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+      if (existingByEmail) {
+        if (emailVerified !== true) {
+          throw new UnverifiedIdentityLinkError(
+            'An account with this email already exists; verify email before linking identity',
+          );
+        }
+        await attachIdentity(existingByEmail.id);
+        return maybeRefreshProfile(existingByEmail);
+      }
+    }
+
+    // 4. First-time user -> mint immutable UUID users.id + linked UserIdentity.
+    const fallbackDomain =
+      provider === AuthProviderKind.FIREBASE
+        ? 'users.noreply.firebaseid.com'
+        : 'users.noreply.feexsystems.local';
+
+    try {
+      const created = await this.prisma.user.create({
+        data: {
+          id: crypto.randomUUID(),
+          email: normalizedEmail || `${providerSubject}@${fallbackDomain}`,
+          passwordHash: `${provider}_AUTH_MANAGED`,
+          firstName: firstName || 'Feex',
+          lastName: lastName || 'Explorer',
+          role: UserRole.USER,
+          emailVerified: emailVerified ?? false,
+          profileImageUrl: profileImageUrl ?? null,
+        },
+      });
+      await attachIdentity(created.id);
+      return toSafeUser(created);
+    } catch (error: unknown) {
+      if (isUniqueConstraintError(error)) {
+        const winningIdentity = await this.prisma.userIdentity.findUnique({
+          where: {
+            provider_providerSubject: { provider, providerSubject },
+          },
+        });
+        if (winningIdentity) {
+          const winningUser = await this.prisma.user.findUnique({
+            where: { id: winningIdentity.userId },
+          });
+          if (winningUser) return toSafeUser(winningUser);
+        }
+        if (normalizedEmail) {
+          const winningByEmail = await this.prisma.user.findUnique({
+            where: { email: normalizedEmail },
+          });
+          if (winningByEmail && emailVerified === true) {
+            await attachIdentity(winningByEmail.id);
+            return toSafeUser(winningByEmail);
+          }
+        }
+      }
+      throw error;
+    }
   }
 
   /**
@@ -146,8 +312,7 @@ export class UserService {
     const byUid = await this.prisma.user.findUnique({ where: { id: firebaseUid } });
     if (byUid) {
       if (!updateExistingProfile) {
-        const { passwordHash: _passwordHash, ...userWithoutPassword } = byUid;
-        return userWithoutPassword;
+        return toSafeUser(byUid);
       }
 
       const updated = await this.prisma.user.update({
@@ -160,8 +325,7 @@ export class UserService {
           ...(emailVerified !== undefined ? { emailVerified } : {}),
         },
       });
-      const { passwordHash: _passwordHash, ...userWithoutPassword } = updated;
-      return userWithoutPassword;
+      return toSafeUser(updated);
     }
 
     const normalizedEmail = email?.trim().toLowerCase();
@@ -181,8 +345,7 @@ export class UserService {
           ...(emailVerified !== undefined ? { emailVerified } : {}),
         },
       });
-      const { passwordHash: _passwordHash, ...userWithoutPassword } = rekeyed;
-      return userWithoutPassword;
+      return toSafeUser(rekeyed);
     }
 
     let created: User;
@@ -208,15 +371,13 @@ export class UserService {
           where: { id: firebaseUid },
         });
         if (existing) {
-          const { passwordHash: _passwordHash, ...userWithoutPassword } = existing;
-          return userWithoutPassword;
+          return toSafeUser(existing);
         }
       }
       throw error;
     }
 
-    const { passwordHash: _passwordHash, ...userWithoutPassword } = created;
-    return userWithoutPassword;
+    return toSafeUser(created);
   }
 
   /**
@@ -291,8 +452,7 @@ export class UserService {
       },
     });
 
-    const {  ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return toSafeUser(user);
   }
 
   /**
@@ -314,6 +474,9 @@ export class UserService {
    * Verify user password
    */
   async verifyPassword(user: User, password: string): Promise<boolean> {
+    if (!user.passwordHash || !user.passwordHash.startsWith('$2')) {
+      return false;
+    }
     return bcrypt.compare(password, user.passwordHash);
   }
 
@@ -452,8 +615,7 @@ export class UserService {
       },
     });
 
-    const {  ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return toSafeUser(user);
   }
 
   /**

@@ -118,7 +118,7 @@ router.get('/auth/:provider/callback', async (req, res) => {
     const result = await repositoryService.handleOAuthCallback(provider, code, state);
     
     // Redirect to frontend with success
-    const redirectUrl = new URL('/dashboard/devops', process.env.FRONTEND_URL || 'http://localhost:3000');
+    const redirectUrl = new URL('/dashboard/devops', process.env.FRONTEND_URL || 'http://localhost:8080');
     redirectUrl.searchParams.set('connected', provider);
     redirectUrl.searchParams.set('repositories', result.repositories.length.toString());
     
@@ -127,7 +127,7 @@ router.get('/auth/:provider/callback', async (req, res) => {
     console.error('Error handling OAuth callback:', error);
     
     // Redirect to frontend with error
-    const redirectUrl = new URL('/dashboard/devops', process.env.FRONTEND_URL || 'http://localhost:3000');
+    const redirectUrl = new URL('/dashboard/devops', process.env.FRONTEND_URL || 'http://localhost:8080');
     redirectUrl.searchParams.set('error', 'connection_failed');
     redirectUrl.searchParams.set('provider', param(req, 'provider'));
     

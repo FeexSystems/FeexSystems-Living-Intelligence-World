@@ -30,7 +30,7 @@ export class SecurityWebSocketService {
   constructor(server: HttpServer) {
     this.io = new SocketIOServer(server, {
       cors: {
-        origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+        origin: process.env.FRONTEND_URL || 'http://localhost:8080',
         methods: ['GET', 'POST'],
         credentials: true,
       },

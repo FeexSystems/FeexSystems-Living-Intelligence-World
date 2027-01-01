@@ -2,6 +2,7 @@ import { onRequest } from "firebase-functions/v2/https";
 import express from "express";
 import cors from "cors";
 import compression from "compression";
+import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import path from "path";
 import helmet from "helmet";
@@ -145,7 +146,7 @@ export function createServer(): express.Application {
   } else {
     app.use(
       cors({
-        origin: process.env.FRONTEND_URL || "http://localhost:3000",
+        origin: process.env.FRONTEND_URL || "http://localhost:8080",
         credentials: true,
       })
     );
@@ -164,6 +165,7 @@ export function createServer(): express.Application {
     })
   );
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+  app.use(cookieParser());
   app.use(requestContext);
   // R20: HTTP request metrics — in-memory only, never blocks (R26).
   app.use(httpMetricsMiddleware);
