@@ -399,7 +399,8 @@ Expected: 100% register coverage; highest-risk files landed last with per-endpoi
 | ai-agents.ts | partial:1-sse | 29 | 0 | POST /kfc/stream | ai-agents dashboard; ai-observability dashboard; KFCPipelineCockpit.tsx (SSE); ai-agents-create.test.ts | pending |
 | ai.ts | migrate | 46 | 0 | — | ai-services dashboard (already data.*); ai.test.ts; integration-guard.test.ts | pending |
 | analytics.ts | exempt:already-compliant:both handlers sendOk/sendError (:9-31); web-vitals beacon ignores body | 3 | 0 | — | web-vitals beacon (body-ignoring); `POST /api/analytics/performance` handler export | pending |
-| auth.ts | partial:1-redirect | 30 | 0 | GET /callback (OAuth/PKCE HTTP 302 redirect) | firebase-auth.tsx; auth-state.ts; auth-bff.test.ts; auth.firebase-provisioning.test.ts | pending |
+| auth.ts | migrate | 11 | 0 | — | firebase-auth.tsx; auth-state.ts; auth.firebase-provisioning.test.ts | pending |
+| autonomous-ops.ts | migrate | 13 | 0 | — | client/pages/dashboard/AutonomousOps.tsx; server/routes/__tests__/autonomous-ops.test.ts | pending |
 | beefree.ts | migrate | 5 | 0 | — | server/routes/__tests__/beefree.test.ts (no SPA consumer yet; Sprint 1) | pending |
 | billing.ts | migrate | 20 | 0 | — | none (SPA) — audited via git grep; cross-tenant-isolation.test.ts & billing.test.ts | pending |
 | bq-remote.ts | exempt:non-spa-agent-facing:BigQuery remote-function {calls}→{replies}/{errorMessage} (:54-157); consumer is GCP BigQuery | 7 | 7 | all endpoints | GCP BigQuery | pending |

@@ -1,6 +1,6 @@
 # FEEX-COMMAND Autonomous Company Operations Control Plane — Requirements
 
-**Status:** draft
+**Status:** in-progress
 **Updated:** 2026-12-31
 
 ## 1. Purpose & Context
