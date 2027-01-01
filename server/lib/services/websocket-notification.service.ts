@@ -7,7 +7,7 @@ export class WebSocketNotificationService {
   constructor(httpServer: HttpServer) {
     this.io = new SocketIOServer(httpServer, {
       cors: {
-        origin: process.env.FRONTEND_URL || "http://localhost:3000",
+        origin: process.env.FRONTEND_URL || "http://localhost:8080",
         methods: ["GET", "POST"]
       }
     });

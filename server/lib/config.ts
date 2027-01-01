@@ -50,7 +50,7 @@ const envSchema = z.object({
   ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters').optional(),
   
   // Frontend
-  FRONTEND_URL: z.string().url().optional().default('http://localhost:3000'),
+  FRONTEND_URL: z.string().url().optional().default('http://localhost:8080'),
   
   // Email (optional)
   SMTP_HOST: z.string().optional(),

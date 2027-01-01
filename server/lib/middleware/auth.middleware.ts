@@ -159,16 +159,7 @@ export const optionalAuthenticate = async (
 
     const token = authHeader.slice('Bearer '.length).trim();
     if (!token) {
-      _res.status(401).json({
-        success: false,
-        error: {
-          type: 'AUTHENTICATION_ERROR',
-          message: 'Access token is required',
-          code: 'MISSING_TOKEN',
-          timestamp: new Date().toISOString(),
-          requestId: generateRequestId(),
-        },
-      });
+      next();
       return;
     }
 

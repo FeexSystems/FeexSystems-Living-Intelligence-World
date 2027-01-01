@@ -39,8 +39,32 @@ model User {
   userEvents             UserEvent[]
   executionJobs          ExecutionJob[]
   omniWorkspaces         OmniWorkspace[]
+  identities             UserIdentity[]
 
   @@map("users")
+}
+
+enum AuthProviderKind {
+  SUPABASE
+  FIREBASE
+  LOCAL
+}
+
+model UserIdentity {
+  id              String           @id @default(cuid())
+  userId          String           @map("user_id")
+  provider        AuthProviderKind
+  providerSubject String           @map("provider_subject")
+  email           String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@index([email])
+  @@map("user_identities")
 }
 
 enum EventType {
