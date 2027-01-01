@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
-import type { AutonomousRiskClass } from "../../../../shared/autonomous-ops";
+import type { AutonomousRiskClass } from "@shared/autonomous-ops";
 import { loadAgentRoster } from "../omni-agent-roster";
 
 export type AutonomousSourceLabel =
