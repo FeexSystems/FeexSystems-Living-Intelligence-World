@@ -27,11 +27,11 @@
 
 ## Phase 3 — Unified Client `AuthProvider`, Retired `useAuthStore` & Auth Flows
 
-- [ ] A3.1 Create canonical `client/lib/auth-context.tsx` (`AuthProvider`, `useAuth()`, `sanitizeRedirectPath`), eliminate the `login()` race/false-toast bug by awaiting `/api/auth/me`, and remove `localStorage` access-token persistence from `client/lib/api-client.ts` (use `credentials: "include"`) — Assignee: `B1`, Reviewer: `E1`
+- [x] A3.1 Create canonical `client/lib/auth-context.tsx` (`AuthProvider`, `useAuth()`, `sanitizeRedirectPath`), eliminate the `login()` race/false-toast bug by awaiting `/api/auth/me`, and remove `localStorage` access-token persistence from `client/lib/api-client.ts` (use `credentials: "include"`) — Assignee: `B1`, Reviewer: `E1`
   - Verify: `use-auth.test.tsx` updated covering `credentials: "include"`, false-toast prevention, and open-redirect sanitization
-- [ ] A3.2 Retire `client/store/auth.ts` by migrating all 11 `useAuthStore` consumers (incl. `teams.tsx`, `NoirTopbar`, `FullWidthNav`, `use-team-activity`, 4 WebSocket clients via `/api/auth/ws-token`) and all 6 direct `useFirebaseAuth` pages (`admin/world-model.tsx`, `dashboard/AutonomousOps.tsx`, `FarmPlug.tsx`, `Knowledge.tsx`, `Operations.tsx`, `RentAll.tsx`) onto `useAuth()` — Assignee: `B1`, Reviewer: `G1`
+- [x] A3.2 Retire `client/store/auth.ts` by migrating all 11 `useAuthStore` consumers (incl. `teams.tsx`, `NoirTopbar`, `FullWidthNav`, `use-team-activity`, 4 WebSocket clients via `/api/auth/ws-token`) and all 6 direct `useFirebaseAuth` pages (`admin/world-model.tsx`, `dashboard/AutonomousOps.tsx`, `FarmPlug.tsx`, `Knowledge.tsx`, `Operations.tsx`, `RentAll.tsx`) onto `useAuth()` — Assignee: `B1`, Reviewer: `G1`
   - Verify: zero remaining active imports of `useAuthStore` in `client/`; `client/test/pages/AutonomousOps.test.tsx` and team/WS tests pass
-- [ ] A3.3 Add `/auth/callback` route and update `EmailVerification.tsx`, `ResetPassword.tsx`, `ForgotPassword.tsx`, `Login.tsx`, and `Register.tsx` (aligning password helper copy with Zod schema) for Supabase PKCE `?code=` / `?token_hash=&type=signup|recovery` + validated `?redirect=` resume; remove duplicate `client/components/AdminRoute.tsx` and replace stubbed `client/pages/dashboard/profile.tsx` — Assignee: `B1`, Reviewer: `E4`
+- [x] A3.3 Add `/auth/callback` route and update `EmailVerification.tsx`, `ResetPassword.tsx`, `ForgotPassword.tsx`, `Login.tsx`, and `Register.tsx` (aligning password helper copy with Zod schema) for Supabase PKCE `?code=` / `?token_hash=&type=signup|recovery` + validated `?redirect=` resume; remove duplicate `client/components/AdminRoute.tsx` and replace stubbed `client/pages/dashboard/profile.tsx` — Assignee: `B1`, Reviewer: `E4`
   - Verify: integration tests for callback, email verification, password reset, and safe `?redirect=` handling
 
 ## Phase 4 — Interactive Radix Noir `<AuthModal />`, GLSL Header Accent, Gating & Verification

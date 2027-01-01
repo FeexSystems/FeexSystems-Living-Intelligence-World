@@ -23,14 +23,15 @@ vi.mock('@/lib/auth-store', () => ({
 // `ProtectedRoute` reads the Firebase context rather than the legacy store, so
 // mocking only auth-store left the real hook throwing "useFirebaseAuth must be
 // used within FirebaseAuthProvider".
-vi.mock('@/lib/firebase-auth', () => ({
-  useFirebaseAuth: () => ({
+vi.mock('@/lib/auth-context', () => ({
+  useAuthContext: () => ({
     user: mockUseAuthStore.user,
     isAuthenticated: mockUseAuthStore.isAuthenticated,
     isLoading: mockUseAuthStore.isLoading,
     error: null,
   }),
-  AuthUser: {},
+  sanitizeRedirectPath: (raw: string | null | undefined, fb = '/dashboard') =>
+    raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('://') ? raw : fb,
 }));
 
 // Mock the useAuth hook

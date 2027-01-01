@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import {
   upsertWorldProject,
   insertWorldEvidence,
@@ -37,7 +37,7 @@ interface VerifiedCommit {
  * anchored. The client never invents a commit SHA.
  */
 export default function AdminWorldModelPage() {
-  const { user } = useFirebaseAuth();
+  const { user } = useAuthContext();
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
 
   // Project upsert form

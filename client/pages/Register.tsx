@@ -1,15 +1,16 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
+import { sanitizeRedirectPath } from '@/lib/auth-context';
 import { announcePolite, announceAssertive } from '@/lib/announcements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import '@/components/LoadingSkeletons';
 import '@/components/LoadingIndicators';
-import { Loader2, Chrome, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Chrome, Eye, EyeOff, Github } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NoirAuthShell } from '@/components/noir';
 
@@ -38,8 +39,10 @@ const registerSchema = z.object({
 type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
-  const { register: registerUser, loginWithGoogle, isLoading, error, clearError } = useAuth();
+  const { register: registerUser, loginWithGoogle, loginWithGitHub, authStatus, isLoading, error, clearError } = useAuth();
+  const [searchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
+  const redirectTo = sanitizeRedirectPath(searchParams?.get('redirect'), '/dashboard');
 
   const {
     register,
@@ -65,6 +68,7 @@ export default function Register() {
         password: data.password,
         firstName: data.firstName,
         lastName: data.lastName,
+        redirectTo,
       });
       announcePolite('Account created. Check your email to verify it.');
     } catch {
@@ -159,7 +163,7 @@ export default function Register() {
           <div className="space-y-1.5">
             <Label htmlFor="password" className="text-xs text-white/85">Password</Label>
             <div id="password-requirements" className="text-[11px] text-white/60 leading-relaxed">
-              Must contain at least 8 characters with uppercase, lowercase, and number
+              Must contain at least 8 characters with uppercase, lowercase, number, and special character (@$!%*?&)
             </div>
             <div className="relative">
               <Input
@@ -241,26 +245,46 @@ export default function Register() {
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full h-9 mb-5 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
-          onClick={async () => {
-            try {
-              await loginWithGoogle('/dashboard');
-            } catch {
-              // Handled in useAuth toast
-            }
-          }}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Chrome className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+        <div className="space-y-2.5 mb-5">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-9 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+            onClick={async () => {
+              try {
+                await loginWithGoogle(redirectTo);
+              } catch {
+                // Handled in useAuth toast
+              }
+            }}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Chrome className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Sign up with Google
+          </Button>
+          {authStatus?.providers.github !== false && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full h-9 rounded-[5px] border-white/[0.16] bg-[#111111] text-white text-xs hover:bg-[#171717] hover:text-white"
+              onClick={async () => {
+                try {
+                  await loginWithGitHub(redirectTo);
+                } catch {
+                  // Handled in useAuth toast
+                }
+              }}
+              disabled={isLoading}
+            >
+              <Github className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+              Sign up with GitHub
+            </Button>
           )}
-          Sign up with Google
-        </Button>
+        </div>
 
         <div className="text-center text-xs text-white/60">
           Already have an account?{' '}

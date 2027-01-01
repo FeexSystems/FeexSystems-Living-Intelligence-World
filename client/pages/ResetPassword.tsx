@@ -28,9 +28,10 @@ export default function ResetPassword() {
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isResetComplete, setIsResetComplete] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { resetPassword, validateResetToken, isLoading, error, clearError } = useAuth();
+  const { resetPassword, validateResetToken, isAuthenticated, isLoading, error, clearError } = useAuth();
 
-  const token = searchParams.get('token');
+  const tokenHash = searchParams.get('token_hash');
+  const token = tokenHash || searchParams.get('token');
 
   const {
     register,
@@ -49,7 +50,7 @@ export default function ResetPassword() {
     let active = true;
     const validateToken = async () => {
       if (!token) {
-        if (active) setIsTokenValid(false);
+        if (active) setIsTokenValid(isAuthenticated);
         return;
       }
       try {
@@ -68,13 +69,13 @@ export default function ResetPassword() {
     return () => {
       active = false;
     };
-  }, [token, validateResetToken, setFocus]);
+  }, [token, isAuthenticated, validateResetToken, setFocus]);
 
   const onSubmit = async (data: ResetPasswordFormData) => {
-    if (!token) return;
+    if (!token && !isAuthenticated) return;
 
     try {
-      await resetPassword(token, data.password);
+      await resetPassword(token || '', data.password);
       setIsResetComplete(true);
       setTimeout(() => {
         navigate('/login');

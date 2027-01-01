@@ -1,5 +1,3 @@
-import { firebaseAuth } from './firebase';
-
 interface ApiClientConfig {
   baseURL?: string;
   timeout?: number;
@@ -51,39 +49,16 @@ export class ApiClient {
   }
 
   /**
-   * Resolve the Firebase ID token to attach to an outgoing request.
-   *
-   * Priority:
-   *  1. An explicitly injected token getter (`initialize`), when provided.
-   *  2. The live Firebase session (`firebaseAuth.currentUser.getIdToken()`),
-   *     which transparently refreshes an expired ID token.
-   *  3. The last known token cached in `localStorage`.
-   *
-   * Step 2 is what makes protected requests work without every caller having
-   * to wire up `initialize()` — the previous implementation only ever used the
-   * injected getter, which was never installed, so authenticated API calls
-   * silently went out with no `Authorization` header.
+   * Resolve an optional bearer token when an explicit getter was injected via
+   * `initialize()`. Primary auth uses HttpOnly session cookies sent with
+   * `credentials: 'include'`, so no access token is stored in `localStorage`.
    */
   private async resolveIdToken(): Promise<string | null> {
     if (this.getIdToken) {
       const token = await this.getIdToken();
       if (token) return token;
     }
-
-    if (firebaseAuth?.currentUser) {
-      try {
-        // getIdToken() refreshes the token when it has expired.
-        const token = await firebaseAuth.currentUser.getIdToken();
-        if (token) {
-          localStorage.setItem('feex_access_token', token);
-          return token;
-        }
-      } catch {
-        // Fall through to the cached token.
-      }
-    }
-
-    return localStorage.getItem('feex_access_token');
+    return null;
   }
 
   /**
@@ -139,8 +114,6 @@ export class ApiClient {
             ...requestHeaders,
             Authorization: `Bearer ${token}`,
           };
-        } else {
-          throw new Error('No valid access token available');
         }
       }
 

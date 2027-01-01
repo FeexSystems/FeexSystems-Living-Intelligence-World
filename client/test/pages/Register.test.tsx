@@ -128,6 +128,7 @@ describe('Register Page', () => {
         password: 'Password123!',
         firstName: 'John',
         lastName: 'Doe',
+        redirectTo: '/dashboard',
       });
     });
   });
@@ -165,7 +166,7 @@ describe('Register Page', () => {
       </TestRegisterWrapper>
     );
 
-    expect(screen.getByText('Must contain at least 8 characters with uppercase, lowercase, and number')).toBeInTheDocument();
+    expect(screen.getByText('Must contain at least 8 characters with uppercase, lowercase, number, and special character (@$!%*?&)')).toBeInTheDocument();
   });
 
   it('should have link to login page', () => {

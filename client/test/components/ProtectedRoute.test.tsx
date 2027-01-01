@@ -26,10 +26,10 @@ const mockAuth = {
   clearError: vi.fn(),
 };
 
-vi.mock('@/lib/firebase-auth', () => ({
-  useFirebaseAuth: () => mockAuth,
-  AuthUser: {},
-  FirebaseAuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock('@/lib/auth-context', () => ({
+  useAuthContext: () => mockAuth,
+  AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  sanitizeRedirectPath: (raw: string | null | undefined, fb = '/dashboard') => raw || fb,
 }));
 
 // Mock react-router-dom Navigate component

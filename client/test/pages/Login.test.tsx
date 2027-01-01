@@ -304,7 +304,7 @@ describe('Login Page', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith('user@example.com', 'password123', '/dashboard/settings');
+      expect(mockLogin).toHaveBeenCalledWith('user@example.com', 'password123', '/dashboard/settings?tab=profile');
     });
   });
 });

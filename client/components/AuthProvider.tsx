@@ -1,14 +1,10 @@
-import { ReactNode } from 'react';
-import { FirebaseAuthProvider } from '@/lib/firebase-auth';
+import type { ReactNode } from 'react';
+import { AuthProvider as CanonicalAuthProvider } from '@/lib/auth-context';
 
 interface AuthProviderProps {
   children: ReactNode;
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  return (
-    <FirebaseAuthProvider>
-      {children}
-    </FirebaseAuthProvider>
-  );
+  return <CanonicalAuthProvider>{children}</CanonicalAuthProvider>;
 }

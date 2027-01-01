@@ -1,6 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import { useNotificationStore } from '@/store/notifications';
-import { useAuthStore } from '@/store/auth';
+import { fetchWsToken, getAuthSnapshot, subscribeAuthSnapshot } from '@/lib/auth-context';
 
 export interface WebSocketMessage {
     type: 'notification' | 'status_update' | 'progress_update' | 'team_activity';
@@ -33,21 +33,21 @@ class WebSocketService {
     private reconnectDelay = 1000;
     private isConnecting = false;
 
-    connect(token?: string) {
+    async connect(token?: string) {
         if (this.socket?.connected || this.isConnecting) {
             return;
         }
 
         this.isConnecting = true;
+        const resolvedToken = token || (getAuthSnapshot().isAuthenticated ? await fetchWsToken() : null);
 
         const socketUrl = import.meta.env.PROD
             ? window.location.origin
             : (window.location.origin || 'http://localhost:8080');
 
         this.socket = io(socketUrl, {
-            auth: {
-                token: token || useAuthStore.getState().token
-            },
+            auth: resolvedToken ? { token: resolvedToken } : undefined,
+            withCredentials: true,
             transports: ['websocket', 'polling'],
             timeout: 20000,
             forceNew: true
@@ -66,7 +66,7 @@ class WebSocketService {
             useNotificationStore.getState().setConnectionStatus(true);
 
             // Join user-specific room
-            const user = useAuthStore.getState().user;
+            const user = getAuthSnapshot().user;
             if (user) {
                 this.socket?.emit('join_user_room', user.id);
             }
@@ -302,15 +302,15 @@ class WebSocketService {
 export const webSocketService = new WebSocketService();
 
 // Auto-connect when user is authenticated
-useAuthStore.subscribe((state) => {
-    if (state.isLoggedIn()) {
-        webSocketService.connect();
+subscribeAuthSnapshot((state) => {
+    if (state.isAuthenticated) {
+        void webSocketService.connect();
     } else {
         webSocketService.disconnect();
     }
 });
 
 // Connect immediately if already logged in
-if (useAuthStore.getState().isLoggedIn()) {
-    webSocketService.connect();
+if (getAuthSnapshot().isAuthenticated) {
+    void webSocketService.connect();
 }
