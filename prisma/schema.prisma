@@ -2024,3 +2024,207 @@ model OmniProjectPolicy {
   @@index([projectId])
   @@map("omni_project_policies")
 }
+
+// ---------------------------------------------------------------------------
+// FEEX-COMMAND Autonomous Company Operations Control Plane
+// Spec: .claude/specs/feex-command-autonomous-ops/
+// ---------------------------------------------------------------------------
+
+enum AutonomousRiskClass {
+  R0_READ
+  R1_COMPUTE
+  R2_REVERSIBLE_WRITE
+  R3_CONSEQUENTIAL_WRITE
+  R4_IRREVERSIBLE
+}
+
+enum AutonomousTaskStatus {
+  PENDING
+  QUEUED
+  AWAITING_APPROVAL
+  RUNNING
+  COMPLETED
+  BLOCKED
+  FAILED
+  CANCELLED
+}
+
+enum AutonomousRunStatus {
+  CLAIMED
+  RUNNING
+  COMPLETED
+  DENIED
+  FAILED
+  TIMED_OUT
+  CANCELLED
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum KillSwitchScope {
+  GLOBAL
+  TEAM
+  AGENT
+}
+
+model AgentSchedule {
+  id             String              @id @default(cuid())
+  tenantId       String              @map("tenant_id")
+  name           String
+  playbookKey    String              @map("playbook_key")
+  agentId        String              @map("agent_id")
+  reviewerId     String              @map("reviewer_id")
+  cronExpression String              @map("cron_expression")
+  timezone       String              @default("UTC")
+  riskClass      AutonomousRiskClass @default(R0_READ) @map("risk_class")
+  ownedPaths     Json                @default("[]") @map("owned_paths")
+  allowedTools   Json                @default("[]") @map("allowed_tools")
+  inputTemplate  Json                @default("{}") @map("input_template")
+  maxCostUsd     Float               @default(0.25) @map("max_cost_usd")
+  timeoutSec     Int                 @default(180) @map("timeout_sec")
+  enabled        Boolean             @default(false)
+  lastEnqueuedAt DateTime?           @map("last_enqueued_at")
+  nextRunAt      DateTime?           @map("next_run_at")
+  createdBy      String              @map("created_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  tasks AutonomousTask[]
+
+  @@unique([tenantId, playbookKey, name])
+  @@index([tenantId, enabled, nextRunAt])
+  @@index([agentId])
+  @@map("agent_schedules")
+}
+
+model AutonomousTask {
+  id             String               @id @default(cuid())
+  tenantId       String               @map("tenant_id")
+  scheduleId     String?              @map("schedule_id")
+  idempotencyKey String               @map("idempotency_key")
+  playbookKey    String               @map("playbook_key")
+  agentId        String               @map("agent_id")
+  reviewerId     String               @map("reviewer_id")
+  riskClass      AutonomousRiskClass  @map("risk_class")
+  status         AutonomousTaskStatus @default(PENDING)
+  ownedPaths     Json                 @default("[]") @map("owned_paths")
+  allowedTools   Json                 @default("[]") @map("allowed_tools")
+  objective      String               @db.Text
+  input          Json                 @default("{}")
+  actionDigest   String               @map("action_digest")
+  budgetCapUsd   Float                @default(0.25) @map("budget_cap_usd")
+  timeoutSec     Int                  @default(180) @map("timeout_sec")
+  maxAttempts    Int                  @default(2) @map("max_attempts")
+  attempts       Int                  @default(0)
+  lastError      String?              @map("last_error") @db.Text
+  evidenceRefs   Json                 @default("[]") @map("evidence_refs")
+  createdBy      String               @map("created_by")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  schedule  AgentSchedule?         @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  runs      AutonomousRun[]
+  approvals AgentApprovalRequest[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status, createdAt])
+  @@index([scheduleId])
+  @@index([agentId, status])
+  @@map("autonomous_tasks")
+}
+
+model AutonomousRun {
+  id              String              @id @default(cuid())
+  tenantId        String              @map("tenant_id")
+  taskId          String              @map("task_id")
+  workflowRunId   String?             @map("workflow_run_id")
+  agentId         String              @map("agent_id")
+  registryVersion String              @map("registry_version")
+  attempt         Int                 @default(1)
+  status          AutonomousRunStatus @default(CLAIMED)
+  leaseOwner      String?             @map("lease_owner")
+  leaseExpiresAt  DateTime?           @map("lease_expires_at")
+  policyVerdict   Json                @map("policy_verdict")
+  commitSha       String?             @map("commit_sha")
+  provider        String?
+  model           String?
+  tokensUsed      Int?                @map("tokens_used")
+  costUsd         Float               @default(0) @map("cost_usd")
+  durationMs      Int?                @map("duration_ms")
+  sourceLabel     String              @default("UNAVAILABLE") @map("source_label")
+  summary         String?             @db.Text
+  outputDigest    String?             @map("output_digest")
+  evidenceRefs    Json                @default("[]") @map("evidence_refs")
+  error           String?             @db.Text
+  startedAt       DateTime            @default(now()) @map("started_at")
+  finishedAt      DateTime?           @map("finished_at")
+
+  task AutonomousTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, taskId, attempt])
+  @@index([taskId])
+  @@index([status, leaseExpiresAt])
+  @@index([agentId, startedAt])
+  @@map("autonomous_runs")
+}
+
+model AgentPolicyBudget {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  scopeKey        String   @map("scope_key")
+  dailyCapUsd     Float    @default(5.0) @map("daily_cap_usd")
+  monthlyCapUsd   Float    @default(50.0) @map("monthly_cap_usd")
+  dailySpentUsd   Float    @default(0) @map("daily_spent_usd")
+  monthlySpentUsd Float    @default(0) @map("monthly_spent_usd")
+  maxConcurrent   Int      @default(2) @map("max_concurrent")
+  dayWindow       String   @map("day_window")
+  monthWindow     String   @map("month_window")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, scopeKey])
+  @@map("agent_policy_budgets")
+}
+
+model AgentApprovalRequest {
+  id            String                @id @default(cuid())
+  tenantId      String                @map("tenant_id")
+  taskId        String                @map("task_id")
+  riskClass     AutonomousRiskClass   @map("risk_class")
+  actionDigest  String                @map("action_digest")
+  actionSummary String                @map("action_summary") @db.Text
+  rollbackPlan  String?               @map("rollback_plan") @db.Text
+  status        ApprovalRequestStatus @default(PENDING)
+  requestedBy   String                @map("requested_by")
+  decidedBy     String?               @map("decided_by")
+  decisionNote  String?               @map("decision_note") @db.Text
+  expiresAt     DateTime              @map("expires_at")
+  decidedAt     DateTime?             @map("decided_at")
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  task AutonomousTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, expiresAt])
+  @@index([taskId])
+  @@index([taskId, actionDigest])
+  @@map("agent_approval_requests")
+}
+
+model AgentKillSwitch {
+  id        String          @id @default(cuid())
+  tenantId  String          @map("tenant_id")
+  scope     KillSwitchScope
+  targetId  String          @default("*") @map("target_id")
+  active    Boolean         @default(false)
+  reason    String?         @db.Text
+  updatedBy String          @map("updated_by")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  @@unique([tenantId, scope, targetId])
+  @@index([tenantId, active])
+  @@map("agent_kill_switches")
+}
