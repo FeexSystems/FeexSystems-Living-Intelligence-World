@@ -33,6 +33,7 @@ import {
   Globe,
   Megaphone,
   Database,
+  Cpu,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ConnectionStatusIndicator } from '@/components/realtime/RealtimeStatusIndicator';
@@ -52,6 +53,7 @@ const navigation = [
 ];
 
 const subNavigation = [
+  { name: 'Autonomous Ops', href: '/dashboard/autonomous-ops', icon: Cpu, description: 'FEEX-COMMAND control plane' },
   { name: 'Marketing', href: '/dashboard/marketing', icon: Megaphone, description: 'Gaps, decay & opportunities' },
   { name: 'DevOps', href: '/dashboard/devops', icon: Code, description: 'CI/CD & deployments' },
   { name: 'Security', href: '/dashboard/security', icon: Shield, description: 'Scans & compliance' },

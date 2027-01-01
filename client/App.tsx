@@ -97,6 +97,7 @@ const SettingsPage = lazy(() => import("./pages/dashboard/settings"));
 const TeamsPage = lazy(() => import("./pages/dashboard/teams"));
 const DashboardProfilePage = lazy(() => import("./pages/dashboard/profile"));
 const MarketingCommandCenter = lazy(() => import("./pages/dashboard/marketing"));
+const AutonomousOpsPage = lazy(() => import("./pages/dashboard/AutonomousOps"));
 const Operations = lazy(() => import("./pages/Operations"));
 const RentAll = lazy(() => import("./pages/RentAll"));
 const FarmPlug = lazy(() => import("./pages/FarmPlug"));
@@ -296,6 +297,7 @@ const App = () => (
                     <Route path="/dashboard/teams" element={<Protected><TeamsPage /></Protected>} />
                     <Route path="/dashboard/profile" element={<Protected><DashboardProfilePage /></Protected>} />
                     <Route path="/dashboard/marketing" element={<Protected><MarketingCommandCenter /></Protected>} />
+                    <Route path="/dashboard/autonomous-ops" element={<Protected><AutonomousOpsPage /></Protected>} />
 
                     {/* Feex AI Operations (Mission 001) */}
                     <Route path="/operations" element={<Protected><Operations /></Protected>} />
