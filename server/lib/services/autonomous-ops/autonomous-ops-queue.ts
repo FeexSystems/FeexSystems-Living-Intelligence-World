@@ -117,6 +117,7 @@ export interface ProcessAutonomousTaskOptions {
   now?: Date;
   db?: PrismaClient;
   autonomousOpsEnabled?: boolean;
+  r2DraftsEnabled?: boolean;
   policyDeps?: PolicyEngineDeps;
   playbooks?: Readonly<Record<string, AutonomousPlaybookDefinition>>;
   timeoutMsOverride?: number;
@@ -202,6 +203,7 @@ export async function processAutonomousTask(
     {
       db,
       autonomousOpsEnabled: enabled,
+      ...(opts.r2DraftsEnabled !== undefined ? { r2DraftsEnabled: opts.r2DraftsEnabled } : {}),
       ...opts.policyDeps,
     },
   );
@@ -289,6 +291,8 @@ export async function processAutonomousTask(
         taskId: task.id,
         runId: run.id,
         agentId: task.agentId,
+        reviewerId: task.reviewerId,
+        idempotencyKey: task.idempotencyKey,
         input: asObject(task.input),
         db,
         now,

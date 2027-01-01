@@ -55,6 +55,7 @@ export interface AutonomousOpsRouterDeps {
   db?: PrismaClient;
   enqueueFn?: (taskId: string) => Promise<boolean>;
   autonomousOpsEnabled?: () => boolean;
+  r2DraftsEnabled?: () => boolean;
 }
 
 const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
@@ -104,6 +105,8 @@ export function createAutonomousOpsRouter(deps: AutonomousOpsRouterDeps = {}): R
   const enqueue = deps.enqueueFn ?? enqueueAutonomousTask;
   const isEnabled =
     deps.autonomousOpsEnabled ?? (() => process.env.AUTONOMOUS_OPS_ENABLED === "true");
+  const isR2DraftsEnabled =
+    deps.r2DraftsEnabled ?? (() => process.env.AUTONOMOUS_OPS_R2_DRAFTS_ENABLED === "true");
 
   // Every route requires authentication, resolved tenant scope, and no-store caching.
   router.use(authMiddleware, resolveTenantKey, (_req: Request, res: Response, next: NextFunction) => {
@@ -134,6 +137,7 @@ export function createAutonomousOpsRouter(deps: AutonomousOpsRouterDeps = {}): R
 
     return sendOk(req, res, {
       enabled: isEnabled(),
+      r2DraftsEnabled: isR2DraftsEnabled(),
       registryVersion: CANONICAL_REGISTRY_VERSION,
       counts: {
         schedules,
@@ -211,6 +215,20 @@ export function createAutonomousOpsRouter(deps: AutonomousOpsRouterDeps = {}): R
         code: "RISK_CLASS_EXCEEDED",
         message: `Risk class ${input.riskClass} exceeds playbook max ${playbook.maxRiskClass}`,
       });
+    }
+    if (input.riskClass === "R2_REVERSIBLE_WRITE") {
+      if (!isR2DraftsEnabled()) {
+        return sendError(req, res, 403, {
+          code: "R2_DRAFTS_DISABLED",
+          message: "R2 draft schedules require AUTONOMOUS_OPS_R2_DRAFTS_ENABLED=true",
+        });
+      }
+      if (input.inputTemplate.allowDraftWrite !== true) {
+        return sendError(req, res, 400, {
+          code: "DRAFT_OPT_IN_REQUIRED",
+          message: "R2 draft schedules require explicit inputTemplate.allowDraftWrite = true",
+        });
+      }
     }
 
     const tools = input.allowedTools.length > 0 ? input.allowedTools : [...playbook.allowedTools];
@@ -315,6 +333,21 @@ export function createAutonomousOpsRouter(deps: AutonomousOpsRouterDeps = {}): R
         code: "RISK_CLASS_EXCEEDED",
         message: `Risk class ${nextRisk} exceeds playbook max ${playbook.maxRiskClass}`,
       });
+    }
+    const nextInputTemplate = patch.inputTemplate ?? asObject(existing.inputTemplate);
+    if (nextRisk === "R2_REVERSIBLE_WRITE") {
+      if (!isR2DraftsEnabled()) {
+        return sendError(req, res, 403, {
+          code: "R2_DRAFTS_DISABLED",
+          message: "R2 draft schedules require AUTONOMOUS_OPS_R2_DRAFTS_ENABLED=true",
+        });
+      }
+      if (nextInputTemplate.allowDraftWrite !== true) {
+        return sendError(req, res, 400, {
+          code: "DRAFT_OPT_IN_REQUIRED",
+          message: "R2 draft schedules require explicit inputTemplate.allowDraftWrite = true",
+        });
+      }
     }
 
     const nextCron = patch.cronExpression ?? existing.cronExpression;
@@ -454,7 +487,11 @@ export function createAutonomousOpsRouter(deps: AutonomousOpsRouterDeps = {}): R
         actionDigest: task.actionDigest,
         now,
       },
-      { db, autonomousOpsEnabled: isEnabled() },
+      {
+        db,
+        autonomousOpsEnabled: isEnabled(),
+        r2DraftsEnabled: isR2DraftsEnabled(),
+      },
     );
 
     if (!verdict.allowed) {

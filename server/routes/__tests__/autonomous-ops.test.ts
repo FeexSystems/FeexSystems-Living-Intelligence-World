@@ -250,7 +250,8 @@ describe("/api/autonomous-ops routes", () => {
     expect(overview.status).toBe(200);
     expect(overview.body.success).toBe(true);
     expect(overview.body.data.enabled).toBe(false);
-    expect(overview.body.data.playbooks).toHaveLength(5);
+    expect(overview.body.data.r2DraftsEnabled).toBe(false);
+    expect(overview.body.data.playbooks).toHaveLength(7);
     expect(overview.body.data.killSwitches).toHaveLength(1);
     expect(overview.body.data.budgets).toHaveLength(1);
   });

@@ -12,6 +12,10 @@ import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import type { AutonomousRiskClass } from "@shared/autonomous-ops";
 import { loadAgentRoster } from "../omni-agent-roster";
+import {
+  executeDraftMarketingBrief,
+  executeDraftPrProposal,
+} from "./draft-adapters";
 
 export type AutonomousSourceLabel =
   | "LIVE"
@@ -34,6 +38,8 @@ export interface AutonomousPlaybookContext {
   readonly taskId: string;
   readonly runId: string;
   readonly agentId: string;
+  readonly reviewerId?: string;
+  readonly idempotencyKey?: string;
   readonly input: Record<string, unknown>;
   readonly db: PrismaClient;
   readonly now: Date;
@@ -334,6 +340,30 @@ export const AUTONOMOUS_PLAYBOOKS: Readonly<Record<string, AutonomousPlaybookDef
         ],
       });
     },
+  },
+
+  "draft-marketing-brief": {
+    key: "draft-marketing-brief",
+    name: "Opt-In Draft Marketing Brief (R2)",
+    defaultAgentId: "F4",
+    defaultReviewerId: "F3",
+    defaultCron: "0 7 * * 1",
+    maxRiskClass: "R2_REVERSIBLE_WRITE",
+    allowedTools: ["marketing.claim_graph_read", "marketing.create_draft_brief"],
+    defaultOwnedPaths: ["client/landing/"],
+    execute: async (ctx) => executeDraftMarketingBrief(ctx),
+  },
+
+  "draft-pr-proposal": {
+    key: "draft-pr-proposal",
+    name: "Opt-In Draft PR Proposal Packet (R2)",
+    defaultAgentId: "A2",
+    defaultReviewerId: "E1",
+    defaultCron: "0 8 * * 1",
+    maxRiskClass: "R2_REVERSIBLE_WRITE",
+    allowedTools: ["git.status", "git.create_draft_pr"],
+    defaultOwnedPaths: ["docs/audit/"],
+    execute: async (ctx) => executeDraftPrProposal(ctx),
   },
 };
 
