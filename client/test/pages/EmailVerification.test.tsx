@@ -74,7 +74,7 @@ describe('EmailVerification Page', () => {
     );
 
     await waitFor(() => {
-      expect(mockVerifyEmail).toHaveBeenCalledWith('valid-token');
+      expect(mockVerifyEmail).toHaveBeenCalledWith('valid-token', 'signup');
     });
   });
 

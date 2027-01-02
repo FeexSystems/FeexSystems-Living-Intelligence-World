@@ -10,6 +10,10 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@l
 process.env.REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-at-least-32-chars!';
 process.env.USE_MOCK_AUTH = 'false';
+// Enable the legacy Firebase verification-only fallback in tests so existing
+// route suites minting `feex-firebase:<uid>:<email>` via createTestUser()
+// continue to exercise the mocked verifier below. Production stays fail-closed (false).
+process.env.ENABLE_LEGACY_FIREBASE_AUTH = process.env.ENABLE_LEGACY_FIREBASE_AUTH ?? 'true';
 // ─────────────────────────────────────────────────────────────────────────────
 
 

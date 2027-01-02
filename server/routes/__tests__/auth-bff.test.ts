@@ -237,4 +237,82 @@ describe('Express BFF /api/auth/* routes (Phase 2 / A2.2)', () => {
     const refreshed = await prismaMock.user.findUnique({ where: { id: user.id } });
     expect(refreshed?.emailVerified).toBe(true);
   });
+
+  it('reports authenticated flag on /status, preserves allowlisted callback deep links, and refuses stale-email verification promotion', async () => {
+    const app = buildApp(new LocalSessionAdapter(prismaMock));
+    const agent = request.agent(app);
+
+    const guestStatus = await agent.get('/api/auth/status');
+    expect(guestStatus.status).toBe(200);
+    expect(guestStatus.body.data.authenticated).toBe(false);
+
+    await agent
+      .post('/api/auth/register')
+      .set('Origin', 'http://localhost:8080')
+      .send({
+        email: 'status-user@example.com',
+        password: 'Password123!',
+        firstName: 'Status',
+        lastName: 'User',
+      });
+    const authedStatus = await agent.get('/api/auth/status');
+    expect(authedStatus.status).toBe(200);
+    expect(authedStatus.body.data.authenticated).toBe(true);
+
+    // Callback allows safe deep links under allowlisted prefixes, rejects unknown prefixes
+    const cbApp = buildApp({
+      ...new GuestOnlyAdapter(),
+      async exchangeCode() {
+        return {
+          provider: AuthProviderKind.SUPABASE,
+          subject: 'supa-deep-link',
+          email: 'deep@example.com',
+          emailVerified: true,
+          firstName: 'Deep',
+          lastName: 'Link',
+          profileImageUrl: null,
+        };
+      },
+    });
+    const deepRes = await request(cbApp).get(
+      '/api/auth/callback?code=abc&next=%2Fdashboard%2Fsettings%3Ftab%3Dprofile',
+    );
+    expect(deepRes.status).toBe(302);
+    expect(deepRes.headers.location).toBe('/dashboard/settings?tab=profile');
+
+    const badPrefixRes = await request(cbApp).get('/api/auth/callback?code=abc&next=%2Funknown-route');
+    expect(badPrefixRes.status).toBe(302);
+    expect(badPrefixRes.headers.location).toBe('/dashboard');
+
+    // Stale pre-email-change verified JWT must NOT promote newly changed canonical email
+    const changed = await prismaMock.user.create({
+      data: {
+        id: 'canon-changed-email',
+        email: 'new@example.com',
+        passwordHash: 'SUPABASE_AUTH_MANAGED',
+        firstName: 'Changed',
+        lastName: 'Email',
+        role: UserRole.USER,
+        emailVerified: false,
+      },
+    });
+    await prismaMock.userIdentity.create({
+      data: {
+        userId: changed.id,
+        provider: AuthProviderKind.SUPABASE,
+        providerSubject: 'supa-changed-1',
+        email: 'old@example.com',
+      },
+    });
+    const { UserService } = await import('../../lib/services/user.service');
+    const result = await new UserService(prismaMock).findOrCreateByIdentity({
+      provider: AuthProviderKind.SUPABASE,
+      providerSubject: 'supa-changed-1',
+      email: 'old@example.com',
+      emailVerified: true,
+    });
+    expect(result.emailVerified).toBe(false);
+    const persisted = await prismaMock.user.findUnique({ where: { id: changed.id } });
+    expect(persisted?.emailVerified).toBe(false);
+  });
 });

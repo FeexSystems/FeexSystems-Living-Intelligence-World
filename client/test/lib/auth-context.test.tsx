@@ -195,4 +195,34 @@ describe('auth-context (Phase 3 / A3.1)', () => {
     expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.user).toBeNull();
   });
+
+  it('skips /api/auth/me when /api/auth/status reports authenticated: false (avoids guest 401 console error)', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/status')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              authMode: 'supabase-bff',
+              configured: true,
+              providers: { email: true, google: true, github: true },
+              legacyFirebaseFallback: false,
+              authenticated: false,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const { result } = renderHook(() => useAuthContext(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.user).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/status', expect.any(Object));
+  });
 });

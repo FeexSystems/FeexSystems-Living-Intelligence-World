@@ -1,10 +1,10 @@
 import React, { useState, useCallback } from "react";
-import { useAuthContext } from "@/lib/auth-context";
+import { useOptionalAuthContext } from "@/lib/auth-context";
 import { Lock, ArrowRight, X, ShieldAlert } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 export function useGitHubAuthGuard() {
-  const { isAuthenticated } = useAuthContext();
+  const { isAuthenticated } = useOptionalAuthContext();
   const location = useLocation();
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
   const returnTo = `${location.pathname}${location.search}${location.hash}`;

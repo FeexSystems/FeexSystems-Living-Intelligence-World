@@ -64,7 +64,7 @@ export default function TeamsPage() {
 
   const createTeamMutation = useMutation({
     mutationFn: (data: { name: string; description?: string }) =>
-      teamApi.createTeam(token as string, data),
+      teamApi.createTeam(token, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
       toast({ title: 'Team created', description: 'Your new team is ready.' });
@@ -80,7 +80,7 @@ export default function TeamsPage() {
 
   const inviteMutation = useMutation({
     mutationFn: ({ teamId, email }: { teamId: string; email: string }) =>
-      teamApi.inviteMember(token as string, teamId, { email, role: 'MEMBER' }),
+      teamApi.inviteMember(token, teamId, { email, role: 'MEMBER' }),
     onSuccess: () => {
       toast({ title: 'Invitation sent', description: 'The invite email has been dispatched.' });
     },

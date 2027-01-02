@@ -144,8 +144,14 @@ export class UserService {
     const normalizedEmail = email?.trim().toLowerCase() || null;
 
     const maybeRefreshProfile = async (user: User): Promise<SafeUser> => {
+      const emailMatchesCanonical = Boolean(
+        normalizedEmail && normalizedEmail === user.email.toLowerCase(),
+      );
       if (!updateExistingProfile) {
-        if (emailVerified === true && !user.emailVerified) {
+        // Only promote emailVerified when the provider's verified email matches
+        // the canonical address (prevents stale pre-email-change JWTs from
+        // re-verifying a newly changed canonical email).
+        if (emailVerified === true && !user.emailVerified && emailMatchesCanonical) {
           const verifiedUser = await this.prisma.user.update({
             where: { id: user.id },
             data: { emailVerified: true },
@@ -155,9 +161,11 @@ export class UserService {
         return toSafeUser(user);
       }
       const nextEmailVerified =
-        emailVerified === true || (emailVerified !== undefined && !user.emailVerified)
-          ? emailVerified
-          : undefined;
+        emailVerified === true && emailMatchesCanonical
+          ? true
+          : emailVerified !== undefined && !user.emailVerified && emailMatchesCanonical
+            ? emailVerified
+            : undefined;
       const updated = await this.prisma.user.update({
         where: { id: user.id },
         data: {

@@ -163,4 +163,28 @@ describe('jwks-verifier (Phase 2 / A2.1)', () => {
       statusCode: 503,
     });
   });
+
+  it('ignores untrusted user_metadata.email_verified claim', async () => {
+    const rsa = generateRsaKeyPair('k-meta');
+    const fetchFn = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ keys: [rsa.jwk] }),
+    })) as unknown as typeof fetch;
+
+    const token = jwt.sign(
+      {
+        sub: 'supa-unverified',
+        email: 'unverified@example.com',
+        aud: 'authenticated',
+        iss: issuer,
+        user_metadata: { email_verified: true },
+      },
+      rsa.privateKey,
+      { algorithm: 'RS256', keyid: 'k-meta', expiresIn: '5m' },
+    );
+
+    const claims = await verifySupabaseJwt(token, { jwksUrl, issuer, fetchFn });
+    expect(claims.emailVerified).toBe(false);
+  });
 });

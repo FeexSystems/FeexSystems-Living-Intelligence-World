@@ -40,6 +40,7 @@ export interface AuthStatusInfo {
     github: boolean;
   };
   legacyFirebaseFallback: boolean;
+  readonly authenticated?: boolean;
 }
 
 export interface AuthSnapshot {
@@ -225,16 +226,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     const hydrate = async () => {
       try {
-        const [statusRes, meRes] = await Promise.all([
-          bffRequest<AuthStatusInfo>('/status', { method: 'GET' }).catch(() => null),
-          bffRequest<{ user?: AuthUser; providers?: string[] }>('/me', { method: 'GET' }).catch(
-            () => null,
-          ),
-        ]);
+        const statusRes = await bffRequest<AuthStatusInfo>('/status', { method: 'GET' }).catch(
+          () => null,
+        );
         if (!active) return;
         if (statusRes?.ok && statusRes.data) {
           setAuthStatus(statusRes.data);
+          // Skip `/me` for confirmed guests so public pages (e.g. `/`) never
+          // emit a spurious HTTP 401 browser console error.
+          if (statusRes.data.authenticated === false) {
+            applyUser(null, []);
+            return;
+          }
         }
+        const meRes = await bffRequest<{ user?: AuthUser; providers?: string[] }>('/me', {
+          method: 'GET',
+        }).catch(() => null);
+        if (!active) return;
         if (meRes?.ok && meRes.data?.user) {
           applyUser(meRes.data.user, meRes.data.providers ?? []);
         } else {
@@ -463,10 +471,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+const GUEST_AUTH_FALLBACK: AuthContextValue = {
+  user: null,
+  providers: [],
+  authStatus: null,
+  isAuthenticated: false,
+  isLoading: false,
+  error: null,
+  login: async () => {
+    throw new Error('AuthProvider is not mounted');
+  },
+  register: async () => {
+    throw new Error('AuthProvider is not mounted');
+  },
+  logout: async () => {},
+  startOAuth: async () => {
+    throw new Error('AuthProvider is not mounted');
+  },
+  verifyEmail: async () => null,
+  resendVerificationEmail: async () => {},
+  forgotPassword: async () => {},
+  resetPassword: async () => {
+    throw new Error('AuthProvider is not mounted');
+  },
+  refreshProfile: async () => null,
+  getWsToken: async () => null,
+  clearError: () => {},
+};
+
 export function useAuthContext(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
     throw new Error('useAuthContext must be used within an AuthProvider');
   }
   return ctx;
+}
+
+/**
+ * Optional auth context reader for public navigation/gating surfaces that may
+ * render standalone in isolated component tests or Storybook without an
+ * enclosing `<AuthProvider>`. Returns a safe read-only guest snapshot.
+ */
+export function useOptionalAuthContext(): AuthContextValue {
+  return useContext(AuthContext) ?? GUEST_AUTH_FALLBACK;
 }

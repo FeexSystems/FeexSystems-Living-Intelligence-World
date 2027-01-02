@@ -231,11 +231,11 @@ export async function verifySupabaseJwt(
   }
 
   const email = typeof verified.email === 'string' ? verified.email.trim().toLowerCase() : null;
+  // Derive verification strictly from top-level server-trusted claims — never
+  // trust user-editable `user_metadata.email_verified`.
   const emailVerified =
     verified.email_verified === true ||
-    typeof verified.email_confirmed_at === 'string' ||
-    typeof (verified.user_metadata as Record<string, unknown> | undefined)?.email_verified === 'boolean' &&
-      (verified.user_metadata as Record<string, unknown>).email_verified === true;
+    typeof verified.email_confirmed_at === 'string';
 
   // Profile display metadata ONLY — never read or trust `role` from user_metadata.
   const meta =

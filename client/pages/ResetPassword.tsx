@@ -28,7 +28,15 @@ export default function ResetPassword() {
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isResetComplete, setIsResetComplete] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { resetPassword, validateResetToken, isAuthenticated, isLoading, error, clearError } = useAuth();
+  const {
+    resetPassword,
+    validateResetToken,
+    verifyEmail,
+    isAuthenticated,
+    isLoading,
+    error,
+    clearError,
+  } = useAuth();
 
   const tokenHash = searchParams.get('token_hash');
   const token = tokenHash || searchParams.get('token');
@@ -54,6 +62,15 @@ export default function ResetPassword() {
         return;
       }
       try {
+        // Exchange hash-based recovery links for a real HttpOnly recovery session
+        // cookie before showing the password form.
+        if (tokenHash && !isAuthenticated && typeof verifyEmail === 'function') {
+          await verifyEmail(tokenHash, 'recovery');
+          if (!active) return;
+          setIsTokenValid(true);
+          setTimeout(() => setFocus('password'), 100);
+          return;
+        }
         const isValid = await validateResetToken(token);
         if (!active) return;
         setIsTokenValid(isValid);
@@ -69,7 +86,7 @@ export default function ResetPassword() {
     return () => {
       active = false;
     };
-  }, [token, isAuthenticated, validateResetToken, setFocus]);
+  }, [token, tokenHash, isAuthenticated, validateResetToken, verifyEmail, setFocus]);
 
   const onSubmit = async (data: ResetPasswordFormData) => {
     if (!token && !isAuthenticated) return;

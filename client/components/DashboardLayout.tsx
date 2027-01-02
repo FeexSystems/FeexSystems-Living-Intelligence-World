@@ -298,7 +298,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="ghost" aria-label="Open account menu" className="w-full h-9 p-0 hover:bg-white/[0.06]">
                     <Avatar className="h-7 w-7">
-                      <AvatarImage src={user?.profileImageUrl} alt={user?.firstName} />
+                      <AvatarImage src={user?.profileImageUrl ?? undefined} alt={user?.firstName} />
                       <AvatarFallback className="bg-white text-black text-[10px] font-semibold">
                         {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
                       </AvatarFallback>
@@ -331,7 +331,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             ) : (
               <div className="flex items-center space-x-2.5">
                 <Avatar className="h-8 w-8">
-                  <AvatarImage src={user?.profileImageUrl} alt={user?.firstName} />
+                  <AvatarImage src={user?.profileImageUrl ?? undefined} alt={user?.firstName} />
                   <AvatarFallback className="bg-white text-black text-xs font-semibold">
                     {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
                   </AvatarFallback>

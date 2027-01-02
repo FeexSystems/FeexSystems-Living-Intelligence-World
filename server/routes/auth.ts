@@ -14,6 +14,7 @@ import type { PrismaClient } from '@prisma/client';
 import { AuthError } from '../lib/auth';
 import { sendError, sendOk } from '../lib/api-response';
 import {
+  authenticateRequestPrincipal,
   resolveActiveAuthAdapter,
   type AuthAdapter,
   type OAuthProviderName,
@@ -36,6 +37,53 @@ import { googleProfileSchema, syncUserSchema, type SyncUserInput } from '../lib/
 
 const OAUTH_REDIRECT_COOKIE = 'feex_oauth_redirect';
 const OAUTH_REDIRECT_TTL_MS = 10 * 60 * 1000;
+
+const SAFE_REDIRECT_PREFIXES = [
+  '/dashboard',
+  '/projects',
+  '/world',
+  '/navigator',
+  '/evidence',
+  '/omni',
+  '/robotics',
+  '/operations',
+  '/rental',
+  '/farm',
+  '/knowledge',
+  '/profile',
+  '/admin',
+  '/reset-password',
+  '/verify-email',
+] as const;
+
+function resolveSafeCallbackRedirect(
+  candidate: unknown,
+  fallback: '/dashboard' | '/reset-password',
+): string {
+  const sanitized = sanitizeRedirectPath(candidate, fallback);
+  try {
+    const parsed = new URL(sanitized, 'http://localhost');
+    if (parsed.origin !== 'http://localhost') {
+      return fallback;
+    }
+    if (parsed.pathname === '/') {
+      return `/${parsed.search}${parsed.hash}`;
+    }
+    const matchedPrefix = SAFE_REDIRECT_PREFIXES.find(
+      (prefix) => parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`),
+    );
+    if (!matchedPrefix) {
+      return fallback;
+    }
+    const remainder = parsed.pathname.slice(matchedPrefix.length);
+    if (remainder && !/^\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$/.test(remainder)) {
+      return fallback;
+    }
+    return `${matchedPrefix}${remainder}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
 
 const registerSchema = z.object({
   email: z.string().trim().email(),
@@ -147,10 +195,18 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
     next();
   });
 
-  // 1. Auth configuration status (public)
-  router.get('/status', (req: Request, res: Response) => {
+  // 1. Auth configuration status + lightweight session probe (public).
+  // Exposes `authenticated` so unauthenticated SPA loads skip `/me` and avoid
+  // spurious HTTP 401 console errors on public routes (e.g. `/`).
+  router.get('/status', async (req: Request, res: Response) => {
     const adapter = getAdapter();
-    return sendOk(req, res, adapter.getStatus());
+    const principal = await authenticateRequestPrincipal(req, { adapter, db, res }).catch(
+      () => null,
+    );
+    return sendOk(req, res, {
+      ...adapter.getStatus(),
+      authenticated: Boolean(principal),
+    });
   });
 
   // 2. Auth subsystem health (public)
@@ -345,8 +401,9 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
     const cookieRedirect = (req.cookies as Record<string, unknown> | undefined)?.[
       OAUTH_REDIRECT_COOKIE
     ];
-    const defaultNext = otpType === 'recovery' ? '/reset-password' : '/dashboard';
-    const nextPath = sanitizeRedirectPath(cookieRedirect ?? req.query.next, defaultNext);
+    const defaultNext: '/dashboard' | '/reset-password' =
+      otpType === 'recovery' ? '/reset-password' : '/dashboard';
+    const safeRedirect = resolveSafeCallbackRedirect(cookieRedirect ?? req.query.next, defaultNext);
 
     res.clearCookie(OAUTH_REDIRECT_COOKIE, {
       httpOnly: true,
@@ -367,7 +424,7 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
           lastName: principal.lastName,
           profileImageUrl: principal.profileImageUrl,
         });
-        res.redirect(302, nextPath);
+        res.redirect(302, safeRedirect);
         return;
       }
       if (tokenHash && otpType) {
@@ -382,7 +439,7 @@ export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
           lastName: principal.lastName,
           profileImageUrl: principal.profileImageUrl,
         });
-        res.redirect(302, nextPath);
+        res.redirect(302, safeRedirect);
         return;
       }
       res.redirect(302, '/login?error=auth_callback_failed');
