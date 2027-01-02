@@ -3,17 +3,21 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from '@/hooks/use-toast';
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle, Mail, XCircle, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { NoirAuthShell } from '@/components/noir';
 
 export default function EmailVerification() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'expired'>('loading');
+  const [status, setStatus] = useState<'loading' | 'pending' | 'success' | 'error' | 'expired'>('loading');
+  const [resendEmail, setResendEmail] = useState('');
   const { verifyEmail, resendVerificationEmail, isLoading, clearError } = useAuth();
 
-  const token = searchParams.get('token');
-  const email = searchParams.get('email');
+  const tokenHash = searchParams.get('token_hash');
+  const token = tokenHash || searchParams.get('token');
+  const otpType = searchParams.get('type') === 'email' ? 'email' : 'signup';
+  const email = searchParams.get('email') || resendEmail;
 
   useEffect(() => {
     clearError();
@@ -21,7 +25,7 @@ export default function EmailVerification() {
 
   const handleVerifyEmail = useCallback(async (verificationToken: string) => {
     try {
-      await verifyEmail(verificationToken);
+      await verifyEmail(verificationToken, otpType);
       setStatus('success');
       setTimeout(() => {
         navigate('/login');
@@ -33,13 +37,13 @@ export default function EmailVerification() {
         setStatus('error');
       }
     }
-  }, [navigate, verifyEmail]);
+  }, [navigate, otpType, verifyEmail]);
 
   useEffect(() => {
     let active = true;
     const run = async () => {
       if (!token) {
-        if (active) setStatus('error');
+        if (active) setStatus('pending');
         return;
       }
       await handleVerifyEmail(token);
@@ -77,6 +81,43 @@ export default function EmailVerification() {
             <p className="text-xs text-white/60">
               Please wait while we verify your email address...
             </p>
+          </div>
+        );
+
+      case 'pending':
+        return (
+          <div className="p-6 sm:p-7 text-center space-y-5">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[6px] border border-white/[0.12] bg-[#111111]">
+              <Mail className="h-5 w-5 text-white" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-white">Check Your Inbox</h1>
+              <p className="mt-1.5 text-xs text-white/60 leading-relaxed">
+                We sent a verification link to your email address. Open it to activate your account.
+              </p>
+            </div>
+            {!searchParams.get('email') && (
+              <Input
+                type="email"
+                placeholder="you@example.com"
+                value={resendEmail}
+                onChange={(e) => setResendEmail(e.target.value)}
+                aria-label="Email address for verification resend"
+                className="h-9 rounded-[5px] border-white/[0.14] bg-[#111111] font-mono text-xs text-white placeholder:text-white/55"
+              />
+            )}
+            <Button
+              onClick={handleResendVerification}
+              disabled={isLoading || !email}
+              className="w-full h-9 rounded-[5px] bg-white text-black font-semibold text-xs hover:bg-white/90"
+            >
+              {isLoading ? 'Sending...' : 'Resend Verification Email'}
+            </Button>
+            <div className="text-xs text-white/60">
+              <Link to="/login" className="text-white underline underline-offset-4 hover:text-white/85">
+                Back to Sign In
+              </Link>
+            </div>
           </div>
         );
 

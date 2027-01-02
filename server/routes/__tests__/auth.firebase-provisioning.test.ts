@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { UserRole } from '@prisma/client';
 import { createServer } from '../../index';
@@ -16,9 +16,20 @@ import { verifyFirebaseToken } from '../../lib/firebase-admin';
 
 const app = createServer();
 
-describe('Auth routes - Firebase provisioning and role safety', () => {
+describe('Auth routes - Firebase legacy fallback provisioning and role safety', () => {
+  const originalLegacyFlag = process.env.ENABLE_LEGACY_FIREBASE_AUTH;
+
   beforeEach(() => {
     (prismaMock as any).reset();
+    process.env.ENABLE_LEGACY_FIREBASE_AUTH = 'true';
+  });
+
+  afterEach(() => {
+    if (originalLegacyFlag === undefined) {
+      delete process.env.ENABLE_LEGACY_FIREBASE_AUTH;
+    } else {
+      process.env.ENABLE_LEGACY_FIREBASE_AUTH = originalLegacyFlag;
+    }
   });
 
   describe('GET /api/auth/me', () => {
@@ -29,8 +40,9 @@ describe('Auth routes - Firebase provisioning and role safety', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.data.user.id).toBe('firebase-uid-new');
+      expect(response.body.data.user.email).toBe('newbie@example.com');
       expect(response.body.data.user.role).toBe(UserRole.USER);
+      expect(response.body.data.providers).toContain('FIREBASE');
     });
 
     it('never grants a privileged role to a newly provisioned user', async () => {
@@ -44,7 +56,7 @@ describe('Auth routes - Firebase provisioning and role safety', () => {
       expect(response.body.data.user.role).not.toBe(UserRole.SUPER_ADMIN);
     });
 
-    it('re-keys a legacy email-matched row onto the Firebase UID, preserving its role', async () => {
+    it('links a legacy email-matched row via UserIdentity without mutating users.id or role', async () => {
       await prismaMock.user.create({
         data: {
           id: 'legacy-uuid-me',
@@ -61,8 +73,9 @@ describe('Auth routes - Firebase provisioning and role safety', () => {
         .set('Authorization', 'Bearer feex-firebase:firebase-uid-me:legacy-me@example.com')
         .expect(200);
 
-      expect(response.body.data.user.id).toBe('firebase-uid-me');
+      expect(response.body.data.user.id).toBe('legacy-uuid-me');
       expect(response.body.data.user.role).toBe(UserRole.ADMIN);
+      expect(response.body.data.providers).toContain('FIREBASE');
     });
 
     it('does not expose the password hash in the response', async () => {

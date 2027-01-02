@@ -1,16 +1,17 @@
 import { io, Socket } from 'socket.io-client';
-import { useAuthStore } from '@/store/auth';
+import { fetchWsToken, getAuthSnapshot, subscribeAuthSnapshot } from '@/lib/auth-context';
 
 class TeamWebSocketClient {
   private socket: Socket | null = null;
   private isConnecting = false;
 
-  connect() {
+  async connect() {
     if (this.socket?.connected || this.isConnecting) return;
+    if (!getAuthSnapshot().isAuthenticated) return;
     this.isConnecting = true;
 
-    const token = useAuthStore.getState().token;
-    if (!token) {
+    const token = await fetchWsToken();
+    if (!getAuthSnapshot().isAuthenticated) {
       this.isConnecting = false;
       return;
     }
@@ -21,7 +22,8 @@ class TeamWebSocketClient {
 
     this.socket = io(socketUrl, {
       path: '/socket.io/teams',
-      auth: { token },
+      auth: token ? { token } : undefined,
+      withCredentials: true,
       transports: ['websocket', 'polling'],
       timeout: 20000,
       forceNew: true
@@ -91,13 +93,13 @@ class TeamWebSocketClient {
 export const teamWebSocketClient = new TeamWebSocketClient();
 
 // Connect immediately if already logged in
-if (useAuthStore.getState().isLoggedIn()) {
-  teamWebSocketClient.connect();
+if (getAuthSnapshot().isAuthenticated) {
+  void teamWebSocketClient.connect();
 }
 
-useAuthStore.subscribe((state) => {
-  if (state.isLoggedIn()) {
-    teamWebSocketClient.connect();
+subscribeAuthSnapshot((state) => {
+  if (state.isAuthenticated) {
+    void teamWebSocketClient.connect();
   } else {
     teamWebSocketClient.disconnect();
   }

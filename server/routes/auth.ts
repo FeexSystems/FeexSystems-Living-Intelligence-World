@@ -1,33 +1,90 @@
 /**
- * Auth routes — Firebase Auth only.
+ * Express BFF Auth Routes — Provider-neutral `AuthAdapter`
+ * (Supabase Auth HttpOnly cookies primary; opt-in legacy Firebase verification
+ * fallback; self-hosted local-session mode for Nebius staging).
  *
- * Firebase Auth is the single source of truth for identity. Registration,
- * login, logout, email verification, password reset/change and session/refresh
- * token issuance are all owned by Firebase on the client and are NOT exposed
- * here. This router only exposes the Firebase-token-backed endpoints the SPA
- * needs to keep the Cloud SQL user record in sync.
- *
- * The legacy app-issued JWT endpoints (register / login / refresh-token /
- * logout / logout-all / verify-email / resend-verification / forgot-password /
- * reset-password / change-password / sessions / stats) were removed together
- * with JWT_SECRET / JWT_REFRESH_SECRET.
+ * All JSON endpoints emit canonical `{ success, data?, error?, meta? }`
+ * envelopes via `sendOk`/`sendError`. Every response carries
+ * `Cache-Control: no-store`.
  */
 
-import { Router, Request, Response, NextFunction } from 'express';
-import { AuthService } from '../lib/services/auth.service';
-import { UserService } from '../lib/services/user.service';
-import { prisma } from '../lib/database';
-import { authMiddleware as authenticate } from '../lib/middleware/auth.middleware';
-import { authRateLimiter } from '../lib/middleware/production-security';
-import { syncUserSchema, googleProfileSchema, SyncUserInput } from '../lib/validations/user';
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import { z } from 'zod';
+import type { PrismaClient } from '@prisma/client';
 import { AuthError } from '../lib/auth';
-import { sendOk, sendError } from '../lib/api-response';
+import { sendError, sendOk } from '../lib/api-response';
+import {
+  resolveActiveAuthAdapter,
+  type AuthAdapter,
+  type OAuthProviderName,
+} from '../lib/auth/auth-adapter';
+import { signWsToken } from '../lib/auth/ws-token';
+import { prisma as defaultPrisma } from '../lib/database';
+import { authMiddleware as defaultAuthenticate } from '../lib/middleware/auth.middleware';
+import {
+  csrfOriginGuard,
+  sanitizeRedirectPath,
+} from '../lib/middleware/csrf-origin.middleware';
+import { authRateLimiter } from '../lib/middleware/production-security';
+import { AuthService } from '../lib/services/auth.service';
+import {
+  UnverifiedIdentityLinkError,
+  UserService,
+  toSafeUser,
+} from '../lib/services/user.service';
+import { googleProfileSchema, syncUserSchema, type SyncUserInput } from '../lib/validations/user';
 
-const router = Router();
-const authService = new AuthService(prisma);
-const userService = new UserService(prisma);
+const OAUTH_REDIRECT_COOKIE = 'feex_oauth_redirect';
+const OAUTH_REDIRECT_TTL_MS = 10 * 60 * 1000;
 
-function authErrorResponse(req: Request, res: Response, error: unknown, fallbackMessage: string, fallbackCode: string) {
+const registerSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(128),
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  redirectTo: z.string().optional(),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(128),
+});
+
+const emailOnlySchema = z.object({
+  email: z.string().trim().email(),
+});
+
+const verifyEmailSchema = z.object({
+  tokenHash: z.string().trim().min(1),
+  type: z.enum(['signup', 'email', 'recovery']).default('signup'),
+});
+
+const resetPasswordSchema = z.object({
+  password: z.string().min(8).max(128),
+});
+
+const oauthBodySchema = z.object({
+  redirectTo: z.string().optional(),
+});
+
+function resolveFrontendOrigin(): string {
+  return (process.env.FRONTEND_URL || 'http://localhost:8080').replace(/\/+$/, '');
+}
+
+function handleAuthError(
+  req: Request,
+  res: Response,
+  error: unknown,
+  fallbackMessage: string,
+  fallbackCode: string,
+) {
+  if (error instanceof UnverifiedIdentityLinkError) {
+    return sendError(req, res, 409, {
+      code: error.code,
+      message: error.message,
+      details: { type: 'AUTHENTICATION_ERROR' },
+    });
+  }
   if (error instanceof AuthError) {
     return sendError(req, res, error.statusCode, {
       code: error.code,
@@ -43,9 +100,6 @@ function authErrorResponse(req: Request, res: Response, error: unknown, fallback
   });
 }
 
-/**
- * Validate the request body against the sync-user schema.
- */
 function validateSyncUser(req: Request, res: Response, next: NextFunction): void {
   const parsed = syncUserSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
@@ -60,14 +114,6 @@ function validateSyncUser(req: Request, res: Response, next: NextFunction): void
   next();
 }
 
-/**
- * Validate the request body against the Google-profile schema.
- *
- * The schema is `.strict()`, so a body that tries to supply an `email` (or a
- * `role`) is rejected with 400 rather than silently ignored. This makes the
- * "the email and the role come from Firebase / the database, never from the
- * client" contract explicit and observable.
- */
 function validateGoogleProfile(req: Request, res: Response, next: NextFunction): void {
   const parsed = googleProfileSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
@@ -82,47 +128,157 @@ function validateGoogleProfile(req: Request, res: Response, next: NextFunction):
   next();
 }
 
-/**
- * @route GET /api/auth/me
- * @desc Get current user profile (from the verified Firebase ID token)
- * @access Private
- */
-router.get('/me', authenticate, async (req: Request, res: Response) => {
-  try {
-    if (!req.user) {
-      return sendError(req, res, 401, {
-        code: 'AUTHENTICATION_REQUIRED',
-        message: 'Authentication required',
-        details: { type: 'AUTHENTICATION_ERROR' },
-      });
+export interface AuthRouterDeps {
+  db?: PrismaClient;
+  adapterFactory?: () => AuthAdapter;
+  authenticate?: typeof defaultAuthenticate;
+}
+
+export function createAuthRouter(deps: AuthRouterDeps = {}): Router {
+  const router = Router();
+  const db = deps.db ?? defaultPrisma;
+  const userService = new UserService(db);
+  const authService = new AuthService(db);
+  const getAdapter = deps.adapterFactory ?? (() => resolveActiveAuthAdapter(db));
+  const authenticate = deps.authenticate ?? defaultAuthenticate;
+
+  router.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  // 1. Auth configuration status (public)
+  router.get('/status', (req: Request, res: Response) => {
+    const adapter = getAdapter();
+    return sendOk(req, res, adapter.getStatus());
+  });
+
+  // 2. Auth subsystem health (public)
+  router.get('/health', async (req: Request, res: Response) => {
+    let database = false;
+    try {
+      await db.$queryRaw`SELECT 1`;
+      database = true;
+    } catch {
+      database = false;
     }
-
-    const user = await authService.getProfile(req.user.id, {
-      email: req.user.email,
-      firstName: req.user.firstName,
-      lastName: req.user.lastName,
-      profileImageUrl: req.user.profileImageUrl ?? null,
-      emailVerified: req.user.emailVerified,
+    const status = getAdapter().getStatus();
+    return sendOk(req, res, {
+      authMode: status.authMode,
+      configured: status.configured,
+      database,
     });
+  });
 
-    return sendOk(req, res, { user });
-  } catch (error) {
-    return authErrorResponse(req, res, error, 'Failed to get user profile', 'GET_PROFILE_FAILED');
-  }
-});
+  // 3. Register (email/password)
+  router.post(
+    '/register',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = registerSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Request validation failed',
+          details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
+        });
+      }
 
-/**
- * @route POST /api/auth/sync-user
- * @desc Sync the Firebase-authenticated user to the Cloud SQL record.
- *       Called on first login / profile update.
- * @access Private
- */
-router.post(
-  '/sync-user',
-  authenticate,
-  authRateLimiter,
-  validateSyncUser,
-  async (req: Request, res: Response) => {
+      try {
+        const adapter = getAdapter();
+        const redirectTarget = sanitizeRedirectPath(parsed.data.redirectTo, '/dashboard');
+        const emailRedirectTo = `${resolveFrontendOrigin()}/api/auth/callback?next=${encodeURIComponent(redirectTarget)}`;
+        const { principal, emailVerificationRequired } = await adapter.signUp(
+          { req, res },
+          {
+            email: parsed.data.email,
+            password: parsed.data.password,
+            firstName: parsed.data.firstName,
+            lastName: parsed.data.lastName,
+            emailRedirectTo,
+          },
+        );
+
+        const user = principal
+          ? await userService.findOrCreateByIdentity({
+              provider: principal.provider,
+              providerSubject: principal.subject,
+              email: principal.email ?? parsed.data.email,
+              emailVerified: principal.emailVerified,
+              firstName: principal.firstName ?? parsed.data.firstName,
+              lastName: principal.lastName ?? parsed.data.lastName,
+              profileImageUrl: principal.profileImageUrl,
+            })
+          : null;
+
+        return sendOk(
+          req,
+          res,
+          { user, emailVerificationRequired },
+          { status: 201 },
+        );
+      } catch (error) {
+        return handleAuthError(req, res, error, 'Registration failed', 'REGISTER_FAILED');
+      }
+    },
+  );
+
+  // 4. Login (email/password -> HttpOnly cookies)
+  router.post(
+    '/login',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = loginSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Request validation failed',
+          details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
+        });
+      }
+
+      try {
+        const adapter = getAdapter();
+        const principal = await adapter.signIn(
+          { req, res },
+          { email: parsed.data.email, password: parsed.data.password },
+        );
+        const user = await userService.findOrCreateByIdentity({
+          provider: principal.provider,
+          providerSubject: principal.subject,
+          email: principal.email ?? parsed.data.email,
+          emailVerified: principal.emailVerified,
+          firstName: principal.firstName,
+          lastName: principal.lastName,
+          profileImageUrl: principal.profileImageUrl,
+        });
+        await userService.updateLastLogin(user.id).catch(() => {});
+        return sendOk(req, res, { user });
+      } catch (error) {
+        return handleAuthError(req, res, error, 'Login failed', 'LOGIN_FAILED');
+      }
+    },
+  );
+
+  // 5. Logout (clear upstream session + HttpOnly cookies)
+  router.post('/logout', csrfOriginGuard, async (req: Request, res: Response) => {
+    try {
+      await getAdapter().signOut({ req, res });
+      res.clearCookie(OAUTH_REDIRECT_COOKIE, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+      });
+      return sendOk(req, res, { loggedOut: true });
+    } catch (error) {
+      return handleAuthError(req, res, error, 'Logout failed', 'LOGOUT_FAILED');
+    }
+  });
+
+  // 6. Current canonical user + linked provider kinds
+  router.get('/me', authenticate, async (req: Request, res: Response) => {
     try {
       if (!req.user) {
         return sendError(req, res, 401, {
@@ -131,92 +287,301 @@ router.post(
           details: { type: 'AUTHENTICATION_ERROR' },
         });
       }
-
-      // The user id always comes from the verified token so a caller can only
-      // ever update their own profile.
-      const { firstName, lastName, profileImageUrl }: SyncUserInput = req.body;
-      const firebaseUid = req.user.id;
-
-      // The row is already provisioned by the `authenticate` middleware (or
-      // re-keyed from a legacy email-matched row). This route only mirrors the
-      // submitted profile fields onto it. The email and role are intentionally
-      // NOT taken from the request body: the email is owned by Firebase and
-      // the role is an administrative concern.
-      const updatedUser = await userService.findOrCreateFirebaseUser({
-        firebaseUid,
-        firstName,
-        lastName,
-        profileImageUrl,
-        updateExistingProfile: true,
+      const rawUser = await db.user.findUnique({ where: { id: req.user.id } });
+      const safeUser = rawUser ? toSafeUser(rawUser) : req.user;
+      const identities = await db.userIdentity.findMany({
+        where: { userId: req.user.id },
+        select: { provider: true },
       });
-
-      const { passwordHash: _passwordHash, ...publicUser } = updatedUser as any;
-
-      return sendOk(req, res, { user: publicUser });
+      const providers = Array.from(new Set(identities.map((i) => i.provider)));
+      return sendOk(req, res, { user: safeUser, providers });
     } catch (error) {
-      return authErrorResponse(req, res, error, 'User sync failed', 'SYNC_USER_FAILED');
+      return handleAuthError(req, res, error, 'Failed to get user profile', 'GET_PROFILE_FAILED');
     }
-  }
-);
+  });
 
-/**
- * @route POST /api/auth/google
- * @desc Called by the SPA after a Firebase Google sign-in to mirror the user.
- * @access Private
- */
-router.post('/google', authenticate, validateGoogleProfile, async (req: Request, res: Response) => {
-  try {
-    if (!req.user) {
-      return sendError(req, res, 401, {
-        code: 'AUTHENTICATION_REQUIRED',
-        message: 'Authentication required',
-        details: { type: 'AUTHENTICATION_ERROR' },
+  // 7. Start OAuth PKCE flow (google | github)
+  router.post('/oauth/:provider', csrfOriginGuard, async (req: Request, res: Response) => {
+    const providerParam = req.params.provider;
+    if (providerParam !== 'google' && providerParam !== 'github') {
+      return sendError(req, res, 400, {
+        code: 'INVALID_OAUTH_PROVIDER',
+        message: 'Supported OAuth providers are "google" and "github"',
       });
     }
+    const parsed = oauthBodySchema.safeParse(req.body ?? {});
+    const safeRedirect = sanitizeRedirectPath(
+      parsed.success ? parsed.data.redirectTo : undefined,
+      '/dashboard',
+    );
+    try {
+      res.cookie(OAUTH_REDIRECT_COOKIE, safeRedirect, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: OAUTH_REDIRECT_TTL_MS,
+      });
+      const callbackUrl = `${resolveFrontendOrigin()}/api/auth/callback`;
+      const result = await getAdapter().startOAuth(
+        { req, res },
+        providerParam as OAuthProviderName,
+        callbackUrl,
+      );
+      return sendOk(req, res, { url: result.url });
+    } catch (error) {
+      return handleAuthError(req, res, error, 'Failed to initialize OAuth flow', 'OAUTH_INIT_FAILED');
+    }
+  });
 
-    // The email is owned by Firebase and is NEVER read from the request body:
-    // `req.user.email` is the verified token claim (or the provisioned row's
-    // stored email). Accepting a body-supplied email would let a caller rewrite
-    // the email on their own row, and because legacy rows are re-keyed onto the
-    // Firebase UID by email match, that could capture another user's row.
-    const body = (req.body ?? {}) as {
-      firstName?: string;
-      lastName?: string;
-      profileImageUrl?: string;
-    };
+  // 8. OAuth / PKCE / OTP callback redirect
+  // ENVELOPE-EXEMPT: browser OAuth/PKCE HTTP redirect endpoint
+  router.get('/callback', async (req: Request, res: Response) => {
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const tokenHash = typeof req.query.token_hash === 'string' ? req.query.token_hash : '';
+    const rawType = typeof req.query.type === 'string' ? req.query.type : '';
+    const otpType: 'signup' | 'recovery' | 'email' | null =
+      rawType === 'signup' || rawType === 'recovery' || rawType === 'email' ? rawType : null;
+    const cookieRedirect = (req.cookies as Record<string, unknown> | undefined)?.[
+      OAUTH_REDIRECT_COOKIE
+    ];
+    const defaultNext = otpType === 'recovery' ? '/reset-password' : '/dashboard';
+    const nextPath = sanitizeRedirectPath(cookieRedirect ?? req.query.next, defaultNext);
 
-    // The user row is already provisioned by the `authenticate` middleware.
-    // This route only mirrors the Google profile fields onto it.
-    const user = await authService.getProfile(req.user.id, {
-      email: req.user.email,
-      firstName: body.firstName ?? req.user.firstName,
-      lastName: body.lastName ?? req.user.lastName,
-      profileImageUrl: body.profileImageUrl ?? req.user.profileImageUrl ?? null,
-      emailVerified: req.user.emailVerified,
-      updateExistingProfile: true,
+    res.clearCookie(OAUTH_REDIRECT_COOKIE, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
     });
 
-    return sendOk(req, res, { user });
-  } catch (error) {
-    return authErrorResponse(req, res, error, 'Google sign-in sync failed', 'GOOGLE_SYNC_FAILED');
-  }
-});
+    try {
+      const adapter = getAdapter();
+      if (code) {
+        const principal = await adapter.exchangeCode({ req, res }, code);
+        await userService.findOrCreateByIdentity({
+          provider: principal.provider,
+          providerSubject: principal.subject,
+          email: principal.email,
+          emailVerified: principal.emailVerified,
+          firstName: principal.firstName,
+          lastName: principal.lastName,
+          profileImageUrl: principal.profileImageUrl,
+        });
+        res.redirect(302, nextPath);
+        return;
+      }
+      if (tokenHash && otpType) {
+        const principal = await adapter.verifyOtp({ req, res }, tokenHash, otpType);
+        await userService.findOrCreateByIdentity({
+          provider: principal.provider,
+          providerSubject: principal.subject,
+          email: principal.email,
+          emailVerified: otpType === 'signup' ? true : principal.emailVerified,
+          firstName: principal.firstName,
+          lastName: principal.lastName,
+          profileImageUrl: principal.profileImageUrl,
+        });
+        res.redirect(302, nextPath);
+        return;
+      }
+      res.redirect(302, '/login?error=auth_callback_failed');
+    } catch {
+      res.redirect(302, '/login?error=auth_callback_failed');
+    }
+  });
 
-/**
- * @route GET /api/auth/health
- * @desc Auth subsystem health.
- * @access Public
- */
-router.get('/health', async (req: Request, res: Response) => {
-  let db = false;
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    db = true;
-  } catch {
-    db = false;
-  }
+  // 9. Verify email OTP hash
+  router.post(
+    '/verify-email',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = verifyEmailSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Request validation failed',
+          details: { type: 'VALIDATION_ERROR', issues: parsed.error.issues },
+        });
+      }
+      try {
+        const principal = await getAdapter().verifyOtp(
+          { req, res },
+          parsed.data.tokenHash,
+          parsed.data.type,
+        );
+        const user = await userService.findOrCreateByIdentity({
+          provider: principal.provider,
+          providerSubject: principal.subject,
+          email: principal.email,
+          emailVerified: true,
+          firstName: principal.firstName,
+          lastName: principal.lastName,
+          profileImageUrl: principal.profileImageUrl,
+          updateExistingProfile: true,
+        });
+        await userService.verifyEmail(user.id);
+        return sendOk(req, res, { verified: true, user: { ...user, emailVerified: true } });
+      } catch (error) {
+        return handleAuthError(
+          req,
+          res,
+          error,
+          'Email verification failed',
+          'VERIFY_EMAIL_FAILED',
+        );
+      }
+    },
+  );
 
-  return sendOk(req, res, { authMode: 'firebase', database: db });
-});
+  // 10. Resend verification email (never leaks account existence)
+  router.post(
+    '/resend-verification',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = emailOnlySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Valid email is required',
+        });
+      }
+      try {
+        const emailRedirectTo = `${resolveFrontendOrigin()}/api/auth/callback?next=${encodeURIComponent('/dashboard')}`;
+        await getAdapter().resendVerification(parsed.data.email, emailRedirectTo);
+      } catch {
+        /* swallow errors to prevent user enumeration */
+      }
+      return sendOk(req, res, { sent: true });
+    },
+  );
 
-export default router;
+  // 11. Forgot password (never leaks account existence)
+  router.post(
+    '/forgot-password',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = emailOnlySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Valid email is required',
+        });
+      }
+      try {
+        const redirectTo = `${resolveFrontendOrigin()}/api/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+        await getAdapter().sendPasswordReset(parsed.data.email, redirectTo);
+      } catch {
+        /* swallow errors to prevent user enumeration */
+      }
+      return sendOk(req, res, { sent: true });
+    },
+  );
+
+  // 12. Reset password (requires valid recovery session cookie)
+  router.post(
+    '/reset-password',
+    csrfOriginGuard,
+    authRateLimiter,
+    async (req: Request, res: Response) => {
+      const parsed = resetPasswordSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(req, res, 400, {
+          code: 'VALIDATION_FAILED',
+          message: 'Password must be at least 8 characters',
+        });
+      }
+      try {
+        await getAdapter().updatePassword({ req, res }, parsed.data.password);
+        return sendOk(req, res, { reset: true });
+      } catch (error) {
+        return handleAuthError(req, res, error, 'Password reset failed', 'RESET_PASSWORD_FAILED');
+      }
+    },
+  );
+
+  // 13. Short-lived Socket.IO ticket bound to immutable users.id
+  router.post(
+    '/ws-token',
+    authenticate,
+    csrfOriginGuard,
+    (req: Request, res: Response) => {
+      if (!req.user) {
+        return sendError(req, res, 401, {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required',
+        });
+      }
+      const ticket = signWsToken(req.user.id);
+      return sendOk(req, res, ticket);
+    },
+  );
+
+  // 14. Legacy-compatible profile sync (never re-keys users.id or modifies email/role)
+  router.post(
+    '/sync-user',
+    authenticate,
+    csrfOriginGuard,
+    authRateLimiter,
+    validateSyncUser,
+    async (req: Request, res: Response) => {
+      try {
+        if (!req.user) {
+          return sendError(req, res, 401, {
+            code: 'AUTHENTICATION_REQUIRED',
+            message: 'Authentication required',
+            details: { type: 'AUTHENTICATION_ERROR' },
+          });
+        }
+        const { firstName, lastName, profileImageUrl }: SyncUserInput = req.body;
+        const updatedUser = await userService.updateUserProfile(req.user.id, {
+          ...(firstName !== undefined ? { firstName } : {}),
+          ...(lastName !== undefined ? { lastName } : {}),
+          ...(profileImageUrl !== undefined ? { profileImageUrl } : {}),
+        });
+        return sendOk(req, res, { user: updatedUser });
+      } catch (error) {
+        return handleAuthError(req, res, error, 'User sync failed', 'SYNC_USER_FAILED');
+      }
+    },
+  );
+
+  // 15. Legacy-compatible Google profile mirror (never re-keys users.id or modifies email/role)
+  router.post(
+    '/google',
+    authenticate,
+    csrfOriginGuard,
+    validateGoogleProfile,
+    async (req: Request, res: Response) => {
+      try {
+        if (!req.user) {
+          return sendError(req, res, 401, {
+            code: 'AUTHENTICATION_REQUIRED',
+            message: 'Authentication required',
+            details: { type: 'AUTHENTICATION_ERROR' },
+          });
+        }
+        const body = (req.body ?? {}) as {
+          firstName?: string;
+          lastName?: string;
+          profileImageUrl?: string;
+        };
+        const user = await authService.getProfile(req.user.id, {
+          firstName: body.firstName ?? req.user.firstName,
+          lastName: body.lastName ?? req.user.lastName,
+          profileImageUrl: body.profileImageUrl ?? req.user.profileImageUrl ?? null,
+          updateExistingProfile: true,
+        });
+        return sendOk(req, res, { user });
+      } catch (error) {
+        return handleAuthError(req, res, error, 'Google sign-in sync failed', 'GOOGLE_SYNC_FAILED');
+      }
+    },
+  );
+
+  return router;
+}
+
+export default createAuthRouter();

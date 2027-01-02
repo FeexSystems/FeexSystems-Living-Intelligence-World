@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { webSocketService } from '@/lib/services/websocket';
-import { useAuthStore } from '@/store/auth';
+import { useAuthContext } from '@/lib/auth-context';
 
 export interface TeamActivity {
   id: string;
@@ -26,7 +26,7 @@ export function useTeamActivity(options: UseTeamActivityOptions = {}) {
   const { teamId, limit = 50, autoSubscribe = true } = options;
   const [activities, setActivities] = useState<TeamActivity[]>([]);
   const [isConnected, setIsConnected] = useState(webSocketService.isConnected);
-  const { user } = useAuthStore();
+  const { user } = useAuthContext();
 
   const handleTeamActivity = useCallback((data: any) => {
     // Filter by team ID if specified

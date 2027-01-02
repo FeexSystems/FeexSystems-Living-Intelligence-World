@@ -10,8 +10,8 @@ vi.mock("@/components/DashboardLayout", () => ({
   ),
 }));
 
-vi.mock("@/store/auth", () => ({
-  useAuthStore: () => ({ token: "test-token" }),
+vi.mock("@/lib/auth-context", () => ({
+  useAuthContext: () => ({ isAuthenticated: true, user: { id: "u1", role: "ADMIN" } }),
 }));
 
 vi.mock("@/hooks/useTeamWebSocket", () => ({

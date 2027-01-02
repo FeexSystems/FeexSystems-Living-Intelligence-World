@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,7 +41,7 @@ const EMPTY_FORM: EnquiryForm = {
 };
 
 export default function Operations() {
-  const { getIdToken, isAuthenticated } = useFirebaseAuth();
+  const { isAuthenticated } = useAuthContext();
   const [form, setForm] = useState<EnquiryForm>(EMPTY_FORM);
   const [enquiries, setEnquiries] = useState<OperationsEnquiryDTO[]>([]);
   const [aiMode, setAiMode] = useState<string>('unknown');
@@ -51,9 +51,8 @@ export default function Operations() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, [getIdToken]);
+    return {};
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return;
