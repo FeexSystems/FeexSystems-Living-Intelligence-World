@@ -5,8 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AutonomousOps from "@/pages/dashboard/AutonomousOps";
 
-vi.mock("@/lib/firebase-auth", () => ({
-  useFirebaseAuth: () => ({
+vi.mock("@/lib/auth-context", () => ({
+  useAuthContext: () => ({
     user: {
       id: "admin-1",
       email: "admin@feexsystems.codes",
@@ -15,7 +15,6 @@ vi.mock("@/lib/firebase-auth", () => ({
       role: "ADMIN",
     },
     logout: vi.fn(),
-    getIdToken: vi.fn().mockResolvedValue("test-id-token"),
   }),
 }));
 
@@ -190,7 +189,7 @@ describe("AutonomousOps dashboard page", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/autonomous-ops/kill-switches",
-        expect.objectContaining({ method: "PUT" }),
+        expect.objectContaining({ method: "PUT", credentials: "include" }),
       );
     });
   });
@@ -207,7 +206,7 @@ describe("AutonomousOps dashboard page", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/autonomous-ops/approvals/ap-1/decide",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({ method: "POST", credentials: "include" }),
       );
     });
 

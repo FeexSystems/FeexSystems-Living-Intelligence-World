@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Users, Plus, UserPlus, Crown, Shield, User, Eye, FolderPlus, Settings, Clock, Activity, MessageSquare, Code, GitBranch, CheckCircle, Search, AlertCircle } from "lucide-react";
-import { useAuthStore } from "@/store/auth";
+import { useAuthContext } from "@/lib/auth-context";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { teamApi } from '@/lib/api/teams.api';
 import { useTeamWebSocket } from '@/hooks/useTeamWebSocket';
@@ -36,14 +36,15 @@ interface Team {
 }
 
 export default function TeamsPage() {
-  const { token } = useAuthStore();
+  const { isAuthenticated } = useAuthContext();
+  const token: string | null = null;
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
 
   const { data: teamsData, isLoading: loading } = useQuery({
     queryKey: ['teams'],
-    queryFn: () => teamApi.getTeams(token as string),
-    enabled: !!token
+    queryFn: () => teamApi.getTeams(token),
+    enabled: isAuthenticated
   });
 
   const teams: Team[] = teamsData?.teams || [];
@@ -55,15 +56,15 @@ export default function TeamsPage() {
 
   const { data: activityData } = useQuery({
     queryKey: ['team-activity', firstTeamId],
-    queryFn: () => teamApi.getTeamActivity(token as string, firstTeamId!),
-    enabled: !!token && !!firstTeamId
+    queryFn: () => teamApi.getTeamActivity(token, firstTeamId!),
+    enabled: isAuthenticated && !!firstTeamId
   });
 
   const teamActivity = activityData?.activities || [];
 
   const createTeamMutation = useMutation({
     mutationFn: (data: { name: string; description?: string }) =>
-      teamApi.createTeam(token as string, data),
+      teamApi.createTeam(token, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
       toast({ title: 'Team created', description: 'Your new team is ready.' });
@@ -79,7 +80,7 @@ export default function TeamsPage() {
 
   const inviteMutation = useMutation({
     mutationFn: ({ teamId, email }: { teamId: string; email: string }) =>
-      teamApi.inviteMember(token as string, teamId, { email, role: 'MEMBER' }),
+      teamApi.inviteMember(token, teamId, { email, role: 'MEMBER' }),
     onSuccess: () => {
       toast({ title: 'Invitation sent', description: 'The invite email has been dispatched.' });
     },

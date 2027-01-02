@@ -1,6 +1,6 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { Server as HttpServer } from 'http';
-import { verifyFirebaseToken } from '../firebase-admin';
+import { authenticateSocket } from './ws-auth';
 import { teamActivityEmitter } from './team-activity-emitter.js';
 
 export class TeamActivityWebSocketService {
@@ -27,20 +27,10 @@ export class TeamActivityWebSocketService {
   private setupSocketHandlers(): void {
     this.io.use(async (socket, next) => {
       try {
-        const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.replace('Bearer ', '');
-        
-        if (!token) {
-          return next(new Error('Authentication token required'));
-        }
-
-        // Firebase Auth is the single source of truth for identity.
-        const decoded = await verifyFirebaseToken(token);
-        socket.data.userId = decoded.uid;
-        socket.data.user = decoded;
-        
+        await authenticateSocket(socket);
         next();
       } catch (error) {
-        next(new Error('Invalid authentication token'));
+        next(error instanceof Error ? error : new Error('Invalid authentication token'));
       }
     });
 

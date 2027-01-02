@@ -1,6 +1,6 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HTTPServer } from 'http';
-import { verifyFirebaseToken } from '../firebase-admin';
+import { authenticateSocket } from './ws-auth';
 import { aiService } from './ai.service';
 import { aiRequestService } from './ai-request.service';
 
@@ -37,28 +37,18 @@ export class AIWebSocketService {
    * Setup authentication middleware
    */
   private setupMiddleware(): void {
-    this.io.use(async (socket: any, next) => {
+    this.io.use(async (socket: AuthenticatedSocket, next) => {
       try {
-        const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.replace('Bearer ', '');
-        
-        if (!token) {
-          return next(new Error('Authentication token required'));
-        }
-
-        // Verify Firebase ID token (Firebase Auth is the source of truth)
-        const decoded = await verifyFirebaseToken(token);
-        
-        // You would typically fetch user from database here
-        socket.userId = decoded.uid;
+        const user = await authenticateSocket(socket);
+        socket.userId = user.id;
         socket.user = {
-          id: decoded.uid,
-          email: decoded.email ?? '',
-          role: (decoded.role as string) ?? 'USER'
+          id: user.id,
+          email: user.email,
+          role: user.role,
         };
-
         next();
       } catch (error) {
-        next(new Error('Invalid authentication token'));
+        next(error instanceof Error ? error : new Error('Invalid authentication token'));
       }
     });
   }

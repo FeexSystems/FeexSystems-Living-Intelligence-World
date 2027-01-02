@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { useAuthStore } from '@/lib/auth-store';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient, type ApiError } from '@/lib/api-client';
 
 export function useApiClient() {
-  const { logout } = useAuthStore();
+  const { logout } = useAuthContext();
 
   useEffect(() => {
     // Add a 401 interceptor

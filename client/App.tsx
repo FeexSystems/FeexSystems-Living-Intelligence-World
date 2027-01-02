@@ -5,7 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeToggleButton } from "@/lib/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { FirebaseAuthProvider } from '@/lib/firebase-auth';
+import { AuthProvider } from '@/components/AuthProvider';
 import { ThemeProvider } from '@/lib/theme';
 import { ProtectedRoute, PublicRoute, GuestOnlyRoute, AdminRoute } from "@/components/ProtectedRoute";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -76,6 +76,7 @@ const Register = lazy(() => import("./pages/Register"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const EmailVerification = lazy(() => import("./pages/EmailVerification"));
+const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const RobotCatalog = lazy(() =>
   import("./features/robotics/RobotCatalog").then((m) => ({ default: m.RobotCatalog })),
@@ -196,7 +197,8 @@ function isNoirWorkbenchRoute(pathname: string): boolean {
     pathname === "/register" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/verify-email"
+    pathname === "/verify-email" ||
+    pathname === "/auth/callback"
   );
 }
 
@@ -245,7 +247,7 @@ const App = () => (
               })
             }
           >
-            <FirebaseAuthProvider>
+            <AuthProvider>
               <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>}>
                 <div id="main-content" role="main" tabIndex={-1} className="focus:outline-none">
                   <Routes>
@@ -277,8 +279,9 @@ const App = () => (
                     <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
                     <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
                     <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
-                    <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
+                    <Route path="/reset-password" element={<Public><ResetPassword /></Public>} />
                     <Route path="/verify-email" element={<Public><EmailVerification /></Public>} />
+                    <Route path="/auth/callback" element={<Public><AuthCallback /></Public>} />
 
                     {/* Authenticated Dashboard Experience */}
                     <Route path="/dashboard" element={<Protected><DashboardIndex /></Protected>} />
@@ -343,7 +346,7 @@ const App = () => (
                     landing, where the embodied Bushfeexer avatar lives. */}
               <BushfeexerWidget />
               <ThemeToggleGuard />
-            </FirebaseAuthProvider>
+            </AuthProvider>
           </ErrorBoundary>
         </BrowserRouter>
         </ThemeProvider>

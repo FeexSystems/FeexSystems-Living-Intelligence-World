@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import { Shield } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -16,7 +16,7 @@ export function ProtectedRoute({
   requiredRole,
   redirectTo = '/login',
 }: ProtectedRouteProps) {
-  const { isAuthenticated, user, isLoading } = useFirebaseAuth();
+  const { isAuthenticated, user, isLoading } = useAuthContext();
   const location = useLocation();
 
   if (isLoading) {

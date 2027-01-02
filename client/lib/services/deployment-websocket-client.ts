@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { useAuthStore } from '@/store/auth';
+import { fetchWsToken, getAuthSnapshot, subscribeAuthSnapshot } from '@/lib/auth-context';
 import { useNotificationStore } from '@/store/notifications';
 import '@/shared/api';
 
@@ -14,16 +14,12 @@ export interface DeploymentLog {
 class DeploymentWebSocketClient {
   private socket: Socket | null = null;
   private isConnecting = false;
+  private pendingDeployments = new Set<string>();
 
   connect() {
     if (this.socket?.connected || this.isConnecting) return;
+    if (!getAuthSnapshot().isAuthenticated) return;
     this.isConnecting = true;
-
-    const token = useAuthStore.getState().token;
-    if (!token) {
-      this.isConnecting = false;
-      return;
-    }
 
     const socketUrl = import.meta.env.PROD
       ? window.location.origin
@@ -31,7 +27,12 @@ class DeploymentWebSocketClient {
 
     this.socket = io(socketUrl, {
       path: '/socket.io/deployments',
-      auth: { token },
+      auth: (cb) => {
+        void fetchWsToken()
+          .then((token) => cb(token ? { token } : {}))
+          .catch(() => cb({}));
+      },
+      withCredentials: true,
       transports: ['websocket', 'polling'],
       timeout: 20000,
       forceNew: true
@@ -46,6 +47,9 @@ class DeploymentWebSocketClient {
     this.socket.on('connect', () => {
       console.log('Deployment WebSocket connected');
       this.isConnecting = false;
+      for (const deploymentId of this.pendingDeployments) {
+        this.socket?.emit('subscribe:deployment', { deploymentId });
+      }
     });
 
     this.socket.on('disconnect', () => {
@@ -87,12 +91,14 @@ class DeploymentWebSocketClient {
   }
 
   subscribeToDeployment(deploymentId: string) {
+    this.pendingDeployments.add(deploymentId);
     if (this.socket?.connected) {
       this.socket.emit('subscribe:deployment', { deploymentId });
     }
   }
 
   unsubscribeFromDeployment(deploymentId: string) {
+    this.pendingDeployments.delete(deploymentId);
     if (this.socket?.connected) {
       this.socket.emit('unsubscribe:deployment', { deploymentId });
     }
@@ -111,10 +117,15 @@ class DeploymentWebSocketClient {
   }
 
   disconnect() {
+    this.isConnecting = false;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
     }
+  }
+
+  clearPending() {
+    this.pendingDeployments.clear();
   }
   
   get isConnected() {
@@ -125,14 +136,15 @@ class DeploymentWebSocketClient {
 export const deploymentWebSocketClient = new DeploymentWebSocketClient();
 
 // Connect immediately if already logged in
-if (useAuthStore.getState().isLoggedIn()) {
+if (getAuthSnapshot().isAuthenticated) {
   deploymentWebSocketClient.connect();
 }
 
-useAuthStore.subscribe((state) => {
-  if (state.isLoggedIn()) {
+subscribeAuthSnapshot((state) => {
+  if (state.isAuthenticated) {
     deploymentWebSocketClient.connect();
   } else {
+    deploymentWebSocketClient.clearPending();
     deploymentWebSocketClient.disconnect();
   }
 });

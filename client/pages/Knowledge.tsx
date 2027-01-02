@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient, handleApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,7 +38,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function Knowledge() {
-  const { getIdToken, isAuthenticated } = useFirebaseAuth();
+  const { isAuthenticated } = useAuthContext();
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const [documents, setDocuments] = useState<KnowledgeDocumentDTO[]>([]);
@@ -54,9 +54,8 @@ export default function Knowledge() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, [getIdToken]);
+    return {};
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return;

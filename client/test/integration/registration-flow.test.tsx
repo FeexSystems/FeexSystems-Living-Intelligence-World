@@ -64,6 +64,7 @@ describe('Registration Flow Integration Tests', () => {
           password: 'SecurePass123!',
           firstName: 'John',
           lastName: 'Doe',
+          redirectTo: '/dashboard',
         });
       });
     });
@@ -121,7 +122,7 @@ describe('Registration Flow Integration Tests', () => {
         </TestRegisterWrapper>
       );
 
-      expect(screen.getByText('Must contain at least 8 characters with uppercase, lowercase, and number')).toBeInTheDocument();
+      expect(screen.getByText('Must contain at least 8 characters with uppercase, lowercase, number, and special character (@$!%*?&)')).toBeInTheDocument();
     });
 
     it('should validate minimum password length', async () => {

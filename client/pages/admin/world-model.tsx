@@ -5,11 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { useFirebaseAuth } from '@/lib/firebase-auth';
-import {
-  upsertWorldProject,
-  insertWorldEvidence,
-} from '@/lib/worldModelMutations';
+import { useAuthContext } from '@/lib/auth-context';
 import { apiClient } from '@/lib/api-client';
 import { ShieldCheck, ShieldAlert, GitCommit, Database, Loader2 } from 'lucide-react';
 
@@ -27,9 +23,9 @@ interface VerifiedCommit {
 /**
  * Admin-only World Model write console.
  *
- * Consumes the guarded `worldModelMutations.ts` layer. The route is wrapped in
- * an admin gate (App.tsx) AND this component re-checks the role defensively —
- * `@auth USER` on the SQL Connect mutations proves a session, not an admin role.
+ * Uses BFF-authenticated Express admin routes (`/api/world-model/admin/*`)
+ * which enforce `authMiddleware` + `ADMIN`/`SUPER_ADMIN` RBAC + CSRF origin
+ * validation server-side via HttpOnly session cookies.
  *
  * "Evidence, Not Claims": anchoring an Evidence Fabric record is a two-step
  * flow — the admin first VERIFIES the commit SHA against GitHub via the server
@@ -37,7 +33,7 @@ interface VerifiedCommit {
  * anchored. The client never invents a commit SHA.
  */
 export default function AdminWorldModelPage() {
-  const { user } = useFirebaseAuth();
+  const { user } = useAuthContext();
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
 
   // Project upsert form
@@ -64,7 +60,13 @@ export default function AdminWorldModelPage() {
     setProjectBusy(true);
     try {
       const url = projectUrl || `https://github.com/${repository}`;
-      await upsertWorldProject({ id: projectId, name: projectName, repository, owner, url });
+      await apiClient.post('/world-model/admin/projects', {
+        id: projectId,
+        name: projectName,
+        repository,
+        owner,
+        url,
+      });
       setStatus({ kind: 'ok', msg: `Project "${projectId}" upserted into the canonical World Model.` });
     } catch (err) {
       setStatus({ kind: 'err', msg: err instanceof Error ? err.message : 'Project upsert failed' });
@@ -100,9 +102,11 @@ export default function AdminWorldModelPage() {
     setStatus(null);
     setAnchorBusy(true);
     try {
-      await insertWorldEvidence({
+      await apiClient.post('/world-model/admin/evidence', {
         projectId: evProjectId,
         commitSha: verified.commitSha,
+        repository: verified.repository || evRepository,
+        sourceUrl: verified.url,
         filePath: filePath || null,
         observationType: 'admin-manual-anchor',
       });
@@ -139,7 +143,7 @@ export default function AdminWorldModelPage() {
               Canonical write console — upsert projects and anchor verified Evidence Fabric records.
             </p>
           </div>
-          <Badge variant="outline" className="gap-1"><Database className="w-3 h-3" /> SQL Connect</Badge>
+          <Badge variant="outline" className="gap-1"><Database className="w-3 h-3" /> Express Admin API</Badge>
         </div>
 
         {status && (

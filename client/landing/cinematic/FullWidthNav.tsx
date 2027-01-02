@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Globe, Sparkles, Layers, ShieldCheck, Terminal, Cpu, Menu, X, ChevronDown, ArrowUpRight, Lock, LogOut, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/auth";
+import { useOptionalAuthContext } from "@/lib/auth-context";
 import { FeexHorizontalLockup } from "@/components/FeexLogo";
 
 export interface NavItem {
@@ -72,8 +72,7 @@ export function FullWidthNav({
   });
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
 
-  const { user, logout, isLoggedIn } = useAuthStore();
-  const isAuthenticated = isLoggedIn ? isLoggedIn() : !!user;
+  const { logout, isAuthenticated } = useOptionalAuthContext();
 
   // Update sliding pill position
   const updatePill = (index: number | null) => {
